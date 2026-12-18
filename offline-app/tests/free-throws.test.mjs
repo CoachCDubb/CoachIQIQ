@@ -11,3 +11,20 @@ test('counted FT points cannot be replaced by an inconsistent manual total or sc
 test('retained-ball fouls keep the same draft, side and possession until an actual outcome',()=>{const g=game(),draft=g.draft.id;M.tapTag(g,g.focus[0]);M.recordFoul(g,'retained');assert.equal(g.draft.id,draft);assert.equal(g.draft.teamSide,'offense');assert.equal(g.possessions.length,0);assert.equal(M.hasFreeThrows(g.draft),false);assert.equal(g.draft.playEvents.at(-1).type,'foulRetained');M.finishPossession(g,2);const a=M.totals(g).analytics;assert.equal(a.offense.possessions,1);assert.equal(a.offense.points,2);assert.equal(a.offense.foulsRetained,1);assert.equal(a.offense.foulsToFreeThrows,0);});
 test('foul to free throws records the foul and attempts together and Undo reverses the foul choice atomically',()=>{const g=game();M.recordFoul(g,'freeThrows');assert.equal(g.draft.playEvents[0].type,'foulFreeThrows');assert.equal(M.hasFreeThrows(g.draft),true);M.undoDraft(g);assert.equal(g.draft.playEvents.length,0);assert.equal(M.hasFreeThrows(g.draft),false);M.recordFoul(g,'freeThrows');M.recordFreeThrow(g,true);M.recordFreeThrow(g,false);M.finishFreeThrows(g,g.draft.id);assert.equal(M.totals(g).analytics.offense.foulsToFreeThrows,1);assert.equal(M.totals(g).analytics.offense.possessions,1);assert.equal(M.totals(g).analytics.offense.points,1);});
 test('multiple retained fouls in the same possession count fouls without inventing extra possessions',()=>{const g=game();M.switchSide(g,'defense');M.recordFoul(g,'retained');M.recordFoul(g,'retained');M.finishPossession(g,0);const a=M.totals(g).analytics;assert.equal(a.defense.foulsRetained,2);assert.equal(a.defense.possessions,1);assert.equal(a.intelligence.kills.totalStops,1);});
+test('AND 1 counts one foul and basket, with one undo before the bonus shot',()=>{
+ for(const points of [2,3])for(const made of [true,false]){
+  const g=game();
+  M.startAndOne(g,points);
+  assert.throws(()=>M.startAndOne(g,points));
+  M.undoDraft(g);
+  assert.equal(g.draft.playEvents.length,0);
+  M.startAndOne(g,points);
+  assert.deepEqual(g.draft.playEvents.map(e=>e.type),['foulFreeThrows','freeThrows','andOne','made'+points]);
+  M.recordFreeThrow(g,made);
+  M.finishFreeThrows(g,g.draft.id);
+  const a=M.totals(g).analytics.offense;
+  assert.equal(a.possessions,1);
+  assert.equal(a.points,points+Number(made));
+  assert.equal(a.foulsToFreeThrows,1);
+ }
+});
