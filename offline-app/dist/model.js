@@ -1,8 +1,8 @@
 import * as C from './credit.js';
 import * as O from './objectives.js';
-import {cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
+import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.11';
+export const VERSION='2026.10.30.12';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -24,13 +24,13 @@ export function hasFreeThrows(d){return d.freeThrows===true||(d.playEvents||[]).
 export function freeThrowSummary(d){const events=d.playEvents||[];return{made:events.filter(e=>e.type==='ftMade').length,attempted:events.filter(e=>e.type==='ftMade'||e.type==='ftMiss').length,points:events.reduce((n,e)=>n+(e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.slice(-1)):0),0)};}
 function rememberPlay(g){g.draftHistory.push(clone(g.draft));g.draftHistory=g.draftHistory.slice(-100);}
 export function startFreeThrows(g){live(g);if(hasFreeThrows(g.draft))return;if(g.draft.playEvents.length>=98)throw Error('Finish this possession before adding more plays.');rememberPlay(g);g.draft.freeThrows=true;g.draft.playEvents.push(credited('freeThrows',g.draft.jersey,g.draft.teamSide));}
-export function recordFoul(g,outcome){live(g);if(!['retained','freeThrows'].includes(outcome))throw Error('Choose keeps ball or free throws.');if(g.draft.playEvents.length>=97)throw Error('Finish this possession before adding more plays.');rememberPlay(g);g.draft.playEvents.push(credited(outcome==='retained'?'foulRetained':'foulFreeThrows','',g.draft.teamSide));if(outcome==='freeThrows'&&!hasFreeThrows(g.draft)){g.draft.freeThrows=true;g.draft.playEvents.push(credited('freeThrows',g.draft.jersey,g.draft.teamSide));}}
+export function recordFoul(g,outcome,jersey=''){live(g);if(!['retained','freeThrows'].includes(outcome))throw Error('Choose keeps ball or free throws.');if(g.draft.playEvents.length>=97)throw Error('Finish this possession before adding more plays.');const foul=credited(outcome==='retained'?'foulRetained':'foulFreeThrows',jersey,g.draft.teamSide);rememberPlay(g);g.draft.playEvents.push(foul);if(outcome==='freeThrows'&&!hasFreeThrows(g.draft)){g.draft.freeThrows=true;g.draft.playEvents.push(credited('freeThrows',g.draft.jersey,g.draft.teamSide));}}
 export function recordFreeThrow(g,made){live(g);if(typeof made!=='boolean')throw Error('Choose FT made or FT missed.');if(!hasFreeThrows(g.draft))throw Error('Choose Free throws first.');if(g.draft.playEvents.length>=98)throw Error('Finish this possession before adding more plays.');if(made&&freeThrowSummary(g.draft).points>=20)throw Error('Check this possession: maximum 20 points.');rememberPlay(g);g.draft.playEvents.push(credited(made?'ftMade':'ftMiss',g.draft.jersey,g.draft.teamSide));if(C.settings(g.creditSettings).offense){const index=g.draft.playEvents.length-1;g.draft.ftCreditAsked=[...(g.draft.ftCreditAsked||[]),index];g.pendingShotCredit={kind:'regular',draftId:g.draft.id,index};}}
-export function startAndOne(g,points){
+export function startAndOne(g,points,jersey=''){
  live(g);
  if(hasFreeThrows(g.draft)||![2,3].includes(points))throw Error('Choose a made 2 or 3 before starting free throws.');
  if(g.draft.playEvents.length>=94)throw Error('Finish this possession before adding more plays.');
- recordFoul(g,'freeThrows');
+ recordFoul(g,'freeThrows',jersey);
  appendBasket(g.draft,points);
 }
 function appendBasket(d,points){
@@ -80,3 +80,9 @@ export function addRecoveredPossession(g,input){editable(g);if(g.pendingCredit||
  const shift=e=>{if(e.boundarySequence>=after+1)e.boundarySequence++;};g.markers.forEach(shift);(g.objectiveEvents||[]).forEach(shift);(g.technicalFreeThrows||[]).forEach(shift);(g.trackingGaps||[]).forEach(shift);(g.reportCheckpoints||[]).forEach(shift);g.corrections.push({id:id('EDIT-'),possessionId:p.possessionId,kind:'recovered',reason:'Added missed possession from remembered outcome',at:new Date().toISOString(),before:{missing:true},after:clone(p)});return p.possessionId;}
 export function missingScorers(g){const entries=[];g.possessions.filter(p=>!p.voided).forEach(p=>{let shots=0;p.playEvents.forEach((e,index)=>{if(/^made[123]$/.test(e.type)||['ftMade','ftMiss'].includes(e.type)){shots++;if(!e.jersey)entries.push({kind:'possession',id:p.possessionId,index,side:p.teamSide==='offense'?'us':'opponent',label:(e.type==='ftMiss'?'FT missed':e.type==='ftMade'?'FT made':'Made '+e.type.slice(-1))+' · possession '+p.sequence});}});if(!shots&&p.points>0)entries.push({kind:'legacy',id:p.possessionId,index:-1,side:p.teamSide==='offense'?'us':'opponent',label:p.points+' points · possession '+p.sequence});});(g.technicalFreeThrows||[]).filter(e=>!e.voided&&!e.jersey).forEach(e=>entries.push({kind:'technical',id:e.id,side:e.side==='our'?'us':'opponent',label:'Technical FT '+(e.made?'made':'missed')+' · period '+e.period}));return entries;}
 export function assignMissingScorer(g,entry,jersey){editable(g);if(!/^\d{1,3}$/.test(String(jersey)))throw Error('Choose a jersey number.');if(!missingScorers(g).some(e=>e.kind===entry.kind&&e.id===entry.id&&e.index===entry.index))throw Error('This play already has player credit. Refresh the list.');if(entry.kind==='technical'){const e=g.technicalFreeThrows.find(e=>e.id===entry.id),before=clone(e);e.jersey=String(jersey);g.corrections.push({id:id('EDIT-'),kind:'technical-ft-credit',reason:'Assigned previously missing shooter',at:new Date().toISOString(),before,after:clone(e)});}else{const p=clone(g.possessions.find(p=>p.possessionId===entry.id));if(entry.kind==='legacy')p.playEvents.push({type:'made'+p.points,jersey:String(jersey)});else p.playEvents[entry.index].jersey=String(jersey);correctPossession(g,entry.id,p,'Assigned previously missing scorer');}}
+
+export function livePersonalFouls(g){
+ const log=activeLog(g).filter(p=>!p.voided);
+ if(g.status==='live'&&g.draft)log.push(g.draft);
+ return buildLiveAnalyticsPlayerTotals_(log).filter(p=>p.personalFouls);
+}

@@ -142,10 +142,11 @@ function buildLiveAnalyticsPlayerTotals_(possessions) {
   possessions.forEach(function(item){(item.playEvents||[]).forEach(function(event){
     if(!event.jersey||event.type==="defenseBreakdown")return;
     const playerSide=event.playerSide||(item.teamSide==="offense"?"us":"opponent"),key=playerSide+":"+event.jersey;
-    const player=totals[key]||(totals[key]={jersey:event.jersey,playerSide:playerSide,offensiveRebounds:0,paintTouches:0,deflections:0,points:0,freeThrowsMade:0,freeThrowsAttempted:0,turnovers:0,forcedTurnovers:0});
+    const player=totals[key]||(totals[key]={jersey:event.jersey,playerSide:playerSide,offensiveRebounds:0,paintTouches:0,deflections:0,personalFouls:0,points:0,freeThrowsMade:0,freeThrowsAttempted:0,turnovers:0,forcedTurnovers:0});
     if(event.type==="offensiveRebound")player.offensiveRebounds++;
     if(event.type==="paintTouch")player.paintTouches++;
     if(event.type==="deflection")player.deflections++;
+    if(event.type==="foulRetained"||event.type==="foulFreeThrows")player.personalFouls++;
     if(event.type==="turnoverCommitted")player.turnovers++;
     if(event.type==="turnoverForced")player.forcedTurnovers++;
     player.points+=liveAnalyticsPlayPoints_(event);if(event.type==="ftMade")player.freeThrowsMade++;if(event.type==="ftMade"||event.type==="ftMiss")player.freeThrowsAttempted++;

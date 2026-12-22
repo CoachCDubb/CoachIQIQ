@@ -12,7 +12,7 @@ GameDay version **2026.10.26.8** adds individual free-throw attempts within a po
 
 ## Fouls without free throws
 
-Use **Foul → keeps ball** for a foul where the offense retains possession. It adds a retained-ball foul to the bar, keeps the same draft and side, and does not add a possession or a stop. Continue tracking the inbound play; choose the actual scoring/turnover outcome only when possession really ends. Multiple retained fouls can belong to one possession. Foul markers are team events; they do not assign a personal foul to the selected shooter.
+Use **Foul → keeps ball** for a foul where the offense retains possession. It adds a retained-ball foul to the bar, keeps the same draft and side, and does not add a possession or a stop. Continue tracking the inbound play; choose the actual scoring/turnover outcome only when possession really ends. Multiple retained fouls can belong to one possession. For either foul button or an and-one, choose the defender or enter a jersey number. Team foul only skips personal credit. Quick Stats includes assigned fouls immediately. Reports include them once the possession ends.
 
 ## Fouls with free throws
 
