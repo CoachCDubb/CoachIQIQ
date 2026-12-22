@@ -39,3 +39,21 @@ test('skips, free throws and invalid coordinates never create phantom locations'
  M.finishFreeThrows(g,g.draft.id);
  assert.equal(shotCharts(g.possessions),'');
 });
+
+test('each miss credits only its shooter through rebounds, corrections and restore',()=>{
+ const g=game();
+ g.draft.jersey='5';
+ M.recordMiss(g,3,wing,true,'00');
+ assert.equal(g.draft.jersey,'5');
+ M.recordMiss(g,2,undefined,true,'');
+ M.finishPossession(g,2);
+ M.recordMiss(g,2,rim,false,'00');
+ const restored=M.validateImportedGame(JSON.parse(JSON.stringify(g)));
+ const totals=()=>M.gameReport(restored).analytics.playerTotals;
+ assert.equal(totals().filter(p=>p.jersey==='00'&&p.fieldGoalMisses===1).length,2);
+ assert.equal(totals().find(p=>p.jersey==='5').fieldGoalMisses,0);
+ const p=restored.possessions[0];
+ M.correctPossession(restored,p.possessionId,{...p,playEvents:p.playEvents.map((e,i)=>i?e:{...e,jersey:'7'})},'Correct shooter');
+ assert.equal(totals().find(p=>p.jersey==='7').fieldGoalMisses,1);
+ assert.deepEqual(restored.possessions[0].playEvents[0].spot,wing);
+});
