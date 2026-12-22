@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.13';
+export const VERSION='2026.10.30.14';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -87,11 +87,11 @@ export function livePersonalFouls(g){
  return buildLiveAnalyticsPlayerTotals_(log).filter(p=>p.personalFouls);
 }
 
-export function recordMiss(g,points,spot,keep){
+export function recordMiss(g,points,spot,keep,shooter=g.draft.jersey){
  live(g);
  const d=g.draft;
  if(![2,3].includes(points)||d.playEvents.length>=98)throw Error('Check the shot and possession length.');
  rememberPlay(g);
- d.playEvents.push({...credited('miss'+points,d.jersey,d.teamSide),spot});
+ d.playEvents.push({...credited('miss'+points,shooter,d.teamSide),spot});
  if(!keep)finishPossession(g,0,false,d.id);
 }
