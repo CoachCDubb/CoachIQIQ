@@ -1,0 +1,32 @@
+// Coordinates use the same half-court units on every screen and in saved events.
+export function shotPoint(rect,x,y){
+ return {x:Math.round(500*(x-rect.left)/rect.width),y:Math.round(420*(y-rect.top)/rect.height)};
+}
+export function shotValue({x,y}){
+ return Math.abs(x-250)>197.5||Math.hypot(x-250,Math.max(0,y-52.5))>197.5?3:2;
+}
+export function court(shots=[]){
+ const marks=shots.map(({type,spot:{x,y}})=>type.startsWith('made')
+  ?`<circle cx="${x}" cy="${y}" r="8" fill="#007652" stroke="white" stroke-width="2"/>`
+  :`<path transform="translate(${x} ${y})" d="M-7 -7L7 7M-7 7L7 -7" stroke="#b32136" stroke-width="5" stroke-linecap="round"/>`).join('');
+ return `<svg class="shot-court" viewBox="0 0 500 420" role="img" aria-label="Half court, basket at top">
+ <rect width="500" height="420" fill="#f9e7c9"/>
+ <g fill="none" stroke="#775e44" stroke-width="2.5">
+ <rect x="2" y="2" width="496" height="416"/>
+ <path d="M52.5 0V52.5a197.5 197.5 0 0 0 395 0V0" fill="#fff3dc"/>
+ <rect x="190" width="120" height="190" fill="#cddfec"/>
+ <path d="M190 190a60 60 0 0 0 120 0M190 420a60 60 0 0 1 120 0"/>
+ <path d="M190 190a60 60 0 0 1 120 0" stroke-dasharray="6 6"/>
+ <path d="M220 40h60M250 40v5" stroke-width="4"/>
+ <circle cx="250" cy="52.5" r="7.5" stroke="#c35017" stroke-width="4"/>
+ </g>${marks}</svg>`;
+}
+export function shotCharts(log){
+ return ['offense','defense'].map(side=>{
+  const shots=log.filter(p=>!p.voided&&p.teamSide===side).flatMap(p=>p.playEvents||[])
+   .filter(e=>/^(made|miss)[23]$/.test(e.type)&&e.spot&&Number.isFinite(e.spot.x)&&Number.isFinite(e.spot.y));
+  if(!shots.length)return '';
+  const made=shots.filter(e=>e.type.startsWith('made')).length;
+  return `<figure><figcaption>${side==='offense'?'Us':'Opponent'} · ${made}/${shots.length} charted shots</figcaption>${court(shots)}</figure>`;
+ }).join('');
+}

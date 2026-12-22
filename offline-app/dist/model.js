@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.12';
+export const VERSION='2026.10.30.13';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -39,7 +39,7 @@ function appendBasket(d,points){
 }
 export function addFreeThrowBasket(g,points){live(g);if(!hasFreeThrows(g.draft)||![2,3].includes(points))throw Error('Choose a made 2 or made 3 during the FT possession.');if(g.draft.playEvents.length>=97||freeThrowSummary(g.draft).points+points>20)throw Error('Check this possession before adding another basket.');rememberPlay(g);appendBasket(g.draft,points);}
 export function finishFreeThrows(g,draftId){return finishPossession(g,freeThrowSummary(g.draft).points,false,draftId);}
-export function finishPossession(g,points,turnover=false,draftId){if(draftId&&g.draft.id!==draftId)return false;live(g);const d=g.draft,payload={...d,points:Number(points),period:g.period,possessionId:id('LAP-'),trackedTags:focusForSide(g,d.teamSide).map(t=>t.type),playEvents:clone(d.playEvents)};if(hasFreeThrows(d)){const ft=freeThrowSummary(d);if(!ft.attempted)throw Error('Record an FT make/miss, or use Undo tag to cancel Free throws.');if(Number(points)!==ft.points)throw Error('Use the counted free-throw/basket total to finish.');}else if(points>0)payload.playEvents.push(credited('made'+points,d.jersey,d.teamSide));if(turnover)payload[d.teamSide==='offense'?'turnover':'forcedTurnover']=true;const clean=cleanLiveAnalyticsPossession_(payload,g.period);g.possessions.push({...clean,...(d.ftCreditAsked?.length?{ftCreditAsked:clone(d.ftCreditAsked)}:{}),sequence:g.possessions.length+1,timestamp:new Date().toISOString(),revision:0});g.pendingCredit=C.shouldPrompt(g,clean,d)?clean.possessionId:null;g.draft=blankDraft(g.autoSwitch?(d.teamSide==='offense'?'defense':'offense'):d.teamSide);g.draftHistory=[];return true;}
+export function finishPossession(g,points,turnover=false,draftId,spot){if(draftId&&g.draft.id!==draftId)return false;live(g);const d=g.draft,payload={...d,points:Number(points),period:g.period,possessionId:id('LAP-'),trackedTags:focusForSide(g,d.teamSide).map(t=>t.type),playEvents:clone(d.playEvents)};if(hasFreeThrows(d)){const ft=freeThrowSummary(d);if(!ft.attempted)throw Error('Record an FT make/miss, or use Undo tag to cancel Free throws.');if(Number(points)!==ft.points)throw Error('Use the counted free-throw/basket total to finish.');}else if(points>0)payload.playEvents.push({...credited('made'+points,d.jersey,d.teamSide),spot});if(turnover)payload[d.teamSide==='offense'?'turnover':'forcedTurnover']=true;const clean=cleanLiveAnalyticsPossession_(payload,g.period);g.possessions.push({...clean,...(d.ftCreditAsked?.length?{ftCreditAsked:clone(d.ftCreditAsked)}:{}),sequence:g.possessions.length+1,timestamp:new Date().toISOString(),revision:0});g.pendingCredit=C.shouldPrompt(g,clean,d)?clean.possessionId:null;g.draft=blankDraft(g.autoSwitch?(d.teamSide==='offense'?'defense':'offense'):d.teamSide);g.draftHistory=[];return true;}
 export function undoDraft(g){live(g);if(!g.draftHistory.length)throw Error('No tag to undo in this possession.');g.draft=g.draftHistory.pop();}
 export function undoPossession(g){live(g);const latest=activeLog(g).at(-1);if(!latest)throw Error('No saved possession to undo.');const before=clone(latest);latest.voided=true;g.corrections.push({id:id('EDIT-'),possessionId:latest.possessionId,kind:'void',reason:'Undo latest possession',at:new Date().toISOString(),before});}
 export function switchSide(g,side){live(g);if(g.draft.playEvents.length||g.draft.transition||g.draft.rightHandDrive)throw Error('Finish this possession or undo its tags before switching sides.');g.draft=blankDraft(side);g.draftHistory=[];}
@@ -85,4 +85,13 @@ export function livePersonalFouls(g){
  const log=activeLog(g).filter(p=>!p.voided);
  if(g.status==='live'&&g.draft)log.push(g.draft);
  return buildLiveAnalyticsPlayerTotals_(log).filter(p=>p.personalFouls);
+}
+
+export function recordMiss(g,points,spot,keep){
+ live(g);
+ const d=g.draft;
+ if(![2,3].includes(points)||d.playEvents.length>=98)throw Error('Check the shot and possession length.');
+ rememberPlay(g);
+ d.playEvents.push({...credited('miss'+points,d.jersey,d.teamSide),spot});
+ if(!keep)finishPossession(g,0,false,d.id);
 }
