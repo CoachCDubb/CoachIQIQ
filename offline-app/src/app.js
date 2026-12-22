@@ -42,21 +42,22 @@ function chartReport(log){
  const charts=shotCharts(log);
  return charts?`<details class="shot-report"><summary>Shot chart</summary><p>● Made · × Missed · Only shots with a location</p><div class="report-columns">${charts}</div></details>`:'';
 }
-function pickMissShooter(team,roster,value,save){
+function pickFieldShooter(team,roster,value,save,made=false){
+ const selected=made?current.draft.jersey:'';
  const choices=roster.map(p=>button('<strong>#'+esc(p.jersey)+'</strong><span>'+esc(p.name)+'</span>',
-  'miss-player','','data-jersey="'+esc(p.jersey)+'"')).join('');
- modal('Who missed the shot?',`
-  <p>Missed ${value} · Choose a shooter to save this attempt.</p>
+  'field-player','','data-jersey="'+esc(p.jersey)+'"')).join('');
+ modal(made?'Who scored?':'Who missed the shot?',`
+  <p>${made?'Made':'Missed'} ${value} · Choose a shooter to save this attempt.</p>
   <div class="credit-player-grid">${choices}</div>
-  <form id="missShooter">
-   <label>Manual jersey #<input required pattern="[0-9]{1,3}" maxlength="3" inputmode="numeric" id="missNumber"></label>
+  <form id="fieldShooter">
+   <label>Manual jersey #<input required pattern="[0-9]{1,3}" maxlength="3" inputmode="numeric" id="fieldJersey" value="${esc(selected)}"></label>
    <div class="form-footer"><button class="primary" type="submit">Use jersey #</button>
-   ${button('Save without player','miss-player','','data-jersey=""')}</div>
+   ${button('Save without player','field-player','','data-jersey=""')}</div>
   </form>`,team);
- for(const b of $('modalBody').querySelectorAll('[data-action="miss-player"]')){
+ for(const b of $('modalBody').querySelectorAll('[data-action="field-player"]')){
   b.onclick=e=>{e.stopPropagation();save(b.dataset.jersey);};
  }
- $('missShooter').onsubmit=e=>{e.preventDefault();save($('missNumber').value);};
+ $('fieldShooter').onsubmit=e=>{e.preventDefault();save($('fieldJersey').value);};
 }
 function pickShot(kind,points,jersey=''){
  const draft=current.draft;
@@ -65,7 +66,6 @@ function pickShot(kind,points,jersey=''){
  modal(miss?'Missed shot':'Made '+points,`
  <p>Tap where the shot was taken. Basket at top.</p>
  ${miss&&!continuing?'<label class="keep-shot"><input id="keepShot" type="checkbox"> Keep possession open for an offensive rebound</label>':''}
- ${!miss&&draft.teamSide==='defense'&&current.opponentRoster.length?`<label>Opponent shooter (optional)<select id="oppShooter"><option value="">${draft.jersey?'Keep #'+esc(draft.jersey):'Unassigned'}</option>${current.opponentRoster.map(p=>'<option value="'+esc(p.jersey)+'">'+esc(C.playerLabel(current,'opponent',p.jersey))+'</option>').join('')}</select></label>`:''}
  <div id="shotSurface">${court()}</div>
  <div class="actions">${miss?button('Missed 2 · skip location','skip-two')+button('Missed 3 · skip location','skip-three'):button('Skip location','skip-location')}
  ${miss&&!continuing?button('No shot · end at 0','no-shot'):''}</div>`,team);
@@ -75,23 +75,24 @@ function pickShot(kind,points,jersey=''){
   const keep=continuing||$('keepShot')?.checked;
   if(miss&&value){
    const roster=draft.teamSide==='offense'?current.ourRoster:current.opponentRoster;
-   pickMissShooter(team,roster,value,shooter=>save(spot,value,keep,shooter));
+   pickFieldShooter(team,roster,value,shooter=>save(spot,value,keep,shooter));
+  }else if(!miss&&draft.teamSide==='defense'){
+   pickFieldShooter(team,current.opponentRoster,points,shooter=>save(spot,value,false,shooter),true);
   }else save(spot,value);
  }
  async function save(spot,value,keep,shooter){
   if(saving)return;
   saving=true;
-  const opponent=$('oppShooter')?.value;
   const saved=await mutate(g=>{
    if(g.draft.id!==draft.id)throw Error('Possession changed. Select the shot again.');
    if(kind==='and-one'||kind==='ft-basket'){
     if(kind==='and-one')M.startAndOne(g,points,jersey);
     else M.addFreeThrowBasket(g,points);
     if(spot)g.draft.playEvents.at(-1).spot=spot;
-    if(opponent)g.draft.playEvents.at(-1).jersey=opponent;
+    if(shooter!==undefined)g.draft.playEvents.at(-1).jersey=shooter;
    }else if(miss&&value)M.recordMiss(g,value,spot,keep,shooter);
    else{
-    if(opponent)g.draft.jersey=opponent;
+    if(shooter!==undefined)g.draft.jersey=shooter;
     M.finishPossession(g,points,false,draft.id,spot);
    }
   });
