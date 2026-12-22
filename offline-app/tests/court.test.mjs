@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../dist/model.js';
-import {shotCharts,shotPoint,shotValue} from '../dist/court.js';
+import {locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
 
 const game=()=>M.createGame({team:'Home',opponent:'Away',gameDate:'2026-10-30'});
 const rim={x:250,y:52},wing={x:32,y:90};
@@ -56,4 +56,18 @@ test('each miss credits only its shooter through rebounds, corrections and resto
  M.correctPossession(restored,p.possessionId,{...p,playEvents:p.playEvents.map((e,i)=>i?e:{...e,jersey:'7'})},'Correct shooter');
  assert.equal(totals().find(p=>p.jersey==='7').fieldGoalMisses,1);
  assert.deepEqual(restored.possessions[0].playEvents[0].spot,wing);
+});
+
+test('quick charts isolate shooters by team, include draft shots and separate unassigned attempts',()=>{
+ const g=game();
+ M.recordMiss(g,2,rim,false,'12');
+ M.recordMiss(g,3,wing,true,'12');
+ M.recordMiss(g,2,rim,true,'');
+ M.recordMiss(g,2,undefined,true,'12');
+ const log=[...M.activeLog(g),g.draft];
+ assert.equal(locatedShots(log,'offense','12')[0].type,'miss2');
+ assert.deepEqual(locatedShots(log,'defense','12').map(e=>e.type),['miss3']);
+ assert.equal(locatedShots(log,'defense','').length,1);
+ assert.equal(locatedShots(log,'defense').length,2);
+ assert.equal(locatedShots(log,'defense','7').length,0);
 });

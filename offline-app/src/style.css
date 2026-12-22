@@ -39,3 +39,6 @@
 .keep-shot input{width:22px;height:22px}
 .shot-report figure{margin:0;break-inside:avoid;min-width:0}
 .shot-report figcaption{font-weight:750;margin-bottom:8px}
+.quick-courts .report-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
+.quick-courts section{min-width:0}
+.quick-courts select{width:100%;margin:6px 0 10px}

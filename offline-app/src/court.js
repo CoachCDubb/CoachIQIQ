@@ -21,10 +21,14 @@ export function court(shots=[]){
  <circle cx="250" cy="52.5" r="7.5" stroke="#c35017" stroke-width="4"/>
  </g>${marks}</svg>`;
 }
-export function shotCharts(log){
- return ['offense','defense'].map(side=>{
+export function locatedShots(log,side,jersey='all'){
   const shots=log.filter(p=>!p.voided&&p.teamSide===side).flatMap(p=>p.playEvents||[])
    .filter(e=>/^(made|miss)[23]$/.test(e.type)&&e.spot&&Number.isFinite(e.spot.x)&&Number.isFinite(e.spot.y));
+  return jersey==='all'?shots:shots.filter(s=>(s.jersey||'')===jersey);
+}
+export function shotCharts(log){
+ return ['offense','defense'].map(side=>{
+  const shots=locatedShots(log,side);
   if(!shots.length)return '';
   const made=shots.filter(e=>e.type.startsWith('made')).length;
   return `<figure><figcaption>${side==='offense'?'Us':'Opponent'} · ${made}/${shots.length} charted shots</figcaption>${court(shots)}</figure>`;
