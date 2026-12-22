@@ -28,3 +28,34 @@ test('AND 1 counts one foul and basket, with one undo before the bonus shot',()=
   assert.equal(a.foulsToFreeThrows,1);
  }
 });
+
+test('personal fouls include draft events once and separate teams with matching numbers',()=>{
+ const g=game();
+ M.recordFoul(g,'retained','12');
+ M.recordFoul(g,'retained','12');
+ assert.equal(M.livePersonalFouls(g)[0].personalFouls,2);
+ M.undoDraft(g);
+ M.recordFoul(g,'retained');
+ g.draft.jersey='12';
+ M.recordFoul(g,'freeThrows','12');
+ M.recordFreeThrow(g,true);
+ M.finishFreeThrows(g,g.draft.id);
+ assert.equal(M.livePersonalFouls(g)[0].personalFouls,2);
+ M.recordFoul(g,'retained','12');
+ M.finishPossession(g,0);
+ const restored=M.validateImportedGame(JSON.parse(JSON.stringify(g)));
+ const players=M.gameReport(restored).analytics.playerTotals;
+ const us=players.find(p=>p.playerSide==='us');
+ assert.equal(us.personalFouls,1);
+ assert.equal(us.freeThrowsMade,1);
+ assert.equal(players.find(p=>p.playerSide==='opponent').personalFouls,2);
+});
+test('and-one defender is independent of shooter and undone with basket',()=>{
+ const g=game();
+ g.draft.jersey='5';
+ M.startAndOne(g,2,'7');
+ assert.equal(M.livePersonalFouls(g)[0].jersey,'7');
+ assert.equal(g.draft.jersey,'5');
+ M.undoDraft(g);
+ assert.deepEqual(M.livePersonalFouls(g),[]);
+});
