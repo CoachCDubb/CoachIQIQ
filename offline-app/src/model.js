@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.16';
+export const VERSION='2026.10.30.17';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -56,7 +56,16 @@ export function cleanTeamLink(value){
   if(value?.format!=='coachiq-team-link'||value.schema!==1||!Array.isArray(value.teams)||!value.teams.length||value.teams.length>100)throw Error('Choose a CoachIQ team-link file.');
   const teams=value.teams.map(team=>{if(typeof team!=='string'||!team.trim()||team.length>200||/[\x00-\x1f]/.test(team))throw Error('Invalid linked team name.');return team;});
   if(new Set(teams).size!==teams.length)throw Error('Duplicate linked team name.');
-  return{format:'coachiq-team-link',schema:1,teams,season:String(value.season||'').slice(0,100),schoolName:String(value.schoolName||'').slice(0,200),exportedAt:String(value.exportedAt||'')};
+  const rosters=[];
+  for(const item of value.rosters||[]){
+   if(!teams.includes(item.team)||rosters.some(r=>r.team===item.team)||!Array.isArray(item.players))throw Error('Invalid linked roster.');
+   const players=roster(item.players.map(p=>{
+    if(!/^\d{1,3}$/.test(p.jersey)||typeof p.name!=='string'||!p.name.trim()||/[\r\n]/.test(p.name))throw Error('Invalid linked player.');
+    return p.jersey+', '+p.name;
+   }).join('\n'));
+   rosters.push({team:item.team,players,skipped:Number.isSafeInteger(item.skipped)&&item.skipped>0?item.skipped:0});
+  }
+  return{format:'coachiq-team-link',schema:1,teams,rosters,season:String(value.season||'').slice(0,100),schoolName:String(value.schoolName||'').slice(0,200),exportedAt:String(value.exportedAt||'')};
 }
 export function copyWithLinkedTeam(original,link,team){
   const clean=cleanTeamLink(link);if(!clean.teams.includes(team))throw Error('Choose a team from the imported CoachIQ names.');
@@ -94,4 +103,15 @@ export function recordMiss(g,points,spot,keep,shooter=g.draft.jersey){
  rememberPlay(g);
  d.playEvents.push({...credited('miss'+points,shooter,d.teamSide),spot});
  if(!keep)finishPossession(g,0,false,d.id);
+}
+
+// A preparation belongs to its original team. Never carry a roster across teams or seasons.
+export function setupRoster(team,seed,link,games){
+ const season=seed.season||link?.season||'';
+ if(seed.team===team&&seed.ourRoster?.length)return {players:seed.ourRoster,source:'Game preparation'};
+ const linked=link?.season===season&&link.rosters?.find(r=>r.team===team);
+ if(linked)return {players:linked.players,source:'CoachIQ team link'+(linked.skipped?' · '+linked.skipped+' omitted · Check names, unique jerseys and the 20-player limit':'')};
+ const previous=games.filter(g=>g.team===team&&(g.season||'')===season&&g.ourRoster?.length)
+  .sort((a,b)=>b.createdAt.localeCompare(a.createdAt))[0];
+ return previous?{players:previous.ourRoster,source:'Saved game · '+previous.gameDate}:{players:[],source:'No saved roster for this team and season'};
 }

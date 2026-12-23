@@ -1,9 +1,26 @@
 /** File-based bridge for the separate offline GameDay app. No public write endpoint. */
 const OFFLINE_GAMEDAY_URL = "https://coachcdubb.github.io/CoachIQIQ/";
-function exportCoachIQOfflineTeams(){
+function exportCoachIQOfflineTeams(includeRosters){
   requireStaffCapability_("run_sessions");const settings=getCoachIQSettings(),teams=(settings.teams||[]).filter(function(team){try{requireLiveGameTeamAccess_(team);return true;}catch(error){return false;}});
   if(!teams.length)throw new Error("No accessible teams are configured in CoachIQ settings.");
-  return{format:"coachiq-team-link",schema:1,teams:teams,season:getCoachIQCurrentSeason_(),schoolName:String(settings.schoolName||""),exportedAt:new Date().toISOString()};
+  const rosters=[];
+  if(includeRosters===true){
+    const rows=filterPlayersForCurrentStaff_(getPlayers());
+    teams.forEach(function(team){
+      const players=[],seen=new Set();
+      let skipped=0;
+      rows.filter(function(row){return row[5]===team&&row[7]!=="Archived";}).forEach(function(row){
+        const jersey=String(row[3]==null?"":row[3]).trim().replace(/^#/,"");
+        const name=[row[1],row[2]].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+        if(!name||!/^\d{1,3}$/.test(jersey)||seen.has(jersey)||players.length>=20)
+          {skipped++;return;}
+        seen.add(jersey);
+        players.push({jersey:jersey,name:name});
+      });
+      rosters.push({team:team,players:players,skipped:skipped});
+    });
+  }
+  return{rosters:rosters,format:"coachiq-team-link",schema:1,teams:teams,season:getCoachIQCurrentSeason_(),schoolName:String(settings.schoolName||""),exportedAt:new Date().toISOString()};
 }
 function exportCoachIQOfflinePreparation(gameId){
   requireStaffCapability_("run_sessions");const record=requireLiveReviewGame_(gameId),tracker=getLiveGameTracker(gameId);
