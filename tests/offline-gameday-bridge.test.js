@@ -44,3 +44,14 @@ test('tracking gaps import without guessed points and break defensive streaks ac
 test('incomplete player scoring imports as untracked goal rather than a failed target',()=>{const f=fixture(),data=result();data.possessions[0].playEvents.find(e=>e.type==='made2').jersey='';data.objectives=[offlineGoal({subject:'our_player',jersey:'12',target:2})];data.objectiveEvents=[];f.ctx.importCoachIQOfflineResult(data);const r=JSON.parse(f.gameRow()[f.headers.indexOf('Final Report')]);assert.equal(r.trackingQuality.our.points,2);assert.equal(r.objectives[0].status,'untracked');assert.match(r.objectives[0].summary,/incomplete/);assert.match(r.objectives[0].recommendation,/missing scorers/);});
 test('invalid gaps reject before staging and altered gap history conflicts with imported data',()=>{for(const change of [d=>d.trackingGaps[0].boundarySequence=99,d=>d.trackingGaps.push({...d.trackingGaps[0]}),d=>d.trackingGaps[0].resolved=true]){const f=fixture(),data=result();data.trackingGaps=[trackingGap()];change(data);assert.throws(()=>f.ctx.importCoachIQOfflineResult(data),/gap/);assert.equal(f.tables.Games.rows.length,1);}const f=fixture(),data=result();data.trackingGaps=[trackingGap()];f.ctx.importCoachIQOfflineResult(data);data.trackingGaps[0].reason='Changed gap';assert.throws(()=>f.ctx.importCoachIQOfflineResult(data),/different data/);});
 test('empty optional gap history preserves legacy import hashes',()=>{const f=fixture(),a=result(),b=result();b.trackingGaps=[];assert.equal(f.ctx.offlineResultHash_(f.ctx.cleanOfflineGameResult_(a)),f.ctx.offlineResultHash_(f.ctx.cleanOfflineGameResult_(b)));});
+
+test('team link includes only requested accessible current players and preserves zero jerseys',()=>{
+ const {ctx}=fixture();
+ ctx.getCoachIQSettings=()=>({teams:['Varsity','JV']});
+ ctx.requireLiveGameTeamAccess_=team=>{if(team==='JV')throw Error('Denied');};
+ ctx.getPlayers=()=>[['a','Sam','Jones',0,'','Varsity'],['b','Hidden','Player',2,'','JV'],['c','Old','Player',1,'','Varsity','','Archived'],['d','Missing','Jersey','','','Varsity']];
+ ctx.filterPlayersForCurrentStaff_=rows=>rows;
+ assert.equal(ctx.exportCoachIQOfflineTeams().rosters.length,0);
+ const packet=ctx.exportCoachIQOfflineTeams(true);
+ assert.deepEqual(JSON.parse(JSON.stringify(packet.rosters)),[{team:'Varsity',players:[{jersey:'0',name:'Sam Jones'}],skipped:1}]);
+});
