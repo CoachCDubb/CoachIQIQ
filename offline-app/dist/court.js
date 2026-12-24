@@ -21,10 +21,28 @@ export function court(shots=[]){
  <circle cx="250" cy="52.5" r="7.5" stroke="#c35017" stroke-width="4"/>
  </g>${marks}</svg>`;
 }
+export function shootingAttempts(log,side,technical=[],jersey='all'){
+ const events=log.filter(p=>!p.voided&&p.teamSide===side).flatMap(p=>p.playEvents||[])
+  .filter(e=>/^(made[23]|miss[23]|ftMade|ftMiss)$/.test(e.type));
+ for(const ft of technical||[]){
+  if(!ft.voided&&ft.side===(side==='offense'?'our':'opponent'))
+   events.push({type:ft.made?'ftMade':'ftMiss',jersey:ft.jersey});
+ }
+ return jersey==='all'?events:events.filter(e=>(e.jersey||'')===jersey);
+}
+export function shootingSplits(events){
+ const groups=[['Overall FG',['made2','miss2','made3','miss3']],['2FG',['made2','miss2']],['3FG',['made3','miss3']],['FT',['ftMade','ftMiss']]];
+ return groups.map(([label,types])=>{
+  const attempts=events.filter(e=>types.includes(e.type));
+  const made=attempts.filter(e=>e.type.startsWith('made')||e.type==='ftMade').length;
+  return {label,made,total:attempts.length,pct:attempts.length?Math.round(100*made/attempts.length)+'%':'—'};
+ });
+}
+export function plottedShots(events){
+ return events.filter(e=>/^(made|miss)[23]$/.test(e.type)&&Number.isFinite(e.spot?.x)&&Number.isFinite(e.spot?.y));
+}
 export function locatedShots(log,side,jersey='all'){
-  const shots=log.filter(p=>!p.voided&&p.teamSide===side).flatMap(p=>p.playEvents||[])
-   .filter(e=>/^(made|miss)[23]$/.test(e.type)&&e.spot&&Number.isFinite(e.spot.x)&&Number.isFinite(e.spot.y));
-  return jersey==='all'?shots:shots.filter(s=>(s.jersey||'')===jersey);
+ return plottedShots(shootingAttempts(log,side,[],jersey));
 }
 export function shotCharts(log){
  return ['offense','defense'].map(side=>{
