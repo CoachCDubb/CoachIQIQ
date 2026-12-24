@@ -80,3 +80,4 @@
 .player-shooting caption{text-align:left;font-weight:700;padding:8px 0}
 .player-shooting :is(th,td){padding:7px 4px;white-space:nowrap;text-align:right}
 .player-shooting th:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.shot-check{max-width:min(330px,42vh);margin:12px auto}

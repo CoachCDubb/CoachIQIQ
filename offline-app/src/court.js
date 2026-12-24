@@ -95,3 +95,15 @@ export function shootingRows(jerseys,events){
  }
  return [...rows].map(([jersey,attempts])=>({jersey,splits:shootingSplits(attempts)}));
 }
+
+export function shotConflicts(log){
+ const conflicts=[];
+ for(const p of log){
+  if(p.voided)continue;
+  for(const e of plottedShots(p.playEvents||[])){
+   const recorded=Number(e.type.slice(-1)),location=shotValue(e.spot);
+   if(recorded!==location)conflicts.push({p,e,recorded,location});
+  }
+ }
+ return conflicts;
+}
