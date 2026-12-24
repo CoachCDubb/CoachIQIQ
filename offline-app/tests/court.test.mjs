@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../dist/model.js';
-import {shootingAttempts,shootingSplits,courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
+import {teamJerseys,shootingRows,shootingAttempts,shootingSplits,courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
 
 const game=()=>M.createGame({team:'Home',opponent:'Away',gameDate:'2026-10-30'});
 const rim={x:250,y:52},wing={x:32,y:90};
@@ -93,4 +93,32 @@ test('shooting splits count skipped locations and technical FTs, isolating side 
  assert.deepEqual(percentages('offense','all'),['50%','50%','50%','50%']);
  assert.deepEqual(percentages('defense','9'),['0%','—','0%','—']);
  assert.equal(percentages('defense','00')[3],'0%');
+});
+
+test('all player rows reconcile with team totals including unassigned and free throw only players',()=>{
+ const log=[{teamSide:'offense',playEvents:[{type:'made2',jersey:0},{type:'miss3'},{type:'ftMiss',jersey:'00'},{type:'foulRetained',jersey:'7'}]},
+ {teamSide:'defense',playEvents:[{type:'foulFreeThrows',jersey:'23'}]}];
+ const technical=[{side:'our',made:true,jersey:'13'},{side:'our',made:false,jersey:'99',voided:true}];
+ const numbers=teamJerseys([{jersey:'8'}],log,'offense',technical);
+ assert.deepEqual(numbers,['8','0','00','23','13']);
+ const attempts=shootingAttempts(log,'offense',technical);
+ const rows=shootingRows(numbers,attempts);
+ assert.deepEqual(rows.map(r=>r.jersey),[...numbers,'']);
+ assert.equal(shootingAttempts(log,'offense',technical,'0').length,1);
+ for(const [i,split] of shootingSplits(attempts).entries()){
+  for(const key of ['made','total'])assert.equal(rows.reduce((n,r)=>n+r.splits[i][key],0),split[key]);
+ }
+});
+
+test('unassigned misses can be credited individually without changing All players',()=>{
+ const g=game();
+ M.recordMiss(g,3,wing,true,'');
+ M.recordMiss(g,2,rim,false,'');
+ const missing=M.missingScorers(g);
+ assert.equal(missing.length,2);
+ const before=shootingSplits(shootingAttempts(g.possessions,'offense'));
+ M.assignMissingScorer(g,missing[1],'00');
+ assert.equal(M.missingScorers(g).length,1);
+ assert.deepEqual(shootingSplits(shootingAttempts(g.possessions,'offense')),before);
+ assert.deepEqual(locatedShots(g.possessions,'offense','00')[0].spot,rim);
 });
