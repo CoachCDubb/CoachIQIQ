@@ -1,13 +1,15 @@
 # GameDay live coaching alerts
 
-GameDay 2026.10.30.23 runs alerts on the tracking device. After publishing, prepare offline files on each iPad while connected, then close and reopen in airplane mode and try a practice game. Existing games use defaults until changed.
+GameDay 2026.10.30.24 runs alerts on the tracking device. After publishing, prepare offline files on each iPad while connected, then close and reopen in airplane mode and try a practice game. Existing games use defaults until changed.
 
 ## During a game
+
+Choose **Alerts → Alert settings → Alert mode**. Facts only shows the alert headline. Facts + insights is the default for new and existing games and adds recorded evidence. Facts + coaching suggestions also shows coaching ideas. The setting applies to this game’s banners, alert list and timeout alert cards. All three modes support Addressed and adjustment comparisons.
 
 - A new cue appears for 6.5 seconds without taking taps or interrupting the current scoring prompt. The highest priority stays below the scoreboard. Open **Alerts** on the possession bar to see the three priorities, other active cues and recent history. Opening the list marks active items read.
 - **Dismiss** silences this occurrence. **Addressed** also starts a comparison when a baseline exists. A new occurrence, another foul or the next kill milestone can surface again.
 - **Alerts → Alert settings** changes thresholds for this game. Uncheck a rule to turn it off. The standard tracker still counts three stops per kill. Changing the alert interval only changes notifications.
-- **Timeout report → Next three possessions** shows up to three priorities when active. A player's scoring run and shooting streak share one priority slot. Red signals need attention, amber signals are worth watching, green highlights positives and blue suggests opportunities.
+- **Timeout report → Live coaching alerts** shows up to three priorities when active. A player's scoring run and shooting streak share one priority slot. Red signals need attention, amber signals are worth watching, green highlights positives and blue suggests opportunities.
 - The game retains the latest 150 alert records locally. A cleared alert can remain in history after a correction. Undo and corrections update active signals. Use the game backup to preserve local history.
 
 ## Reading the signals
