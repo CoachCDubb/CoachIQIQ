@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../dist/model.js';
-import {teamJerseys,shootingRows,shootingAttempts,shootingSplits,courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
+import {shotConflicts,teamJerseys,shootingRows,shootingAttempts,shootingSplits,courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
 
 const game=()=>M.createGame({team:'Home',opponent:'Away',gameDate:'2026-10-30'});
 const rim={x:250,y:52},wing={x:32,y:90};
@@ -121,4 +121,15 @@ test('unassigned misses can be credited individually without changing All player
  assert.equal(M.missingScorers(g).length,1);
  assert.deepEqual(shootingSplits(shootingAttempts(g.possessions,'offense')),before);
  assert.deepEqual(locatedShots(g.possessions,'offense','00')[0].spot,rim);
+});
+
+test('court review flags conflicting saved values without reclassifying the score',()=>{
+ const g=game();
+ M.finishPossession(g,2,false,g.draft.id,wing);
+ M.finishPossession(g,3,false,g.draft.id,rim);
+ M.finishPossession(g,2);
+ const log=[...g.possessions,{...g.possessions[0],voided:true}];
+ const before=structuredClone(log);
+ assert.deepEqual(shotConflicts(log).map(c=>[c.recorded,c.location]),[[2,3],[3,2]]);
+ assert.deepEqual(log,before);
 });

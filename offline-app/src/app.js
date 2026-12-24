@@ -1,4 +1,4 @@
-import {court,shotPoint,shotValue,teamJerseys,shootingRows,shootingAttempts,shootingSplits,plottedShots,courtFouls} from './court.js';
+import {court,shotPoint,shotValue,shotConflicts,teamJerseys,shootingRows,shootingAttempts,shootingSplits,plottedShots,courtFouls} from './court.js';
 import {helpCenter} from './help-ui.js';
 import * as C from './credit.js';
 import * as O from './objectives.js';
@@ -61,6 +61,11 @@ function chartReport(game){
  const charts=teamCourts(game.possessions,false,game.technicalFreeThrows);
  return charts?`<details class="shot-report"><summary>Shot chart</summary><p>● Made · × Missed · Percentages include all recorded attempts. Only located shots appear on the court.</p><div class="report-columns">${charts}</div></details>`:'';
 }
+function knownShooters(side){
+ const roster=side==='offense'?current.ourRoster:current.opponentRoster;
+ return teamJerseys(roster,liveShotLog(),side,current.technicalFreeThrows)
+  .map(jersey=>({jersey,name:roster.find(p=>String(p.jersey)===jersey)?.name||''}));
+}
 function pickFieldShooter(team,roster,value,save,made=false){
  const selected=made?current.draft.jersey:'';
  const choices=roster.map(p=>button('<strong>#'+esc(p.jersey)+'</strong><span>'+esc(p.name)+'</span>',
@@ -71,7 +76,7 @@ function pickFieldShooter(team,roster,value,save,made=false){
   <form id="fieldShooter">
    <label>Manual jersey #<input required pattern="[0-9]{1,3}" maxlength="3" inputmode="numeric" id="fieldJersey" value="${esc(selected)}"></label>
    <div class="form-footer"><button class="primary" type="submit">Use jersey #</button>
-   ${button('Save without player','field-player','','data-jersey=""')}</div>
+   ${button('Save as Unassigned','field-player','','data-jersey=""')}</div>
   </form>`,team);
  for(const b of $('modalBody').querySelectorAll('[data-action="field-player"]')){
   b.onclick=e=>{e.stopPropagation();save(b.dataset.jersey);};
@@ -83,10 +88,7 @@ function teamBanner(side){
  return `<div class="court-team ${ours?'home-court':'away-court'}"><small>${ours?'OUR TEAM · OFFENSE':'OPPONENT · OUR DEFENSE'}</small><strong>${esc(ours?current.team:current.opponent)}</strong></div>`;
 }
 function shotBoard(draft){
- const ours=draft.teamSide==='offense';
- const roster=ours?current.ourRoster:current.opponentRoster;
- const players=teamJerseys(roster,liveShotLog(),draft.teamSide,current.technicalFreeThrows)
-  .map(j=>[j,roster.find(p=>String(p.jersey)===j)?.name||'']);
+ const players=knownShooters(draft.teamSide).map(p=>[p.jersey,p.name]);
  const cards=[...players].map(([j,name])=>`<button type="button" class="shooter-card" aria-pressed="false" data-player="${esc(j)}"><b>#${esc(j)}</b><span>${esc(name)}</span></button>`).join('');
  return `${teamBanner(draft.teamSide)}
  <p class="shot-guide">Drag a player to the shot location, or tap a player and then the court.</p>
@@ -166,8 +168,8 @@ function pickShot(kind,points,jersey=''){
  const chart=current.shotChartEnabled!==false;
  let selectedPlayer=()=>undefined;
  let saving=false;
- if(!chart&&!miss){choose(undefined,points);return;}
  const team=draft.teamSide==='offense'?current.team:current.opponent;
+ if(!chart&&!miss){choose(undefined,points);return;}
  modal(miss?'Missed shot':'Made '+points,`
  ${miss&&!continuing?'<label class="keep-shot"><input id="keepShot" type="checkbox"> Keep possession open for an offensive rebound</label>':''}
  ${chart?shotBoard(draft):''}
@@ -177,28 +179,36 @@ function pickShot(kind,points,jersey=''){
  $('modal').scrollTop=0;
  function choose(spot,value,player=selectedPlayer()){
   const keep=continuing||$('keepShot')?.checked;
-  if(player!==undefined&&(!miss||value))return save(spot,value,keep,player);
-  if(miss&&value){
-   const roster=draft.teamSide==='offense'?current.ourRoster:current.opponentRoster;
-   pickFieldShooter(team,roster,value,shooter=>save(spot,value,keep,shooter));
-  }else if(!miss&&draft.teamSide==='defense'){
-   pickFieldShooter(team,current.opponentRoster,points,shooter=>save(spot,value,false,shooter),true);
-  }else save(spot,value);
+  function confirmShot(scored){
+   const commit=shooter=>save(spot,value,keep,shooter,scored);
+   if(player!==undefined||miss&&!value)return commit(player);
+   if(!chart&&!miss&&draft.teamSide==='offense')return commit(undefined);
+   pickFieldShooter(team,knownShooters(draft.teamSide),miss?value:scored,commit,!miss);
+  }
+  if(!miss&&spot&&points!==value){
+   modal('Check the basket',`<p>You tapped Made ${points}, but the spot is ${value===3?'outside':'inside or on'} the arc. Which score should count?</p>
+    <div class="shot-check">${court([{type:'made'+points,spot}])}</div>
+    <div class="actions"><button id="useSpot">Use ${value} points</button><button id="keepPoints">Keep ${points} points</button><button id="retryShot">Place again</button></div>`,team);
+   $('useSpot').onclick=()=>confirmShot(value);
+   $('keepPoints').onclick=()=>confirmShot(points);
+   $('retryShot').onclick=()=>pickShot(kind,points,jersey);
+  }else confirmShot(points);
  }
- async function save(spot,value,keep,shooter){
+ async function save(spot,value,keep,shooter,scored){
   if(saving)return;
   saving=true;
   const saved=await mutate(g=>{
    if(g.draft.id!==draft.id)throw Error('Possession changed. Select the shot again.');
    if(kind==='and-one'||kind==='ft-basket'){
-    if(kind==='and-one')M.startAndOne(g,points,jersey);
-    else M.addFreeThrowBasket(g,points);
+    if(kind==='and-one')M.startAndOne(g,scored,jersey);
+    else M.addFreeThrowBasket(g,scored);
     if(spot)g.draft.playEvents.at(-1).spot=spot;
     if(shooter!==undefined)g.draft.playEvents.at(-1).jersey=shooter;
    }else if(miss&&value)M.recordMiss(g,value,spot,keep,shooter);
    else{
     if(shooter!==undefined)g.draft.jersey=shooter;
-    M.finishPossession(g,points,false,draft.id,spot);
+    M.finishPossession(g,scored,false,draft.id,spot);
+    if(chart&&shooter===''&&draft.teamSide==='offense')C.skip(g);
    }
   });
   if(!saved){saving=false;return;}
@@ -252,11 +262,22 @@ function teamCourts(log,interactive,technical){
    <div aria-live="polite">${quickCourt(shots)}</div>${foulSummary(log,side)}${playerShooting(rows,ours)}</section>`;
  }).join('');
 }
+function shotReview(){
+ const conflicts=shotConflicts(M.activeLog(current));
+ if(!conflicts.length)return '';
+ return `<details><summary>Check ${conflicts.length} saved shot${conflicts.length===1?'':'s'} against the arc</summary>
+ <p>Totals use the saved shot value. Review the play before changing the score.</p>
+ ${conflicts.map(({p,e,recorded,location})=>{
+  const team=p.teamSide==='offense'?current.team:current.opponent;
+  const label=esc(team)+' · possession '+p.sequence+' · '+(e.type.startsWith('made')?'Made ':'Missed ')+recorded+' · spot suggests '+location;
+  return current.transferLocked?'<p>'+label+'</p>':button(label,'edit','','data-id="'+esc(p.possessionId)+'"');
+ }).join('')}</details>`;
+}
 function quickShotCharts(){
  const panels=teamCourts(liveShotLog(),true,current.technicalFreeThrows);
  return `<section class="shot-report quick-courts"><h3>Shot charts</h3>
  <p class="field-note">● Made · × Missed · Percentages include all recorded attempts. Only located shots appear on the court.</p>
- <div class="report-columns">${panels}</div>${!current.transferLocked&&M.missingScorers(current).length?button('Assign uncredited shots','missing-scorers'):''}</section>`;
+ <div class="report-columns">${panels}</div>${shotReview()}${!current.transferLocked&&M.missingScorers(current).length?button('Assign uncredited shots','missing-scorers'):''}</section>`;
 }
 document.addEventListener('change',e=>{
  const select=e.target;
@@ -416,7 +437,9 @@ function showResolveGap(id){modal('Review this tracking gap',`<form id="resolveG
 function showRecovered(){modal('Add a missed possession',`<form id="recoveredForm"><p class="field-note">Add only what you remember. If the outcome or order is unknown, mark a tracking gap instead. This will not finish your current possession.</p><div class="form-grid"><label>Possession<select id="recoveredSide"><option value="offense">Our offense</option><option value="defense">Our defense · opponent ball</option></select></label>${field('Period','recoveredPeriod',current.period,'number','min="1" max="'+current.period+'" required')}<label>Place after<select id="recoveredAfter"><option value="0">Before the first recorded possession</option>${current.possessions.map(p=>'<option value="'+p.sequence+'" '+(p.sequence===current.possessions.length?'selected':'')+'>Possession '+p.sequence+' · period '+p.period+' · '+(p.teamSide==='offense'?'offense':'defense')+'</option>').join('')}</select></label><label>How it ended<select id="recoveredOutcome"><option value="0">No score / stop</option><option value="1">Scored 1</option><option value="2">Made 2</option><option value="3">Made 3</option><option value="turnover">Turnover</option><option value="fts">Free throws</option></select></label><label>Scorer · optional<select id="recoveredPlayer"></select></label>${field('Or manual scorer # · optional','recoveredJersey','','text','maxlength="3" pattern="[0-9]{0,3}" inputmode="numeric"')}</div><div id="recoveredFTs" class="form-grid" hidden>${field('FT made','recoveredFTMade',0,'number','min="0" max="20"')}${field('FT attempts','recoveredFTAttempts',2,'number','min="1" max="20"')}<label>Also a made basket<select id="recoveredFTBasket"><option value="0">None</option><option value="2">Made 2 / and-one</option><option value="3">Made 3 / and-one</option></select></label></div><p class="field-note">Tags you do not remember stay unknown. Use Edit possession later to add details. Adding a remembered score adds those points; check for an earlier scoreboard adjustment to avoid counting them twice. ${current.status==='completed'?'The confirmed final score remains as entered.':''}</p><div class="form-footer"><button type="submit" class="primary">Save missed possession</button></div></form>`);const roster=()=>{$('recoveredPlayer').innerHTML='<option value="">Unassigned / manual #</option>'+($('recoveredSide').value==='offense'?current.ourRoster:current.opponentRoster).map(p=>'<option value="'+esc(p.jersey)+'">'+esc(C.playerLabel(current,$('recoveredSide').value==='offense'?'us':'opponent',p.jersey))+'</option>').join('');$('recoveredJersey').value='';};$('recoveredSide').onchange=roster;roster();$('recoveredOutcome').onchange=()=>{$('recoveredFTs').hidden=$('recoveredOutcome').value!=='fts';};$('recoveredForm').onsubmit=async e=>{e.preventDefault();const outcome=$('recoveredOutcome').value,data={teamSide:$('recoveredSide').value,period:Number($('recoveredPeriod').value),after:Number($('recoveredAfter').value),points:['turnover','fts'].includes(outcome)?0:Number(outcome),turnover:outcome==='turnover',freeThrows:outcome==='fts',ftMade:Number($('recoveredFTMade').value),ftAttempts:Number($('recoveredFTAttempts').value),ftBasket:Number($('recoveredFTBasket').value),jersey:$('recoveredJersey').value||$('recoveredPlayer').value};try{M.addRecoveredPossession(M.clone(current),data);if(await mutate(g=>M.addRecoveredPossession(g,data))){close();toast('Missed possession added. Your current possession is unchanged.');}}catch(e){toast(e.message);}};}
 let missingScoreEntries=[],missingScoreEntry=null;
 function showMissingScorers(){missingScoreEntries=M.missingScorers(current);modal('Assign missing scorers',`<p class="field-note">Team points are already saved. Assigning a scorer changes only player credit, one play at a time.</p>${missingScoreEntries.length?'<div class="settings-menu">'+missingScoreEntries.map((e,index)=>button(esc((e.side==='us'?'Our':'Opponent')+' · '+e.label),'assign-score-entry','','data-index="'+index+'"')).join('')+'</div>':'<p>All saved shots and free throws have player credit.</p>'}`);}
-function showMissingScorer(index){missingScoreEntry=missingScoreEntries[index];if(!missingScoreEntry)return;const entry=missingScoreEntry,roster=entry.side==='us'?current.ourRoster:current.opponentRoster;modal('Who gets this player credit?',`<p>${esc((entry.side==='us'?'Our':'Opponent')+' · '+entry.label)}</p><div class="credit-player-grid">${roster.map(p=>button('<strong>#'+esc(p.jersey)+'</strong><span>'+esc(p.name)+'</span>','assign-score-player','','data-jersey="'+esc(p.jersey)+'"')).join('')}</div><form id="missingScoreForm" class="credit-manual">${field('Or enter player #','missingScoreJersey','','text','required maxlength="3" pattern="[0-9]{1,3}" inputmode="numeric"')}<button type="submit">Assign player</button></form>`);$('missingScoreForm').onsubmit=async e=>{e.preventDefault();await saveMissingScorer($('missingScoreJersey').value);};}
+function showMissingScorer(index){missingScoreEntry=missingScoreEntries[index];if(!missingScoreEntry)return;const entry=missingScoreEntry,roster=knownShooters(entry.side==='us'?'offense':'defense');
+ const event=current.possessions.find(p=>p.possessionId===entry.id)?.playEvents?.[entry.index];
+ const preview=event?.spot?`<div class="shot-check">${court([event])}</div>`:'';modal('Who gets this player credit?',`<p>${esc((entry.side==='us'?'Our':'Opponent')+' · '+entry.label)}</p>${preview}<div class="credit-player-grid">${roster.map(p=>button('<strong>#'+esc(p.jersey)+'</strong><span>'+esc(p.name)+'</span>','assign-score-player','','data-jersey="'+esc(p.jersey)+'"')).join('')}</div><form id="missingScoreForm" class="credit-manual">${field('Or enter player #','missingScoreJersey','','text','required maxlength="3" pattern="[0-9]{1,3}" inputmode="numeric"')}<button type="submit">Assign player</button></form>`);$('missingScoreForm').onsubmit=async e=>{e.preventDefault();await saveMissingScorer($('missingScoreJersey').value);};}
 async function saveMissingScorer(jersey){const entry=missingScoreEntry;if(!entry)return;missingScoreEntry=null;if(await mutate(g=>M.assignMissingScorer(g,entry,jersey)))showMissingScorers();else{missingScoreEntry=entry;showMissingScorer(missingScoreEntries.indexOf(entry));}}
 
 function playerPointsLabel(p,q){return q&&(q.gaps||q[p.playerSide==='opponent'?'opponent':'our'].points)?p.points+' credited':p.points;}
