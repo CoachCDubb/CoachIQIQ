@@ -75,3 +75,8 @@
 .shooting-splits strong{font-size:18px;color:#123455}
 .shooting-splits small{color:#405570}
 @media(max-width:740px){.shooting-splits{grid-template-columns:repeat(2,1fr)}}
+.player-shooting{margin-top:12px}
+.player-shooting table{width:100%;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+.player-shooting caption{text-align:left;font-weight:700;padding:8px 0}
+.player-shooting :is(th,td){padding:7px 4px;white-space:nowrap;text-align:right}
+.player-shooting th:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}

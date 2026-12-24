@@ -28,7 +28,7 @@ export function shootingAttempts(log,side,technical=[],jersey='all'){
   if(!ft.voided&&ft.side===(side==='offense'?'our':'opponent'))
    events.push({type:ft.made?'ftMade':'ftMiss',jersey:ft.jersey});
  }
- return jersey==='all'?events:events.filter(e=>(e.jersey||'')===jersey);
+ return jersey==='all'?events:events.filter(e=>String(e.jersey??'')===jersey);
 }
 export function shootingSplits(events){
  const groups=[['Overall FG',['made2','miss2','made3','miss3']],['2FG',['made2','miss2']],['3FG',['made3','miss3']],['FT',['ftMade','ftMiss']]];
@@ -67,4 +67,31 @@ export function courtFouls(log,side){
   }
  }
  return {total,rows:[...counts].sort((a,b)=>b[1]-a[1])};
+}
+
+// Keep jersey strings intact (0 and 00 can be different players).
+export function teamJerseys(roster,log,side,technical=[]){
+ const numbers=new Set();
+ const add=j=>{if(j!=null&&/^\d{1,3}$/.test(String(j)))numbers.add(String(j));};
+ for(const p of roster)add(p.jersey);
+ for(const p of log){
+  if(p.voided)continue;
+  for(const e of p.playEvents||[]){
+   const defending=['deflection','foulRetained','foulFreeThrows','turnoverForced','defenseBreakdown'].includes(e.type);
+   const ours=e.playerSide?e.playerSide==='us':(p.teamSide==='offense')!==defending;
+   if(ours===(side==='offense'))add(e.jersey);
+  }
+ }
+ for(const ft of technical||[])if(!ft.voided&&ft.side===(side==='offense'?'our':'opponent'))add(ft.jersey);
+ return [...numbers];
+}
+
+export function shootingRows(jerseys,events){
+ const rows=new Map(jerseys.map(j=>[j,[]]));
+ for(const event of events){
+  const j=String(event.jersey??'');
+  if(!rows.has(j))rows.set(j,[]);
+  rows.get(j).push(event);
+ }
+ return [...rows].map(([jersey,attempts])=>({jersey,splits:shootingSplits(attempts)}));
 }
