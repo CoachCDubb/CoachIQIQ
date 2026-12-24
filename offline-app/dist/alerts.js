@@ -1,0 +1,217 @@
+import {courtFouls} from './court.js';
+import {playerLabel} from './credit.js';
+import {rows} from './objectives.js';
+
+// A disabled rule has a threshold of zero. All windows count one team's possessions.
+export const rules={
+ early:['First quarter · fouls',2,5],half:['First half · fouls',3,5],late:['Any period · fouls',4,6],
+ kill:['Stops per kill',3,10],run:['Unanswered points',6,30],dry:['Empty offensive trips',3,10],
+ leak:['Consecutive scoring trips allowed',4,10],solo:['Consecutive team points by one player',6,30],
+ hot:['Consecutive FG makes',3,10],cold:['Consecutive FG misses',4,10],
+ boards:['Offensive rebounds allowed in 5',3,10],glass:['Trips with an offensive rebound in 6',4,6],
+ losses:['Turnovers in 5',3,5],pressure:['Turnovers forced in 7',4,7],
+ paint:['Trips without a paint touch',4,12],lift:['Paint touch PPP advantage · minimum 4 each',0.5,3,0.1],
+ transition:['Transition points allowed this period',10,40],drive:['Straight scores off right-hand drives',3,8],
+ rim:['Paint makes allowed in last 7 located shots',5,7],outside:['Missed threes in last 9 threes',7,9],
+ efficiency:['Points allowed per trip over 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
+};
+export function settings(g){
+ return Object.fromEntries(Object.entries(rules).map(([id,[,base,max,step=1]])=>{
+  const n=g.alertSettings?.[id];
+  return [id,Number.isFinite(n)&&n>=0&&n<=max&&Number.isInteger(n*10)&&Number.isInteger(n*10/(step*10))?n:base];
+ }));
+}
+const sum=(ps,fn=p=>p.points)=>ps.reduce((n,p)=>n+Number(fn(p)||0),0);
+function streak(list,test){
+ let n=0;
+ for(let i=list.length-1;i>=0&&test(list[i]);i--)n++;
+ return n;
+}
+const tagged=(p,key)=>p[key]||p.trackedTags?.includes(key);
+const rate=ps=>sum(ps)/ps.length;
+const shot=e=>/^(made|miss)[23]$/.test(e.type);
+const metrics={
+ boards:['offensive rebounds allowed',p=>p.offensiveRebounds,'offensiveRebound'],
+ losses:['turnovers',p=>p.turnover],paint:['paint touches',p=>p.paintTouch,'paintTouch'],
+ defense:['points allowed',p=>p.points],offense:['points scored',p=>p.points]
+};
+export function evaluate(g){
+ const cfg=settings(g),out=[];
+ const all=g.possessions.filter(p=>!p.voided);
+ const gap=(g.trackingGaps||[]).reduce((n,x)=>x.resolved?n:Math.max(n,x.boundarySequence),-1);
+ const log=all.filter(p=>p.sequence>gap);
+ const ours=log.filter(p=>p.teamSide==='offense'),theirs=log.filter(p=>p.teamSide==='defense');
+ function add(key,rank,title,tip,side='defense',metric=side){
+  out.push({key,rank,title,tip,side,metric});
+ }
+ const halves=g.gameFormat==='Halves';
+ const thresholds=[cfg.late, ...(!halves&&g.period===1?[cfg.early]:[]),...(g.period<=(halves?1:2)?[cfg.half]:[])].filter(Boolean);
+ for(const side of ['offense','defense']){
+  const us=side==='offense',team=us?g.team:g.opponent;
+  const name=j=>team+' '+playerLabel(g,us?'us':'opponent',j);
+  for(const [j,n] of courtFouls(g.status==='live'&&g.draft?[...all,g.draft]:all,side).rows){
+   if(j&&n>=Math.min(...thresholds))add('foul:'+side+':'+j+':'+n,us?(cfg.late&&n>=cfg.late?100:84):69,
+    name(j)+' · '+n+' fouls',us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense');
+  }
+  const attempts=new Map(),shots=[];
+  for(const p of (us?ours:theirs))for(const e of p.playEvents||[]){
+   if(!shot(e))continue;
+   shots.push(e);
+   if(!e.jersey){attempts.clear();continue;}
+   if(!attempts.has(e.jersey))attempts.set(e.jersey,[]);
+   attempts.get(e.jersey).push(e);
+  }
+  for(const [j,list] of attempts){
+   const made=list.at(-1).type.startsWith('made'),limit=made?cfg.hot:cfg.cold;
+   const n=streak(list,e=>e.type.startsWith('made')===made);
+   if(limit&&n>=limit)add('shot:'+side+':'+j+':'+made,us?(made?49:64):(made?89:55),
+    name(j)+' · '+n+' straight '+(made?'makes':'misses'),
+    us?(made?'Look for another open shot for this player.':'Try a cut or a closer look.'):
+    (made?'Check the matchup and closeouts.':'Consider helping off this shooter if the matchup allows.'),side);
+  }
+  if(us&&cfg.outside){
+   const threes=shots.filter(e=>e.type.endsWith('3')).slice(-9);
+   const misses=threes.filter(e=>e.type==='miss3').length;
+   if(threes.length===9&&misses>=cfg.outside)add('outside',66,misses+' misses in our last 9 threes','Try an inside-out action before the next three.',side);
+  }
+  if(!us&&cfg.rim){
+   const located=shots.filter(e=>e.spot).slice(-7);
+   const makes=located.filter(e=>e.type==='made2'&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190).length;
+   if(located.length===7&&makes>=cfg.rim)add('rim',86,makes+' paint makes in their last 7 located shots','Bring help earlier and protect the lane.');
+  }
+ }
+ // Build the scoring order without counting technical score adjustments twice.
+ const scores=[],tech=new Map();
+ for(const e of g.technicalFreeThrows||[])if(e.made&&!e.voided&&e.boundarySequence>gap){
+  if(!tech.has(e.boundarySequence))tech.set(e.boundarySequence,[]);
+  tech.get(e.boundarySequence).push(e);
+ }
+ function technical(n){for(const e of tech.get(n)||[])scores.push({side:e.side==='our'?'offense':'defense',n:1,j:e.jersey});}
+ technical(0);
+ for(const p of g.possessions){
+  if(!p.voided&&p.sequence>gap&&p.points){
+   const events=(p.playEvents||[]).filter(e=>/^made[123]$|^ftMade$/.test(e.type))
+    .map(e=>({side:p.teamSide,n:e.type==='ftMade'?1:Number(e.type.at(-1)),j:e.jersey}));
+   if(sum(events,e=>e.n)===p.points)scores.push(...events);
+   else scores.push({side:p.teamSide,n:p.points});
+  }
+  technical(p.sequence);
+ }
+ for(const side of ['offense','defense']){
+  const us=side==='offense',team=us?g.team:g.opponent;
+  const last=scores.filter(e=>e.side===side).at(-1);
+  if(!last)continue;
+  let run=0,solo=0;
+  for(let i=scores.length-1;i>=0&&scores[i].side===side;i--)run+=scores[i].n;
+  for(let i=scores.length-1;i>=0&&last.j;i--){
+   if(scores[i].side!==side)continue;
+   if(scores[i].j!==last.j)break;
+   solo+=scores[i].n;
+  }
+  if(cfg.run&&run>=cfg.run)add('run:'+side,us?51:95,team+' · '+run+'–0 run',us?'Keep the pace and spacing that created these looks.':'Consider a timeout. Get organized and protect the ball.',side);
+  if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,team+' '+playerLabel(g,us?'us':'opponent',last.j)+' scored the last '+solo+' team points',us?'Look for this player off a screen.':'Deny the next catch and check help coverage.',side);
+ }
+ const stops=streak(theirs,p=>!p.points),kills=cfg.kill?Math.floor(stops/cfg.kill):0;
+ if(cfg.kill&&kills)add('kill:'+kills,58,(kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
+ const dry=streak(ours,p=>!p.points),leak=streak(theirs,p=>p.points>0);
+ if(cfg.dry&&dry>=cfg.dry)add('dry',82,dry+' empty offensive trips','Run a familiar action for a high-quality look.','offense');
+ if(cfg.leak&&leak>=cfg.leak)add('leak',88,'They scored on '+leak+' straight trips','Check matchups and help rotations.');
+ const last=ours.slice(-5),def=theirs.slice(-5);
+ const losses=sum(last,p=>p.turnover),boards=sum(def,p=>p.offensiveRebounds);
+ if(cfg.losses&&last.length===5&&losses>=cfg.losses)add('losses',87,losses+' turnovers in 5 trips','Simplify the entry and give the ball handler an outlet.','offense','losses');
+ if(cfg.losses&&last.length===5){
+  const counts=new Map();
+  for(const p of last)for(const e of p.playEvents||[])if(e.type==='turnoverCommitted'&&e.jersey)counts.set(e.jersey,(counts.get(e.jersey)||0)+1);
+  for(const [j,n] of counts)if(n>=cfg.losses){
+   const alert=out.find(a=>a.key==='losses');
+   if(alert)alert.title=playerLabel(g,'us',j)+' · '+n+' turnovers in 5 team trips';
+  }
+ }
+ if(cfg.boards&&def.length===5&&boards>=cfg.boards)add('boards',90,boards+' offensive rebounds allowed in 5 trips','Make first contact and send a second rebounder.','defense','boards');
+ const forced=sum(theirs.slice(-7),p=>p.forcedTurnover),glass=sum(ours.slice(-6),p=>p.offensiveRebounds>0);
+ if(cfg.pressure&&theirs.length>=7&&forced>=cfg.pressure)add('pressure',48,forced+' turnovers forced in 7 trips','Keep pressure on the ball without losing containment.');
+ if(cfg.glass&&ours.length>=6&&glass>=cfg.glass)add('glass',46,'Offensive boards on '+glass+' of 6 trips','Keep attacking the glass with floor balance.','offense');
+ const noTouch=streak(ours,p=>tagged(p,'paintTouch')&&!p.paintTouch);
+ if(cfg.paint&&noTouch>=cfg.paint)add('paint',73,noTouch+' trips without a paint touch','Try a downhill action or post entry.','offense','paint');
+ const covered=ours.filter(p=>tagged(p,'paintTouch')),inside=covered.filter(p=>p.paintTouch),other=covered.filter(p=>!p.paintTouch);
+ if(cfg.lift&&inside.length>=4&&other.length>=4&&rate(inside)-rate(other)>=cfg.lift)
+  add('lift',47,'Paint touch '+rate(inside).toFixed(2)+' PPP ('+inside.length+') vs '+rate(other).toFixed(2)+' ('+other.length+')','Keep looking for penetration. This is a recorded sample.','offense');
+ const transition=sum(theirs.filter(p=>p.period===g.period&&p.transition));
+ if(cfg.transition&&transition>=cfg.transition)add('transition:'+g.period,81,transition+' transition points allowed this period','Send a safety back early.');
+ const drives=streak(theirs,p=>p.rightHandDrive&&p.points>0);
+ if(cfg.drive&&drives>=cfg.drive)add('drive',85,drives+' straight scoring trips with right-hand drives','Shade the ball left and check the help side.');
+ const ppp=rate(theirs.slice(-10));
+ if(cfg.efficiency&&theirs.length>=10&&ppp>cfg.efficiency)add('efficiency',76,ppp.toFixed(2)+' PPP allowed over 10 trips','Review where the best opponent looks are coming from.');
+ if(cfg.goal&&log.length>=cfg.goal&&g.objectives?.length)for(const o of rows(g)){
+  if(o.status==='On target')add('goal:'+o.id,43,o.label+' · on target','Keep checking this game-plan objective.','offense');
+ }
+ return out.sort((a,b)=>b.rank-a.rank);
+}
+
+// Recalculate comparisons on every edit. A tracking gap invalidates the comparison.
+export function comparison(g,item){
+ const spec=Object.hasOwn(metrics,item.metric)&&metrics[item.metric];
+ if(!spec||!Number.isInteger(item.at))return null;
+ const [label,measure,tag]=spec;
+ const log=g.possessions.filter(p=>!p.voided&&p.teamSide===item.side);
+ const before=log.filter(p=>p.sequence<=item.at).slice(-5);
+ const after=log.filter(p=>p.sequence>item.at).slice(0,5);
+ if(before.length<5||[...before,...after].some(p=>tag&&!tagged(p,tag)))return null;
+ if(g.trackingGaps?.some(x=>!x.resolved&&x.boundarySequence>=before[0].sequence&&
+   (after.length<5||x.boundarySequence<after[4].sequence)))return null;
+ const a=sum(before,measure),b=sum(after,measure);
+ return {label,a,b,n:after.length,better:item.metric==='paint'||item.metric==='offense'?b>a:b<a};
+}
+function records(g){
+ return Array.isArray(g.alertHistory)?g.alertHistory.filter(h=>h&&typeof h.key==='string'&&typeof h.title==='string'&&typeof h.id==='string'&&typeof h.tip==='string'&&Number.isFinite(h.rank)).slice(-150):[];
+}
+export function snapshot(g){
+ const history=records(g).map(h=>({...h}));
+ const active=evaluate(g);
+ for(const h of history){
+  if(!h.addressed||g.alertSettings?.follow===false||g.possessions.length>h.at+20)continue;
+  const c=comparison(g,h);
+  if(c?.n!==5)continue;
+  active.push({key:'check:'+h.id,rank:c.better?59:78,title:'Adjustment update · '+c.label+' '+c.a+' → '+c.b,
+   tip:'Five trips before and after “'+h.title+'”. '+(c.a===c.b?'No change.':c.better?'Improved. Keep monitoring.':'Review the adjustment.'),side:h.side});
+ }
+ const keys=new Set(active.map(x=>x.key));
+ for(const h of history)if(!keys.has(h.key))h.open=false;
+ const now=Date.now();
+ for(const a of active){
+  let h=history.find(x=>x.open&&x.key===a.key);
+  if(!h){
+   h={id:crypto.randomUUID(),key:a.key,open:true,period:g.period,sequence:g.possessions.length,created:now};
+   history.push(h);
+  }
+  if(!h.dismissed&&!h.addressed)Object.assign(h,a);
+ }
+ const live=history.filter(h=>h.open&&!h.dismissed&&!h.addressed).sort((a,b)=>b.rank-a.rank||b.created-a.created);
+ return {live,history:history.slice(-150),unread:live.filter(h=>!h.read).length};
+}
+// One signal per pattern in the timeout brief. Keep the remaining alerts in the inbox.
+export function priorities(live){
+ const selected=[],seen=new Set();
+ for(const alert of live){
+  const [kind,side,j]=alert.key.split(':');
+  const group=['shot','solo'].includes(kind)?side+':'+j:alert.key;
+  if(seen.has(group))continue;
+  seen.add(group);
+  selected.push(alert);
+  if(selected.length===3)break;
+ }
+ return selected;
+}
+export function sync(g){
+ if(g.status==='live'&&!g.transferLocked)g.alertHistory=snapshot(g).history;
+}
+export function respond(g,id,choice){
+ sync(g);
+ const item=g.alertHistory?.find(h=>h.id===id&&h.open);
+ if(!item||g.status!=='live'||g.transferLocked)throw Error('This alert is no longer active.');
+ item.read=true;
+ if(choice==='address'){
+  item.addressed=true;
+  item.at=g.possessions.length;
+ }else item.dismissed=true;
+}

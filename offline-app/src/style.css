@@ -83,3 +83,22 @@
 .shot-check{max-width:min(330px,42vh);margin:12px auto}
 .player-shooting td strong{display:block;font-size:14px}
 .player-shooting td small{display:block;font-size:12px;color:#465c71;margin-top:2px}
+
+.coach-banner{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:8px 0}
+.coach-card{flex:1;min-width:0;overflow-wrap:anywhere;background:var(--coach-bg);border-left:5px solid var(--coach);border-radius:10px;margin:8px 0;padding:12px 16px;color:#162e44;break-inside:avoid}
+.coach-card small{display:block;font-size:11px;color:var(--coach);font-weight:850;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.coach-card strong{font-size:17px}
+.coach-card p,.coach-history p{margin:4px 0;font-size:14px}
+.coach-card .actions{margin-top:8px}
+.tone-Critical{--coach:#9f2032;--coach-bg:#ffebed}
+.tone-Watch{--coach:#814400;--coach-bg:#fff4d8}
+.tone-Positive{--coach:#096047;--coach-bg:#dcf8ed}
+.tone-Opportunity{--coach:#1c5395;--coach-bg:#e7f1ff}
+#coachFlash{position:fixed;z-index:50;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);pointer-events:none;width:min(94vw,520px);filter:drop-shadow(0 5px 10px #10234429)}
+.coach-history li{padding:8px 0;border-bottom:1px solid var(--line)}
+.coach-rules>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.coach-rules label{display:flex;align-items:center;gap:10px}
+.coach-rules input[type=checkbox]{width:22px;height:22px;flex:none}
+.coach-rules input[type=number]{width:82px}
+.possession-bar .bar-alerts{font-size:13px;padding:6px 10px;min-height:38px;white-space:nowrap}
+@media print{#coachFlash{display:none}}
