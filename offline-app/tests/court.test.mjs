@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../dist/model.js';
-import {courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
+import {shootingAttempts,shootingSplits,courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
 
 const game=()=>M.createGame({team:'Home',opponent:'Away',gameDate:'2026-10-30'});
 const rim={x:250,y:52},wing={x:32,y:90};
@@ -81,4 +81,16 @@ test('fouls follow the committing team even for identical jerseys, skipped playe
  const log=[...g.possessions,g.draft,{...g.draft,voided:true}];
  assert.deepEqual(courtFouls(log,'offense'),{total:1,rows:[['00',1]]});
  assert.deepEqual(courtFouls(log,'defense'),{total:2,rows:[['00',1],['',1]]});
+});
+
+test('shooting splits count skipped locations and technical FTs, isolating side and jersey',()=>{
+ const playEvents=['made2','miss2','made3','ftMiss','made1'].map(type=>({type,jersey:'00'}));
+ playEvents.push({type:'miss3',jersey:'9'});
+ const log=[{teamSide:'offense',playEvents},{teamSide:'defense',playEvents},{teamSide:'offense',playEvents,voided:true}];
+ const technical=[{side:'our',made:true,jersey:'00'},{side:'our',made:true,jersey:'00',voided:true}];
+ const percentages=(side,j)=>shootingSplits(shootingAttempts(log,side,technical,j)).map(r=>r.pct);
+ assert.deepEqual(percentages('offense','00'),['67%','50%','100%','50%']);
+ assert.deepEqual(percentages('offense','all'),['50%','50%','50%','50%']);
+ assert.deepEqual(percentages('defense','9'),['0%','—','0%','—']);
+ assert.equal(percentages('defense','00')[3],'0%');
 });
