@@ -142,3 +142,40 @@ test('player turnover and pressure windows require completed trips',()=>{
  for(let i=0;i<7;i++)M.finishPossession(g,0,i<4);
  assert.ok(find(g,'pressure'));
 });
+test('seven straight points show actual scoring evidence without a play recommendation by default',()=>{
+ const g=game();
+ for(let i=0;i<3;i++){
+  g.draft.jersey='24';
+  M.finishPossession(g,2,false,g.draft.id,i<2?{x:250,y:80}:undefined);
+  trip(g,'defense',2,'24');
+ }
+ M.recordTechnicalFreeThrow(g,'our',true);
+ g.technicalFreeThrows[0].jersey='24';
+ A.sync(g);
+ const h=find(g,'solo:offense:24');
+ assert.match(h.title,/last 7 team points/);
+ assert.deepEqual(A.details(g,h),['3 two-pointers · 1 free throw · 2 in the paint']);
+ assert.doesNotMatch(h.tip,/screen/i);
+ g.alertSettings={mode:'facts'};
+ assert.deepEqual(A.details(g,h),[]);
+ g.alertSettings.mode='suggestions';
+ assert.deepEqual(A.details(g,h),[h.evidence,h.tip]);
+ const restored=M.validateImportedGame(JSON.parse(JSON.stringify(g)));
+ assert.equal(A.mode(restored),'suggestions');
+ assert.equal(find(restored,h.key).id,h.id);
+});
+test('old advice stays hidden in default mode and mode changes preserve adjustment monitoring',()=>{
+ const g=game();
+ for(let i=0;i<5;i++)trip(g,'offense');
+ const h=find(g,'dry');
+ assert.deepEqual(A.details(g,{tip:'Old suggestion'}),[]);
+ A.respond(g,h.id,'address');
+ g.alertSettings={mode:'facts'};
+ for(let i=0;i<5;i++)trip(g,'offense',2);
+ const update=find(g,'check:'+h.id);
+ assert.match(update.title,/0 → 10/);
+ assert.deepEqual(A.details(g,update),[]);
+ g.alertSettings.mode='unknown';
+ assert.equal(A.mode(g),'insights');
+ assert.deepEqual(A.details(g,update),[update.evidence]);
+});

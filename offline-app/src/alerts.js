@@ -15,6 +15,33 @@ export const rules={
  rim:['Paint makes allowed in last 7 located shots',5,7],outside:['Missed threes in last 9 threes',7,9],
  efficiency:['Points allowed per trip over 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
 };
+export const modes={facts:'Facts only',insights:'Facts + insights',suggestions:'Facts + coaching suggestions'};
+export function mode(g){
+ const value=g.alertSettings?.mode;
+ return typeof value==='string'&&Object.hasOwn(modes,value)?value:'insights';
+}
+export function details(g,h){
+ const choice=mode(g);
+ return [choice!=='facts'&&h.evidence,choice==='suggestions'&&h.tip].filter(Boolean);
+}
+function shotDetail(events){
+ const parts=[];
+ const twos=events.filter(e=>e.type.endsWith('2'));
+ const threes=events.filter(e=>e.type.endsWith('3'));
+ const ft=events.filter(e=>e.type==='ftMade');
+ const singles=events.filter(e=>e.type==='made1');
+ const paint=twos.filter(e=>e.spot&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190);
+ if(twos.length)parts.push(twos.length+' two-pointer'+(twos.length===1?'':'s'));
+ if(threes.length)parts.push(threes.length+' three-pointer'+(threes.length===1?'':'s'));
+ if(ft.length)parts.push(ft.length+' free throw'+(ft.length===1?'':'s'));
+ if(singles.length)parts.push(singles.length+' single-point scores');
+ if(paint.length)parts.push(paint.length+' in the paint');
+ return parts.join(' · ');
+}
+function tripDetail(ps){
+ if(!ps.length)return '';
+ return sum(ps)+' points on '+ps.length+' trips · '+rate(ps).toFixed(2)+' PPP';
+}
 export function settings(g){
  return Object.fromEntries(Object.entries(rules).map(([id,[,base,max,step=1]])=>{
   const n=g.alertSettings?.[id];
@@ -41,17 +68,18 @@ export function evaluate(g){
  const gap=(g.trackingGaps||[]).reduce((n,x)=>x.resolved?n:Math.max(n,x.boundarySequence),-1);
  const log=all.filter(p=>p.sequence>gap);
  const ours=log.filter(p=>p.teamSide==='offense'),theirs=log.filter(p=>p.teamSide==='defense');
- function add(key,rank,title,tip,side='defense',metric=side){
-  out.push({key,rank,title,tip,side,metric});
+ function add(key,rank,title,tip,side='defense',metric=side,evidence=''){
+  out.push({key,rank,title,tip,side,metric,evidence});
  }
  const halves=g.gameFormat==='Halves';
  const thresholds=[cfg.late, ...(!halves&&g.period===1?[cfg.early]:[]),...(g.period<=(halves?1:2)?[cfg.half]:[])].filter(Boolean);
  for(const side of ['offense','defense']){
   const us=side==='offense',team=us?g.team:g.opponent;
   const name=j=>team+' '+playerLabel(g,us?'us':'opponent',j);
-  for(const [j,n] of courtFouls(g.status==='live'&&g.draft?[...all,g.draft]:all,side).rows){
+  const fouls=courtFouls(g.status==='live'&&g.draft?[...all,g.draft]:all,side);
+  for(const [j,n] of fouls.rows){
    if(j&&n>=Math.min(...thresholds))add('foul:'+side+':'+j+':'+n,us?(cfg.late&&n>=cfg.late?100:84):69,
-    name(j)+' · '+n+' fouls',us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense');
+    name(j)+' · '+n+' fouls',us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense',undefined,(halves?'Half ':'Period ')+g.period+' · '+team+' has '+fouls.total+' recorded fouls this game');
   }
   const attempts=new Map(),shots=[];
   for(const p of (us?ours:theirs))for(const e of p.playEvents||[]){
@@ -66,18 +94,18 @@ export function evaluate(g){
    const n=streak(list,e=>e.type.startsWith('made')===made);
    if(limit&&n>=limit)add('shot:'+side+':'+j+':'+made,us?(made?49:64):(made?89:55),
     name(j)+' · '+n+' straight '+(made?'makes':'misses'),
-    us?(made?'Look for another open shot for this player.':'Try a cut or a closer look.'):
-    (made?'Check the matchup and closeouts.':'Consider helping off this shooter if the matchup allows.'),side);
+    us?(made?'Can we create that same look again?':'What changed about the looks this player is getting?'):
+    (made?'Where is this player getting open?':'Are these the shots we want to allow?'),side,side,shotDetail(list.slice(-n)));
   }
   if(us&&cfg.outside){
    const threes=shots.filter(e=>e.type.endsWith('3')).slice(-9);
    const misses=threes.filter(e=>e.type==='miss3').length;
-   if(threes.length===9&&misses>=cfg.outside)add('outside',66,misses+' misses in our last 9 threes','Try an inside-out action before the next three.',side);
+   if(threes.length===9&&misses>=cfg.outside)add('outside',66,misses+' misses in our last 9 threes','Are we getting the perimeter looks we want?',side,side,Math.round((9-misses)*100/9)+'% from three in that sample');
   }
   if(!us&&cfg.rim){
    const located=shots.filter(e=>e.spot).slice(-7);
    const makes=located.filter(e=>e.type==='made2'&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190).length;
-   if(located.length===7&&makes>=cfg.rim)add('rim',86,makes+' paint makes in their last 7 located shots','Bring help earlier and protect the lane.');
+   if(located.length===7&&makes>=cfg.rim)add('rim',86,makes+' paint makes in their last 7 located shots','Where are the openings into the lane?',side,side,2*makes+' points from those paint makes');
   }
  }
  // Build the scoring order without counting technical score adjustments twice.
@@ -86,12 +114,12 @@ export function evaluate(g){
   if(!tech.has(e.boundarySequence))tech.set(e.boundarySequence,[]);
   tech.get(e.boundarySequence).push(e);
  }
- function technical(n){for(const e of tech.get(n)||[])scores.push({side:e.side==='our'?'offense':'defense',n:1,j:e.jersey});}
+ function technical(n){for(const e of tech.get(n)||[])scores.push({side:e.side==='our'?'offense':'defense',n:1,j:e.jersey,event:{type:'ftMade'}});}
  technical(0);
  for(const p of g.possessions){
   if(!p.voided&&p.sequence>gap&&p.points){
    const events=(p.playEvents||[]).filter(e=>/^made[123]$|^ftMade$/.test(e.type))
-    .map(e=>({side:p.teamSide,n:e.type==='ftMade'?1:Number(e.type.at(-1)),j:e.jersey}));
+    .map(e=>({side:p.teamSide,n:e.type==='ftMade'?1:Number(e.type.at(-1)),j:e.jersey,event:e}));
    if(sum(events,e=>e.n)===p.points)scores.push(...events);
    else scores.push({side:p.teamSide,n:p.points});
   }
@@ -102,14 +130,15 @@ export function evaluate(g){
   const last=scores.filter(e=>e.side===side).at(-1);
   if(!last)continue;
   let run=0,solo=0;
-  for(let i=scores.length-1;i>=0&&scores[i].side===side;i--)run+=scores[i].n;
+  const individual=[],unanswered=[];
+  for(let i=scores.length-1;i>=0&&scores[i].side===side;i--){run+=scores[i].n;unanswered.push(scores[i]);}
   for(let i=scores.length-1;i>=0&&last.j;i--){
    if(scores[i].side!==side)continue;
    if(scores[i].j!==last.j)break;
-   solo+=scores[i].n;
+   solo+=scores[i].n;individual.push(scores[i].event);
   }
-  if(cfg.run&&run>=cfg.run)add('run:'+side,us?51:95,team+' · '+run+'–0 run',us?'Keep the pace and spacing that created these looks.':'Consider a timeout. Get organized and protect the ball.',side);
-  if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,team+' '+playerLabel(g,us?'us':'opponent',last.j)+' scored the last '+solo+' team points',us?'Look for this player off a screen.':'Deny the next catch and check help coverage.',side);
+  if(cfg.run&&run>=cfg.run)add('run:'+side,us?51:95,team+' · '+run+'–0 run',us?'What has worked on these trips?':'What has changed since our last score?',side,side,unanswered.every(e=>e.event)?shotDetail(unanswered.map(e=>e.event)):'Includes scoring without a shot breakdown.');
+  if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,team+' '+playerLabel(g,us?'us':'opponent',last.j)+' scored the last '+solo+' team points',us?'Can we keep creating the looks this player is converting?':'Where is this player finding scoring chances?',side,side,shotDetail(individual));
  }
  const stops=streak(theirs,p=>!p.points),kills=cfg.kill?Math.floor(stops/cfg.kill):0;
  if(cfg.kill&&kills)add('kill:'+kills,58,(kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
@@ -132,19 +161,31 @@ export function evaluate(g){
  if(cfg.pressure&&theirs.length>=7&&forced>=cfg.pressure)add('pressure',48,forced+' turnovers forced in 7 trips','Keep pressure on the ball without losing containment.');
  if(cfg.glass&&ours.length>=6&&glass>=cfg.glass)add('glass',46,'Offensive boards on '+glass+' of 6 trips','Keep attacking the glass with floor balance.','offense');
  const noTouch=streak(ours,p=>tagged(p,'paintTouch')&&!p.paintTouch);
- if(cfg.paint&&noTouch>=cfg.paint)add('paint',73,noTouch+' trips without a paint touch','Try a downhill action or post entry.','offense','paint');
+ if(cfg.paint&&noTouch>=cfg.paint)add('paint',73,noTouch+' trips without a paint touch','Where can we create a paint touch in our offense?','offense','paint');
  const covered=ours.filter(p=>tagged(p,'paintTouch')),inside=covered.filter(p=>p.paintTouch),other=covered.filter(p=>!p.paintTouch);
  if(cfg.lift&&inside.length>=4&&other.length>=4&&rate(inside)-rate(other)>=cfg.lift)
   add('lift',47,'Paint touch '+rate(inside).toFixed(2)+' PPP ('+inside.length+') vs '+rate(other).toFixed(2)+' ('+other.length+')','Keep looking for penetration. This is a recorded sample.','offense');
  const transition=sum(theirs.filter(p=>p.period===g.period&&p.transition));
- if(cfg.transition&&transition>=cfg.transition)add('transition:'+g.period,81,transition+' transition points allowed this period','Send a safety back early.');
+ if(cfg.transition&&transition>=cfg.transition)add('transition:'+g.period,81,transition+' transition points allowed this period','Who is responsible for getting back on these trips?');
  const drives=streak(theirs,p=>p.rightHandDrive&&p.points>0);
- if(cfg.drive&&drives>=cfg.drive)add('drive',85,drives+' straight scoring trips with right-hand drives','Shade the ball left and check the help side.');
+ if(cfg.drive&&drives>=cfg.drive)add('drive',85,drives+' straight scoring trips with right-hand drives','Where is the first advantage on these drives?');
  const ppp=rate(theirs.slice(-10));
  if(cfg.efficiency&&theirs.length>=10&&ppp>cfg.efficiency)add('efficiency',76,ppp.toFixed(2)+' PPP allowed over 10 trips','Review where the best opponent looks are coming from.');
  if(cfg.goal&&log.length>=cfg.goal&&g.objectives?.length)for(const o of rows(g)){
   if(o.status==='On target')add('goal:'+o.id,43,o.label+' · on target','Keep checking this game-plan objective.','offense');
  }
+ const evidence={
+  kill:sum(theirs.slice(-stops),p=>p.forcedTurnover)+' forced turnovers during the streak',
+  dry:sum(ours.slice(-dry),p=>p.turnover)+' turnovers during the drought',
+  leak:leak?tripDetail(theirs.slice(-leak)):'',
+  losses:tripDetail(last),boards:tripDetail(def),pressure:tripDetail(theirs.slice(-7)),
+  glass:tripDetail(ours.slice(-6)),paint:noTouch?tripDetail(ours.slice(-noTouch)):'',
+  lift:sum(inside)+' points on paint-touch trips · '+sum(other)+' on other tracked trips',
+  transition:theirs.filter(p=>p.period===g.period&&p.transition).length+' recorded transition trips this period',
+  drive:drives?tripDetail(theirs.slice(-drives)):'',efficiency:sum(theirs.slice(-10))+' points allowed in that stretch',
+  goal:log.length+' recorded possessions since the start or last gap'
+ };
+ for(const a of out)if(!a.evidence)a.evidence=evidence[a.key.split(':')[0]]||'';
  return out.sort((a,b)=>b.rank-a.rank);
 }
 
@@ -173,7 +214,7 @@ export function snapshot(g){
   const c=comparison(g,h);
   if(c?.n!==5)continue;
   active.push({key:'check:'+h.id,rank:c.better?59:78,title:'Adjustment update · '+c.label+' '+c.a+' → '+c.b,
-   tip:'Five trips before and after “'+h.title+'”. '+(c.a===c.b?'No change.':c.better?'Improved. Keep monitoring.':'Review the adjustment.'),side:h.side});
+   evidence:'Five trips before and after “'+h.title+'”.',tip:c.better?'Is the change worth continuing?':'What else changed over those trips?',side:h.side});
  }
  const keys=new Set(active.map(x=>x.key));
  for(const h of history)if(!keys.has(h.key))h.open=false;

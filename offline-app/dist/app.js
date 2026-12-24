@@ -34,7 +34,7 @@ function alertTone(h){
 }
 function coachingCard(h,controls=false){
  const tone=alertTone(h),id='data-id="'+esc(h.id)+'"';
- return `<article class="coach-card tone-${tone}"><small>${tone}</small><strong>${esc(h.title)}</strong><p>${esc(h.tip)}</p>
+ return `<article class="coach-card tone-${tone}"><small>${tone}</small><strong>${esc(h.title)}</strong>${A.details(current,h).map(line=>'<p>'+esc(line)+'</p>').join('')}
  ${controls?'<div class="actions">'+(h.key.startsWith('check:')?'':button('Addressed','alert-address','',id))+button('Dismiss','alert-dismiss','quiet',id)+'</div>':''}</article>`;
 }
 function alertBanner(state){
@@ -46,7 +46,7 @@ function alertBrief(g){
  const {live}=A.snapshot(g);
  if(!live.length)return '';
  const top=A.priorities(live);
- return `<section class="coach-brief"><h3>Next three possessions</h3>${top.map(h=>coachingCard(h)).join('')}</section>`;
+ return `<section class="coach-brief"><h3>Live coaching alerts</h3>${top.map(h=>coachingCard(h)).join('')}</section>`;
 }
 function showAlerts(){
  const {live,history}=A.snapshot(current);
@@ -69,14 +69,15 @@ function alertSettings(){
  const fields=Object.entries(A.rules).map(([id,[label,base,max,step=1]])=>
   `<div><label><input type="checkbox" data-enable="${id}" ${cfg[id]?'checked':''}>${esc(label)}</label>
   <input type="number" aria-label="${esc(label)} threshold" name="${id}" required min="${step}" step="${step}" max="${max}" value="${cfg[id]||base}"></div>`).join('');
- modal('Alert settings',`<form id="coachRules"><p>Adjust this game’s thresholds. Uncheck any alert to turn it off. The kill threshold affects alerts only. Official GameDay kills still count every three stops.</p>
+ modal('Alert settings',`<form id="coachRules"><label>Alert mode<select name="alertMode">${Object.entries(A.modes).map(([value,label])=>`<option value="${value}" ${A.mode(current)===value?'selected':''}>${label}</option>`).join('')}</select></label>
+ <p class="field-note">Facts show what happened. Insights add recorded stats. Suggestions also include coaching ideas. Addressed works in every mode.</p><p>Adjust this game’s thresholds. Uncheck any alert to turn it off. The kill threshold affects alerts only. Official GameDay kills still count every three stops.</p>
  <div class="coach-rules">${fields}</div>
  <label class="keep-shot"><input name="follow" type="checkbox" ${current.alertSettings?.follow===false?'':'checked'}>Show adjustment updates</label>
  <div class="form-footer"><button class="primary" type="submit">Save alerts</button>${button('Reset defaults','alert-reset')}${button('Cancel','alerts')}</div></form>`);
  const form=$('coachRules');
  form.onsubmit=async e=>{
   e.preventDefault();
-  const config={follow:form.elements.follow.checked};
+  const config={mode:form.elements.alertMode.value,follow:form.elements.follow.checked};
   for(const input of form.querySelectorAll('[data-enable]')){
    const id=input.dataset.enable;
    config[id]=input.checked?form.elements.namedItem(id).valueAsNumber:0;
@@ -90,6 +91,8 @@ function announceAlert(){
  const unread=current?.status==='live'&&Array.isArray(current.alertHistory)?
   current.alertHistory.filter(a=>a?.open&&!a.read&&!a.dismissed&&!a.addressed).sort((a,b)=>b.rank-a.rank||b.created-a.created):[];
  const old=$('coachFlash');
+ const updated=unread.find(a=>a.id===old?.dataset.alertId);
+ if(updated&&old)old.innerHTML=coachingCard(updated);
  if(old&&!unread.some(a=>a.id===old.dataset.alertId))old.remove();
  if($('modal').open||current?.pendingCredit||current?.pendingShotCredit)return;
  const h=unread.find(a=>!announced.has(a.id));
