@@ -245,9 +245,9 @@ function liveShotLog(){
 function playerShooting(rows,ours){
  const body=rows.map(({jersey,splits})=>{
   const name=jersey?C.playerLabel(current,ours?'us':'opponent',jersey):'Unassigned';
-  return `<tr><th scope="row">${esc(name)}</th>${splits.map(s=>`<td>${s.total?s.made+'/'+s.total:'—'}</td>`).join('')}</tr>`;
+  return `<tr><th scope="row">${esc(name)}</th>${splits.map(s=>`<td>${s.total?`<strong>${s.pct}</strong><small>${s.made}/${s.total}</small>`:'—'}</td>`).join('')}</tr>`;
  }).join('');
- return body?`<div class="table-wrap player-shooting"><table><caption>All players · made / attempted</caption><thead><tr><th>Player</th><th>FG</th><th>2FG</th><th>3FG</th><th>FT</th></tr></thead><tbody>${body}</tbody></table></div>`:'';
+ return body?`<div class="table-wrap player-shooting"><table><caption>All players · shooting % and makes / attempts</caption><thead><tr><th>Player</th><th>FG</th><th>2FG</th><th>3FG</th><th>FT</th></tr></thead><tbody>${body}</tbody></table></div>`:'';
 }
 function teamCourts(log,interactive,technical){
  return ['offense','defense'].map(side=>{
