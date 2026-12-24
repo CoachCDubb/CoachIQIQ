@@ -42,3 +42,30 @@
 .quick-courts .report-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
 .quick-courts section{min-width:0}
 .quick-courts select{width:100%;margin:6px 0 10px}
+
+.court-team{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:10px;color:white;overflow-wrap:anywhere;print-color-adjust:exact}
+.court-team small{color:white;font-weight:750;letter-spacing:.09em;font-size:11px}
+.court-team strong{font-size:21px;line-height:1.15}
+.home-court{background:#16497e}
+.away-court{background:#973d18}
+.shot-report .report-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.team-panel{min-width:0;break-inside:avoid}
+.team-panel label{display:block;margin-top:8px}
+.court-fouls{margin-top:10px}
+.court-fouls h4,.court-fouls>div{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.court-fouls h4{background:#eef3f9}
+.shot-guide{margin:8px 0;font-size:14px}
+.shot-board{display:grid;grid-template-columns:38% 1fr;align-items:center;gap:12px;margin-bottom:12px}
+.shot-picker{min-width:0;display:grid;gap:6px}
+.shot-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:36dvh;overflow:auto;padding-right:12px}
+.shot-picker .shooter-card{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:48px;padding:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;border:1px solid #a7bed3;background:#f1f6fc;color:#133859;font-size:14px}
+.shot-picker .shooter-card[aria-pressed=true]{background:#123455;color:white}
+.shot-picker b{font-size:17px}
+.shot-picker span{overflow-wrap:anywhere}
+.shot-picker input{padding:6px;min-height:40px}
+.shot-board #shotSurface{width:100%;max-width:58dvh;margin:0 auto}
+.shot-ghost{position:fixed;transform:translate(-50%,calc(-100% - 15px));background:#123455;color:white;border:2px solid white;border-radius:20px;font-weight:800;padding:6px 12px;pointer-events:none;z-index:100}
+@media(max-width:600px){.shot-board,.shot-report .report-columns{grid-template-columns:1fr}.shot-cards{max-height:20dvh}.shot-board #shotSurface{max-width:42dvh}}
+.card-nav:not([hidden]){display:flex;gap:4px}
+.card-nav button{flex:1;min-height:38px;padding:4px;font-size:13px}
+.shot-cards:empty{display:none}

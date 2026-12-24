@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../dist/model.js';
-import {locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
+import {courtFouls,locatedShots,shotCharts,shotPoint,shotValue} from '../dist/court.js';
 
 const game=()=>M.createGame({team:'Home',opponent:'Away',gameDate:'2026-10-30'});
 const rim={x:250,y:52},wing={x:32,y:90};
@@ -70,4 +70,15 @@ test('quick charts isolate shooters by team, include draft shots and separate un
  assert.equal(locatedShots(log,'defense','').length,1);
  assert.equal(locatedShots(log,'defense').length,2);
  assert.equal(locatedShots(log,'defense','7').length,0);
+});
+
+test('fouls follow the committing team even for identical jerseys, skipped players and voids',()=>{
+ const g=game();
+ M.recordFoul(g,'retained','00');
+ M.recordFoul(g,'retained');
+ M.finishPossession(g,0);
+ M.recordFoul(g,'freeThrows','00');
+ const log=[...g.possessions,g.draft,{...g.draft,voided:true}];
+ assert.deepEqual(courtFouls(log,'offense'),{total:1,rows:[['00',1]]});
+ assert.deepEqual(courtFouls(log,'defense'),{total:2,rows:[['00',1],['',1]]});
 });
