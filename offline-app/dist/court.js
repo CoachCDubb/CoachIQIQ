@@ -34,3 +34,19 @@ export function shotCharts(log){
   return `<figure><figcaption>${side==='offense'?'Us':'Opponent'} · ${made}/${shots.length} charted shots</figcaption>${court(shots)}</figure>`;
  }).join('');
 }
+
+// The shooter is on the possession side. A personal foul belongs to the other team.
+export function courtFouls(log,side){
+ const counts=new Map();
+ let total=0;
+ for(const p of log){
+  if(p.voided||p.teamSide!==(side==='offense'?'defense':'offense'))continue;
+  for(const e of p.playEvents||[]){
+   if(!['foulRetained','foulFreeThrows'].includes(e.type))continue;
+   total++;
+   const jersey=e.jersey||'';
+   counts.set(jersey,(counts.get(jersey)||0)+1);
+  }
+ }
+ return {total,rows:[...counts].sort((a,b)=>b[1]-a[1])};
+}
