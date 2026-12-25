@@ -3,10 +3,10 @@ import {shootingAttempts,shootingSplits} from './court.js';
 export const fields={
  chart:'Shot chart',fast:'Make from location',players:'Individual shot credit',defense:'Defensive responsibility',
  turnovers:'Turnover player',detail:'Turnover type and live/dead ball',quality:'Shot quality',
- rebounds:'Rebound outcomes',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
+ rebounds:'Track misses even with chart and player credit off',manualBoard:'Standalone OREB for unrecorded misses',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
 };
 export const levels={
- Basic:['auto'],
+ Basic:['auto','manualBoard'],
  Standard:['auto','chart','fast','players'],
  Advanced:['auto','chart','fast','players','defense','turnovers','detail','quality','rebounds','situations','lineups']
 };
@@ -150,4 +150,11 @@ export function practiceNeeds(us,opp){
  const trans=opp.groups.find(r=>r.label==='Transition');
  if(trans?.points)needs.push(['Transition defense',trans.points+' transition points allowed',/transition|sprint|balance/i]);
  return needs;
+}
+
+export function showManualBoard(g){
+ const cfg=config(g);
+ const last=g.draft.playEvents.at(-1);
+ if(last?.type==='offensiveRebound'&&g.draft.playEvents.at(-2)?.rebound==='offensive')return false;
+ return last?.type==='ftMiss'||cfg.manualBoard;
 }
