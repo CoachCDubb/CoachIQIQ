@@ -161,3 +161,44 @@ test('fast misses leave rebounds unknown and the follow-up prompt is opt-in',()=
  B.apply(g,{...B.preset('Standard'),askBoard:true});
  assert.equal(B.config(g).askBoard,true);
 });
+test('live boards reopen the exact trip, credit both sides and survive backup',()=>{
+ const g=game();
+ B.apply(g,B.preset('Standard'));
+ B.saveUnit(g,['1','2','3','4','5']);
+ M.toggleSituation(g,'ATO');
+ const before=M.clone(g);
+ M.recordMiss(g,3,{x:25,y:45},false,'2',{quality:'Good'});
+ g.revision++;
+ M.resolveBoard(g,before,'offensive','5');
+ assert.equal(g.possessions.length,0);
+ assert.deepEqual(g.draft.situations,['ATO']);
+ assert.equal(g.draft.playEvents[0].jersey,'2');
+ assert.equal(g.draft.playEvents[0].quality,'Good');
+ assert.equal(g.draft.offensiveRebounds,1);
+ assert.throws(()=>M.resolveBoard(g,before,'offensive','5'));
+ g.draft.jersey='2';
+ M.finishPossession(g,2);
+ const defense=M.clone(g);
+ M.recordMiss(g,2,null,false,'12');
+ g.revision++;
+ assert.throws(()=>M.resolveBoard(g,defense,'defensive','9'));
+ M.resolveBoard(g,defense,'defensive','5');
+ assert.equal(g.draft.teamSide,'offense');
+ const log=M.validateImportedGame(M.clone(g)).possessions;
+ assert.equal(log[1].playEvents[0].jersey,'12');
+ assert.deepEqual(B.reboundRows(log),[{jersey:'5',oreb:1,dreb:1}]);
+ assert.equal(B.study(log,'offense').second,2);
+});
+test('live team modes and stale rebound protection',()=>{
+ const g=game();
+ for(const mode of ['off','team','individual']){
+  B.apply(g,{...B.preset('Standard'),reboundMode:mode});
+  assert.equal(B.reboundMode(g),mode);
+ }
+ const before=M.clone(g);
+ M.recordMiss(g,2,null,false,'2');
+ g.revision+=2;
+ assert.throws(()=>M.resolveBoard(g,before,'offensive'));
+ assert.equal(g.possessions.length,1);
+ assert.equal(B.study(g.possessions,'offense').unknown,1);
+});
