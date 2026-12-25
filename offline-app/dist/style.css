@@ -143,3 +143,8 @@
 #boardBar button{min-height:48px;flex:1 auto;overflow-wrap:anywhere}
 #boardBar .unit-grid{margin-top:5px;grid-template-columns:repeat(5,minmax(0,1fr))}
 #boardBar button[data-kind=offensive]:not([data-j=""]),#boardBar button[data-kind=defensive]:not([data-j=""]){background:#144677;color:white}
+.toast{pointer-events:none}
+button{touch-action:manipulation}
+#boardBar .board-buttons{display:grid;grid-template-columns:1fr 1fr auto}
+#boardBar [data-kind=skip]{grid-column:3;grid-row:1/3}
+#boardBar [data-kind=retain],#boardBar [data-kind=change],#reboundChoice [data-result=retain],#reboundChoice [data-result=change]{background:#fff6db;color:#674819;border-color:#c99f39}

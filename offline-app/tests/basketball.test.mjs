@@ -202,3 +202,19 @@ test('live team modes and stale rebound protection',()=>{
  assert.equal(g.possessions.length,1);
  assert.equal(B.study(g.possessions,'offense').unknown,1);
 });
+test('each live dead-ball award sets possession without crediting a board',()=>{
+ for(const side of ['offense','defense'])for(const kind of ['retain','change']){
+  const g=game();
+  M.switchSide(g,side);
+  const before=M.clone(g);
+  M.recordMiss(g,2,null,false,'1');
+  g.revision++;
+  M.resolveBoard(g,before,kind);
+  assert.equal(g.draft.teamSide===side,kind==='retain');
+  assert.equal(g.possessions.length,kind==='retain'?0:1);
+  const trip=kind==='retain'?g.draft:g.possessions[0];
+  assert.equal(trip.playEvents.at(-1).rebound,'dead');
+  assert.equal(trip.offensiveRebounds,0);
+  assert.deepEqual(B.reboundRows([trip]),[]);
+ }
+});
