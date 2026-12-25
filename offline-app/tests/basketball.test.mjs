@@ -121,3 +121,31 @@ test('a defensive board ends a putback sequence and preserves free throw points'
  assert.equal(g.draft.teamSide,'defense');
  assert.equal(B.study(g.possessions,'offense').defensive,1);
 });
+test('one five covers offense and defense, and substitutions preserve past trips',()=>{
+ const g=game();
+ B.apply(g,B.preset('Basic'));
+ B.saveUnit(g,['0','1','2','3','4'],['8']);
+ M.finishPossession(g,2);
+ M.finishPossession(g,0);
+ B.saveUnit(g,['8','1','2','3','4'],['0']);
+ M.finishPossession(g,3);
+ const [starters,subs]=B.units(g.possessions);
+ assert.equal(starters.off,1);
+ assert.equal(starters.def,1);
+ assert.equal(starters.scored,2);
+ assert.equal(subs.scored,3);
+ assert.deepEqual(g.possessions[0].lineup,['0','1','2','3','4']);
+ assert.ok(g.subNumbers.includes('0'));
+ assert.throws(()=>B.saveUnit(g,['0','0','2','3','4']));
+ assert.throws(()=>B.saveUnit(g,['1']));
+});
+test('photos follow named players within a team and season, with game-only manual numbers',()=>{
+ const g=game();
+ g.ourRoster=[{jersey:'1',name:'Player One'}];
+ const next={...g,id:'new'};
+ assert.equal(B.photoKey(g,'1'),B.photoKey(next,'1'));
+ assert.notEqual(B.photoKey(g,'2'),B.photoKey(next,'2'));
+ for(const change of [{team:'JV'},{season:'next'},{trackingProgram:'other'},{ourRoster:[{jersey:'1',name:'New Player'}]}]){
+  assert.notEqual(B.photoKey(g,'1'),B.photoKey({...g,...change},'1'));
+ }
+});
