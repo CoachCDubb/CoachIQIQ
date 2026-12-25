@@ -158,3 +158,14 @@ export function showManualBoard(g){
  if(last?.type==='offensiveRebound'&&g.draft.playEvents.at(-2)?.rebound==='offensive')return false;
  return last?.type==='ftMiss'||cfg.manualBoard;
 }
+
+export function saveUnit(g,unit,bench=[]){
+ if(unit.length!==5||new Set(unit).size!==5||[...unit,...bench].some(n=>typeof n!=='string'||!/^\d{1,3}$/.test(n)))throw Error('Choose five different jersey numbers.');
+ g.tracking={...config(g),lineups:true};
+ g.lineup=[...unit];
+ g.subNumbers=[...new Set([...unit,...bench])];
+}
+export function photoKey(g,jersey){
+ const player=g.ourRoster.find(p=>String(p.jersey)===jersey);
+ return 'PHOTO-'+JSON.stringify([g.trackingProgram||'',g.team,g.season||'',jersey,player?.name||g.id]);
+}

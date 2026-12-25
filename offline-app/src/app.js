@@ -112,7 +112,7 @@ function announceAlert(){
 }
 $('modal').addEventListener('close',()=>{if(current)announceAlert();});
 
-function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved on this iPad · revision ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${button('Quick Stats','quick')}${g.status==='live'&&!g.transferLocked?button('End period','period'):''}${button(g.status==='live'?'Timeout report':'Game report','report','primary')}</div></div>${!ready?'<aside class="note-box">Before relying on offline reopening, go to Games and Prepare for offline, then run the Home Screen airplane-mode test.</aside>':''}<section class="scoreboard"><div><small>${esc(g.team)}</small><strong>${g.finalScore?g.finalScore.our:score.our}</strong><p>${a.offense.possessions} possessions · ${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP</p></div><div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}</div><div><small>${esc(g.opponent)}</small><strong>${g.finalScore?g.finalScore.opponent:score.opponent}</strong><p>${a.defense.possessions} possessions · ${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP</p></div></section>${live?alertBanner(alertState):''}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>${live?`<section class="surface tracker"><div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our offense':'Our defense · opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Learn the tracker</button></div><div class="side-switch">${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}${button('Auto-switch '+(g.autoSwitch?'On':'Off'),'auto')}${B.config(g).lineups?button(g.lineup?.length?'Subs · #'+g.lineup.map(esc).join(' #'):'Choose five','five'):''}</div></div><div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div><small>${simpleZero(g)?'Tap OREB for each offensive rebound before ending the trip.':'Choose the rebound once after each miss. An offensive rebound keeps the ball.'}</small>${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}${possessionBar(g,alertState)}${freeThrowControls(g)}${!M.hasFreeThrows(d)?`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1','points','','data-points="1"'):[0,1,2,3].map(n=>button(n?String(n):simpleZero(g)?'0 · No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}<div class="live-bottom"><small>${d.teamSide==='offense'?'Points scored':'Points allowed'} · one outcome finishes one possession</small><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?button('Tracking settings','tracking-settings'):''}${button('More','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}. Local analytics use recorded possessions and credited plays. No internet is needed for these tools.</p>`;}
+function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved on this iPad · revision ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${button('Quick Stats','quick')}${g.status==='live'&&!g.transferLocked?button('End period','period'):''}${button(g.status==='live'?'Timeout report':'Game report','report','primary')}</div></div>${!ready?'<aside class="note-box">Before relying on offline reopening, go to Games and Prepare for offline, then run the Home Screen airplane-mode test.</aside>':''}<section class="scoreboard"><div><small>${esc(g.team)}</small><strong>${g.finalScore?g.finalScore.our:score.our}</strong><p>${a.offense.possessions} possessions · ${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP</p></div><div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}</div><div><small>${esc(g.opponent)}</small><strong>${g.finalScore?g.finalScore.opponent:score.opponent}</strong><p>${a.defense.possessions} possessions · ${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP</p></div></section>${live?alertBanner(alertState):''}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>${live?`<section class="surface tracker">${unitBar(g)}<div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our offense':'Our defense · opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Learn the tracker</button></div><div class="side-switch">${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}${button('Auto-switch '+(g.autoSwitch?'On':'Off'),'auto')}</div></div><div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div><small>${simpleZero(g)?'Tap OREB for each offensive rebound before ending the trip.':'Choose the rebound once after each miss. An offensive rebound keeps the ball.'}</small>${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}${possessionBar(g,alertState)}${freeThrowControls(g)}${!M.hasFreeThrows(d)?`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1','points','','data-points="1"'):[0,1,2,3].map(n=>button(n?String(n):simpleZero(g)?'0 · No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}<div class="live-bottom"><small>${d.teamSide==='offense'?'Points scored':'Points allowed'} · one outcome finishes one possession</small><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?button('Tracking settings','tracking-settings'):''}${button('More','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}. Local analytics use recorded possessions and credited plays. No internet is needed for these tools.</p>`;}
 function guide(){modal('Set up your iPad, one step at a time',`<ol class="guide-steps"><li><strong>Open this link in Safari while online.</strong><p>${location.hostname.endsWith("chatgpt.site")?"Sign in with the same ChatGPT account that owns this private app if asked. This does not sign you into Google or move game data.":"This app saves games in this browser. Open the same Home Screen icon each time; importing a backup is required when changing app addresses."}</p></li><li><strong>Tap Prepare for offline.</strong><p>Wait until the app confirms that the app files and local database are available. If it reports a failure, stop and resolve it before using this for a game.</p></li><li><strong>Add it to your Home Screen.</strong><p>Safari → Share → Add to Home Screen. Open the new icon and prepare again there. Safari and Home Screen storage can behave differently.</p></li><li><strong>Set up a test game.</strong><p>Create a game manually, or import a CoachIQ preparation JSON file with rosters and scouting. Files already on the iPad can be imported offline.</p></li><li><strong>Run the airplane-mode test.</strong><p>Turn Wi-Fi and cellular off. Record possessions, repeated paint touches, rebounds, reports and period changes. Background, lock/unlock, close and reopen from the Home Screen. Confirm that all plays and the unfinished possession are still there.</p></li><li><strong>Export a backup, then finish the test.</strong><p>Confirm the JSON file saved in Files. Finish locally, export the locked final result, reconnect, and import that result in CoachIQ. Re-importing the identical result must not create a duplicate.</p></li></ol><div class="note-box">Use a disposable game for this test. This pilot is not certified for your iPad until you complete those steps. Your current Google-based CoachIQ remains separate and unchanged.</div>`);}
 function bindSetupRoster(seed){
  const team=$('newTeam'),box=$('newOurRoster'),note=$('rosterSource');
@@ -147,7 +147,11 @@ function chartReport(game){
 }
 function knownShooters(side){
  const roster=side==='offense'?current.ourRoster:current.opponentRoster;
- return teamJerseys(roster,liveShotLog(),side,current.technicalFreeThrows)
+ const numbers=teamJerseys(roster,liveShotLog(),side,current.technicalFreeThrows);
+ if(side==='offense'){
+  for(const n of [...(current.lineup||[]),...(Array.isArray(current.subNumbers)?current.subNumbers:[])])if(typeof n==='string'&&/^\d{1,3}$/.test(n)&&!numbers.includes(n))numbers.push(n);
+ }
+ return numbers
   .map(jersey=>({jersey,name:roster.find(p=>String(p.jersey)===jersey)?.name||''}));
 }
 function pickFieldShooter(team,roster,value,save,made=false){
@@ -174,7 +178,11 @@ function teamBanner(side){
 function shotBoard(draft){
  if(!B.config(current).players)return teamBanner(draft.teamSide)+'<p>Tap the shot location.</p><div class="shot-board court-only"><div id="shotSurface">'+court()+'</div></div>';
  const players=knownShooters(draft.teamSide).map(p=>[p.jersey,p.name]);
- const cards=[...players].map(([j,name])=>`<button type="button" class="shooter-card" aria-pressed="false" data-player="${esc(j)}"><b>#${esc(j)}</b><span>${esc(name)}</span></button>`).join('');
+ if(draft.teamSide==='offense'&&current.lineup?.length){
+  const order=j=>current.lineup.includes(j)?0:1;
+  players.sort(([a],[b])=>order(a)-order(b));
+ }
+ const cards=[...players].map(([j,name])=>`<button type="button" class="shooter-card" aria-pressed="false" data-player="${esc(j)}">${draft.teamSide==='offense'?portrait(j):''}<b>#${esc(j)}</b><span>${esc(name)}</span></button>`).join('');
  return `${teamBanner(draft.teamSide)}
  <p class="shot-guide">Drag a player to the shot location, or tap a player and then the court.</p>
  <div class="shot-board"><div class="shot-picker">
@@ -446,7 +454,7 @@ function lineupReport(log){
   const off=u.off?u.scored/u.off:null,def=u.def?u.allowed/u.def:null;
   return [u.key,u.off,u.def,off?.toFixed(2)??'—',def?.toFixed(2)??'—',u.off&&u.def?(off-def).toFixed(2):'—'];
  });
- return rows.length?statsTable(['Our five','Off trips','Def trips','Off PPP','Def PPP','Net PPP'],rows)+'<p>Small samples can swing quickly. Only trips with five selected count.</p>':'Choose five in live tracking to compare units. Enable lineups in Tracking settings.';
+ return rows.length?statsTable(['Our five','Off trips','Def trips','Off PPP','Def PPP','Net PPP'],rows)+'<p>Small samples can swing quickly. Only trips with five selected count.</p>':'Tap Choose five on the live screen to compare units.';
 }
 function swing(g){
  const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
@@ -514,7 +522,7 @@ const help=helpCenter({context:()=>current?{gameOpen:true,ourRosterCount:current
 const drillUI=drillWorkspace({main:$('main'),toast,download,teams:()=>teamLink?.teams||[],games:()=>games});
 $('homeButton').onclick=async()=>{await work;await drillUI.leave();workspace='games';current=null;await refresh();};$('guideButton').onclick=()=>help.open();$('dialogHelpButton').onclick=()=>help.open();$('importFile').onchange=async e=>{try{if(e.target.files[0])await importFile(e.target.files[0]);}catch(e){toast(e.message);}e.target.value='';};
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-action],button[data-close]');if(!b)return;if(b.hasAttribute('data-close')){if(current?.pendingCredit||current?.pendingShotCredit)await mutate(g=>{C.skip(g);C.skipShot(g);});close();return;}const action=b.dataset.action;try{
-if(action==='five')return five();
+if(action==='five')return five(b.dataset.out);
 if(action==='situation')return mutate(g=>M.toggleSituation(g,b.dataset.label));
 if(action==='make')return pickShot('make',null);
 if(action==='turnover'&&B.config(current).detail)return turnoverDetail();
@@ -724,47 +732,136 @@ function turnoverDetail(){
   }
  };
 }
-function five(){
- const selected=new Set(current.lineup||[]),players=knownShooters('offense');
- modal('On the floor',`<p>Drag a substitute onto a starter, or tap out and then tap in. The five are recorded when each possession ends.</p>
- <div class="actions" id="subs"></div><div class="actions"><input inputmode="numeric" maxlength="3" id="subNumber" placeholder="Jersey #"><button id="addSub">Add</button></div>
- <button class="primary" id="saveFive"></button>`,current.team);
- function draw(){
-  $('subs').innerHTML=players.map(p=>`<button class="${selected.has(p.jersey)?'active':''}" data-j="${esc(p.jersey)}">#${esc(p.jersey)} ${esc(p.name)}</button>`).join('');
-  $('saveFive').disabled=selected.size!==5;
-  $('saveFive').textContent='Save five · '+selected.size+'/5';
+const portraits=new Map();
+function portrait(j){
+ const key=B.photoKey(current,j);
+ if(!portraits.has(key)){
+  portraits.set(key,'');
+  getGame(key).then(row=>{
+   if(!portraits.get(key)&&row?.image?.startsWith('data:image/jpeg;base64,')){
+    portraits.set(key,row.image);
+    refreshPortraits(key);
+   }
+  }).catch(()=>portraits.delete(key));
  }
- let drag,ignoreClick=false;
- $('subs').onpointerdown=e=>{
-  const j=e.target.dataset.j;
-  ignoreClick=false;
-  if(!j||selected.has(j)||!e.isPrimary)return;
+ const url=portraits.get(key);
+ return `<img class="player-photo" draggable="false" alt="" data-photo="${esc(key)}" ${url?'src="'+esc(url)+'"':'hidden'}>`;
+}
+function refreshPortraits(key){
+ for(const img of document.querySelectorAll('img[data-photo]')){
+  if(img.dataset.photo!==key)continue;
+  const url=portraits.get(key);
+  img.hidden=!url;
+  if(url)img.src=url;else img.removeAttribute('src');
+ }
+}
+async function storePortrait(key,file){
+ let image='';
+ if(file){
+  const url=URL.createObjectURL(file);
+  try{
+   const img=new Image();
+   img.src=url;
+   await img.decode();
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=128;
+   const w=img.naturalWidth,h=img.naturalHeight,size=Math.min(w,h);
+   canvas.getContext('2d').drawImage(img,(w-size)/2,(h-size)/2,size,size,0,0,128,128);
+   image=canvas.toDataURL('image/jpeg',.8);
+  }finally{URL.revokeObjectURL(url);}
+ }
+ const previous=await getGame(key);
+ await putGame({id:key,image},previous?.revision||0);
+ portraits.set(key,image);
+ refreshPortraits(key);
+}
+function unitBar(g){
+ const five=g.lineup||[];
+ return `<div class="unit-bar"><div><strong>Our five</strong><small>Offense &amp; defense</small></div>
+ ${five.map(j=>`<button data-action="five" data-out="${esc(j)}" aria-label="Sub out #${esc(j)}">${portrait(j)}<b>#${esc(j)}</b></button>`).join('')}
+ <button class="primary" data-action="five">${five.length?'Subs':'Choose five'}</button></div>`;
+}
+function five(out=''){
+ const selected=new Set(current.lineup||[]),players=knownShooters('offense');
+ const starting=selected.size!==5;
+ let busy=false,drag;
+ modal(starting?'Choose our five':'Substitutions',`
+ <div id="subs"></div>
+ <div class="actions"><input inputmode="numeric" maxlength="3" id="subNumber" placeholder="Jersey #" aria-label="Jersey number"><button id="addSub">Add number</button>
+ <button class="primary" id="saveFive"></button></div>
+ <details><summary>Player photos</summary>
+ <p>Saved only on this iPad. Named players share photos across games for the same program, team, season, name and number. Unnamed numbers use this game only.</p>
+ <select aria-label="Player for photo" id="photoPlayer"></select>
+ <input type="file" accept="image/*" aria-label="Add or replace photo" id="photoFile">
+ <button id="removePhoto">Remove photo</button><p role="status" id="photoStatus"></p></details>
+ <small>Saving five enables lineup tracking for this game. The five at the end of each possession get credit.</small>`,current.team+' · Offense & defense');
+ function draw(){
+  const card=p=>`<button data-j="${esc(p.jersey)}" class="${out===p.jersey?'leaving':''}">${portrait(p.jersey)}<b>#${esc(p.jersey)}</b><span>${esc(p.name)}</span></button>`;
+  const bench=players.filter(p=>!selected.has(p.jersey));
+  $('subs').innerHTML=`<h3>On court · ${selected.size}/5</h3><div class="unit-grid">${players.filter(p=>selected.has(p.jersey)).map(card).join('')}</div>
+  <p aria-live="polite">${starting?'Tap five players, then save.':out?'Replacing #'+esc(out)+' · tap a bench player to sub in now.':'Tap a player coming out or drag a substitute onto them.'}</p>
+  <h3>Bench</h3><div class="unit-grid">${bench.map(card).join('')||'Add a jersey number below.'}</div>`;
+  $('saveFive').disabled=selected.size!==5;
+  $('saveFive').textContent=starting?'Save five · '+selected.size+'/5':'Done';
+  const pick=$('photoPlayer'),prior=pick.value;
+  pick.innerHTML=players.map(p=>`<option value="${esc(p.jersey)}">#${esc(p.jersey)} ${esc(p.name)}</option>`).join('');
+  if(prior)pick.value=prior;
+ }
+ async function save(unit){
+  if(busy)return;
+  busy=true;
+  if(await mutate(g=>B.saveUnit(g,unit,players.map(p=>p.jersey)))){
+   close();
+   if(out)toast('#'+out+' out · #'+unit.find(j=>!selected.has(j))+' in');
+  }
+  busy=false;
+ }
+ function choose(j){
+  if(busy||!j)return;
+  if(starting){
+   if(selected.has(j))selected.delete(j);
+   else if(selected.size<5)selected.add(j);
+   else return toast('Tap a starter to remove them first.');
+  }else if(selected.has(j))out=out===j?'':j;
+  else if(out)return save([...selected].map(n=>n===out?j:n));
+  else return toast('Tap the player coming out first.');
+  draw();
+ }
+ const subs=$('subs');
+ subs.onpointerdown=e=>{
+  const card=e.target.closest('[data-j]'),j=card?.dataset.j;
+  if(starting||!j||selected.has(j)||!e.isPrimary)return;
   drag={j,x:e.clientX,y:e.clientY};
-  e.target.setPointerCapture(e.pointerId);
+  card.setPointerCapture(e.pointerId);
  };
- $('subs').onpointercancel=()=>{drag=null;};
- $('subs').onpointerup=e=>{
+ subs.onpointercancel=()=>{drag=null;};
+ subs.onpointerup=e=>{
   const start=drag;drag=null;
   if(!start||Math.hypot(start.x-e.clientX,start.y-e.clientY)<8)return;
-  ignoreClick=true;
-  const out=document.elementFromPoint(e.clientX,e.clientY)?.dataset.j;
-  if(selected.has(out)){selected.delete(out);selected.add(start.j);draw();}
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-j]')?.dataset.j;
+  if(selected.has(target)){out=target;choose(start.j);}
+  else draw();
  };
- $('subs').onclick=e=>{
-  if(ignoreClick){ignoreClick=false;return;}
-  const j=e.target.dataset.j;if(!j)return;
-  if(selected.has(j))selected.delete(j);else if(selected.size<5)selected.add(j);else return toast('Tap the player coming out first.');
-  draw();
- };
- for(const j of selected)if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
+ subs.onclick=e=>choose(e.target.closest('[data-j]')?.dataset.j);
  $('addSub').onclick=()=>{
-  const j=$('subNumber').value;if(!/^\d{1,3}$/.test(j))return;
+  const j=$('subNumber').value.trim();
+  if(!/^\d{1,3}$/.test(j))return toast('Enter a jersey number.');
   if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
-  if(selected.size<5)selected.add(j);
-  $('subNumber').value='';draw();
+  $('subNumber').value='';
+  if(!selected.has(j)&&(starting||out))choose(j);else draw();
  };
- $('saveFive').onclick=async()=>{if(await mutate(g=>{g.lineup=[...selected];}))close();};
+ $('saveFive').onclick=()=>{out='';save([...selected]);};
+ async function update(file){
+  const j=$('photoPlayer').value,status=$('photoStatus');
+  if(!j)return status.textContent='Add a player first.';
+  status.textContent='Saving…';
+  try{await storePortrait(B.photoKey(current,j),file);status.textContent='#'+j+(file?' photo saved':' photo removed');}
+  catch{status.textContent='Could not save. Try a JPEG or PNG and check available storage.';}
+ }
+ $('photoFile').onchange=e=>{const file=e.target.files[0];if(file)update(file);e.target.value='';};
+ $('removePhoto').onclick=()=>update(null);
  draw();
+ $('modal').scrollTop=0;
 }
 async function adjustments(){
  const id='HUDDLE-'+current.id,prior=await getGame(id);
