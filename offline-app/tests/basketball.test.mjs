@@ -218,3 +218,16 @@ test('each live dead-ball award sets possession without crediting a board',()=>{
   assert.deepEqual(B.reboundRows([trip]),[]);
  }
 });
+test('Us and Them always award the selected team regardless of the shooter',()=>{
+ for(const side of ['offense','defense'])for(const key of ['us','them','ourBall','theirBall']){
+  const g=game();
+  M.switchSide(g,side);
+  const before=M.clone(g);
+  M.recordMiss(g,2,null,false,'3');
+  g.revision++;
+  M.resolveBoard(g,before,B.boardChoices(side)[key]);
+  assert.equal(g.draft.teamSide,['us','ourBall'].includes(key)?'offense':'defense');
+  const trip=g.possessions[0]||g.draft;
+  assert.equal(trip.playEvents[0].rebound==='dead',key.endsWith('Ball'));
+ }
+});

@@ -193,3 +193,10 @@ export function reboundRows(log){
  }
  return [...rows.values()].sort((a,b)=>b.oreb+b.dreb-a.oreb-a.dreb);
 }
+
+// Keep Us and Them fixed on screen even after the miss auto-switches sides.
+export function boardChoices(shootingSide){
+ return shootingSide==='offense'
+  ?{us:'offensive',them:'defensive',ourBall:'retain',theirBall:'change'}
+  :{us:'defensive',them:'offensive',ourBall:'change',theirBall:'retain'};
+}
