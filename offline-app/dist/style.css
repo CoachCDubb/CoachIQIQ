@@ -133,3 +133,8 @@
 .unit-grid .player-photo[hidden]{display:none}
 #subNumber{width:9em}
 @media(max-width:650px){.unit-bar>div{width:100%}.unit-bar button{flex:1;flex-direction:column;padding:5px}.unit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.unit-bar button[data-out]{flex:1 1 0;min-width:0;padding:5px;flex-direction:column;align-self:stretch}
+.unit-bar button[data-out] span{max-width:100%;overflow-wrap:anywhere}
+.unit-bar button[data-out] small{font-size:13px;line-height:1.2}
+.miss-options label{flex:1 0 auto;text-align:center;min-height:46px}
+@media(max-width:850px){.unit-bar:has([data-out])>div{width:100%}}
