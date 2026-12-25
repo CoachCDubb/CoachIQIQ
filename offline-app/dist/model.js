@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.31';
+export const VERSION='2026.10.30.32';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -164,4 +164,41 @@ export function resolveBoard(g,before,result,jersey=''){
   if(jersey)miss.rebounder=jersey;
   g.draft.teamSide=p.teamSide==='offense'?'defense':'offense';
  }
+}
+
+// OREB credit lives on its own event. DREB credit belongs to the opponent's
+// missed shot, where jersey must remain the shooter.
+export function missingRebounds(g){
+ const entries=[];
+ function scan(p,draft){
+  p.playEvents.forEach((e,index)=>{
+   const offensive=p.teamSide==='offense'&&e.type==='offensiveRebound';
+   const defensive=p.teamSide==='defense'&&/^miss[23]$/.test(e.type)&&e.rebound==='defensive';
+   if(!offensive&&!defensive)return;
+   if(offensive?e.jersey:e.rebounder)return;
+   const shot=offensive?p.playEvents[index-1]:e;
+   entries.push({game:g.id,revision:g.revision,id:draft?p.id:p.possessionId,draft,index,
+    type:offensive?'OREB':'DREB',period:draft?g.period:p.period,sequence:p.sequence,
+    lineup:draft?g.lineup:p.lineup,shooter:/^miss[23]$/.test(shot?.type)?shot.jersey:''});
+  });
+ }
+ for(const p of activeLog(g))scan(p,false);
+ if(g.status==='live'&&g.draft)scan(g.draft,true);
+ return entries.reverse();
+}
+export function assignMissingRebound(g,entry,jersey){
+ editable(g);
+ if(typeof jersey!=='string'||!/^\d{1,3}$/.test(jersey))throw Error('Enter a jersey number.');
+ const match=missingRebounds(g).find(r=>r.game===entry.game&&r.revision===entry.revision&&r.id===entry.id&&r.index===entry.index&&r.draft===entry.draft&&r.type===entry.type);
+ if(!match)throw Error('This rebound changed. Reopen the list.');
+ const p=entry.draft?g.draft:clone(g.possessions.find(p=>p.possessionId===entry.id));
+ const field=match.type==='OREB'?'jersey':'rebounder';
+ p.playEvents[entry.index][field]=jersey;
+ if(entry.draft){
+  // Undoing a subsequent tag should not discard this assignment.
+  for(const snapshot of g.draftHistory){
+   const e=snapshot.playEvents[entry.index];
+   if(snapshot.id===p.id&&e?.type===p.playEvents[entry.index].type)e[field]=jersey;
+  }
+ }else correctPossession(g,entry.id,p,'Assigned previously uncredited '+match.type);
 }
