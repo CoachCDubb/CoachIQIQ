@@ -1,0 +1,153 @@
+import {shootingAttempts,shootingSplits} from './court.js';
+
+export const fields={
+ chart:'Shot chart',fast:'Make from location',players:'Individual shot credit',defense:'Defensive responsibility',
+ turnovers:'Turnover player',detail:'Turnover type and live/dead ball',quality:'Shot quality',
+ rebounds:'Rebound outcomes',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
+};
+export const levels={
+ Basic:['auto'],
+ Standard:['auto','chart','fast','players'],
+ Advanced:['auto','chart','fast','players','defense','turnovers','detail','quality','rebounds','situations','lineups']
+};
+export const grades=['Great','Good','Tough','Poor'];
+export const contexts=['ATO','BLOB','SLOB','Press','Zone','Man','End period','Close game'];
+export const causes=['Bad pass','Ball handling','Travel','Offensive foul','Out of bounds','Five seconds','Other'];
+export function preset(name){
+ return Object.fromEntries(Object.keys(fields).map(k=>[k,levels[name].includes(k)]));
+}
+export function config(g){
+ return {...preset('Basic'),...g.tracking,auto:g.autoSwitch!==false,chart:g.shotChartEnabled!==false,
+  players:g.tracking?.players??true,defense:!!g.creditSettings?.defense,turnovers:!!g.creditSettings?.turnovers};
+}
+export function apply(g,profile){
+ const options=Object.fromEntries(Object.keys(fields).map(k=>[k,!!profile[k]]));
+ g.tracking=options;
+ g.autoSwitch=options.auto;
+ g.shotChartEnabled=options.chart;
+ g.creditSettings={...g.creditSettings,offense:options.players,defense:options.defense,turnovers:options.turnovers};
+ if(!options.lineups)g.lineup=[];
+}
+export function arcDistance({x,y}){
+ return Math.abs(Math.hypot(x-250,Math.max(0,y-52.5))-197.5);
+}
+export function windowGame(g,scope){
+ if(scope==='all')return g;
+ const half=g.gameFormat==='Halves'?1:2;
+ const inside=p=>scope==='first'?p.period<=half:scope==='second'?p.period>half&&p.period<=2*half:p.period===Number(scope);
+ const recent=scope.startsWith('last');
+ const active=g.possessions.filter(p=>!p.voided);
+ const possessions=recent?active.slice(-Number(scope.slice(4))):active.filter(inside);
+ const technicalFreeThrows=(g.technicalFreeThrows||[]).filter(e=>recent?e.boundarySequence>=(possessions[0]?.sequence??Infinity):inside(e));
+ const scoreAdjustments=(g.scoreAdjustments||[]).filter(e=>recent?technicalFreeThrows.some(t=>t.scoreAdjustmentId===e.id):inside(e));
+ const trackingGaps=(g.trackingGaps||[]).filter(x=>x.boundarySequence>=(possessions[0]?.sequence??Infinity)-1&&x.boundarySequence<=possessions.at(-1)?.sequence);
+ return {...g,possessions,technicalFreeThrows,scoreAdjustments,trackingGaps,status:'completed',draft:null,finalScore:null};
+}
+const sum=(list,fn=p=>p.points)=>list.reduce((n,p)=>n+Number(fn(p)||0),0);
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+const isTO=p=>p.turnover||p.forcedTurnover;
+const other=side=>side==='offense'?'defense':'offense';
+function group(map,key,p){
+ const row=map.get(key)||{label:key,n:0,points:0};
+ row.n++;row.points+=p.points;map.set(key,row);
+}
+export function study(log,side,technical=[]){
+ const trips=log.filter(p=>p.teamSide===side);
+ const attempts=shootingAttempts(trips,side,technical);
+ const [fg,two,three,ft]=shootingSplits(attempts);
+ const turnovers=sum(trips,isTO);
+ const reboundTrips=trips.filter(p=>p.offensiveRebounds);
+ const rebounds=sum(reboundTrips,p=>p.offensiveRebounds);
+ const defensive=sum(attempts,e=>e.rebound==='defensive');
+ const unknown=sum(attempts,e=>/^miss/.test(e.type)&&!e.rebound);
+ const groups=new Map(),quality=new Map(),types=new Map();
+ let after=0,live=0,livePts=0,dead=0,second=0;
+ for(let i=0;i<log.length;i++){
+  const p=log[i],prev=log[i-1];
+  if(p.teamSide!==side)continue;
+  const events=p.playEvents||[];
+  const first=events.findIndex(e=>e.type==='offensiveRebound');
+  if(first>=0)second+=sum(events.slice(first+1),e=>e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0);
+  const labels=new Set([...(p.situations||[]),...events.filter(e=>e.type==='ato').map(()=>'ATO')]);
+  if(p.transition)labels.add('Transition');
+  if(p.paintTouch)labels.add('Paint touch');
+  if(prev&&prev.period===p.period&&!p.gapBefore&&!prev.gapAfter&&prev.teamSide===other(side)){
+   if(isTO(prev)){
+    labels.add('After turnover');after+=p.points;
+    if(prev.ball==='Live')livePts+=p.points;
+   }else if(prev.playEvents?.at(-1)?.rebound==='defensive')labels.add('After defensive rebound');
+   else if(prev.playEvents?.some(e=>/^made[23]$/.test(e.type))&&!prev.playEvents.some(e=>e.type==='freeThrows'))labels.add('After basket');
+  }
+  for(const label of labels)group(groups,label,p);
+  if(isTO(p)){
+   group(types,p.cause||'Unclassified',p);
+   if(p.ball==='Live')live++;
+   if(p.ball==='Dead')dead++;
+  }
+  for(const e of events)if(/^(made|miss)[23]$/.test(e.type)){
+   group(quality,e.quality||'Ungraded',{points:e.type.startsWith('made')?Number(e.type.at(-1)):0});
+  }
+ }
+ for(const period of new Set(trips.map(p=>p.period))){
+  const ps=trips.filter(p=>p.period===period);
+  ps.slice(0,4).forEach(p=>group(groups,'First 4 per period',p));
+  ps.slice(-4).forEach(p=>group(groups,'Latest 4 per period',p));
+ }
+ return {trips:trips.length,points:sum(trips),ppp:trips.length?(sum(trips)/trips.length).toFixed(2):'—',
+  efg:pct(fg.made+three.made/2,fg.total),toRate:pct(turnovers,trips.length),ftRate:pct(ft.total,fg.total),
+  orb:pct(rebounds,rebounds+defensive),rebounds,defensive,unknown,turnovers,live,dead,after,livePts,
+  second,secondTrips:reboundTrips.length,multiple:reboundTrips.filter(p=>p.offensiveRebounds>1).length,
+  groups:[...groups.values()],types:[...types.values()],quality:[...quality.values()],fg,two,three,ft};
+}
+export function stops(log){
+ let streak=0,best=0,chances=0,kills=0,doubles=0,lostBoards=0,after=0,converted=0,pending=false;
+ for(const p of log){
+  if(p.gapBefore){streak=0;pending=false;}
+  if(p.teamSide==='defense'){
+   pending=false;
+   if(streak%3===2){
+    chances++;
+    if(!p.points){kills++;pending=true;}
+    else if(p.offensiveRebounds)lostBoards++;
+   }
+   streak=p.points?0:streak+1;
+   if(streak&&streak%6===0)doubles++;
+   best=Math.max(streak,best);
+  }else if(pending){after+=p.points;converted++;pending=false;}
+  if(p.gapAfter){streak=0;pending=false;}
+ }
+ return {streak,best,chances,kills,doubles,lostBoards,after,converted,rate:pct(kills,chances)};
+}
+export function units(log){
+ const units=new Map();
+ for(const p of log){
+  if(!Array.isArray(p.lineup)||p.lineup.length!==5)continue;
+  const key=[...p.lineup].sort().map(j=>'#'+j).join(' ');
+  const u=units.get(key)||{key,off:0,def:0,scored:0,allowed:0};
+  if(p.teamSide==='offense'){u.off++;u.scored+=p.points;}else{u.def++;u.allowed+=p.points;}
+  units.set(key,u);
+ }
+ return [...units.values()].sort((a,b)=>b.off+b.def-a.off-a.def);
+}
+export function momentum(log,technical=[]){
+ let margin=0;
+ const points=[0];
+ const ordered=technical.filter(t=>!t.voided&&t.made).sort((a,b)=>a.boundarySequence-b.boundarySequence);
+ function add(n){margin+=n;points.push(margin);}
+ for(const p of log){
+  while(ordered.length&&ordered[0].boundarySequence<p.sequence)add(ordered.shift().side==='our'?1:-1);
+  add((p.teamSide==='offense'?1:-1)*p.points);
+ }
+ for(const t of ordered)add(t.side==='our'?1:-1);
+ return points;
+}
+export function practiceNeeds(us,opp){
+ const needs=[];
+ if(us.turnovers)needs.push(['Ball security',us.turnovers+' turnovers',/pass|press|turnover|ball handling|security/i]);
+ if(opp.rebounds)needs.push(['Defensive rebounding',opp.rebounds+' offensive boards allowed',/rebound|box out|glass/i]);
+ if(us.ft.total>us.ft.made)needs.push(['Free throws',(us.ft.total-us.ft.made)+' missed FTs',/free throw|\bft\b/i]);
+ if(us.two.total>us.two.made)needs.push(['Two-point shooting',(us.two.total-us.two.made)+' missed twos',/finish|shoot|layup/i]);
+ const trans=opp.groups.find(r=>r.label==='Transition');
+ if(trans?.points)needs.push(['Transition defense',trans.points+' transition points allowed',/transition|sprint|balance/i]);
+ return needs;
+}

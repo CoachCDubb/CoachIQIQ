@@ -1,3 +1,5 @@
+import * as B from './basketball.js';
+import {listDrillRecords} from './drill-db.js';
 import * as A from './alerts.js';
 import {court,shotPoint,shotValue,shotConflicts,teamJerseys,shootingRows,shootingAttempts,shootingSplits,plottedShots,courtFouls} from './court.js';
 import {helpCenter} from './help-ui.js';
@@ -110,7 +112,7 @@ function announceAlert(){
 }
 $('modal').addEventListener('close',()=>{if(current)announceAlert();});
 
-function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved on this iPad · revision ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${button('Quick Stats','quick')}${g.status==='live'&&!g.transferLocked?button('End period','period'):''}${button(g.status==='live'?'Timeout report':'Game report','report','primary')}</div></div>${!ready?'<aside class="note-box">Before relying on offline reopening, go to Games and Prepare for offline, then run the Home Screen airplane-mode test.</aside>':''}<section class="scoreboard"><div><small>${esc(g.team)}</small><strong>${g.finalScore?g.finalScore.our:score.our}</strong><p>${a.offense.possessions} possessions · ${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP</p></div><div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}</div><div><small>${esc(g.opponent)}</small><strong>${g.finalScore?g.finalScore.opponent:score.opponent}</strong><p>${a.defense.possessions} possessions · ${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP</p></div></section>${live?alertBanner(alertState):''}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>${live?`<section class="surface tracker"><div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our offense':'Our defense · opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Learn the tracker</button></div><div class="side-switch">${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}${button('Auto-switch '+(g.autoSwitch?'On':'Off'),'auto')}${button('Shot chart '+(g.shotChartEnabled===false?'Off':'On'),'chart-toggle','', 'aria-pressed="'+(g.shotChartEnabled!==false)+'"')}${button('Scorer prompt '+(C.settings(g.creditSettings).offense?'On':'Off'),'credit-toggle','', 'data-side="offense"')}${button('Defense prompt '+(C.settings(g.creditSettings).defense?'On':'Off'),'credit-toggle','', 'data-side="defense"')}${button('Turnover prompt '+(C.settings(g.creditSettings).turnovers?'On':'Off'),'credit-toggle','', 'data-side="turnovers"')}</div></div><div class="tracking-tags">${M.focusForSide(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div><small>Tap Paint touch or OREB for each occurrence. Count a new paint entry or catch, not every dribble.</small>${possessionBar(g,alertState)}${freeThrowControls(g)}${!M.hasFreeThrows(d)?`<div class="outcomes">${[0,1,2,3].map(n=>button(n?String(n):'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}<div class="live-bottom"><small>${d.teamSide==='offense'?'Points scored':'Points allowed'} · one outcome finishes one possession</small><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?button('Tracking settings','tracking-settings'):''}${button('More','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}. Local analytics use recorded possessions and credited plays. No internet is needed for these tools.</p>`;}
+function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved on this iPad · revision ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${button('Quick Stats','quick')}${g.status==='live'&&!g.transferLocked?button('End period','period'):''}${button(g.status==='live'?'Timeout report':'Game report','report','primary')}</div></div>${!ready?'<aside class="note-box">Before relying on offline reopening, go to Games and Prepare for offline, then run the Home Screen airplane-mode test.</aside>':''}<section class="scoreboard"><div><small>${esc(g.team)}</small><strong>${g.finalScore?g.finalScore.our:score.our}</strong><p>${a.offense.possessions} possessions · ${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP</p></div><div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}</div><div><small>${esc(g.opponent)}</small><strong>${g.finalScore?g.finalScore.opponent:score.opponent}</strong><p>${a.defense.possessions} possessions · ${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP</p></div></section>${live?alertBanner(alertState):''}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>${live?`<section class="surface tracker"><div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our offense':'Our defense · opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Learn the tracker</button></div><div class="side-switch">${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}${button('Auto-switch '+(g.autoSwitch?'On':'Off'),'auto')}${B.config(g).lineups?button(g.lineup?.length?'Subs · #'+g.lineup.map(esc).join(' #'):'Choose five','five'):''}</div></div><div class="tracking-tags">${M.focusForSide(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div><small>Tap Paint touch or OREB for each occurrence. Count a new paint entry or catch, not every dribble.</small>${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}${possessionBar(g,alertState)}${freeThrowControls(g)}${!M.hasFreeThrows(d)?`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1','points','','data-points="1"'):[0,1,2,3].map(n=>button(n?String(n):simpleZero(g)?'0 · No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}<div class="live-bottom"><small>${d.teamSide==='offense'?'Points scored':'Points allowed'} · one outcome finishes one possession</small><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?button('Tracking settings','tracking-settings'):''}${button('More','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}. Local analytics use recorded possessions and credited plays. No internet is needed for these tools.</p>`;}
 function guide(){modal('Set up your iPad, one step at a time',`<ol class="guide-steps"><li><strong>Open this link in Safari while online.</strong><p>${location.hostname.endsWith("chatgpt.site")?"Sign in with the same ChatGPT account that owns this private app if asked. This does not sign you into Google or move game data.":"This app saves games in this browser. Open the same Home Screen icon each time; importing a backup is required when changing app addresses."}</p></li><li><strong>Tap Prepare for offline.</strong><p>Wait until the app confirms that the app files and local database are available. If it reports a failure, stop and resolve it before using this for a game.</p></li><li><strong>Add it to your Home Screen.</strong><p>Safari → Share → Add to Home Screen. Open the new icon and prepare again there. Safari and Home Screen storage can behave differently.</p></li><li><strong>Set up a test game.</strong><p>Create a game manually, or import a CoachIQ preparation JSON file with rosters and scouting. Files already on the iPad can be imported offline.</p></li><li><strong>Run the airplane-mode test.</strong><p>Turn Wi-Fi and cellular off. Record possessions, repeated paint touches, rebounds, reports and period changes. Background, lock/unlock, close and reopen from the Home Screen. Confirm that all plays and the unfinished possession are still there.</p></li><li><strong>Export a backup, then finish the test.</strong><p>Confirm the JSON file saved in Files. Finish locally, export the locked final result, reconnect, and import that result in CoachIQ. Re-importing the identical result must not create a duplicate.</p></li></ol><div class="note-box">Use a disposable game for this test. This pilot is not certified for your iPad until you complete those steps. Your current Google-based CoachIQ remains separate and unchanged.</div>`);}
 function bindSetupRoster(seed){
  const team=$('newTeam'),box=$('newOurRoster'),note=$('rosterSource');
@@ -131,14 +133,14 @@ function bindSetupRoster(seed){
  if(team.tagName==='INPUT')team.addEventListener('input',load);
  load();
 }
-function showNew(prepared=null){const seed=prepared||{},focus=seed.focus||[{type:'paintTouch',label:'Paint touch'},{type:'offensiveRebound',label:'OREB'}];modal('Set up a game',`<form id="newGameForm"><div class="form-grid">${linkedTeamField(seed.team)}${field('Opponent','newOpponent',seed.opponent||'','','required maxlength="80"')}${field('Game date','newDate',seed.gameDate||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),'date','required')}<label>Game format<select id="newFormat"><option ${seed.gameFormat!=='Halves'?'selected':''}>Quarters</option><option ${seed.gameFormat==='Halves'?'selected':''}>Halves</option></select></label>${field('Minutes per period','newMinutes',seed.periodLength||8,'number','min="1" max="60" required')}<div></div><label>Our roster · optional<textarea id="newOurRoster" placeholder="12, Player Name\n23, Player Name">${esc((seed.ourRoster||[]).map(p=>p.jersey+', '+p.name).join('\n'))}</textarea><small id="rosterSource"></small></label><label>Opponent roster · optional<textarea id="newOpponentRoster" placeholder="12, Player Name">${esc((seed.opponentRoster||[]).map(p=>p.jersey+', '+p.name).join('\n'))}</textarea></label><div class="wide"><details><summary>What matters tonight · offense &amp; defense</summary>${focusSideFields("new",M.cleanFocusBySide(seed.focusBySide,focus),"offense")}</details></div><div class="wide"><p class="field-note">${(seed.objectives||[]).length?esc(seed.objectives.length)+' game-plan objectives attached from CoachIQ. ':''}${seed.scouting?'Scouting notes and watchlist are attached from the preparation file.':'Objectives are optional. Add player or team goals after saving via Game-plan objectives. You can track team events with no player selected.'}</p></div></div><div class="form-footer">${button('Cancel','close')}<button class="primary" type="submit">Save game on this iPad</button></div></form>`);bindSetupRoster(seed);$('newGameForm').onsubmit=async e=>{e.preventDefault();const submit=e.submitter;if(submit?.disabled)return;if(submit)submit.disabled=true;try{const focusBySide=readFocusSides('new'),g=M.createGame({team:$('newTeam').value,opponent:$('newOpponent').value,gameDate:$('newDate').value,gameFormat:$('newFormat').value,periodLength:Number($('newMinutes').value),ourRoster:M.roster($('newOurRoster').value),opponentRoster:M.roster($('newOpponentRoster').value),focus:focusBySide.offense,focusBySide},{...seed,season:seed.season||teamLink?.season||''});current=await putGame(g,0);close();await refresh();toast('Game saved on this iPad.');}catch(e){error(e);}finally{if(submit)submit.disabled=false;}};}
+function showNew(prepared=null){const seed=prepared||{},focus=seed.focus||[{type:'paintTouch',label:'Paint touch'},{type:'offensiveRebound',label:'OREB'}];modal('Set up a game',`<form id="newGameForm"><div class="form-grid">${linkedTeamField(seed.team)}${field('Opponent','newOpponent',seed.opponent||'','','required maxlength="80"')}${field('Game date','newDate',seed.gameDate||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),'date','required')}<label>Game format<select id="newFormat"><option ${seed.gameFormat!=='Halves'?'selected':''}>Quarters</option><option ${seed.gameFormat==='Halves'?'selected':''}>Halves</option></select></label>${field('Minutes per period','newMinutes',seed.periodLength||8,'number','min="1" max="60" required')}<label>Tracking<select id="newTracking"><option value="">Use team or program settings · otherwise Standard</option>${levelOptions()}</select></label><label>Our roster · optional<textarea id="newOurRoster" placeholder="12, Player Name\n23, Player Name">${esc((seed.ourRoster||[]).map(p=>p.jersey+', '+p.name).join('\n'))}</textarea><small id="rosterSource"></small></label><label>Opponent roster · optional<textarea id="newOpponentRoster" placeholder="12, Player Name">${esc((seed.opponentRoster||[]).map(p=>p.jersey+', '+p.name).join('\n'))}</textarea></label><div class="wide"><details><summary>What matters tonight · offense &amp; defense</summary><label class="keep-shot"><input id="inheritFocus" type="checkbox" ${seed.focusBySide||seed.focus?'':'checked'}>Use saved team or program tags if available. Editing below overrides them.</label>${focusSideFields("new",M.cleanFocusBySide(seed.focusBySide,focus),"offense")}</details></div><div class="wide"><p class="field-note">${(seed.objectives||[]).length?esc(seed.objectives.length)+' game-plan objectives attached from CoachIQ. ':''}${seed.scouting?'Scouting notes and watchlist are attached from the preparation file.':'Objectives are optional. Add player or team goals after saving via Game-plan objectives. You can track team events with no player selected.'}</p></div></div><div class="form-footer">${button('Cancel','close')}<button class="primary" type="submit">Save game on this iPad</button></div></form>`);bindSetupRoster(seed);$('inheritFocus').closest('details').addEventListener('input',e=>{if(e.target.id!=='inheritFocus')$('inheritFocus').checked=false;});$('newGameForm').onsubmit=async e=>{e.preventDefault();const submit=e.submitter;if(submit?.disabled)return;if(submit)submit.disabled=true;try{const focusBySide=readFocusSides('new'),g=M.createGame({team:$('newTeam').value,opponent:$('newOpponent').value,gameDate:$('newDate').value,gameFormat:$('newFormat').value,periodLength:Number($('newMinutes').value),ourRoster:M.roster($('newOurRoster').value),opponentRoster:M.roster($('newOpponentRoster').value),focus:focusBySide.offense,focusBySide},{...seed,season:seed.season||teamLink?.season||''});await loadTracking(g,$('newTracking').value);current=await putGame(g,0);close();await refresh();toast('Game saved on this iPad.');}catch(e){error(e);}finally{if(submit)submit.disabled=false;}};}
 function focusChoices(focus){const custom=focus.filter(t=>t.type==='customTag'),catalog=M.TAGS.map(([type,label])=>({type,label})).concat(custom);return catalog.map(t=>`<label><input type="checkbox" data-tag="${esc(t.type)}" data-label="${esc(t.label)}" ${focus.some(f=>f.type===t.type&&f.label===t.label)?'checked':''}>${esc(t.label)}</label>`).join('');}
 function readFocus(container){return M.cleanFocus([...$(container).querySelectorAll('input:checked')].map(e=>({type:e.dataset.tag,label:e.dataset.label})));}
 function focusSideFields(prefix,choices,side){return `<div class="actions" style="margin:12px 0">${['offense','defense'].map(s=>button(s==='offense'?'Our offense':'Our defense','focus-edit-side',s===side?'primary':'',`data-prefix="${prefix}" data-side="${s}"`)).join('')}</div>${['offense','defense'].map(s=>`<section id="${prefix}FocusPanel-${s}" data-focus-panel ${s===side?'':'hidden'}><h3>${s==='offense'?'When we have the ball':'When the opponent has the ball'}</h3><p class="field-note">Up to six tags for this side. ${s==='defense'?'Paint touches, rebounds and scoring actions describe the opponent; deflections describe our defense.':'These choices apply only to our offensive possessions.'}</p><div class="check-grid" id="${prefix}FocusChoices-${s}">${focusChoices(choices[s])}</div></section>`).join('')}`;}
 function readFocusSides(prefix){return{offense:readFocus(prefix+'FocusChoices-offense'),defense:readFocus(prefix+'FocusChoices-defense')};}
 function showFocus(){modal('Choose offense & defense tags',`<form id="focusForm"><p class="field-note">Set each side independently, then save both lists. Finish the current possession first; saved possessions keep their original tracking coverage.</p>${focusSideFields('edit',M.cleanFocusBySide(current.focusBySide,current.focus),current.draft.teamSide)}${field('Custom tag for the selected side','customFocus','','text','maxlength="40"')}${button('Add custom choice','add-custom')}<div class="form-footer"><button class="primary" type="submit">Save offense & defense</button></div></form>`);$('focusForm').onsubmit=async e=>{e.preventDefault();try{const choices=readFocusSides('edit');if(await mutate(g=>M.setFocusBySide(g,choices)))close();}catch(e){toast(e.message);}};}
 
-function quickTiles(){const {analytics:a,score,technical:t}=M.totals(current),fmt=v=>v==null?'—':v.toFixed(2),tiles=[{id:'score',label:'Tracked score',us:(current.finalScore||score).our,opp:(current.finalScore||score).opponent},{id:'ppp',label:'PPP · scored / allowed',us:fmt(a.offense.ppp),opp:fmt(a.defense.ppp)},{id:'possessions',label:'Possessions',us:a.offense.possessions,opp:a.defense.possessions},{id:'paint',label:'Recorded paint touches',us:a.offense.paintTouches,opp:a.defense.paintTouches},{id:'rebounds',label:'Offensive rebounds',us:a.offense.offensiveRebounds,opp:a.defense.offensiveRebounds},{id:'turnovers',label:'Turnovers',us:a.offense.turnovers,opp:a.defense.forcedTurnovers},{id:'kills',label:'Kills / current defensive stops',us:a.intelligence.kills.total+' / '+a.intelligence.kills.currentStops,opp:'—'},{id:'fouls',label:'Fouls drawn · keeps ball / FTs',us:a.offense.foulsRetained+' / '+a.offense.foulsToFreeThrows,opp:a.defense.foulsRetained+' / '+a.defense.foulsToFreeThrows},{id:'freeThrows',label:'Free throws · made / attempted',us:(a.offense.freeThrowsMade+t.our.made)+' / '+(a.offense.freeThrowsAttempted+t.our.attempted),opp:(a.defense.freeThrowsMade+t.opponent.made)+' / '+(a.defense.freeThrowsAttempted+t.opponent.attempted)},{id:'transition',label:'Transition points',us:a.offense.transitionPoints,opp:a.defense.transitionPoints}];M.focusCatalogForGame(current).forEach(t=>{const matches=side=>a.intelligence.tagPatterns.find(p=>p.side===side&&p.type===t.type&&(t.type!=='customTag'||p.label===t.label));const our=matches('offense'),opp=matches('defense');tiles.push({id:'tag:'+t.type+':'+t.label,label:t.label+' · pts / tagged poss',us:our?our.points+' / '+our.possessions:'0 / 0',opp:opp?opp.points+' / '+opp.possessions:'0 / 0'});});return tiles;}
+function quickTiles(game=current){const {analytics:a,score,technical:t}=M.totals(game),fmt=v=>v==null?'—':v.toFixed(2),tiles=[{id:'score',label:'Tracked score',us:(game.finalScore||score).our,opp:(game.finalScore||score).opponent},{id:'ppp',label:'PPP · scored / allowed',us:fmt(a.offense.ppp),opp:fmt(a.defense.ppp)},{id:'possessions',label:'Possessions',us:a.offense.possessions,opp:a.defense.possessions},{id:'paint',label:'Recorded paint touches',us:a.offense.paintTouches,opp:a.defense.paintTouches},{id:'rebounds',label:'Offensive rebounds',us:a.offense.offensiveRebounds,opp:a.defense.offensiveRebounds},{id:'turnovers',label:'Turnovers',us:a.offense.turnovers,opp:a.defense.forcedTurnovers},{id:'kills',label:'Kills / current defensive stops',us:a.intelligence.kills.total+' / '+a.intelligence.kills.currentStops,opp:'—'},{id:'fouls',label:'Fouls drawn · keeps ball / FTs',us:a.offense.foulsRetained+' / '+a.offense.foulsToFreeThrows,opp:a.defense.foulsRetained+' / '+a.defense.foulsToFreeThrows},{id:'freeThrows',label:'Free throws · made / attempted',us:(a.offense.freeThrowsMade+t.our.made)+' / '+(a.offense.freeThrowsAttempted+t.our.attempted),opp:(a.defense.freeThrowsMade+t.opponent.made)+' / '+(a.defense.freeThrowsAttempted+t.opponent.attempted)},{id:'transition',label:'Transition points',us:a.offense.transitionPoints,opp:a.defense.transitionPoints}];M.focusCatalogForGame(current).forEach(t=>{const matches=side=>a.intelligence.tagPatterns.find(p=>p.side===side&&p.type===t.type&&(t.type!=='customTag'||p.label===t.label));const our=matches('offense'),opp=matches('defense');tiles.push({id:'tag:'+t.type+':'+t.label,label:t.label+' · pts / tagged poss',us:our?our.points+' / '+our.possessions:'0 / 0',opp:opp?opp.points+' / '+opp.possessions:'0 / 0'});});return tiles;}
 function chartReport(game){
  const charts=teamCourts(game.possessions,false,game.technicalFreeThrows);
  return charts?`<details class="shot-report"><summary>Shot chart</summary><p>● Made · × Missed · Percentages include all recorded attempts. Only located shots appear on the court.</p><div class="report-columns">${charts}</div></details>`:'';
@@ -170,6 +172,7 @@ function teamBanner(side){
  return `<div class="court-team ${ours?'home-court':'away-court'}"><small>${ours?'OUR TEAM · OFFENSE':'OPPONENT · OUR DEFENSE'}</small><strong>${esc(ours?current.team:current.opponent)}</strong></div>`;
 }
 function shotBoard(draft){
+ if(!B.config(current).players)return teamBanner(draft.teamSide)+'<p>Tap the shot location.</p><div class="shot-board court-only"><div id="shotSurface">'+court()+'</div></div>';
  const players=knownShooters(draft.teamSide).map(p=>[p.jersey,p.name]);
  const cards=[...players].map(([j,name])=>`<button type="button" class="shooter-card" aria-pressed="false" data-player="${esc(j)}"><b>#${esc(j)}</b><span>${esc(name)}</span></button>`).join('');
  return `${teamBanner(draft.teamSide)}
@@ -183,6 +186,8 @@ function shotBoard(draft){
 }
 function bindShotBoard(surface,place){
  const panel=surface.closest('.shot-board'),manual=$('manualCard'),number=$('boardNumber');
+ let selected,drag;
+ if(!manual){surface.onclick=drop;return ()=>undefined;}
  const list=panel.querySelector('.shot-cards'),nav=panel.querySelector('.card-nav');
  function updateNav(){
   nav.hidden=list.scrollHeight<=list.clientHeight;
@@ -192,7 +197,6 @@ function bindShotBoard(surface,place){
  list.onscroll=updateNav;
  for(const b of nav.children)b.onclick=()=>{list.scrollTop+=Number(b.dataset.step)*Math.max(48,list.clientHeight-60);};
  updateNav();
- let selected,drag;
  function select(card){
   selected=card.dataset.player;
   for(const b of panel.querySelectorAll('.shooter-card'))b.setAttribute('aria-pressed',String(b===card));
@@ -246,26 +250,41 @@ function bindShotBoard(surface,place){
 }
 function pickShot(kind,points,jersey=''){
  const draft=current.draft;
+ const cfg=B.config(current),automatic=kind==='make',meta={};
  const miss=points===0, continuing=kind==='ft-miss';
  const chart=current.shotChartEnabled!==false;
  let selectedPlayer=()=>undefined;
  let saving=false;
  const team=draft.teamSide==='offense'?current.team:current.opponent;
- if(!chart&&!miss){choose(undefined,points);return;}
- modal(miss?'Missed shot':'Made '+points,`
- ${miss&&!continuing?'<label class="keep-shot"><input id="keepShot" type="checkbox"> Keep possession open for an offensive rebound</label>':''}
+ if(!chart&&!miss&&!cfg.quality){choose(undefined,points);return;}
+ modal(miss?'Missed shot':automatic?'Made shot':'Made '+points,`
+ ${cfg.quality?radioRow('quality',B.grades):''}
+ ${miss&&!continuing&&cfg.rebounds?radioRow('board',['Offensive','Defensive','Dead','Unknown']):''}
+ ${miss&&!continuing&&!cfg.rebounds?'<label class="keep-shot"><input id="keepShot" type="checkbox"> Keep possession open for an offensive rebound</label>':''}
  ${chart?shotBoard(draft):''}
- <div class="actions">${miss?button(chart?'Missed 2 · skip location':'Missed 2','skip-two')+button(chart?'Missed 3 · skip location':'Missed 3','skip-three'):button('Skip location','skip-location')}
+ <div class="actions">${automatic?button('2 · no location','skip-two')+button('3 · no location','skip-three'):miss?button(chart?'Missed 2 · skip location':'Missed 2','skip-two')+button(chart?'Missed 3 · skip location':'Missed 3','skip-three'):button(chart?'Skip location':'Save basket','skip-location')}
  ${miss&&!continuing?button('No shot · end at 0','no-shot'):''}</div>`,team);
  const surface=$('shotSurface');
  $('modal').scrollTop=0;
  function choose(spot,value,player=selectedPlayer()){
+  meta.quality=checked('quality');
+  const board=checked('board');
+  if(board&&board!=='Unknown')meta.rebound=board.toLowerCase();
   const keep=continuing||$('keepShot')?.checked;
   function confirmShot(scored){
    const commit=shooter=>save(spot,value,keep,shooter,scored);
+   if(!cfg.players)return commit('');
    if(player!==undefined||miss&&!value)return commit(player);
    if(!chart&&!miss&&draft.teamSide==='offense')return commit(undefined);
    pickFieldShooter(team,knownShooters(draft.teamSide),miss?value:scored,commit,!miss);
+  }
+  if(automatic||miss&&spot&&cfg.fast&&B.arcDistance(spot)<=8){
+   if(!spot||B.arcDistance(spot)>8)return confirmShot(value);
+   modal('Close to the arc','<div class="shot-check">'+court([{type:(miss?'miss':'made')+value,spot}])+'</div>'+'<div class="actions"><button id="twoPts">2FG</button><button id="threePts">3FG</button></div>',team);
+   const arcChoice=n=>{if(miss)value=n;confirmShot(miss?0:n);};
+   $('twoPts').onclick=()=>arcChoice(2);
+   $('threePts').onclick=()=>arcChoice(3);
+   return;
   }
   if(!miss&&spot&&points!==value){
    modal('Check the basket',`<p>You tapped Made ${points}, but the spot is ${value===3?'outside':'inside or on'} the arc. Which score should count?</p>
@@ -284,12 +303,13 @@ function pickShot(kind,points,jersey=''){
    if(kind==='and-one'||kind==='ft-basket'){
     if(kind==='and-one')M.startAndOne(g,scored,jersey);
     else M.addFreeThrowBasket(g,scored);
+    if(meta.quality)g.draft.playEvents.at(-1).quality=meta.quality;
     if(spot)g.draft.playEvents.at(-1).spot=spot;
     if(shooter!==undefined)g.draft.playEvents.at(-1).jersey=shooter;
-   }else if(miss&&value)M.recordMiss(g,value,spot,keep,shooter);
+   }else if(miss&&value)M.recordMiss(g,value,spot,keep,shooter,meta);
    else{
     if(shooter!==undefined)g.draft.jersey=shooter;
-    M.finishPossession(g,scored,false,draft.id,spot);
+    M.finishPossession(g,scored,false,draft.id,spot,meta);
     if(chart&&shooter===''&&draft.teamSide==='offense')C.skip(g);
    }
   });
@@ -319,9 +339,9 @@ function foulSummary(log,side){
  return `<div class="court-fouls"><h4>Fouls committed <b>${total}</b></h4>
  ${rows.map(([j,n])=>'<div><span>'+esc(j?C.playerLabel(current,team,j):'Unassigned')+'</span><b>'+n+'</b></div>').join('')}</div>`;
 }
-function liveShotLog(){
- const log=M.activeLog(current).slice();
- if(current.status==='live'&&current.draft)log.push(current.draft);
+function liveShotLog(game=current){
+ const log=M.activeLog(game).slice();
+ if(game.status==='live'&&game.draft)log.push(game.draft);
  return log;
 }
 function playerShooting(rows,ours){
@@ -355,16 +375,16 @@ function shotReview(){
   return current.transferLocked?'<p>'+label+'</p>':button(label,'edit','','data-id="'+esc(p.possessionId)+'"');
  }).join('')}</details>`;
 }
-function quickShotCharts(){
- const panels=teamCourts(liveShotLog(),true,current.technicalFreeThrows);
+function quickShotCharts(game){
+ const panels=teamCourts(liveShotLog(game),true,game.technicalFreeThrows);
  return `<section class="shot-report quick-courts"><h3>Shot charts</h3>
  <p class="field-note">● Made · × Missed · Percentages include all recorded attempts. Only located shots appear on the court.</p>
- <div class="report-columns">${panels}</div>${shotReview()}${!current.transferLocked&&M.missingScorers(current).length?button('Assign uncredited shots','missing-scorers'):''}</section>`;
+ <div class="report-columns">${panels}</div>${game===current?shotReview():''}${game===current&&!current.transferLocked&&M.missingScorers(current).length?button('Assign uncredited shots','missing-scorers'):''}</section>`;
 }
 document.addEventListener('change',e=>{
  const select=e.target;
  if(!select.matches('select[data-chart-side]'))return;
- const shots=shootingAttempts(liveShotLog(),select.dataset.chartSide,current.technicalFreeThrows,select.value);
+ const shots=shootingAttempts(liveShotLog(quickGame),select.dataset.chartSide,quickGame.technicalFreeThrows,select.value);
  select.closest('section').querySelector('[aria-live]').innerHTML=quickCourt(shots);
 });
 function quickCourt(events){
@@ -374,9 +394,90 @@ function quickCourt(events){
   `<div><span>${label}%</span><strong>${pct}</strong><small>${made} / ${total}</small></div>`).join('');
  return `<figure><figcaption>${shots.length?shots.length+' charted field goal attempt'+(shots.length===1?'':'s'):'No charted shots'}${unlocated?' · '+unlocated+' without location':''}</figcaption>${court(shots)}</figure><div class="shooting-splits">${splits}</div>`;
 }
-function showQuick(){const tiles=quickTiles(),ids=current.quickStats.filter(id=>tiles.some(t=>t.id===id));modal('Quick Stats',`<div class="quick-grid">${tiles.filter(t=>ids.includes(t.id)).map(t=>`<article class="quick-tile"><h3>${esc(t.label)}</h3><div class="pair"><span><small>Us</small><strong>${esc(t.us)}</strong></span><span><small>Opponent</small><strong>${esc(t.opp)}</strong></span></div></article>`).join('')}</div><p class="field-note">Game to date. Shot charts and personal fouls include the unfinished possession. Tag groups overlap; untracked tags are not proof that an action did not happen. Score-only adjustments are excluded from PPP.</p>${quickShotCharts()}<details><summary>Choose my stats · up to eight</summary><div class="check-grid" id="quickChoices">${tiles.map(t=>`<label><input type="checkbox" value="${esc(t.id)}" ${ids.includes(t.id)?'checked':''}>${esc(t.label)}</label>`).join('')}</div>${button('Save quick card','save-quick','primary')}</details>`,periodName(current)+' · saved locally');}
+function statsTable(headers,rows){
+ const cells=(tag,data)=>'<tr>'+data.map(v=>'<'+tag+'>'+esc(v)+'</'+tag+'>').join('')+'</tr>';
+ return '<div class="stat-scroll"><table><thead>'+cells('th',headers)+'</thead><tbody>'+rows.map(r=>cells('td',r)).join('')+'</tbody></table></div>';
+}
+function breakdown(g){
+ const log=M.activeLog(g);
+ return [B.study(log,'offense',g.technicalFreeThrows),B.study(log,'defense',g.technicalFreeThrows)];
+}
+function compareStats(g,keys){
+ const [us,opp]=breakdown(g);
+ return statsTable(['',g.team,g.opponent],Object.entries(keys).map(([k,label])=>[label,us[k],opp[k]]));
+}
+function factors(g){
+ return '<h3>Four factors</h3>'+compareStats(g,{efg:'Effective FG%',toRate:'Turnovers / trips',orb:'Offensive rebound %',ftRate:'FTA / FGA',unknown:'FG misses without outcome'})+
+ '<p class="field-note">Completed trips only. Shooting rates use recorded attempts. Rebound % uses recorded offensive and defensive boards only. Missing outcomes can skew it.</p>';
+}
+function defenseRead(g){
+ const s=B.stops(M.activeLog(g));
+ return `<h3>Our defense · ${s.streak} straight stops</h3><p>${s.kills} kills on ${s.chances} chances (${s.rate}) · ${s.doubles} double kills · best streak ${s.best}</p>
+ <p>${s.lostBoards} third-stop chances lost with a second chance. We scored ${s.after} points on ${s.converted} trips after kills.</p>`+
+ compareStats(g,{turnovers:'Turnovers',live:'Live ball',dead:'Dead ball',after:'Points off turnovers',livePts:'Off live-ball turnovers',second:'Second-chance points',multiple:'Trips with multiple OREBs'})+groupReport(g,'types','Turnover causes');
+}
+function groupReport(g,key,title){
+ const rows=breakdown(g).flatMap((team,i)=>team[key].map(r=>[i?g.opponent:g.team,r.label,r.n,r.points,(r.points/r.n).toFixed(2)]));
+ if(!rows.length)return '';
+ const shot=key==='quality',to=key==='types';
+ return '<h3>'+title+'</h3>'+statsTable(to?['Team','Cause','Count']:['Team','Group',shot?'Shots':'Trips','Points',shot?'Pts / shot':'PPP'],to?rows.map(r=>r.slice(0,3)):rows);
+}
+function lineupReport(log){
+ const rows=B.units(log).map(u=>{
+  const off=u.off?u.scored/u.off:null,def=u.def?u.allowed/u.def:null;
+  return [u.key,u.off,u.def,off?.toFixed(2)??'—',def?.toFixed(2)??'—',u.off&&u.def?(off-def).toFixed(2):'—'];
+ });
+ return rows.length?statsTable(['Our five','Off trips','Def trips','Off PPP','Def PPP','Net PPP'],rows)+'<p>Small samples can swing quickly. Only trips with five selected count.</p>':'Choose five in live tracking to compare units. Enable lineups in Tracking settings.';
+}
+function swing(g){
+ const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
+ const range=Math.max(1,...points.map(Math.abs));
+ const path=points.map((p,i)=>[10+580*i/Math.max(points.length-1,1),100-90*p/range].join(',')).join(' ');
+ return `<h3>Scoring margin in this window · ${points.at(-1)>0?'+':''}${points.at(-1)}</h3>
+ <svg viewBox="0 0 600 200" width="100%" role="img" aria-label="Running point differential"><rect width="600" height="100" fill="#def3ea"/><rect y="100" width="600" height="100" fill="#ffebe1"/><path d="M0 100H600" stroke="#657080"/><polyline fill="none" stroke="#153768" stroke-width="4" points="${path}"/></svg>
+ <p>Above center favors ${esc(g.team)}. High +${Math.max(...points)} · low ${Math.min(...points)}. Each step is a completed trip or made technical FT. Score corrections excluded.</p>`;
+}
+function planRead(g){
+ const periods=g.gameFormat==='Halves'?2:4,done=g.period-1;
+ let html=objectiveCards(g);
+ if(done>0&&done<periods){
+  const through={...g,period:done};
+  for(const key of ['possessions','technicalFreeThrows','objectiveEvents'])through[key]=(g[key]||[]).filter(p=>p.period<=done);
+  const pace=O.rows(through).filter(o=>o.automatic&&!o.incomplete&&o.unit!=='percentage'&&['minimum','maximum'].includes(o.goalType));
+  if(pace.length)html+='<h3>Regulation pace through period '+done+'</h3>'+statsTable(['Goal','Projected','Target'],pace.map(o=>[o.label,(o.value*periods/done).toFixed(1),o.target]));
+ }
+ return html+button('Three adjustments · present to team','adjustments');
+}
+let quickGame;
+function showQuick(tab='Overview',scope='all'){
+ if(tab==='Game plan')scope='all';
+ const game=quickGame=B.windowGame(current,scope),log=M.activeLog(game);
+ const tabs=['Overview','Shooting','Defense','Players','Lineups','Momentum','Game plan'];
+ const ranges=[['all','Game to date'],['first','First half'],['second','Second half'],...Array.from({length:current.period},(_,i)=>[String(i+1),'Period '+(i+1)]),['last5','Last 5 trips combined'],['last10','Last 10 trips combined']];
+ const content=()=>{
+  switch(tab){
+   case 'Shooting':return quickShotCharts(game)+groupReport(game,'quality','Shot quality');
+   case 'Defense':return defenseRead(game);
+   case 'Players':return ['offense','defense'].map(side=>{
+    const ours=side==='offense',jerseys=teamJerseys(ours?game.ourRoster:game.opponentRoster,liveShotLog(game),side,game.technicalFreeThrows);
+    return teamBanner(side)+playerShooting(shootingRows(jerseys,shootingAttempts(liveShotLog(game),side,game.technicalFreeThrows)),ours);
+   }).join('');
+   case 'Lineups':return lineupReport(log);
+   case 'Momentum':return swing(game);
+   case 'Game plan':return planRead(game);
+   default:return overview(game)+factors(game)+groupReport(game,'groups','Situations · overlapping groups');
+  }
+ };
+ modal('Quick Stats',`<nav class="stat-nav">${tabs.map(t=>`<button data-tab="${t}" class="${tab===t?'active':''}">${t}</button>`).join('')}</nav>
+ <select aria-label="Time range" id="scope" ${tab==='Game plan'?'disabled':''}>${ranges.map(([k,v])=>`<option value="${k}" ${scope===k?'selected':''}>${v}</option>`).join('')}</select>
+ ${game.trackingGaps?.some(x=>!x.resolved)?'<p>Tracking gap · totals may be incomplete.</p>':''}${content()}`,periodName(current));
+ $('scope').onchange=e=>showQuick(tab,e.target.value);
+ for(const b of $('modalBody').querySelectorAll('[data-tab]'))b.onclick=()=>showQuick(b.dataset.tab,scope);
+ $('modal').scrollTop=0;
+}
+function overview(game){const tiles=quickTiles(game),ids=current.quickStats.filter(id=>tiles.some(t=>t.id===id));return `<div class="quick-grid">${tiles.filter(t=>ids.includes(t.id)).map(t=>`<article class="quick-tile"><h3>${esc(t.label)}</h3><div class="pair"><span><small>Us</small><strong>${esc(t.us)}</strong></span><span><small>Opponent</small><strong>${esc(t.opp)}</strong></span></div></article>`).join('')}</div><p class="field-note">Game-to-date shooting includes the unfinished possession. Filtered ranges use completed trips. Tag groups overlap; untracked tags are not proof that an action did not happen. Score-only adjustments are excluded from PPP.</p><details><summary>Choose my stats · up to eight</summary><div class="check-grid" id="quickChoices">${tiles.map(t=>`<label><input type="checkbox" value="${esc(t.id)}" ${ids.includes(t.id)?'checked':''}>${esc(t.label)}</label>`).join('')}</div>${button('Save quick card','save-quick','primary')}</details>`;}
 function list(items,empty){return '<ul>'+(items.length?items:[empty]).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';}
-function showReport(title='Game report',reportPeriod=current.period,checkpointId=null,reused=false){const reportGame={...current,period:reportPeriod},r=M.gameReport(reportGame,{period:reportPeriod,checkpointId,reused}),a=r.analytics,review=r.review,context=r.context,priority=context.primary;if(current.status==='live'){showHuddleReport(title,reportGame,r);return;}modal(title,`<div class="report-banner"><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><h3>${r.score.our} – ${r.score.opponent}</h3><span class="report-priority-status">${esc(priority.status||'Updated from recorded plays')}</span><strong>${esc(priority.title)}</strong><p>${esc(priority.action)}</p><p><small>${esc(priority.evidence)} ${esc(priority.sample)}</small></p></div>${qualityNotice(r.quality,!current.transferLocked)}${chartReport(r.objectiveGame)}${renderReportContext(context)}${creditReport(r.objectiveGame.possessions)}${technicalReport(r)}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?'<h3 class="report-section">Game-plan objectives · game to this report</h3>'+objectiveCards(r.objectiveGame):''}<div class="section-heading"><h3>Game to date</h3></div><div class="quick-grid"><article class="quick-tile"><h3>Our offense</h3><strong>${a.offense.points} points / ${a.offense.possessions} possessions</strong><p class="field-note">${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP · ${a.offense.paintTouches} paint touches · ${a.offense.offensiveRebounds} OREB · FT ${a.offense.freeThrowsMade}/${a.offense.freeThrowsAttempted}</p></article><article class="quick-tile"><h3>Our defense</h3><strong>${a.defense.points} allowed / ${a.defense.possessions} possessions</strong><p class="field-note">${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP allowed · ${a.intelligence.kills.total} kills · ${a.intelligence.kills.longestStops} longest stop run · Opp FT ${a.defense.freeThrowsMade}/${a.defense.freeThrowsAttempted}</p></article></div><div class="report-columns"><article><h3>Game-to-date strengths</h3>${list(review.keepDoing,'No repeatable positive pattern is supported by this sample yet.')}</article><article><h3>Game-to-date concerns</h3>${list(review.address,'No clear concern is supported by the recorded sample yet.')}</article></div>${review.playerAlerts.length?'<h3 class="report-section">Player alerts</h3>'+list(review.playerAlerts.map(p=>p.text),''):''}${r.decision.watchlist.length?'<h3 class="report-section">Scouting watchlist</h3>'+r.decision.watchlist.map(w=>'<article class="report-pattern"><strong>'+esc(w.title||w.label)+'</strong><p>'+esc(w.evidence)+'</p><small>'+esc(w.sample)+'</small></article>').join(''):''}${review.adjustments.length?'<h3 class="report-section">Since the adjustment</h3>'+review.adjustments.map(m=>'<article class="report-pattern"><strong>'+esc(m.label)+'</strong>'+list(m.rows.map(row=>row.text),'')+'<small>'+esc(m.note)+'</small></article>').join(''):''}<details class="report-section"><summary>More tracked patterns</summary>${a.intelligence.insights.map(i=>'<article class="report-pattern"><strong>'+esc(i.title)+'</strong><p>'+esc(i.text)+'</p></article>').join('')}</details>${r.scout?'<details><summary>Scouting plan vs. recorded results</summary><p class="field-note">Scouting notes loaded onto this device. Free-text plans are not automatically graded.</p>'+r.scout.rows.map(row=>'<article class="report-pattern"><strong>'+esc(row.title)+' · '+esc(row.status.replaceAll('_',' '))+'</strong><p>'+esc(row.planned)+'</p><p>'+esc(row.actual)+'</p></article>').join('')+'</details>':''}<details><summary>Player totals</summary><div class="table-wrap"><table><thead><tr><th>Player</th><th>OREB</th><th>Paint</th><th>Deflections</th><th>Personal fouls</th><th>FG misses</th><th>Points</th><th>FT</th><th>TO</th><th>Forced TO</th></tr></thead><tbody>${a.playerTotals.map(p=>'<tr><td>'+(p.playerSide==='opponent'?'Opp ':'')+esc(C.playerLabel(current,p.playerSide,p.jersey))+'</td><td>'+p.offensiveRebounds+'</td><td>'+p.paintTouches+'</td><td>'+p.deflections+'</td><td>'+p.personalFouls+'</td><td>'+p.fieldGoalMisses+'</td><td>'+p.points+'</td><td>'+p.freeThrowsMade+'/'+p.freeThrowsAttempted+'</td><td>'+(p.turnovers||0)+'</td><td>'+(p.forcedTurnovers||0)+'</td></tr>').join('')}</tbody></table></div></details><p class="field-note">${esc(review.coverage)}</p>${current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p class="field-note">Confirmed final score can differ from recorded-possession points because of corrections, score-only adjustments or missing possessions. Editing a possession does not change the confirmed final score.</p>':''}<div class="form-footer no-print">${button('Review possessions','review')}${button('Print / save PDF','print')}${button('Back to tracking','close','primary')}</div>`,current.status==='completed'?'Postgame · saved on this iPad':'Timeout / period · local analysis');}
+function showReport(title='Game report',reportPeriod=current.period,checkpointId=null,reused=false){const reportGame={...current,period:reportPeriod},r=M.gameReport(reportGame,{period:reportPeriod,checkpointId,reused}),a=r.analytics,review=r.review,context=r.context,priority=context.primary;if(current.status==='live'){showHuddleReport(title,reportGame,r);return;}modal(title,`<div class="report-banner"><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><h3>${r.score.our} – ${r.score.opponent}</h3><span class="report-priority-status">${esc(priority.status||'Updated from recorded plays')}</span><strong>${esc(priority.title)}</strong><p>${esc(priority.action)}</p><p><small>${esc(priority.evidence)} ${esc(priority.sample)}</small></p></div>${qualityNotice(r.quality,!current.transferLocked)}${factors(r.objectiveGame)}${defenseRead(r.objectiveGame)}${swing(r.objectiveGame)}${lineupReport(M.activeLog(r.objectiveGame))}${groupReport(r.objectiveGame,'groups','Situations')}${groupReport(r.objectiveGame,'quality','Shot quality')}${button('Build next practice','practice-next')}${chartReport(r.objectiveGame)}${renderReportContext(context)}${creditReport(r.objectiveGame.possessions)}${technicalReport(r)}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?'<h3 class="report-section">Game-plan objectives · game to this report</h3>'+objectiveCards(r.objectiveGame):''}<div class="section-heading"><h3>Game to date</h3></div><div class="quick-grid"><article class="quick-tile"><h3>Our offense</h3><strong>${a.offense.points} points / ${a.offense.possessions} possessions</strong><p class="field-note">${a.offense.ppp==null?'—':a.offense.ppp.toFixed(2)} PPP · ${a.offense.paintTouches} paint touches · ${a.offense.offensiveRebounds} OREB · FT ${a.offense.freeThrowsMade}/${a.offense.freeThrowsAttempted}</p></article><article class="quick-tile"><h3>Our defense</h3><strong>${a.defense.points} allowed / ${a.defense.possessions} possessions</strong><p class="field-note">${a.defense.ppp==null?'—':a.defense.ppp.toFixed(2)} PPP allowed · ${a.intelligence.kills.total} kills · ${a.intelligence.kills.longestStops} longest stop run · Opp FT ${a.defense.freeThrowsMade}/${a.defense.freeThrowsAttempted}</p></article></div><div class="report-columns"><article><h3>Game-to-date strengths</h3>${list(review.keepDoing,'No repeatable positive pattern is supported by this sample yet.')}</article><article><h3>Game-to-date concerns</h3>${list(review.address,'No clear concern is supported by the recorded sample yet.')}</article></div>${review.playerAlerts.length?'<h3 class="report-section">Player alerts</h3>'+list(review.playerAlerts.map(p=>p.text),''):''}${r.decision.watchlist.length?'<h3 class="report-section">Scouting watchlist</h3>'+r.decision.watchlist.map(w=>'<article class="report-pattern"><strong>'+esc(w.title||w.label)+'</strong><p>'+esc(w.evidence)+'</p><small>'+esc(w.sample)+'</small></article>').join(''):''}${review.adjustments.length?'<h3 class="report-section">Since the adjustment</h3>'+review.adjustments.map(m=>'<article class="report-pattern"><strong>'+esc(m.label)+'</strong>'+list(m.rows.map(row=>row.text),'')+'<small>'+esc(m.note)+'</small></article>').join(''):''}<details class="report-section"><summary>More tracked patterns</summary>${a.intelligence.insights.map(i=>'<article class="report-pattern"><strong>'+esc(i.title)+'</strong><p>'+esc(i.text)+'</p></article>').join('')}</details>${r.scout?'<details><summary>Scouting plan vs. recorded results</summary><p class="field-note">Scouting notes loaded onto this device. Free-text plans are not automatically graded.</p>'+r.scout.rows.map(row=>'<article class="report-pattern"><strong>'+esc(row.title)+' · '+esc(row.status.replaceAll('_',' '))+'</strong><p>'+esc(row.planned)+'</p><p>'+esc(row.actual)+'</p></article>').join('')+'</details>':''}<details><summary>Player totals</summary><div class="table-wrap"><table><thead><tr><th>Player</th><th>OREB</th><th>Paint</th><th>Deflections</th><th>Personal fouls</th><th>FG misses</th><th>Points</th><th>FT</th><th>TO</th><th>Forced TO</th></tr></thead><tbody>${a.playerTotals.map(p=>'<tr><td>'+(p.playerSide==='opponent'?'Opp ':'')+esc(C.playerLabel(current,p.playerSide,p.jersey))+'</td><td>'+p.offensiveRebounds+'</td><td>'+p.paintTouches+'</td><td>'+p.deflections+'</td><td>'+p.personalFouls+'</td><td>'+p.fieldGoalMisses+'</td><td>'+p.points+'</td><td>'+p.freeThrowsMade+'/'+p.freeThrowsAttempted+'</td><td>'+(p.turnovers||0)+'</td><td>'+(p.forcedTurnovers||0)+'</td></tr>').join('')}</tbody></table></div></details><p class="field-note">${esc(review.coverage)}</p>${current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p class="field-note">Confirmed final score can differ from recorded-possession points because of corrections, score-only adjustments or missing possessions. Editing a possession does not change the confirmed final score.</p>':''}<div class="form-footer no-print">${button('Review possessions','review')}${button('Print / save PDF','print')}${button('Back to tracking','close','primary')}</div>`,current.status==='completed'?'Postgame · saved on this iPad':'Timeout / period · local analysis');}
 function showReview(){const entries=M.activeLog(current).map((p,i)=>({p,i})).filter(e=>logSide==='all'||e.p.teamSide===logSide),pages=Math.max(1,Math.ceil(entries.length/10));logPage=Math.min(logPage,pages-1);modal('Review possessions',`${!current.transferLocked?'<div class="actions recovery-actions">'+button('Add possession','add-recovered')+button('Mark tracking gap','mark-gap')+button('Assign missing scorers','missing-scorers')+'</div>':''}${qualityNotice(M.trackingQuality(current),false)}${gapList()}<div class="log-toolbar">${['all','offense','defense'].map(s=>button(s==='all'?'Timeline':s==='offense'?'Offense':'Defense','log-side',logSide===s?'primary':'',`data-side="${s}"`)).join('')}</div><p class="field-note">${entries.length} possessions · page ${logPage+1} of ${pages}</p>${entries.slice(logPage*10,logPage*10+10).map(({p,i})=>`<article class="possession-row ${p.teamSide}"><strong>${esc(possessionOutcome(p))}</strong><small>${p.teamSide==='offense'?'Offense':'Defense'} · possession ${p.sequence} · period ${p.period}</small><p class="possession-detail">${esc(possessionDetails(p))}</p>${p.recovered?'<small>Recovered missed possession</small>':''}${p.revision?'<small>Corrected · revision '+p.revision+'</small>':''}${current.transferLocked?'':button('Edit possession','edit','',`data-id="${esc(p.possessionId)}"`)}${current.status==='live'&&!current.transferLocked&&(p.turnover||p.forcedTurnover||(p.teamSide==='offense'?p.points>0:p.playEvents.some(e=>/^made[23]$/.test(e.type))))?button('Player / breakdown','credit-edit','',`data-id="${esc(p.possessionId)}"`):''}</article>`).join('')||'<p class="field-note">No possessions in this view yet.</p>'}<div class="form-footer">${logPage?button('Previous','log-prev'):''}${logPage+1<pages?button('Next','log-next'):''}${button('Close','close','primary')}</div>`);}
 function showMarker(){modal('Mark a coaching adjustment',`<form id="markerForm">${field('Adjustment','markerLabel','','text','required maxlength="80" list="markerNames" placeholder="Switched to 2–3 zone"')}<datalist id="markerNames"><option value="Switched to 2–3 zone"></option><option value="Started pressing"></option><option value="Switching ball screens"></option></datalist><label>Compare<select id="markerSide"><option value="defense">Our defense</option><option value="offense">Our offense</option><option value="both">Both</option></select></label><p class="field-note">Reports compare the last ten recorded possessions before this point with possessions afterward, ending at the next marker. This does not prove the adjustment caused a change.</p><div class="form-footer"><button class="primary" type="submit">Mark now on this iPad</button></div></form>`);$('markerForm').onsubmit=async e=>{e.preventDefault();const label=$('markerLabel').value,side=$('markerSide').value;if(await mutate(g=>M.addMarker(g,label,side)))close();};}
 function showFinish(){const {score}=M.totals(current);modal('Finish and save this game',`<form id="finishForm"><p class="field-note">Confirm the final score. The game is saved locally; no internet is required. You can review corrections before exporting the locked result.</p><div class="form-grid">${field('Our final score','finalOur',score.our,'number','min="0" required')}${field('Opponent final score','finalOpponent',score.opponent,'number','min="0" required')}</div><div class="form-footer"><button class="mint" type="submit">Finish on this iPad</button></div></form>`);$('finishForm').onsubmit=async e=>{e.preventDefault();const our=Number($('finalOur').value),opp=Number($('finalOpponent').value);if(await mutate(g=>{M.finishGame(g,our,opp);M.recordReportCheckpoint(g,'postgame');})){close();showReport('Postgame report',current.period,current.reportCheckpoints.at(-1).id,current.lastReportReused);}};}
@@ -394,6 +495,12 @@ const help=helpCenter({context:()=>current?{gameOpen:true,ourRosterCount:current
 const drillUI=drillWorkspace({main:$('main'),toast,download,teams:()=>teamLink?.teams||[],games:()=>games});
 $('homeButton').onclick=async()=>{await work;await drillUI.leave();workspace='games';current=null;await refresh();};$('guideButton').onclick=()=>help.open();$('dialogHelpButton').onclick=()=>help.open();$('importFile').onchange=async e=>{try{if(e.target.files[0])await importFile(e.target.files[0]);}catch(e){toast(e.message);}e.target.value='';};
 document.addEventListener('click',async e=>{const b=e.target.closest('button[data-action],button[data-close]');if(!b)return;if(b.hasAttribute('data-close')){if(current?.pendingCredit||current?.pendingShotCredit)await mutate(g=>{C.skip(g);C.skipShot(g);});close();return;}const action=b.dataset.action;try{
+if(action==='five')return five();
+if(action==='situation')return mutate(g=>M.toggleSituation(g,b.dataset.label));
+if(action==='make')return pickShot('make',null);
+if(action==='turnover'&&B.config(current).detail)return turnoverDetail();
+if(action==='practice-next')return await nextPractice();
+if(action==='adjustments')return await adjustments();
 if(action==='alerts'){
  await work;
  if(current.status!=='live'||current.transferLocked)return;
@@ -429,6 +536,7 @@ else if(action==='ft-made'||action==='ft-missed'){b.disabled=true;const made=act
 else if(action==='ft-basket'||action==='ft-miss')pickShot(action,Number(b.dataset.points||0));
 else if(action==='ft-finish'){const draftId=current.draft.id;if(await mutate(g=>M.finishFreeThrows(g,draftId)))if(current.pendingCredit)showCredit();}
 else if(action==='tag'){const tag=M.clone(M.focusForSide(current)[Number(b.dataset.index)]);await mutate(g=>M.tapTag(g,tag));}
+else if(action==='points'&&b.dataset.points==='0'&&simpleZero(current))await mutate(g=>M.finishPossession(g,0));
 else if(action==='points'&&b.dataset.points!=='1')pickShot(action,Number(b.dataset.points));
 else if(action==='points'||action==='turnover'){const draftId=current.draft.id,points=Number(b.dataset.points||0);if(await mutate(g=>M.finishPossession(g,points,action==='turnover',draftId)))if(current.pendingCredit)showCredit();}
 else if(action==='undo-tag')await mutate(M.undoDraft);
@@ -490,14 +598,14 @@ function creditPossession(){return current?.possessions.find(p=>p.possessionId==
 function showCredit(replace=false){const p=creditPossession();if(!p)return;creditReplace=replace;creditJersey='';const offense=p.teamSide==='offense',turnover=p.turnover||p.forcedTurnover;modal(turnover?(p.turnover?'Who turned it over?':'Who forced the turnover?'):offense?'Who scored?':'Defensive responsibility',`<p class="field-note"><strong>${turnover?'Turnover already saved':p.points+' points already saved'}</strong> · ${offense?'Our offense':turnover?'Our defense':'Opponent basket'} · possession ${p.sequence}. ${turnover?(p.turnover?'Choose our player who lost the ball.':'Step 1 of 2 · Choose our player who forced it. Next, choose the opponent who lost it. Either can be skipped.') :offense?(replace?'Choose a player for all scoring plays in this possession. Use Review for individual FT corrections.':'Choose the scorer for uncredited scoring plays. Paint touches and rebounds keep their original credit.'):'Your observation, with a team / shared option.'}</p><div class="credit-player-grid">${current.ourRoster.map(player=>button('<strong>#'+esc(player.jersey)+'</strong><span>'+esc(player.name)+'</span>','credit-player','','data-jersey="'+esc(player.jersey)+'"')).join('')}${!offense&&!turnover?button('Team / shared','credit-player','','data-jersey=""'):''}</div>${p.forcedTurnover?button('Our player unknown · choose opponent','credit-player','','data-jersey=""'):''}<form id="creditManualForm" class="credit-manual">${field('Or enter our player #','creditManual','','text','inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" required')}<button type="submit">${turnover?'Choose player':offense?'Save scorer':'Choose player'}</button></form><div class="form-footer">${button('Skip · keep possession saved','close')}${button('Prompt settings','credit-settings')}</div>`);$('creditManualForm').onsubmit=async e=>{e.preventDefault();const jersey=$('creditManual').value;if(p.forcedTurnover)showTurnoverOpponent(jersey);else if(turnover||offense)await saveCredit(jersey);else showCreditReason(jersey);};}
 function showCreditReason(jersey){creditJersey=jersey;const p=creditPossession();if(!p)return;modal('What broke down?',`<p class="field-note">${jersey?'Our #'+esc(jersey):'Team / shared'} · possession ${p.sequence}. Pick one primary reason, or save the player without a reason.</p><div class="credit-reason-grid">${C.settings(current.creditSettings).reasons.map(reason=>button(esc(reason),'credit-reason','','data-reason="'+esc(reason)+'"')).join('')}${button('Unspecified reason','credit-reason','','data-reason="Unspecified reason"')}</div><div class="form-footer">${button('Skip · keep possession saved','close')}${button('Prompt settings','credit-settings')}</div>`);}
 async function saveCredit(jersey,reason='',opponentJersey=''){const pid=current.pendingCredit;if(!pid||creditSaving)return;creditSaving=true;document.querySelectorAll('#modalBody button').forEach(b=>b.disabled=true);if(await mutate(g=>C.apply(g,pid,jersey,reason,creditReplace,opponentJersey))){close();}else showCredit(creditReplace);creditSaving=false;}
-function showCreditSettings(){const config=C.settings(current.creditSettings);modal('Optional player prompts',`<form id="creditSettingsForm"><p class="field-note">Turn each side on independently. Every outcome saves before a prompt appears. Closing or skipping a prompt keeps the saved basket.</p><label><input type="checkbox" id="creditOffense" ${config.offense?'checked':''}> Ask who scored / shot free throws</label><label><input type="checkbox" id="creditDefense" ${config.defense?'checked':''}> Ask for defensive responsibility after a basket</label><label><input type="checkbox" id="creditTurnovers" ${config.turnovers?'checked':''}> Ask who committed / forced turnovers</label><label>Defensive breakdown reasons · one per line<textarea id="creditReasons" rows="8">${esc(config.reasons.join('\n'))}</textarea></label><small>1–12 reasons, up to 40 characters each. Changes affect future choices; saved labels stay with their possessions. Prompts are saved separately for each game.</small><div class="form-footer"><button class="primary" type="submit">Save prompt settings</button></div></form>`);$('creditSettingsForm').onsubmit=async e=>{e.preventDefault();try{const config=C.settings({offense:$('creditOffense').checked,defense:$('creditDefense').checked,turnovers:$('creditTurnovers').checked,reasons:$('creditReasons').value.split(/\r?\n/).map(r=>r.trim()).filter(Boolean)});if(await mutate(g=>C.configure(g,config))){if(current.pendingCredit)showCredit();else if(current.pendingShotCredit)showShotCredit();else close();}}catch(e){toast(e.message);}};}
+function showCreditSettings(){const config=C.settings(current.creditSettings);modal('Optional player prompts',`<form id="creditSettingsForm"><p class="field-note">Turn each side on independently. Every outcome saves before a prompt appears. Closing or skipping a prompt keeps the saved basket.</p><label><input type="checkbox" id="creditOffense" ${config.offense?'checked':''}> Ask who scored / shot free throws</label><label><input type="checkbox" id="creditDefense" ${config.defense?'checked':''}> Ask for defensive responsibility after a basket</label><label><input type="checkbox" id="creditTurnovers" ${config.turnovers?'checked':''}> Ask who committed / forced turnovers</label><label>Defensive breakdown reasons · one per line<textarea id="creditReasons" rows="8">${esc(config.reasons.join('\n'))}</textarea></label><small>1–12 reasons, up to 40 characters each. Changes affect future choices; saved labels stay with their possessions. Prompts are saved separately for each game.</small><div class="form-footer"><button class="primary" type="submit">Save prompt settings</button></div></form>`);$('creditSettingsForm').onsubmit=async e=>{e.preventDefault();try{const config=C.settings({offense:$('creditOffense').checked,defense:$('creditDefense').checked,turnovers:$('creditTurnovers').checked,reasons:$('creditReasons').value.split(/\r?\n/).map(r=>r.trim()).filter(Boolean)});if(await mutate(g=>{C.configure(g,config);if(g.tracking)g.tracking.players=config.offense;})){if(current.pendingCredit)showCredit();else if(current.pendingShotCredit)showShotCredit();else close();}}catch(e){toast(e.message);}};}
 function creditReport(log){const data=C.summary(log);if(!data.totalPoints&&!data.buckets)return '';return `<section class="report-section"><h3>Player credit & defensive breakdowns</h3><p class="field-note">Scorer assigned for ${data.creditedPoints}/${data.totalPoints} recorded offensive points. Reasons recorded on ${data.tagged}/${data.buckets} defensive possessions with a made basket. Skipped entries stay unassigned.</p>${data.tagged?'<div class="report-columns"><article><h3>Recorded reasons</h3>'+list(data.byReason.map(([label,count])=>label+' · '+count),'')+'</article><article><h3>Responsibility recorded</h3>'+list(data.byPlayer.map(([label,count])=>label+' · '+count),'')+'</article></div><small>Coach-entered observations on tagged possessions, not a defensive rating or proof of fault. FT-only possessions are excluded from defensive breakdowns.</small>':''}</section>`;}
 $('modal').addEventListener('cancel',async event=>{if(current?.pendingCredit||current?.pendingShotCredit){event.preventDefault();if(await mutate(g=>{C.skip(g);C.skipShot(g);}))close();}});
 
 function possessionOutcome(p){const scorer=(p.playEvents||[]).find(e=>/^made[123]$/.test(e.type)),to=(p.playEvents||[]).find(e=>e.type===(p.turnover?'turnoverCommitted':'turnoverForced')),who=scorer?.jersey?' · '+(p.teamSide==='offense'?'':'Opp ')+C.playerLabel(current,p.teamSide==='offense'?'us':'opponent',scorer.jersey):'';if(p.turnover||p.forcedTurnover)return(p.turnover?'Turnover':'Forced turnover')+(to?.jersey?' · '+C.playerLabel(current,'us',to.jersey):'')+(p.forcedTurnover&&p.playEvents.some(e=>e.type==='turnoverCommitted'&&e.jersey)?' · Opp '+C.playerLabel(current,'opponent',p.playEvents.find(e=>e.type==='turnoverCommitted'&&e.jersey).jersey):'');if(M.hasFreeThrows(p)){const ft=M.freeThrowSummary(p),shooters=[...new Set(p.playEvents.filter(e=>(/^made[123]$/.test(e.type)||['ftMade','ftMiss'].includes(e.type))&&e.jersey).map(e=>C.playerLabel(current,p.teamSide==='offense'?'us':'opponent',e.jersey)))],ftWho=shooters.length?' · '+(p.teamSide==='defense'?'Opp ':'')+shooters.join(', '):'';return(scorer?'Made '+scorer.type.slice(-1)+' + free throws':'Free throws')+' · '+ft.made+'/'+ft.attempted+' FT · '+p.points+' pts'+ftWho;}return p.points>0?'Made '+p.points+who:p.teamSide==='defense'?'Stop · 0 points allowed':'No score · 0 points';}
 function possessionDetails(p){const events=(p.playEvents||[]).filter(e=>!/^made[123]$/.test(e.type)&&!['turnoverCommitted','turnoverForced','ftMade','ftMiss','freeThrows'].includes(e.type)),details=events.map(eventLabel).concat(p.transition?['Transition']:[],p.rightHandDrive?['Right-hand drive']:[]);return details.join(' → ')||'No additional play details recorded.';}
 function showTurnoverOpponent(jersey){creditJersey=jersey;modal('Which opponent lost the ball?',`<p class="field-note"><strong>Step 2 of 2 · Opponent</strong><br>${jersey?esc(C.playerLabel(current,'us',jersey))+' forced it.':'Our player unassigned.'} Choose the opponent who committed the turnover. The possession is already saved.</p>${!current.opponentRoster.length?'<p class="note-box">No opponent roster is loaded for this game. You can still enter their jersey number below, or save only our player.</p>':''}<div class="credit-player-grid">${current.opponentRoster.map(player=>button('<strong>#'+esc(player.jersey)+'</strong><span>'+esc(player.name)+'</span>','credit-opponent','','data-jersey="'+esc(player.jersey)+'"')).join('')}</div><form id="creditOpponentForm" class="credit-manual">${field('Or enter opponent #','creditOpponent','','text','inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" required')}<button type="submit">Save opponent</button></form><div class="form-footer">${button(jersey?'Save our player only':'Leave both unassigned','credit-opponent','','data-jersey=""')}${button('Skip · leave both unassigned','close')}</div>`);$('creditOpponentForm').onsubmit=async e=>{e.preventDefault();await saveCredit(jersey,'',$('creditOpponent').value);};}
-function showTrackingSettings(){modal('Tracking settings',`<div class="settings-menu">${button('Live coaching alerts','alerts')}${button('Offense & defense tags','focus')}${button('Player & turnover prompts','credit-settings')}${button('Tag player · '+(current.draft.jersey?'#'+esc(current.draft.jersey):'Team events'),'tag-player')}${button('Game-plan objectives','objectives')}</div><p class="field-note">Scorer and turnover prompts handle outcomes. Tag player is optional for crediting paint touches, rebounds and deflections before you tap them.</p>`);}
+
 function showTagPlayer(){const d=current.draft,roster=d.teamSide==='offense'?current.ourRoster:current.opponentRoster;modal('Optional tag player',`<label>Paint touch / rebound / shot player<select id="jerseySelect"><option value="">Team event / manual #</option>${roster.map(p=>'<option value="'+esc(p.jersey)+'" '+(p.jersey===d.jersey?'selected':'')+'>#'+esc(p.jersey)+' · '+esc(p.name)+'</option>').join('')}</select></label>${field('Manual jersey #','manualJersey',d.jersey,'text','maxlength="3" inputmode="numeric" pattern="[0-9]{0,3}"')}<p class="field-note">Applies to subsequent tags in this possession. Shot, paint and rebound jerseys belong to the team with the ball; for deflections use the defensive player’s number. Leave blank to track team events.</p><div class="form-footer">${button('Back to tracking','close','primary')}</div>`);}
 function showGameMore(){const live=current.status==='live'&&!current.transferLocked;modal('Game options',`<div class="settings-menu">${live?button('Mark coaching adjustment','marker')+button('Correct scoreboard','score')+button('Finish game','finish','mint'):''}${button('Export backup','backup')}${button('Correct team for import','relink-team')}${button('Back to games','home')}</div>`);}
 
@@ -514,7 +622,7 @@ function showHuddleReport(title,reportGame,r){
    const label=index?(item.tone==='neutral'?'Build next':'Keep doing'):(item.tone==='neutral'?'Look at':'Fix now');
    return huddlePanel(label,[item],item.tone);
  }).join('')||'<p>Keep tracking. No clear adjustment yet.</p>';
- modal(title,`<div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}${alertBrief(r.objectiveGame)}<div class="huddle-panels">${panels}</div><div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}</div>${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ modal(title,`<div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}${alertBrief(r.objectiveGame)}${/half/i.test(title)?factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments'):''}<div class="huddle-panels">${panels}</div><div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}</div>${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
 }
 
 function huddlePanel(label,items,tone,empty){return `<section class="huddle-brief huddle-panel ${tone}"><h2 class="huddle-panel-label">${label}</h2>${items.length?items.map(item=>`<article class="huddle-item"><h3>${esc(item.headline)}</h3>${item.early?'<small class="observation-label">Recorded observation · not an established trend</small>':''}<p class="huddle-evidence">${esc(item.evidence)}</p><p class="huddle-cue"><b>${tone==='positive'?'Keep it going:':'Next possession:'}</b> ${esc(item.action)}</p></article>`).join(''):'<p class="huddle-empty">'+esc(empty)+'</p>'}</section>`;}
@@ -538,3 +646,136 @@ function showMissingScorer(index){missingScoreEntry=missingScoreEntries[index];i
 async function saveMissingScorer(jersey){const entry=missingScoreEntry;if(!entry)return;missingScoreEntry=null;if(await mutate(g=>M.assignMissingScorer(g,entry,jersey)))showMissingScorers();else{missingScoreEntry=entry;showMissingScorer(missingScoreEntries.indexOf(entry));}}
 
 function playerPointsLabel(p,q){return q&&(q.gaps||q[p.playerSide==='opponent'?'opponent':'our'].points)?p.points+' credited':p.points;}
+
+const levelOptions=()=>Object.keys(B.levels).map(n=>'<option>'+n+'</option>').join('');
+const programKey=()=>teamLink?.schoolName||'This iPad';
+const profileKey=(program,team='')=>'TRACKING-'+JSON.stringify([program,team.trim().toLowerCase()]);
+async function loadTracking(g,level){
+ g.trackingProgram=programKey();
+ const team=level?null:await getGame(profileKey(g.trackingProgram,g.team));
+ const saved=level?null:team?.options?team:await getGame(profileKey(g.trackingProgram));
+ B.apply(g,saved?.options||B.preset(level||'Standard'));
+ if(saved?.quickStats)g.quickStats=saved.quickStats;
+ if(saved?.focusBySide&&$('inheritFocus')?.checked)M.setFocusBySide(g,saved.focusBySide);
+ if(saved?.alertSettings)g.alertSettings=saved.alertSettings;
+ if(saved?.reasons)g.creditSettings.reasons=saved.reasons;
+}
+function showTrackingSettings(){
+ const options=B.config(current),program=current.trackingProgram||programKey();
+ modal('Tracking settings',`
+ <label>Start with a preset<select id="level"><option value="">Current settings</option>${levelOptions()}</select></label>
+ <p>Basic uses numbered outcomes. Zero ends a trip without logging a shot attempt. Standard adds player cards and automatic scoring from the court. Advanced enables all details.</p>
+ <div class="check-grid">${Object.entries(B.fields).map(([k,label])=>`<label><input type="checkbox" id="opt-${k}" ${options[k]?'checked':''}>${label}</label>`).join('')}</div>
+ <label>Apply to<select id="trackingScope"><option value="game">This game only</option><option value="team">This game + future ${esc(current.team)} games</option><option value="inherit">This game + return future team games to program settings</option><option value="program">This game + program default · ${esc(program)}</option></select></label>
+ <p>Defaults include your tags, alerts, breakdown reasons and Quick Stats choices on this iPad. Team settings override program settings. Existing games stay as saved.</p>
+ <button class="primary" id="applyTracking">Save settings</button>
+ <h3>Coaching tools</h3><div class="settings-menu">${button('Live coaching alerts','alerts')}${button('Offense & defense tags','focus')}${button('Player & turnover prompts','credit-settings')}${button('Tag player · '+(current.draft.jersey?'#'+esc(current.draft.jersey):'Team events'),'tag-player')}${button('Game-plan objectives','objectives')}</div><p class="field-note">Scorer and turnover prompts handle outcomes. Tag player is optional for crediting paint touches, rebounds and deflections before you tap them.</p>`);
+ $('level').onchange=e=>{
+  const preset=e.target.value?B.preset(e.target.value):options;
+  for(const k in B.fields)$('opt-'+k).checked=preset[k];
+ };
+ $('applyTracking').onclick=async e=>{
+  e.target.disabled=true;
+  const values=Object.fromEntries(Object.keys(B.fields).map(k=>[k,$('opt-'+k).checked]));
+  const scope=$('trackingScope').value;
+  const saved=await mutate(g=>{B.apply(g,values);g.trackingProgram=program;});
+  if(!saved){e.target.disabled=false;return;}
+  close();
+  if(scope!=='game'){
+   try{
+    const id=profileKey(program,scope==='program'?'':saved.team);
+    const previous=await getGame(id);
+    await putGame(scope==='inherit'?{id}:{id,options:values,focusBySide:saved.focusBySide,quickStats:saved.quickStats,alertSettings:saved.alertSettings,reasons:saved.creditSettings.reasons},previous?.revision||0);
+   }catch(err){return toast('Game saved. Default failed. '+err.message);}
+  }
+  toast(scope==='game'?'Updated this game':'Game and default saved on this iPad');
+ };
+}
+function radioRow(name,values){
+ return '<div class="choice-row"><strong>'+({quality:'Shot quality',board:'Rebound',cause:'Cause'}[name])+'</strong>'+values.map(v=>`<label><input type="radio" name="${name}" value="${v}">${v}</label>`).join('')+'</div>';
+}
+const checked=name=>$('modalBody').querySelector('input[name="'+name+'"]:checked')?.value;
+function turnoverDetail(){
+ const id=current.draft.id;
+ modal('Turnover',radioRow('cause',B.causes)+'<div class="actions" id="balls"><button>Live</button><button>Dead</button><button>Unknown</button></div>',current.draft.teamSide==='offense'?current.team:current.opponent);
+ for(const b of $('balls').children)b.onclick=async()=>{
+  const meta={ball:b.textContent,cause:checked('cause')||''};
+  if(await mutate(g=>M.finishPossession(g,0,true,id,null,meta))){
+   close();if(current.pendingCredit)showCredit();
+  }
+ };
+}
+function five(){
+ const selected=new Set(current.lineup||[]),players=knownShooters('offense');
+ modal('On the floor',`<p>Drag a substitute onto a starter, or tap out and then tap in. The five are recorded when each possession ends.</p>
+ <div class="actions" id="subs"></div><div class="actions"><input inputmode="numeric" maxlength="3" id="subNumber" placeholder="Jersey #"><button id="addSub">Add</button></div>
+ <button class="primary" id="saveFive"></button>`,current.team);
+ function draw(){
+  $('subs').innerHTML=players.map(p=>`<button class="${selected.has(p.jersey)?'active':''}" data-j="${esc(p.jersey)}">#${esc(p.jersey)} ${esc(p.name)}</button>`).join('');
+  $('saveFive').disabled=selected.size!==5;
+  $('saveFive').textContent='Save five · '+selected.size+'/5';
+ }
+ let drag,ignoreClick=false;
+ $('subs').onpointerdown=e=>{
+  const j=e.target.dataset.j;
+  ignoreClick=false;
+  if(!j||selected.has(j)||!e.isPrimary)return;
+  drag={j,x:e.clientX,y:e.clientY};
+  e.target.setPointerCapture(e.pointerId);
+ };
+ $('subs').onpointercancel=()=>{drag=null;};
+ $('subs').onpointerup=e=>{
+  const start=drag;drag=null;
+  if(!start||Math.hypot(start.x-e.clientX,start.y-e.clientY)<8)return;
+  ignoreClick=true;
+  const out=document.elementFromPoint(e.clientX,e.clientY)?.dataset.j;
+  if(selected.has(out)){selected.delete(out);selected.add(start.j);draw();}
+ };
+ $('subs').onclick=e=>{
+  if(ignoreClick){ignoreClick=false;return;}
+  const j=e.target.dataset.j;if(!j)return;
+  if(selected.has(j))selected.delete(j);else if(selected.size<5)selected.add(j);else return toast('Tap the player coming out first.');
+  draw();
+ };
+ for(const j of selected)if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
+ $('addSub').onclick=()=>{
+  const j=$('subNumber').value;if(!/^\d{1,3}$/.test(j))return;
+  if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
+  if(selected.size<5)selected.add(j);
+  $('subNumber').value='';draw();
+ };
+ $('saveFive').onclick=async()=>{if(await mutate(g=>{g.lineup=[...selected];}))close();};
+ draw();
+}
+async function adjustments(){
+ const id='HUDDLE-'+current.id,prior=await getGame(id);
+ modal('Three adjustments',[0,1,2].map(i=>`<label>Priority ${i+1}<input id="priority${i}" maxlength="140" value="${esc(prior?.items[i]||'')}"></label>`).join('')+'<button id="present">Save and present</button>');
+ $('present').onclick=async()=>{
+  const items=[0,1,2].map(i=>$('priority'+i).value.trim());
+  try{
+   await putGame({id,items},prior?.revision||0);
+   modal('Our priorities',items.filter(Boolean).map(t=>'<h1>'+esc(t)+'</h1>').join('')+button('Edit','adjustments'),current.team);
+  }catch(err){error(err);}
+ };
+}
+async function nextPractice(){
+ const id='PRACTICE-'+current.id,prior=await getGame(id),library=(await listDrillRecords()).filter(d=>d.format==='coachiq-drill-template');
+ const needs=B.practiceNeeds(...breakdown(current));
+ const suggestions=needs.map(([topic,why,pattern])=>{
+  const drill=library.find(d=>pattern.test([d.name,d.folder,...d.tags].join(' ')));
+  return '10 min · '+(drill?.name||topic)+' — '+why;
+ });
+ modal('Next practice',`<p>Starting points from the full game. Edit the minutes and drills before saving on this iPad.</p>
+ <textarea rows="9" id="practiceText">${esc(prior?.plan??suggestions.join('\n'))}</textarea>
+ <label>Saved drills<select id="libraryChoice"><option value="">Add a drill…</option>${library.map(d=>'<option>'+esc(d.name)+'</option>').join('')}</select></label>
+ <button id="savePractice">Save practice plan</button>`);
+ $('libraryChoice').onchange=e=>{if(e.target.value)$('practiceText').value+='\n10 min · '+e.target.value;e.target.value='';};
+ $('savePractice').onclick=async()=>{
+  try{await putGame({id,plan:$('practiceText').value},prior?.revision||0);close();toast('Practice saved with this report on this iPad');}catch(err){error(err);}
+ };
+}
+
+function simpleZero(g){
+ const cfg=B.config(g);
+ return g.tracking&&!cfg.chart&&!cfg.players&&!cfg.quality&&!cfg.rebounds;
+}
