@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.25';
+export const VERSION='2026.10.30.26';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -116,7 +116,12 @@ export function recordMiss(g,points,spot,keep,shooter=g.draft.jersey,meta={}){
   d.playEvents.push(credited('offensiveRebound','',d.teamSide));
   return;
  }
- if(!keep)finishPossession(g,0,false,d.id);
+ if(keep)return;
+ if(hasFreeThrows(d))finishFreeThrows(g,d.id);
+ else finishPossession(g,0,false,d.id);
+ // An explicit possession award takes precedence over manual side switching.
+ if(meta.rebound==='defensive'||meta.rebound==='dead')
+  g.draft.teamSide=d.teamSide==='offense'?'defense':'offense';
 }
 
 // A preparation belongs to its original team. Never carry a roster across teams or seasons.

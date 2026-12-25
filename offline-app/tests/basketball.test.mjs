@@ -78,3 +78,46 @@ test('kill opportunities, doubles, scoring after kills and filtered periods',()=
  g.possessions[5].gapBefore=true;
  assert.equal(B.stops(g.possessions).kills,1);
 });
+test('standalone OREB is optional and hides after an automatically counted rebound',()=>{
+ const g=game();
+ assert.equal(B.showManualBoard(g),false);
+ g.tracking.manualBoard=true;
+ assert.equal(B.showManualBoard(g),true);
+ for(let n=1;n<=2;n++){
+  M.recordMiss(g,2,null,false,'2',{rebound:'offensive'});
+  assert.equal(g.draft.offensiveRebounds,n);
+  assert.equal(B.showManualBoard(g),false);
+ }
+ M.undoDraft(g);
+ assert.equal(g.draft.offensiveRebounds,1);
+});
+test('dead balls award either team possession without counting a board on either side',()=>{
+ for(const side of ['offense','defense']){
+  const g=game();
+  g.autoSwitch=false;
+  M.switchSide(g,side);
+  M.recordMiss(g,2,null,true,'3',{rebound:'dead'});
+  assert.equal(g.draft.teamSide,side);
+  assert.equal(g.possessions.length,0);
+  M.recordMiss(g,2,null,false,'3',{rebound:'dead'});
+  assert.notEqual(g.draft.teamSide,side);
+  const a=B.study(g.possessions,side);
+  assert.equal(a.orb,'—');
+  assert.equal(a.unknown,0);
+  assert.equal(a.fg.total,2);
+ }
+});
+test('a defensive board ends a putback sequence and preserves free throw points',()=>{
+ const g=game();
+ B.apply(g,B.preset('Standard'));
+ g.creditSettings.offense=false;
+ M.startFreeThrows(g);
+ M.recordFreeThrow(g,true);
+ M.recordFreeThrow(g,false);
+ assert.equal(B.showManualBoard(g),true);
+ M.tapTag(g,{type:'offensiveRebound',label:'OREB'});
+ M.recordMiss(g,2,null,false,'3',{rebound:'defensive'});
+ assert.equal(g.possessions[0].points,1);
+ assert.equal(g.draft.teamSide,'defense');
+ assert.equal(B.study(g.possessions,'offense').defensive,1);
+});
