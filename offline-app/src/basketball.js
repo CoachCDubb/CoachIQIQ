@@ -22,6 +22,7 @@ export function config(g){
 }
 export function apply(g,profile){
  const options=Object.fromEntries(Object.keys(fields).map(k=>[k,!!profile[k]]));
+ options.reboundMode=reboundMode({tracking:profile});
  g.tracking=options;
  g.autoSwitch=options.auto;
  g.shotChartEnabled=options.chart;
@@ -168,4 +169,27 @@ export function saveUnit(g,unit,bench=[]){
 export function photoKey(g,jersey){
  const player=g.ourRoster.find(p=>String(p.jersey)===jersey);
  return 'PHOTO-'+JSON.stringify([g.trackingProgram||'',g.team,g.season||'',jersey,player?.name||g.id]);
+}
+
+export const reboundModes={individual:'Individual · our five when available',team:'Team only',off:'Off',prompt:'Full popup after each miss'};
+export function reboundMode(g){
+ const cfg=g.tracking||{};
+ return cfg.askBoard?'prompt':['team','off'].includes(cfg.reboundMode)?cfg.reboundMode:'individual';
+}
+export function reboundRows(log){
+ const rows=new Map();
+ function add(j,k){
+  if(!j)return;
+  const row=rows.get(j)||{jersey:j,oreb:0,dreb:0};
+  row[k]++;
+  rows.set(j,row);
+ }
+ for(const p of log){
+  if(p.voided)continue;
+  for(const e of p.playEvents||[]){
+   if(p.teamSide==='offense'&&e.type==='offensiveRebound')add(e.jersey,'oreb');
+   if(p.teamSide==='defense'&&e.rebound==='defensive')add(e.rebounder,'dreb');
+  }
+ }
+ return [...rows.values()].sort((a,b)=>b.oreb+b.dreb-a.oreb-a.dreb);
 }

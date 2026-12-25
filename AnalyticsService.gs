@@ -151,7 +151,7 @@ function cleanLiveAnalyticsPlayEvents_(events, teamSide) {
     const located=/^(made|miss)[23]$/.test(event.type)&&spot&&Number.isFinite(spot.x)&&Number.isFinite(spot.y)&&spot.x>=0&&spot.x<=500&&spot.y>=0&&spot.y<=420;
     const grade=/^(made|miss)[23]$/.test(event.type)&&["Great","Good","Tough","Poor"].includes(event.quality);
     const board=/^miss[23]$/.test(event.type)&&["offensive","defensive","dead"].includes(event.rebound);
-    return {...(grade?{quality:event.quality}:{}),...(board?{rebound:event.rebound}:{}),...(located?{spot:{x:spot.x,y:spot.y}}:{}),type:event.type,label:label,jersey:jersey,playerSide:["deflection","foulRetained","foulFreeThrows","defenseBreakdown","turnoverForced"].indexOf(event.type)>=0?(teamSide==="defense"?"us":"opponent"):(teamSide==="offense"?"us":"opponent")};
+    return {...(grade?{quality:event.quality}:{}),...(board?{rebound:event.rebound}:{}),...(board&&event.rebound==="defensive"&&typeof event.rebounder==="string"&&/^[0-9]{1,3}$/.test(event.rebounder)?{rebounder:event.rebounder}:{}),...(located?{spot:{x:spot.x,y:spot.y}}:{}),type:event.type,label:label,jersey:jersey,playerSide:["deflection","foulRetained","foulFreeThrows","defenseBreakdown","turnoverForced"].indexOf(event.type)>=0?(teamSide==="defense"?"us":"opponent"):(teamSide==="offense"?"us":"opponent")};
   });
 }
 function liveAnalyticsPlayPoints_(event){return event.type==="ftMade"?1:/^made[123]$/.test(event.type)?Number(event.type.slice(-1)):0;}

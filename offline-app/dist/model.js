@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.28';
+export const VERSION='2026.10.30.29';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -141,4 +141,27 @@ export function toggleSituation(g,label){
  const tags=new Set(g.draft.situations);
  if(tags.has(label))tags.delete(label);else tags.add(label);
  g.draft.situations=[...tags];
+}
+
+// A miss is already saved as a completed trip. Only its immediate follow-up
+// can reopen that trip, before any other edit, substitution or checkpoint.
+export function resolveBoard(g,before,result,jersey=''){
+ live(g);
+ const p=g.possessions.at(-1),miss=p?.playEvents.at(-1);
+ if(g.id!==before.id||g.revision!==before.revision+1||g.possessions.length!==before.possessions.length+1||
+    p.voided||p.teamSide!==before.draft.teamSide||!/^miss[23]$/.test(miss?.type)||miss.rebound||
+    !['offensive','defensive','retain','change'].includes(result))throw Error('This rebound is no longer available.');
+ if(jersey&&(!p.lineup?.includes(jersey)||result!==(p.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose a player on the floor for this rebound.');
+ if(result==='offensive'||result==='retain'){
+  g.possessions.pop();
+  g.draft=clone(before.draft);
+  g.draftHistory=clone(before.draftHistory);
+  g.alertHistory=clone(before.alertHistory||[]);
+  recordMiss(g,Number(miss.type.at(-1)),miss.spot,true,miss.jersey,{quality:miss.quality,rebound:result==='retain'?'dead':'offensive'});
+  if(jersey)g.draft.playEvents.at(-1).jersey=jersey;
+ }else{
+  miss.rebound=result==='change'?'dead':'defensive';
+  if(jersey)miss.rebounder=jersey;
+  g.draft.teamSide=p.teamSide==='offense'?'defense':'offense';
+ }
 }
