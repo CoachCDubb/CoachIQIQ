@@ -16,7 +16,7 @@ let teamLink=null,current=null,games=[],work=Promise.resolve(),busy=false,ready=
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),button=(label,action,cls='',extra='')=>`<button type="button" class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const field=(label,id,value='',type='text',extra='')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 const periodName=g=>g.gameFormat==='Halves'?(g.period<=2?'Half '+g.period:'OT '+(g.period-2)):(g.period<=4?'Quarter '+g.period:'OT '+(g.period-4));
-function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
+function toast(message,duration=6500){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,duration);}
 function error(e){$('storageError').hidden=false;$('storageError').textContent='Change not saved: '+(e.message||e)+'. Your previous saved game is intact. Keep the app open and export a backup.';toast(e.message||String(e));}
 function modal(title,html,kicker='CoachIQ GameDay'){ $('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
 function close(){if($('modal').open)$('modal').close();editor=null;}
@@ -287,18 +287,14 @@ function pickShot(kind,points,jersey=''){
      <div class="actions" id="reboundChoice">
       <button class="primary" data-result="offensive">Offensive rebound · ${esc(team)}</button>
       <button data-result="defensive">Defensive rebound · ${esc(other)}</button>
-      <button data-result="dead">Dead ball</button>
+      <button data-result="retain">Dead ball · ${esc(team)} keeps it</button>
+      <button data-result="change">Dead ball · ${esc(other)} gets it</button>
       <button data-result="unknown">Unknown · end possession</button>
      </div>`,team+' · missed '+value+'FG');
     const choices=$('reboundChoice');
     choices.onclick=e=>{
      const result=e.target.dataset.result;
      if(!result||saving)return;
-     if(result==='dead'){
-      $('modalTitle').textContent='Dead ball · who has possession?';
-      choices.innerHTML=`<button data-result="retain">${esc(team)} keeps it</button><button data-result="change">${esc(other)} gets it</button>`;
-      return;
-     }
      const dead=result==='retain'||result==='change';
      delete meta.rebound;
      if(result!=='unknown')meta.rebound=dead?'dead':result;
@@ -347,6 +343,7 @@ function pickShot(kind,points,jersey=''){
   },miss&&value&&['individual','team'].includes(B.reboundMode(current)));
   if(!saved){saving=false;return;}
   close();
+  if(miss&&value&&meta.rebound==='dead')toast('Dead ball · '+(saved.draft.teamSide==='offense'?saved.team:saved.opponent)+' ball',1500);
   $('boardBar')?.scrollIntoView({block:'nearest'});
   if(current.pendingCredit)showCredit();
  }
@@ -531,9 +528,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button[dat
 if(action==='live-board'){
  const before=pendingBoard,kind=b.dataset.kind;
  if(!liveBoard(current)||busy)return;
- if(kind==='dead'){$('deadChoice').hidden=false;return;}
  if(kind==='skip'){pendingBoard=null;render();return;}
- return mutate(g=>M.resolveBoard(g,before,kind,b.dataset.j));
+ const saved=await mutate(g=>M.resolveBoard(g,before,kind,b.dataset.j));
+ if(saved){
+  const team=saved.draft.teamSide==='offense'?saved.team:saved.opponent;
+  const label={retain:'Dead ball',change:'Dead ball',offensive:'Offensive rebound',defensive:'Defensive rebound'}[kind];
+  toast(label+' · '+team+' ball',1500);
+ }
+ return;
 }
 if(action==='five')return five(b.dataset.out);
 if(action==='situation')return mutate(g=>M.toggleSituation(g,b.dataset.label));
@@ -801,8 +803,7 @@ function boardBar(g){
  const players=B.reboundMode(g)==='individual'&&p.lineup?.length===5?p.lineup:[];
  const choice=(kind,label,j='')=>button(label,'live-board','','data-kind="'+kind+'" data-j="'+esc(j)+'"');
  return `<section id="boardBar"><strong>${esc(team)} missed · rebound?</strong>
- <div class="board-buttons">${choice('offensive','OREB · '+esc(team))}${choice('defensive','DREB · '+esc(other))}${choice('dead','Dead ball')}${choice('skip','Skip')}</div>
- <div id="deadChoice" hidden>${choice('retain',esc(team)+' keeps it')}${choice('change',esc(other)+' gets it')}</div>
+ <div class="board-buttons">${choice('offensive','OREB · '+esc(team))}${choice('defensive','DREB · '+esc(other))}${choice('retain','Dead ball · '+esc(team)+' keeps it')}${choice('change','Dead ball · '+esc(other)+' gets it')}${choice('skip','Skip')}</div>
  ${players.length?`<small>Tap our player for ${ours?'an offensive':'a defensive'} rebound</small><div class="unit-grid">${players.map(j=>choice(ours?'offensive':'defensive',portrait(j)+esc(C.playerLabel(g,'us',j)),j)).join('')}</div>`:''}</section>`;
 }
 function playerBoards(log){
