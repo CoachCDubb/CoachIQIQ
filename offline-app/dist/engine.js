@@ -135,7 +135,9 @@ function cleanLiveAnalyticsPlayEvents_(events, teamSide) {
     if(["customTag","defenseBreakdown"].indexOf(event.type)>=0&&(!label||label.length>40||/[\x00-\x1f]/.test(label)))throw new Error("Custom tags need a name of 1–40 characters.");
     const spot=event.spot;
     const located=/^(made|miss)[23]$/.test(event.type)&&spot&&Number.isFinite(spot.x)&&Number.isFinite(spot.y)&&spot.x>=0&&spot.x<=500&&spot.y>=0&&spot.y<=420;
-    return {...(located?{spot:{x:spot.x,y:spot.y}}:{}),type:event.type,label:label,jersey:jersey,playerSide:["deflection","foulRetained","foulFreeThrows","defenseBreakdown","turnoverForced"].indexOf(event.type)>=0?(teamSide==="defense"?"us":"opponent"):(teamSide==="offense"?"us":"opponent")};
+    const grade=/^(made|miss)[23]$/.test(event.type)&&["Great","Good","Tough","Poor"].includes(event.quality);
+    const board=/^miss[23]$/.test(event.type)&&["offensive","defensive","dead"].includes(event.rebound);
+    return {...(grade?{quality:event.quality}:{}),...(board?{rebound:event.rebound}:{}),...(located?{spot:{x:spot.x,y:spot.y}}:{}),type:event.type,label:label,jersey:jersey,playerSide:["deflection","foulRetained","foulFreeThrows","defenseBreakdown","turnoverForced"].indexOf(event.type)>=0?(teamSide==="defense"?"us":"opponent"):(teamSide==="offense"?"us":"opponent")};
   });
 }
 

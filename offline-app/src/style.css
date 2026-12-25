@@ -102,3 +102,18 @@
 .coach-rules input[type=number]{width:82px}
 .possession-bar .bar-alerts{font-size:13px;padding:6px 10px;min-height:38px;white-space:nowrap}
 @media print{#coachFlash{display:none}}
+.choice-row,.stat-nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.choice-row label{cursor:pointer;padding:12px;background:#edf3fa;color:#163858;border-radius:9px}
+.choice-row input{position:absolute;opacity:0;width:1px}
+.choice-row label:has(:checked),.stat-nav .active,#subs .active{background:#124980;color:white}
+.choice-row label:focus-within{outline:2px solid #cc6300}
+.stat-scroll{overflow:auto;margin:12px 0}
+.stat-scroll table{width:100%;border-collapse:collapse}
+.stat-scroll th,.stat-scroll td{padding:10px;text-align:right;border-bottom:1px solid #dbe4ec}
+.stat-scroll th:first-child,.stat-scroll td:first-child{text-align:left}
+.stat-scroll th{background:#eef4f9;color:#183655}
+#practiceText{width:100%;min-height:200px}
+.shot-board.court-only{grid-template-columns:1fr}
+#subs button{touch-action:none}
+.outcomes.auto-value{grid-template-columns:1.3fr 1.3fr .7fr 1.5fr}
+.choice-row{align-items:center}
