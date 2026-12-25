@@ -3,7 +3,7 @@ import {shootingAttempts,shootingSplits} from './court.js';
 export const fields={
  chart:'Shot chart',fast:'Make from location',players:'Individual shot credit',defense:'Defensive responsibility',
  turnovers:'Turnover player',detail:'Turnover type and live/dead ball',quality:'Shot quality',
- rebounds:'Track misses even with chart and player credit off',manualBoard:'Standalone OREB for unrecorded misses',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
+ askBoard:'Ask who got the ball after every miss',rebounds:'Track misses even with chart and player credit off',manualBoard:'Standalone OREB for unrecorded misses',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
 };
 export const levels={
  Basic:['auto','manualBoard'],

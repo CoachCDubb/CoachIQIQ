@@ -149,3 +149,15 @@ test('photos follow named players within a team and season, with game-only manua
   assert.notEqual(B.photoKey(g,'1'),B.photoKey({...g,...change},'1'));
  }
 });
+test('fast misses leave rebounds unknown and the follow-up prompt is opt-in',()=>{
+ const g=game();
+ for(const level of Object.keys(B.levels))assert.equal(B.preset(level).askBoard,false);
+ assert.equal(B.config({tracking:{players:true}}).askBoard,false);
+ M.recordMiss(g,2,{x:250,y:100},false,'3');
+ const a=B.study(g.possessions,'offense');
+ assert.equal(a.unknown,1);
+ assert.equal(a.defensive,0);
+ assert.equal(g.draft.teamSide,'defense');
+ B.apply(g,{...B.preset('Standard'),askBoard:true});
+ assert.equal(B.config(g).askBoard,true);
+});
