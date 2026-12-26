@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 import os
 import threading
+import traceback
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -36,6 +37,7 @@ def exercise(browser, url):
     expect(page.locator(".scoreboard strong").first).to_have_text("2")
     page.tap('[data-action=tag][data-index="0"]')
     expect(page.locator(".tracking-tags")).to_contain_text("×1")
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
     context.set_offline(True)
     page.reload()
     tap("open")
@@ -46,6 +48,9 @@ def exercise(browser, url):
     expect(page.locator(".tracking-tags")).not_to_contain_text("×1")
     expect(page.locator(".scoreboard strong").first).to_have_text("2")
 
+    # Open the second window online, as WebKit may reject the first navigation
+    # in a brand new offline window before consulting the service worker.
+    context.set_offline(False)
     stale = context.new_page()
     stale.goto(url)
     stale.tap("[data-action=open]")
@@ -85,6 +90,14 @@ if __name__ == "__main__":
         browser = engine.launch(executable_path=os.environ.get("BROWSER_PATH"))
         try:
             exercise(browser, f"http://127.0.0.1:{server.server_port}/")
+        except Exception as exc:
+            # Surface the failing synthetic step in the PR check summary.
+            if os.environ.get("GITHUB_ACTIONS"):
+                frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__]
+                line = frames[-1].lineno if frames else 1
+                message = str(exc)[:800].replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+                print(f"::error file=offline-app/tools/tablet-smoke.py,line={line}::{message}")
+            raise
         finally:
             browser.close()
             server.shutdown()
