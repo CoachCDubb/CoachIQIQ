@@ -1,5 +1,7 @@
 """Exercise the built site with synthetic data and an isolated tablet browser."""
 from functools import partial
+from http.client import RemoteDisconnected
+from urllib.request import urlopen
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 import json
@@ -50,7 +52,13 @@ def exercise(browser, url):
     # WebKit automation can reject navigation before consulting the worker
     # when set_offline is used. Take the origin down for both engines instead.
     Static.unavailable.set()
-    assert page.evaluate("fetch('/uncached-probe').then(() => false, () => true)")
+    # Probe outside the page so the deliberately dropped request cannot
+    # produce service-worker page errors that obscure genuine app errors.
+    try:
+        with urlopen(url + "uncached-probe", timeout=3):
+            raise AssertionError("Origin still responds")
+    except RemoteDisconnected:
+        pass
     if browser.browser_type.name == "chromium":
         context.set_offline(True)
     page.reload()
