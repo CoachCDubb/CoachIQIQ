@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const dist=path.resolve(__dirname,'../dist');
 const read=file=>fs.readFileSync(path.join(dist,file),'utf8');
 const files=[
- 'alerts.js','app.js','basketball.js','build.json','court.js','credit.js','db.js',
+ 'alerts.js','app.js','basketball.js','program.js','build.json','court.js','credit.js','db.js',
  'drill-db.js','drill-ui.js','drills.js','engine.js','help-content.js','help-ui.js',
  'icon-192.png','icon-512.png','icon.svg','index.html','insights.js','manifest.webmanifest',
  'model.js','objective-ui.js','objectives.js','prepare.js','print.js','style.css','sw.js'

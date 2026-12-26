@@ -1,4 +1,4 @@
-import {shootingAttempts,shootingSplits} from './court.js';
+import {signedDistance,shootingAttempts,shootingSplits} from './court.js';
 
 export const fields={
  chart:'Shot chart',fast:'Make from location',players:'Individual shot credit',defense:'Defensive responsibility',
@@ -29,8 +29,8 @@ export function apply(g,profile){
  g.creditSettings={...g.creditSettings,offense:options.players,defense:options.defense,turnovers:options.turnovers};
  if(!options.lineups)g.lineup=[];
 }
-export function arcDistance({x,y}){
- return Math.abs(Math.hypot(x-250,Math.max(0,y-52.5))-197.5);
+export function arcDistance(point,line){
+ return Math.abs(signedDistance(point,line));
 }
 export function windowGame(g,scope){
  if(scope==='all')return g;

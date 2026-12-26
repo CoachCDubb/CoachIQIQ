@@ -1,3 +1,4 @@
+import {standards} from './program.js';
 import {courtFouls} from './court.js';
 import {playerLabel} from './credit.js';
 import {rows} from './objectives.js';
@@ -128,8 +129,8 @@ export function evaluate(g){
   const name=j=>team+' '+playerLabel(g,us?'us':'opponent',j);
   const fouls=courtFouls(g.status==='live'&&g.draft?[...all,g.draft]:all,side);
   for(const [j,n] of fouls.rows){
-   if(j&&n>=Math.min(...thresholds))add('foul:'+side+':'+j+':'+n,us?(cfg.late&&n>=cfg.late?100:84):69,
-    name(j)+' · '+n+' fouls',us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense',undefined,(halves?'Half ':'Period ')+g.period+' · '+team+' has '+fouls.total+' recorded fouls this game');
+   if(j&&thresholds.length&&n>=Math.min(...thresholds,g.program?.limit??Infinity))add('foul:'+side+':'+j+':'+n,us?(cfg.late&&n>=cfg.late?100:84):69,
+    name(j)+' · '+n+' fouls'+(n>=g.program?.limit?' · check foul limit':''),n>=g.program?.limit?'Verify eligibility with the scorer.':us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense',undefined,(halves?'Half ':'Period ')+g.period+' · '+team+' has '+fouls.total+' recorded fouls this game');
   }
   const attempts=new Map(),shots=[];
   for(const p of (us?ours:theirs))for(const e of p.playEvents||[]){
@@ -191,7 +192,7 @@ export function evaluate(g){
   if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,team+' '+playerLabel(g,us?'us':'opponent',last.j)+' scored the last '+solo+' team points',us?'Can we keep creating the looks this player is converting?':'Where is this player finding scoring chances?',side,side,shotDetail(individual));
  }
  const stops=streak(theirs,p=>!p.points),kills=cfg.kill?Math.floor(stops/cfg.kill):0;
- if(cfg.kill&&kills)add('kill:'+kills,58,(kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
+ if(cfg.kill&&kills)add('kill:'+kills,58,(g.program?.kill?g.program.kill+' × '+kills:kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
  const dry=streak(ours,p=>!p.points),leak=streak(theirs,p=>p.points>0);
  if(cfg.dry&&dry>=cfg.dry){
   const read=droughtRead(ours.slice(-dry));
@@ -233,6 +234,7 @@ export function evaluate(g){
  if(cfg.goal&&log.length>=cfg.goal&&g.objectives?.length)for(const o of rows(g)){
   if(o.status==='On target')add('goal:'+o.id,43,o.label+' · on target','Keep checking this game-plan objective.','offense');
  }
+ for(const r of standards(g))if(r.status==='Off target')add('standard:'+r.k,74,r.title,r.cue||'Review the last few trips against your goal.',r.side,'standard',r.sample);
  const evidence={
   kill:sum(theirs.slice(-stops),p=>p.forcedTurnover)+' forced turnovers during the streak',
   dry:sum(ours.slice(-dry),p=>p.turnover)+' turnovers during the drought',

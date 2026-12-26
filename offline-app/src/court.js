@@ -2,10 +2,18 @@
 export function shotPoint(rect,x,y){
  return {x:Math.round(500*(x-rect.left)/rect.width),y:Math.round(420*(y-rect.top)/rect.height)};
 }
-export function shotValue({x,y}){
- return Math.abs(x-250)>197.5||Math.hypot(x-250,Math.max(0,y-52.5))>197.5?3:2;
+// Keep the saved 500-unit court width and basket origin for legacy locations.
+function arc(line){
+ const [r,c]=line==='College'?[10*(22+1.75/12),10*(21+7.875/12)]:line==='FIBA'?[225,220]:[197.5,197.5];
+ return {r,c,y0:52.5+Math.sqrt(r*r-c*c)};
 }
-export function court(shots=[]){
+export function signedDistance({x,y},line){
+ const {r,c,y0}=arc(line);
+ return y<=y0?Math.abs(x-250)-c:Math.hypot(x-250,y-52.5)-r;
+}
+export function shotValue(point,line){return signedDistance(point,line)>0?3:2;}
+export function court(shots=[],line){
+ const {r,c,y0}=arc(line);
  const marks=shots.map(({type,spot:{x,y}})=>type.startsWith('made')
   ?`<circle cx="${x}" cy="${y}" r="8" fill="#007652" stroke="white" stroke-width="2"/>`
   :`<path transform="translate(${x} ${y})" d="M-7 -7L7 7M-7 7L7 -7" stroke="#b32136" stroke-width="5" stroke-linecap="round"/>`).join('');
@@ -13,7 +21,7 @@ export function court(shots=[]){
  <rect width="500" height="420" fill="#f9e7c9"/>
  <g fill="none" stroke="#775e44" stroke-width="2.5">
  <rect x="2" y="2" width="496" height="416"/>
- <path d="M52.5 0V52.5a197.5 197.5 0 0 0 395 0V0" fill="#fff3dc"/>
+ <path d="M${250-c} 0V${y0}a${r} ${r} 0 0 0 ${2*c} 0V0" fill="#fff3dc"/>
  <rect x="190" width="120" height="190" fill="#cddfec"/>
  <path d="M190 190a60 60 0 0 0 120 0M190 420a60 60 0 0 1 120 0"/>
  <path d="M190 190a60 60 0 0 1 120 0" stroke-dasharray="6 6"/>
@@ -96,12 +104,12 @@ export function shootingRows(jerseys,events){
  return [...rows].map(([jersey,attempts])=>({jersey,splits:shootingSplits(attempts)}));
 }
 
-export function shotConflicts(log){
+export function shotConflicts(log,line){
  const conflicts=[];
  for(const p of log){
   if(p.voided)continue;
   for(const e of plottedShots(p.playEvents||[])){
-   const recorded=Number(e.type.slice(-1)),location=shotValue(e.spot);
+   const recorded=Number(e.type.slice(-1)),location=shotValue(e.spot,line);
    if(recorded!==location)conflicts.push({p,e,recorded,location});
   }
  }
