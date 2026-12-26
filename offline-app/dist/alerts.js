@@ -129,7 +129,7 @@ export function evaluate(g){
   const name=j=>team+' '+playerLabel(g,us?'us':'opponent',j);
   const fouls=courtFouls(g.status==='live'&&g.draft?[...all,g.draft]:all,side);
   for(const [j,n] of fouls.rows){
-   if(j&&thresholds.length&&n>=Math.min(...thresholds,g.program?.limit??Infinity))add('foul:'+side+':'+j+':'+n,us?(cfg.late&&n>=cfg.late?100:84):69,
+   if(j&&thresholds.length&&n>=Math.min(...thresholds,g.program?.limit??Infinity))add('foul:'+side+':'+j+':'+n,n>=g.program?.limit?(us?110:101):us?(cfg.late&&n>=cfg.late?100:84):69,
     name(j)+' · '+n+' fouls'+(n>=g.program?.limit?' · check foul limit':''),n>=g.program?.limit?'Verify eligibility with the scorer.':us?'Check the foul count and consider a substitution.':'Check who is on the floor. Consider attacking this matchup.',us?'defense':'offense',undefined,(halves?'Half ':'Period ')+g.period+' · '+team+' has '+fouls.total+' recorded fouls this game');
   }
   const attempts=new Map(),shots=[];
