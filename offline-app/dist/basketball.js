@@ -200,3 +200,29 @@ export function boardChoices(shootingSide){
   ?{us:'offensive',them:'defensive',ourBall:'retain',theirBall:'change'}
   :{us:'defensive',them:'offensive',ourBall:'change',theirBall:'retain'};
 }
+
+// Compare equal numbers of completed trips, independent of side switching.
+export function gameFlow(g){
+ const boundary=Math.max(-1,...(g.trackingGaps||[]).filter(x=>!x.resolved).map(x=>x.boundarySequence));
+ const log=g.possessions.filter(p=>!p.voided&&(boundary<0||p.sequence>boundary));
+ function summarize(trips){
+  return {n:trips.length,points:sum(trips),losses:sum(trips,isTO),
+   empty:trips.filter(p=>!p.points).length,
+   second:sum(trips,p=>p.offensiveRebounds?p.points:0)};
+ }
+ return ['offense','defense'].map(side=>{
+  const trips=log.filter(p=>p.teamSide===side).slice(-10);
+  const recent=summarize(trips.slice(-5));
+  const prior=trips.length===10?summarize(trips.slice(0,5)):null;
+  return {side,recent,prior};
+ });
+}
+
+// Surface observed changes without inferring a play call or cause.
+export function flowChange({recent,prior}){
+ if(!prior)return '';
+ const change=recent.points-prior.points;
+ const shifts=[['turnovers','losses'],['second-chance pts','second'],['empty trips','empty']]
+  .filter(([,k])=>prior[k]!==recent[k]).map(([label,k])=>label+' '+prior[k]+' → '+recent[k]);
+ return [change?Math.abs(change)+(change>0?' more':' fewer')+(Math.abs(change)===1?' point':' points'):'Scoring even',...shifts].join(' · ');
+}
