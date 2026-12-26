@@ -62,6 +62,56 @@ const metrics={
  losses:['turnovers',p=>p.turnover],paint:['paint touches',p=>p.paintTouch,'paintTouch'],
  defense:['points allowed',p=>p.points],offense:['points scored',p=>p.points]
 };
+// Only connect consecutive recorded trips within the same period and after the last gap.
+function turnoverRead(log,last){
+ const losses=last.filter(p=>p.turnover);
+ const live=losses.filter(p=>p.ball==='Live').length;
+ const causes=new Map();
+ const following=[];
+ for(const p of losses){
+  if(p.cause&&p.cause!=='Other')causes.set(p.cause,(causes.get(p.cause)||0)+1);
+  const next=log[log.indexOf(p)+1];
+  if(next?.teamSide==='defense'&&next.period===p.period)following.push(next);
+ }
+ const [cause,n]=[...causes].sort((a,b)=>b[1]-a[1])[0]||[];
+ const detail=[];
+ if(n>=2)detail.push(cause+' ×'+n);
+ if(live)detail.push(live+' live-ball');
+ if(following.length)detail.push(sum(following)+' points allowed on '+following.length+' ensuing trips');
+ const tip=n>=2&&cause==='Bad pass'?'Where did the passing window close? Check the receiver and the nearest outlet.':
+  live>=2?'Who protects the basket when we lose a live ball?':'Where did possession break down on those turnovers?';
+ return {tip,evidence:detail.join(' · ')||tripDetail(last)};
+}
+function glassRead(trips){
+ const chances=trips.filter(p=>p.offensiveRebounds);
+ let points=0,tracked=0;
+ for(const p of chances){
+  const events=p.playEvents||[],start=events.findIndex(e=>e.type==='offensiveRebound');
+  if(start<0)continue;
+  const value=e=>e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0;
+  if(sum(events,value)!==p.points)continue;
+  tracked++;
+  points+=sum(events.slice(start+1),value);
+ }
+ const repeat=chances.filter(p=>p.offensiveRebounds>1).length;
+ const detail=[chances.length+' of 5 trips extended'];
+ if(tracked===chances.length)detail.push(points+' second-chance points');
+ return {evidence:detail.join(' · '),tip:repeat?'Who finds the next rebounder when the first putback misses?':'Check who picks up the shooter and who finds the weak-side rebounder.'};
+}
+function droughtRead(trips){
+ const misses=trips.flatMap(p=>p.playEvents||[]).filter(e=>/^miss[23]$/.test(e.type));
+ const tough=misses.filter(e=>['Tough','Poor'].includes(e.quality)).length;
+ const good=misses.filter(e=>['Great','Good'].includes(e.quality)).length;
+ const losses=sum(trips,p=>p.turnover);
+ const detail=[losses+' turnovers',misses.length+' recorded FG misses'];
+ if(tough)detail.push(tough+' graded tough or poor');
+ if(good)detail.push(good+' graded good or great');
+ const tip=losses>=2?'What is keeping us from getting a shot? Check the last two turnovers.':
+  tough>=2&&tough>good?'Where was the extra pass available before the difficult shots?':
+  good>=2&&good>tough?'Are those still the looks we want? Check the shot quality before changing the action.':
+  'Are we losing the ball, settling, or missing good looks?';
+ return {tip,evidence:detail.join(' · ')};
+}
 export function evaluate(g){
  const cfg=settings(g),out=[];
  const all=g.possessions.filter(p=>!p.voided);
@@ -143,11 +193,17 @@ export function evaluate(g){
  const stops=streak(theirs,p=>!p.points),kills=cfg.kill?Math.floor(stops/cfg.kill):0;
  if(cfg.kill&&kills)add('kill:'+kills,58,(kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
  const dry=streak(ours,p=>!p.points),leak=streak(theirs,p=>p.points>0);
- if(cfg.dry&&dry>=cfg.dry)add('dry',82,dry+' empty offensive trips','Run a familiar action for a high-quality look.','offense');
- if(cfg.leak&&leak>=cfg.leak)add('leak',88,'They scored on '+leak+' straight trips','Check matchups and help rotations.');
+ if(cfg.dry&&dry>=cfg.dry){
+  const read=droughtRead(ours.slice(-dry));
+  add('dry',82,dry+' empty offensive trips',read.tip,'offense','offense',read.evidence);
+ }
+ if(cfg.leak&&leak>=cfg.leak)add('leak',88,'They scored on '+leak+' straight trips','Where did the first advantage come from on the last two scores?');
  const last=ours.slice(-5),def=theirs.slice(-5);
  const losses=sum(last,p=>p.turnover),boards=sum(def,p=>p.offensiveRebounds);
- if(cfg.losses&&last.length===5&&losses>=cfg.losses)add('losses',87,losses+' turnovers in 5 trips','Simplify the entry and give the ball handler an outlet.','offense','losses');
+ if(cfg.losses&&last.length===5&&losses>=cfg.losses){
+  const read=turnoverRead(log,last);
+  add('losses',87,losses+' turnovers in 5 trips',read.tip,'offense','losses',read.evidence);
+ }
  if(cfg.losses&&last.length===5){
   const counts=new Map();
   for(const p of last)for(const e of p.playEvents||[])if(e.type==='turnoverCommitted'&&e.jersey)counts.set(e.jersey,(counts.get(e.jersey)||0)+1);
@@ -156,7 +212,10 @@ export function evaluate(g){
    if(alert)alert.title=playerLabel(g,'us',j)+' · '+n+' turnovers in 5 team trips';
   }
  }
- if(cfg.boards&&def.length===5&&boards>=cfg.boards)add('boards',90,boards+' offensive rebounds allowed in 5 trips','Make first contact and send a second rebounder.','defense','boards');
+ if(cfg.boards&&def.length===5&&boards>=cfg.boards){
+  const read=glassRead(def);
+  add('boards',90,boards+' offensive rebounds allowed in 5 trips',read.tip,'defense','boards',read.evidence);
+ }
  const forced=sum(theirs.slice(-7),p=>p.forcedTurnover),glass=sum(ours.slice(-6),p=>p.offensiveRebounds>0);
  if(cfg.pressure&&theirs.length>=7&&forced>=cfg.pressure)add('pressure',48,forced+' turnovers forced in 7 trips','Keep pressure on the ball without losing containment.');
  if(cfg.glass&&ours.length>=6&&glass>=cfg.glass)add('glass',46,'Offensive boards on '+glass+' of 6 trips','Keep attacking the glass with floor balance.','offense');
@@ -164,7 +223,7 @@ export function evaluate(g){
  if(cfg.paint&&noTouch>=cfg.paint)add('paint',73,noTouch+' trips without a paint touch','Where can we create a paint touch in our offense?','offense','paint');
  const covered=ours.filter(p=>tagged(p,'paintTouch')),inside=covered.filter(p=>p.paintTouch),other=covered.filter(p=>!p.paintTouch);
  if(cfg.lift&&inside.length>=4&&other.length>=4&&rate(inside)-rate(other)>=cfg.lift)
-  add('lift',47,'Paint touch '+rate(inside).toFixed(2)+' PPP ('+inside.length+') vs '+rate(other).toFixed(2)+' ('+other.length+')','Keep looking for penetration. This is a recorded sample.','offense');
+  add('lift',47,'Paint touch '+rate(inside).toFixed(2)+' PPP ('+inside.length+') vs '+rate(other).toFixed(2)+' ('+other.length+')','Check which paint entries created a good look. This is a recorded sample.','offense');
  const transition=sum(theirs.filter(p=>p.period===g.period&&p.transition));
  if(cfg.transition&&transition>=cfg.transition)add('transition:'+g.period,81,transition+' transition points allowed this period','Who is responsible for getting back on these trips?');
  const drives=streak(theirs,p=>p.rightHandDrive&&p.points>0);

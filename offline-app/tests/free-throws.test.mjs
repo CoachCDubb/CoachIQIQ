@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as M from '../dist/model.js';
+import * as C from '../dist/credit.js';
 const game=()=>M.createGame({team:'Varsity',opponent:'Visitors',gameDate:'2026-10-26'});
 test('one made and one missed free throw stay in one possession with exactly one point',()=>{const g=game();g.draft.jersey='12';M.tapTag(g,g.focus[0]);M.startFreeThrows(g);M.recordFreeThrow(g,true);M.recordFreeThrow(g,false);assert.equal(g.possessions.length,0);assert.deepEqual(M.freeThrowSummary(g.draft),{made:1,attempted:2,points:1});const draftId=g.draft.id;M.finishFreeThrows(g,draftId);assert.equal(g.possessions.length,1);assert.equal(g.possessions[0].points,1);assert.equal(g.draft.teamSide,'defense');const a=M.totals(g).analytics;assert.equal(a.offense.possessions,1);assert.equal(a.offense.freeThrowsMade,1);assert.equal(a.offense.freeThrowsAttempted,2);assert.equal(a.offense.freeThrowPercentage,50);assert.equal(a.playerTotals[0].points,1);assert.equal(a.playerTotals[0].freeThrowsMade,1);assert.equal(M.finishFreeThrows(g,draftId),false);});
 test('missed free throw plus offensive rebound and putback preserves both shooters in one possession',()=>{const g=game();g.draft.jersey='12';M.startFreeThrows(g);M.recordFreeThrow(g,true);M.recordFreeThrow(g,false);g.draft.jersey='23';M.tapTag(g,g.focus[1]);M.addFreeThrowBasket(g,2);M.finishFreeThrows(g,g.draft.id);const a=M.totals(g).analytics;assert.equal(a.offense.points,3);assert.equal(a.offense.possessions,1);assert.equal(a.offense.offensiveRebounds,1);assert.equal(a.playerTotals.find(p=>p.jersey==='12').points,1);assert.equal(a.playerTotals.find(p=>p.jersey==='23').points,2);});
@@ -58,4 +59,23 @@ test('and-one defender is independent of shooter and undone with basket',()=>{
  assert.equal(g.draft.jersey,'5');
  M.undoDraft(g);
  assert.deepEqual(M.livePersonalFouls(g),[]);
+});
+
+test('repeat FT buttons only reuse an explicitly credited previous attempt on the same trip',()=>{
+ const g=game();
+ g.creditSettings.offense=true;
+ M.startFreeThrows(g);
+ assert.equal(M.previousFTShooter(g),'');
+ M.recordFreeThrow(g,true);
+ C.assignShot(g,'00');
+ assert.equal(M.previousFTShooter(g),'00');
+ assert.throws(()=>M.recordFreeThrow(g,false,'3'));
+ M.recordFreeThrow(g,false,'00');
+ assert.equal(g.pendingShotCredit,null);
+ assert.equal(g.draft.playEvents.at(-1).jersey,'00');
+ M.recordFoul(g,'freeThrows');
+ assert.equal(M.previousFTShooter(g),'');
+ M.undoDraft(g);
+ M.finishFreeThrows(g);
+ assert.equal(M.previousFTShooter(g),'');
 });

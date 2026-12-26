@@ -93,13 +93,42 @@ def exercise(browser, url):
     payload = download.value.path().read_bytes()
     assert len(json.loads(payload)["games"][0]["possessions"]) == 2
 
-    clean = browser.new_context()
+    clean = browser.new_context(has_touch=True)
     restored = clean.new_page()
     restored.on("pageerror", lambda error: errors.append(str(error)))
     restored.goto(url)
     expect(restored.locator("[data-action=new]").first).to_be_visible()
     restored.set_input_files("#importFile", {"name": "games.json", "mimeType": "application/json", "buffer": payload})
     expect(restored.locator(".scoreboard strong")).to_have_text(["2", "3"])
+    # A normal game with starters should be usable without scrolling to score.
+    restored.set_viewport_size({"width": 1024, "height": 768})
+    restored.tap("#homeButton")
+    restored.tap("[data-action=new]")
+    restored.fill("#newTeam", "Varsity")
+    restored.fill("#newOpponent", "Visitors")
+    restored.fill("#newOurRoster", "0, A\n3, B\n10, C\n12, D\n23, E")
+    restored.locator("#newGameForm").evaluate("(form) => form.requestSubmit()")
+    restored.tap("[data-action=five]")
+    for j in ["0", "3", "10", "12", "23"]:
+        restored.tap(f'[data-j="{j}"]')
+    restored.tap("#saveFive")
+    expect(restored.locator("[data-out]")).to_have_count(5)
+    for width, height in [(768, 1024), (1024, 768)]:
+        restored.set_viewport_size({"width": width, "height": height})
+        restored.evaluate("window.scrollTo(0, 0)")
+        expect(restored.locator("[data-action=make]")).to_be_in_viewport(ratio=1)
+        expect(restored.locator("[data-action=turnover]")).to_be_in_viewport(ratio=1)
+    restored.tap("[data-action=ft-start]")
+    restored.tap("[data-action=ft-made]")
+    restored.tap('[data-action=shot-player][data-jersey="3"]')
+    restored.tap('[data-action=ft-missed][data-repeat="3"]')
+    expect(restored.locator(".free-throw-panel h3")).to_contain_text("1/2")
+    restored.tap("[data-action=ft-finish]")
+    expect(restored.locator(".scoreboard strong")).to_have_text(["1", "0"])
+    restored.tap("[data-action=undo-possession]")
+    restored.tap("[data-action=confirm-undo]")
+    expect(restored.locator(".scoreboard strong")).to_have_text(["0", "0"])
+    expect(restored.locator("[data-side=offense].active")).to_be_visible()
     assert not errors, errors
     print("PASS: offline reload, draft, recovery, tab conflict and fresh-profile restore")
 

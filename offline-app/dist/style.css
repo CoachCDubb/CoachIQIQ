@@ -162,3 +162,43 @@ button{touch-action:manipulation}
  #boardBar [data-kind=skip]{grid-column:2;grid-row:1/3}
  .board-five img{display:none}
 }
+
+/* Keep live scoring within reach above optional reports and setup. */
+body:has(.courtside) .app-header{min-height:56px;height:auto;padding-block:5px}
+main:has(.courtside){padding-top:8px}
+.live-heading.courtside{align-items:center;margin-bottom:8px;gap:8px}
+.courtside h1,.courtside .eyebrow{display:none}
+.courtside .save-status{margin:0}
+.courtside~.note-box{margin:6px 0;padding:6px 12px;font-size:12px}
+.courtside~.scoreboard{padding:9px 18px;margin-bottom:8px;gap:10px}
+.courtside~.scoreboard>div:not(.period){display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;min-width:0;text-align:left}
+.courtside~.scoreboard small{font-size:17px;font-weight:700;color:white;overflow-wrap:anywhere}
+.courtside~.scoreboard strong{font-size:34px;grid-column:2;grid-row:1/3;line-height:1;margin:0}
+.courtside~.scoreboard>div:last-child strong{grid-column:1}
+.courtside~.scoreboard>div:last-child{grid-template-columns:auto 1fr;text-align:right}
+.courtside~.scoreboard p{margin:0}
+.courtside~.tracker{padding:10px 14px}
+.tracker .unit-bar{padding:6px 9px;margin-bottom:6px}
+.tracker .unit-bar button[data-out]{flex-direction:row;gap:5px}
+.tracker-heading>div:first-child{display:flex;align-items:center;gap:10px}
+.tracker-heading h3,.tracker-heading .help-link{margin:0}
+.tracker-heading .eyebrow{display:none}
+.tracker .tracking-tags,.tracker .outcomes,.tracker .free-throw-entry{gap:7px;margin:8px 0}
+.tracker .tracking-tags button{min-height:46px}
+.tracker .free-throw-entry button{flex:1 1 auto;padding:7px;font-size:14px}
+.tracker .possession-bar{position:static;margin:8px 0;padding:8px 12px}
+.tracker .possession-bar>small{display:none}
+.tracker .possession-chips{margin:3px 0 0}
+.tracker .live-bottom{margin-top:8px}
+@media(max-width:700px){
+ .live-heading.courtside,.tracker-heading{align-items:stretch}
+ .courtside~.scoreboard>div:not(.period){display:flex;flex-direction:column;text-align:center}
+ .courtside~.scoreboard small{font-size:14px}
+ .courtside~.scoreboard p{font-size:10px}
+ .tracker .unit-bar button[data-out]{flex-direction:column}
+}
+.courtside~.scoreboard .period{text-align:center}
+.courtside~.scoreboard .period small{display:block;color:white;font-size:12px;letter-spacing:0;text-transform:none;margin-top:4px}
+.courtside~.scoreboard>div:not(.period){column-gap:16px}
+.tracker .outcomes [data-action=make]{background:#12654c;border-color:#12654c}
+.tracker .outcomes [data-action=points][data-points="1"]{color:#123455;background:#e7f1fc;border-color:#b1c8e3}

@@ -179,3 +179,49 @@ test('old advice stays hidden in default mode and mode changes preserve adjustme
  assert.equal(A.mode(g),'insights');
  assert.deepEqual(A.details(g,update),[update.evidence]);
 });
+
+test('turnover alerts use recorded causes and following trips in the same period',()=>{
+ const g=game();
+ for(let i=0;i<5;i++){
+  M.finishPossession(g,0,true,g.draft.id,null,{ball:'Live',cause:'Bad pass'});
+  if(i===2)M.advancePeriod(g);
+  if(i<4)M.finishPossession(g,2);
+ }
+ const h=find(g,'losses');
+ assert.match(h.evidence,/Bad pass ×5/);
+ assert.match(h.evidence,/6 points allowed on 3 ensuing trips/);
+ assert.match(h.tip,/passing window/);
+ assert.deepEqual(A.details(g,h),[h.evidence]);
+});
+test('boards count scoring after the first offensive rebound only, including multiple putbacks',()=>{
+ const g=game();
+ for(let i=0;i<5;i++){
+  M.switchSide(g,'defense');
+  if(i===0){
+   M.startFreeThrows(g);
+   M.recordFreeThrow(g,true);
+   M.recordFreeThrow(g,false);
+   M.tapTag(g,{type:'offensiveRebound'});
+   M.addFreeThrowBasket(g,2);
+   M.finishFreeThrows(g);
+  }else if(i===1){
+   for(let k=0;k<2;k++)M.recordMiss(g,2,null,false,'12',{rebound:'offensive'});
+   M.finishPossession(g,3);
+  }else M.finishPossession(g,0);
+ }
+ const h=find(g,'boards');
+ assert.match(h.evidence,/2 of 5 trips extended · 5 second-chance points/);
+ assert.match(h.tip,/putback/);
+});
+test('a drought of good looks differs from difficult shots and respects alert modes',()=>{
+ for(const quality of ['Great','Tough']){
+  const g=game();
+  for(let i=0;i<3;i++){
+   M.switchSide(g,'offense');
+   M.recordMiss(g,2,null,false,'12',{quality});
+  }
+  const h=find(g,'dry');
+  assert.match(h.tip,quality==='Great'?/shot quality/:/extra pass/);
+  assert.deepEqual(A.details({...g,alertSettings:{mode:'facts'}},h),[]);
+ }
+});

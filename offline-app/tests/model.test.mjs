@@ -13,3 +13,18 @@ test('locked results reject later play mutations and can still produce reports',
 test('score-only adjustments are separate from possession PPP',()=>{const g=newGame();M.finishPossession(g,2);g.scoreAdjustments.push({id:M.id('SCORE-'),side:'our',delta:1});assert.equal(M.totals(g).score.our,3);assert.equal(M.totals(g).analytics.offense.ppp,2);});
 test('all locally required game and unfinished draft data survives JSON round-trip',()=>{const g=newGame();M.tapTag(g,g.focus[0]);const restored=M.validateImportedGame(JSON.parse(JSON.stringify(g)));assert.equal(restored.draft.playEvents.length,1);M.finishPossession(restored,2);assert.equal(M.totals(restored).analytics.offense.paintTouches,1);});
 test('malformed backups, duplicate IDs and excessive rosters are rejected',()=>{assert.throws(()=>M.validateImportedGame({schema:1}),/supported/);const g=newGame();M.finishPossession(g,2);g.possessions.push({...g.possessions[0]});assert.throws(()=>M.validateImportedGame(g),/Duplicate/);assert.throws(()=>M.roster(Array.from({length:21},(_,i)=>i+', Player').join('\n')),/twenty/);assert.throws(()=>M.roster('12, A\n12, B'),/Duplicate/);});
+
+test('undo returns the ball and voids the real record even with a tracking gap',()=>{
+ const g=newGame();
+ M.markTrackingGap(g);
+ M.finishPossession(g,2);
+ M.undoPossession(g);
+ assert.equal(g.possessions[0].voided,true);
+ assert.equal(g.draft.teamSide,'offense');
+ assert.equal(M.totals(g).score.our,0);
+ M.finishPossession(g,3);
+ M.tapTag(g,g.focus[0]);
+ M.undoPossession(g);
+ assert.equal(g.draft.teamSide,'defense');
+ assert.equal(g.draft.paintTouch,true);
+});
