@@ -1,4 +1,4 @@
-import {boardTracking} from './basketball.js';
+import {boardTracking,shifts} from './basketball.js';
 import {standards} from './program.js';
 import {courtFouls} from './court.js';
 import {playerLabel} from './credit.js';
@@ -6,6 +6,7 @@ import {rows} from './objectives.js';
 
 // A disabled rule has a threshold of zero. All windows count one team's possessions.
 export const rules={
+ swing:['Point swing · last five vs previous five per side',5,20],
  early:['First quarter · fouls',2,5],half:['First half · fouls',3,5],late:['Any period · fouls',4,6],
  kill:['Stops per kill',3,10],run:['Unanswered points',6,30],dry:['Empty offensive trips',3,10],
  leak:['Consecutive scoring trips allowed',4,10],solo:['Consecutive team points by one player',6,30],
@@ -240,6 +241,22 @@ export function evaluate(g){
   if(o.status==='On target')add('goal:'+o.id,43,o.label+' · on target','Keep checking this game-plan objective.','offense');
  }
  for(const r of standards(g))if(r.status==='Off target')add('standard:'+r.k,74,r.title,r.cue||'Review the last few trips against your goal.',r.side,'standard',r.sample);
+ // One change at a time. Existing run and streak alerts already cover those cases.
+ if(cfg.swing){
+  const move=shifts(g).find(x=>Math.abs(x.change)>=cfg.swing);
+  if(move){
+   const {side,impact,recent,prior}=move;
+   const overlap=out.some(x=>x.key.startsWith('run:')||
+    (x.side===side&&['dry','leak','losses','boards'].includes(x.key)));
+   if(!overlap){
+    const label=side==='offense'?'Points scored':'Points allowed';
+    const detail=side==='offense'?recent.losses+' turnovers':recent.empty+' stops';
+    add('swing:'+side+':'+(impact>0?'up':'down'),impact>0?50:75,
+     label+' · '+prior.points+' → '+recent.points+' per 5 trips','',side,side,
+     'Previous five vs last five · '+detail+' in the last five');
+   }
+  }
+ }
  const evidence={
   kill:sum(theirs.slice(-stops),p=>p.forcedTurnover)+' forced turnovers during the streak',
   dry:sum(ours.slice(-dry),p=>p.turnover)+' turnovers during the drought',

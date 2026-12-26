@@ -451,3 +451,49 @@ export function scoringProfile(log,side){
   half:sample(trips.filter(p=>!p.transition&&p.trackedTags?.includes('transition'))),
   ato:sample(trips.filter(p=>p.playEvents?.some(e=>e.type==='ato')||p.situations?.includes('ATO')))};
 }
+
+// Compare like-sized windows for each side, without crossing a tracking gap.
+export function shifts(g){
+ return gameFlow(g).filter(r=>r.prior).map(({side,recent,prior})=>{
+  const change=recent.points-prior.points;
+  return {side,recent,prior,change,impact:side==='offense'?change:-change};
+ }).sort((a,b)=>Math.abs(b.impact)-Math.abs(a.impact));
+}
+
+function benchTotals(log){
+ let points=0,allowed=0,off=0,def=0,losses=0,stops=0;
+ for(const p of log){
+  if(p.voided)continue;
+  if(p.teamSide==='offense'){
+   off++;points+=p.points;
+   if(isTO(p))losses++;
+  }else{
+   def++;allowed+=p.points;
+   if(p.points===0)stops++;
+  }
+ }
+ return {points,allowed,off,def,losses,stops};
+}
+const incomplete=g=>g.trackingGaps?.some(x=>!x.resolved);
+export function benchRead(g,games=[],half=false){
+ const log=g.possessions.filter(p=>!p.voided);
+ const total=benchTotals(log);
+ const gap=!!incomplete(g);
+ const history=!gap&&typeof g.season==='string'&&g.season.trim()?games.filter(x=>x.status==='completed'&&x.id!==g.id&&
+  x.team===g.team&&x.season===g.season&&x.trackingProgram===g.trackingProgram&&
+  !!x.practice===!!g.practice&&x.gameDate&&x.gameDate<=g.gameDate&&!incomplete(x))
+  .map(x=>benchTotals(x.possessions)).filter(t=>t.off&&t.def):[];
+ const pooled=benchTotals([]);
+ for(const t of history)for(const k of Object.keys(pooled))pooled[k]+=t[k];
+ const baseline=history.length>=3&&Math.min(pooled.off,pooled.def)>=30?pooled:null;
+ let periods=[];
+ if(half&&!gap){
+  const halves=g.gameFormat==='Halves';
+  const mid=Math.floor(log.length/2);
+  const pair=halves?[log.slice(0,mid),log.slice(mid)]:[log.filter(p=>p.period===1),log.filter(p=>p.period===2)];
+  if(pair.every(ps=>ps.length))periods=pair.map((ps,i)=>({
+   label:halves?(i?'Later trips':'Opening trips'):'Q'+(i+1),...benchTotals(ps)
+  }));
+ }
+ return {total,baseline,gap,games:history.length,periods,flow:gameFlow(g),shifts:shifts(g)};
+}
