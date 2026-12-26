@@ -1,0 +1,27 @@
+// Only the static app shell may go into the Pages artifact.
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const dist=path.resolve(__dirname,'../dist');
+const read=file=>fs.readFileSync(path.join(dist,file),'utf8');
+const files=[
+ 'alerts.js','app.js','basketball.js','build.json','court.js','credit.js','db.js',
+ 'drill-db.js','drill-ui.js','drills.js','engine.js','help-content.js','help-ui.js',
+ 'icon-192.png','icon-512.png','icon.svg','index.html','insights.js','manifest.webmanifest',
+ 'model.js','objective-ui.js','objectives.js','prepare.js','print.js','style.css','sw.js'
+];
+assert.deepEqual(fs.readdirSync(dist).sort(),files.slice().sort(),'Unexpected files in Pages build');
+for(const file of files){
+ const stat=fs.lstatSync(path.join(dist,file));
+ assert.ok(stat.isFile()&&stat.size>0,'Invalid static asset '+file);
+}
+const {version}=JSON.parse(read('build.json'));
+assert.match(version,/^\d+(\.\d+){3}$/);
+assert.ok(read('index.html').includes('name="coachiq-offline-build" content="'+version+'"'));
+for(const file of ['model.js','sw.js'])assert.ok(read(file).includes("VERSION='"+version+"'"),file+' version mismatch');
+for(const file of ['prepare.js','sw.js']){
+ const assets=read(file).match(/const ASSETS=(\[.*?\]);/)[1];
+ const paths=JSON.parse(assets.replaceAll("'",'"'));
+ assert.deepEqual(paths.sort(),['./',...files.filter(f=>f!=='sw.js').map(f=>'./'+f)].sort(),file+' offline manifest incomplete');
+}
+console.log('GameDay '+version+' release files, versions and both offline lists verified');
