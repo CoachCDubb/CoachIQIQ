@@ -397,3 +397,10 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  [data-theme=dark] .possession-chip:not(.made):not(.missed){background:#102942;color:#f1f6fd;border-color:#64819d}
  [data-theme=dark] .free-throw-panel .ft-outcomes button:disabled{background:#263e55;color:#b7c9da;border-color:#47637e}
 }
+.pregame{padding:12px 0}
+.pregame summary{cursor:pointer;color:var(--blue);font-weight:750}
+.pregame p{margin:10px 0}
+.pregame button[aria-pressed=true]{background:var(--accent);color:white}
+.pregame .warning{background:#fff0d5;color:#6b3500;padding:10px;border-radius:8px}
+.training-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:#ffdf97;color:#492804;padding:6px}
+.practice-mode [data-action=export-result],.practice-mode [data-action=team-link]{display:none}
