@@ -215,3 +215,8 @@ main:has(.courtside){padding-top:8px}
 .edge-grid strong{float:right}
 .edge-grid .ahead{background:#e1f6eb;color:#15523e}
 .edge-grid .behind{background:#fff0e9;color:#832e15}
+.rotation-read{min-width:0;overflow-wrap:anywhere;margin:12px 0}
+.rotation-read details{margin:10px 0}
+.rotation-read summary{padding:12px;background:#edf5ff;border-radius:8px;color:#123455;font-weight:700}
+.rotation-read td:first-child{min-width:11em;white-space:normal}
+.rotation-read th{white-space:nowrap}

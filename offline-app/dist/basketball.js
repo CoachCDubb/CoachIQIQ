@@ -119,17 +119,82 @@ export function stops(log){
  }
  return {streak,best,chances,kills,doubles,lostBoards,after,converted,rate:pct(kills,chances)};
 }
-export function units(log){
- const units=new Map();
- for(const p of log){
-  if(!Array.isArray(p.lineup)||p.lineup.length!==5)continue;
-  const key=[...p.lineup].sort().map(j=>'#'+j).join(' ');
-  const u=units.get(key)||{key,off:0,def:0,scored:0,allowed:0};
-  if(p.teamSide==='offense'){u.off++;u.scored+=p.points;}else{u.def++;u.allowed+=p.points;}
-  units.set(key,u);
- }
- return [...units.values()].sort((a,b)=>b.off+b.def-a.off-a.def);
+function orderedFive(lineup){
+ if(!Array.isArray(lineup)||lineup.length!==5||new Set(lineup).size!==5)return null;
+ return [...lineup].sort((a,b)=>Number(a)-Number(b)||String(a).localeCompare(String(b)));
 }
+function groupRow(players){
+ return {players,key:players.map(j=>'#'+j).join(' '),off:0,def:0,scored:0,allowed:0,losses:0,forced:0,oreb:0,dreb:0,conceded:0,unknown:0};
+}
+function updateRow(row,p,boards){
+ if(p.teamSide==='offense'){
+  row.off++;row.scored+=p.points;row.oreb+=p.offensiveRebounds||0;
+  if(isTO(p))row.losses++;
+ }else{
+  row.def++;row.allowed+=p.points;row.conceded+=p.offensiveRebounds||0;
+  if(isTO(p))row.forced++;
+  row.dreb+=boards.won;row.unknown+=boards.unknown;
+ }
+}
+function rates(row){
+ const offense=row.off?row.scored/row.off:null,defense=row.def?row.allowed/row.def:null;
+ return {...row,offense,defense,margin:row.scored-row.allowed,net:row.off&&row.def?offense-defense:null};
+}
+export const lineupMinimum=5;
+export function rotation(log,currentFive=null){
+ const groups=new Map(),pairs=new Map(),players=new Map(),all=groupRow([]);
+ let stint=null,prior=null,total=0;
+ function record(map,jerseys,p,boards){
+  const key=jerseys.join('/');
+  if(!map.has(key))map.set(key,groupRow(jerseys));
+  updateRow(map.get(key),p,boards);
+ }
+ for(const p of log){
+  if(p.voided)continue;
+  total++;
+  const five=orderedFive(p.lineup);
+  if(!five){stint=null;continue;}
+  const boards={won:0,unknown:0};
+  if(p.teamSide==='defense')for(const e of p.playEvents||[]){
+   if(!/^miss[23]$/.test(e.type))continue;
+   if(e.rebound==='defensive')boards.won++;
+   else if(!e.rebound)boards.unknown++;
+  }
+  const key=five.join('/');
+  if(!stint||p.gapBefore||stint.id!==key){
+   prior=p.gapBefore?null:stint;
+   stint={...groupRow(five),id:key};
+  }
+  updateRow(stint,p,boards);
+  updateRow(all,p,boards);
+  record(groups,five,p,boards);
+  five.forEach((j,i)=>{
+   record(players,[j],p,boards);
+   for(const other of five.slice(i+1))record(pairs,[j,other],p,boards);
+  });
+  if(p.gapAfter)stint=null;
+ }
+ const selected=orderedFive(currentFive);
+ if(selected&&selected.join("/")!==stint?.id){prior=stint;stint=groupRow(selected);}
+ const ranked=map=>[...map.values()].map(rates).sort((a,b)=>b.off+b.def-a.off-a.def);
+ const units=ranked(groups);
+ const individuals=ranked(players).map(row=>{
+  const bench=groupRow([]);
+  for(const field of ['off','def','scored','allowed'])bench[field]=all[field]-row[field];
+  return {...row,bench:rates(bench)};
+ });
+ const leaders={};
+ for(const [side,field,sign] of [['off','offense',1],['def','defense',-1]]){
+  const eligible=units.filter(u=>u[side]>=lineupMinimum).sort((a,b)=>sign*(b[field]-a[field]));
+  if(eligible.length>=2&&eligible[0][field]!==eligible[1][field])leaders[side]=eligible[0];
+ }
+ const combinations=ranked(pairs);
+ const qualified=combinations.filter(u=>u.off>=lineupMinimum&&u.def>=lineupMinimum).sort((a,b)=>b.net-a.net);
+ if(qualified.length>1&&qualified[0].net-qualified[1].net>0.000001)leaders.pair=qualified[0];
+ return {units,individuals,pairs:combinations,leaders,total,covered:all.off+all.def,
+  latest:stint?rates(stint):null,prior:stint&&prior?rates(prior):null};
+}
+export function units(log){return rotation(log).units;}
 export function momentum(log,technical=[]){
  let margin=0;
  const points=[0];
