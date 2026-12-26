@@ -282,7 +282,7 @@ export function gameFlow(g){
   const trips=log.filter(p=>p.teamSide===side).slice(-10);
   const recent=summarize(trips.slice(-5));
   const prior=trips.length===10?summarize(trips.slice(0,5)):null;
-  return {side,recent,prior};
+  return {side,recent,prior,series:trips.slice(-5).map(p=>p.points)};
  });
 }
 
