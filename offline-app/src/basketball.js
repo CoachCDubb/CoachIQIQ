@@ -71,6 +71,7 @@ export function study(log,side,technical=[]){
   if(first>=0)second+=sum(events.slice(first+1),e=>e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0);
   const labels=new Set([...(p.situations||[]),...events.filter(e=>e.type==='ato').map(()=>'ATO')]);
   if(p.transition)labels.add('Transition');
+  if(p.offensiveRebounds)labels.add('Possessions with an offensive rebound');
   if(p.paintTouch)labels.add('Paint touch');
   if(prev&&prev.period===p.period&&!p.gapBefore&&!prev.gapAfter&&prev.teamSide===other(side)){
    if(isTO(prev)){
@@ -96,23 +97,23 @@ export function study(log,side,technical=[]){
  }
  return {trips:trips.length,points:sum(trips),ppp:trips.length?(sum(trips)/trips.length).toFixed(2):'—',
   efg:pct(fg.made+three.made/2,fg.total),toRate:pct(turnovers,trips.length),ftRate:pct(ft.total,fg.total),
-  orb:pct(rebounds,rebounds+defensive),rebounds,defensive,unknown,turnovers,live,dead,after,livePts,
+  orb:unknown?'Incomplete':pct(rebounds,rebounds+defensive),rebounds,defensive,unknown,turnovers,live,dead,after,livePts,
   second,secondTrips:reboundTrips.length,multiple:reboundTrips.filter(p=>p.offensiveRebounds>1).length,
   groups:[...groups.values()],types:[...types.values()],quality:[...quality.values()],fg,two,three,ft};
 }
-export function stops(log){
+export function stops(log,size=3){
  let streak=0,best=0,chances=0,kills=0,doubles=0,lostBoards=0,after=0,converted=0,pending=false;
  for(const p of log){
   if(p.gapBefore){streak=0;pending=false;}
   if(p.teamSide==='defense'){
    pending=false;
-   if(streak%3===2){
+   if(streak%size===size-1){
     chances++;
     if(!p.points){kills++;pending=true;}
     else if(p.offensiveRebounds)lostBoards++;
    }
    streak=p.points?0:streak+1;
-   if(streak&&streak%6===0)doubles++;
+   if(streak&&streak%(2*size)===0)doubles++;
    best=Math.max(streak,best);
   }else if(pending){after+=p.points;converted++;pending=false;}
   if(p.gapAfter){streak=0;pending=false;}

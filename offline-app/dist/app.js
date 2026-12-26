@@ -338,19 +338,59 @@ function bindSetupRoster(seed){
  if(team.tagName==='INPUT')team.addEventListener('input',load);
  load();
 }
+const examples={dreb:'75',to:'15',ft:'75',ppp:'1.00',allowed:'0.90'};
+const goalText={
+ dreb:['Defensive rebounds','Win at least this percentage of available defensive rebounds.'],
+ to:['Turnovers','Turn the ball over on no more than this percentage of possessions.'],
+ ft:['Free throws','Make at least this percentage of free throws.'],
+ ppp:['Points scored per possession','Score at least this many points on average.'],
+ allowed:['Points allowed per possession','Allow at most this many points on average.']
+};
 function programForm(p){
  const select=(label,id,values,value)=>'<label>'+label+'<select id="'+id+'">'+values.map(x=>'<option '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>';
- const note=(k,label)=>field(label,'pr'+k,p[k],'text','maxlength="'+(k==='kill'?24:150)+'"');
- return '<div class="form-grid">'+select('Start from','prname',Object.keys(P.presets),p.name)+
+ const suggestions={offense:['Motion','Spread','Inside out'],defense:['Man to man','Zone','Pressure'],tempo:['Fast','Balanced','Deliberate']};
+ const notes=Object.entries(P.notes).map(([k,label])=>{
+  const list=suggestions[k];
+  return field(label,'pr'+k,p[k],'text','maxlength="'+(k==='kill'?24:150)+'"'+(list?' list="ideas'+k+'"':''))+
+   (list?'<datalist id="ideas'+k+'">'+list.map(x=>'<option value="'+x+'"></option>').join('')+'</datalist>':'');
+ }).join('');
+ const goals=Object.keys(examples).map(k=>{
+  const [title,help]=goalText[k],points=k==='ppp'||k==='allowed';
+  return '<div class="goal-row"><label for="pr'+k+'">'+title+'<small>'+help+'</small></label><div class="goal-value"><input id="pr'+k+'" type="number" inputmode="decimal" min="0" step="0.01" max="'+(points?10:100)+'" placeholder="'+examples[k]+'" value="'+esc(p[k])+'"><span>'+(points?'pts':'%')+'</span></div>'+
+   (points?'<div class="goal-error" role="status" id="hint'+k+'"></div>':'')+'</div>';
+ }).join('');
+ return '<div class="form-grid program-simple">'+select('Rule set','prname',Object.keys(P.presets),p.name)+
  select('Game format','newFormat',['Quarters','Halves'],p.format)+field('Minutes per period','newMinutes',p.minutes,'number','min="1" max="60" required')+
  select('Three-point line','prline',['High school','College','FIBA'],p.line)+
+ '<details class="wide"><summary>Fouls, bonus, overtime and shot clock</summary><div class="form-grid">'+
  Object.entries(P.numbers).map(([k,label])=>field(label,'pr'+k,p[k],'number','required min="'+(k==='clock'?0:1)+'" max="60"')).join('')+
- '<p class="wide">Equal bonus thresholds skip the one-and-one. Team fouls reset each regulation period. OT carries over the final period. Confirm local rules with the table. Clock and timeout settings are reminders.</p>'+
- Object.entries(P.notes).map(([k,label])=>note(k,label)).join('')+
- '<div class="wide"><h3>Coaching standards</h3>Leave targets blank to skip. Alerts start after 10 trips or 5 recorded boards or free throws. Your cues appear in suggestion mode.</div>'+
- Object.entries(P.metrics).map(([k,label])=>field(label+(k==='to'||k==='allowed'?' maximum':' minimum'),'pr'+k,p[k],'number','min="0" max="'+(['ppp','allowed'].includes(k)?10:100)+'" step="0.01"')+note(k+'Cue',label+' cue')).join('')+'</div>';
+ '<p class="wide">Use the same foul count for both bonus fields to skip the one-and-one. Team fouls reset each regulation period. Overtime carries over the final period. Check local rules with the table. Clocks and timeouts are reminders.</p></div></details>'+
+ '<div class="wide"><h3>Team goals · optional</h3><p>Leave any goal blank to skip it. Alerts start after 10 possessions, 5 rebounds or 5 free throws.</p><button type="button" id="fillGoals">Fill blank goals with examples</button>'+goals+'</div>'+
+ '<details class="wide"><summary>Coaching reminders · optional</summary><p>In suggestion mode, your reminder appears when a goal is missed. For example, “Hit, find, get” for defensive rebounds.</p><div class="form-grid">'+Object.keys(examples).map(k=>field(goalText[k][0],'pr'+k+'Cue',p[k+'Cue'],'text','maxlength="150"')).join('')+'</div></details>'+
+ '<details class="wide"><summary>Team style and terminology · optional</summary><p>Choose a suggestion or type your own. Style notes appear in your game plan. Only your term for a kill changes the live wording.</p><div class="form-grid">'+notes+'</div></details></div>';
 }
 function bindProgram(){
+ $('fillGoals').onclick=()=>{
+  for(const [k,v] of Object.entries(examples))if(!$('pr'+k).value)$('pr'+k).value=v;
+ };
+ for(const k of ['ppp','allowed']){
+  const el=$('pr'+k),hint=$('hint'+k);
+  el.oninput=()=>{
+   const n=el.valueAsNumber,high=n>10;
+   const msg=high?'Enter points per possession as a decimal, such as '+examples[k]+'.':'';
+   el.setCustomValidity(msg);
+   hint.textContent=msg;
+   if(high&&n>=50&&n<=300&&Number.isInteger(n)){
+    const fix=document.createElement('button');
+    fix.type='button';fix.textContent='Use '+(n/100).toFixed(2);
+    fix.onclick=()=>{el.value=(n/100).toFixed(2);el.oninput();el.focus();};
+    hint.append(' ',fix);
+   }
+  };
+ }
+ $('prname').form.addEventListener('invalid',e=>{
+  for(let panel=e.target.closest('details');panel;panel=panel.parentElement.closest('details'))panel.open=true;
+ },true);
  const ids={minutes:'newMinutes',format:'newFormat'};
  $('prname').onchange=()=>{
   const name=$('prname').value;
@@ -421,7 +461,7 @@ function focusSideFields(prefix,choices,side){return `<div class="actions" style
 function readFocusSides(prefix){return{offense:readFocus(prefix+'FocusChoices-offense'),defense:readFocus(prefix+'FocusChoices-defense')};}
 function showFocus(){modal('Choose offense & defense tags',`<form id="focusForm"><p class="field-note">Set each side independently, then save both lists. Finish the current possession first; saved possessions keep their original tracking coverage.</p>${focusSideFields('edit',M.cleanFocusBySide(current.focusBySide,current.focus),current.draft.teamSide)}${field('Custom tag for the selected side','customFocus','','text','maxlength="40"')}${button('Add custom choice','add-custom')}<div class="form-footer"><button class="primary" type="submit">Save offense & defense</button></div></form>`);$('focusForm').onsubmit=async e=>{e.preventDefault();try{const choices=readFocusSides('edit');if(await mutate(g=>M.setFocusBySide(g,choices)))close();}catch(e){toast(e.message);}};}
 
-function quickTiles(game=current){const {analytics:a,score,technical:t}=M.totals(game),fmt=v=>v==null?'—':v.toFixed(2),tiles=[{id:'score',label:'Tracked score',us:(game.finalScore||score).our,opp:(game.finalScore||score).opponent},{id:'ppp',label:'PPP · scored / allowed',us:fmt(a.offense.ppp),opp:fmt(a.defense.ppp)},{id:'possessions',label:'Possessions',us:a.offense.possessions,opp:a.defense.possessions},{id:'paint',label:'Recorded paint touches',us:a.offense.paintTouches,opp:a.defense.paintTouches},{id:'rebounds',label:'Offensive rebounds',us:a.offense.offensiveRebounds,opp:a.defense.offensiveRebounds},{id:'turnovers',label:'Turnovers',us:a.offense.turnovers,opp:a.defense.forcedTurnovers},{id:'kills',label:'Kills / current defensive stops',us:a.intelligence.kills.total+' / '+a.intelligence.kills.currentStops,opp:'—'},{id:'fouls',label:'Fouls drawn · keeps ball / FTs',us:a.offense.foulsRetained+' / '+a.offense.foulsToFreeThrows,opp:a.defense.foulsRetained+' / '+a.defense.foulsToFreeThrows},{id:'freeThrows',label:'Free throws · made / attempted',us:(a.offense.freeThrowsMade+t.our.made)+' / '+(a.offense.freeThrowsAttempted+t.our.attempted),opp:(a.defense.freeThrowsMade+t.opponent.made)+' / '+(a.defense.freeThrowsAttempted+t.opponent.attempted)},{id:'transition',label:'Transition points',us:a.offense.transitionPoints,opp:a.defense.transitionPoints}];M.focusCatalogForGame(current).forEach(t=>{const matches=side=>a.intelligence.tagPatterns.find(p=>p.side===side&&p.type===t.type&&(t.type!=='customTag'||p.label===t.label));const our=matches('offense'),opp=matches('defense');tiles.push({id:'tag:'+t.type+':'+t.label,label:t.label+' · pts / tagged poss',us:our?our.points+' / '+our.possessions:'0 / 0',opp:opp?opp.points+' / '+opp.possessions:'0 / 0'});});return tiles;}
+function quickTiles(game=current){const {analytics:a,score,technical:t}=M.totals(game),fmt=v=>v==null?'—':v.toFixed(2),tiles=[{id:'score',label:'Tracked score',us:(game.finalScore||score).our,opp:(game.finalScore||score).opponent},{id:'ppp',label:'PPP · scored / allowed',us:fmt(a.offense.ppp),opp:fmt(a.defense.ppp)},{id:'possessions',label:'Possessions',us:a.offense.possessions,opp:a.defense.possessions},{id:'paint',label:'Recorded paint touches',us:a.offense.paintTouches,opp:a.defense.paintTouches},{id:'rebounds',label:'Offensive rebounds',us:a.offense.offensiveRebounds,opp:a.defense.offensiveRebounds},{id:'turnovers',label:'Turnovers',us:a.offense.turnovers,opp:a.defense.forcedTurnovers},{id:'kills',label:'Kills / current defensive stops',us:B.stops(M.activeLog(game),A.settings(game).kill||3).kills+' / '+B.stops(M.activeLog(game)).streak,opp:'—'},{id:'fouls',label:'Fouls drawn · keeps ball / FTs',us:a.offense.foulsRetained+' / '+a.offense.foulsToFreeThrows,opp:a.defense.foulsRetained+' / '+a.defense.foulsToFreeThrows},{id:'freeThrows',label:'Free throws · made / attempted',us:(a.offense.freeThrowsMade+t.our.made)+' / '+(a.offense.freeThrowsAttempted+t.our.attempted),opp:(a.defense.freeThrowsMade+t.opponent.made)+' / '+(a.defense.freeThrowsAttempted+t.opponent.attempted)},{id:'transition',label:'Transition points',us:a.offense.transitionPoints,opp:a.defense.transitionPoints}];M.focusCatalogForGame(current).forEach(t=>{const matches=side=>a.intelligence.tagPatterns.find(p=>p.side===side&&p.type===t.type&&(t.type!=='customTag'||p.label===t.label));const our=matches('offense'),opp=matches('defense');tiles.push({id:'tag:'+t.type+':'+t.label,label:t.label+' · pts / tagged poss',us:our?our.points+' / '+our.possessions:'0 / 0',opp:opp?opp.points+' / '+opp.possessions:'0 / 0'});});return tiles;}
 function chartReport(game){
  const charts=teamCourts(game.possessions,false,game.technicalFreeThrows);
  return charts?`<details class="shot-report"><summary>Shot chart</summary><p>● Made · × Missed · Percentages include all recorded attempts. Only located shots appear on the court.</p><div class="report-columns">${charts}</div></details>`:'';
@@ -748,13 +788,71 @@ function gameBrief(g,{checkpointId,interval=true,quick=false}={}){
  return '<section class="game-brief"><h3>Game read · recorded plays</h3>'+streak+impact+'<div class="edge-grid">'+summary+'</div>'+opponent+goals+table+'</section>';
 }
 function factors(g){
- return '<h3>Four factors</h3>'+compareStats(g,{efg:'Effective FG%',toRate:'Turnovers / trips',orb:'Offensive rebound %',ftRate:'FTA / FGA',unknown:'FG misses without outcome'})+
- '<p class="field-note">Completed trips only. Shooting rates use recorded attempts. Rebound % uses recorded offensive and defensive boards only. Missing outcomes can skew it.</p>';
+ const rows=[
+  ['efg','Shooting efficiency','Effective field goal percentage gives made threes 1½ times the weight of made twos. Higher is better.'],
+  ['toRate','Turnover percentage','Turnovers divided by possessions. Lower is better.'],
+  ['orb','Offensive rebounds secured','Offensive rebounds divided by all known rebounds on that team’s misses. Missing outcomes hide this rate.'],
+  ['ftRate','Free throw attempts per field goal attempt','Free throw attempts divided by field goal attempts, expressed as a percentage. This measures how often a team gets to the line.'],
+  ['unknown','Misses with unknown rebound','Misses with no rebound or dead-ball outcome. A known team rebound counts even when the player is unknown.']
+ ];
+ const [a,b]=breakdown(g);
+ return '<h3>Four factors</h3><div class="stat-scroll"><table><thead><tr><th>Tap a stat for help</th><th>'+esc(g.team)+'</th><th>'+esc(g.opponent)+'</th></tr></thead><tbody>'+
+  rows.map(([k,label,help])=>'<tr><td><details><summary>'+label+'</summary><p>'+help+'</p></details></td><td>'+esc(a[k])+'</td><td>'+esc(b[k])+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function situations(game){
+ const [ours,theirs]=breakdown(game);
+ const labels=new Set([...ours.groups,...theirs.groups].map(r=>r.label));
+ if(!labels.size)return '<p>No situations recorded in this range.</p>';
+ return '<p>One possession can appear in several situations.</p>'+[...labels].map(label=>{
+  const results=[ours,theirs].map((team,i)=>{
+   const r=team.groups.find(row=>row.label===label);
+   return r?'<p>'+esc(i?game.opponent:game.team)+' scored '+r.points+' points in '+r.n+' possession'+(r.n===1?'':'s')+' · '+(r.points/r.n).toFixed(2)+' per possession</p>':'';
+  }).join('');
+  return '<details class="coach-fold"><summary>'+esc(label==='ATO'?'After a timeout':label==='First 4 per period'?'First four possessions of each period':label==='Latest 4 per period'?'Most recent four possessions of each period':label)+'</summary>'+results+'</details>';
+ }).join('');
+}
+function coachView(game,scope){
+ const tiles=quickTiles(game),score=tiles.find(t=>t.id==='score'),delta=score.us-score.opp;
+ const lead=delta?esc(delta>0?game.team:game.opponent)+' leads by '+Math.abs(delta):'Tied';
+ const log=M.activeLog(game),pending=liveBoard(game)&&log.at(-1)?.possessionId===current?.possessions.at(-1)?.possessionId;
+ const edges=B.scoringEdges(log,game.technicalFreeThrows);
+ const good=[],watch=[];
+ const alerts=scope==='all'&&!pending?A.snapshot(game).live:[];
+ for(const h of alerts){
+  if(h.key.startsWith('run:'))(h.side==='offense'?good:watch).push(h.title);
+  else if(h.key.startsWith('foul:offense:'))watch.push(h.title);
+ }
+ const advantage=edges.find(r=>r.diff>0),deficit=edges.find(r=>r.diff<0);
+ if(advantage)good.push(advantage.label+' · +'+advantage.diff+' points');
+ if(deficit)watch.push(deficit.label+' · '+deficit.diff+' points');
+ const opponent=B.opponentRead(log,game.trackingGaps).find(r=>r.text.startsWith('#'));
+ if(opponent)watch.push(game.opponent+' · '+opponent.text+' in the last '+opponent.n+' possessions');
+ for(const h of alerts)if(h.key.startsWith('standard:'))watch.push(h.title);
+ const size=A.settings(game).kill||3,{streak:count,kills}=B.stops(log,size);
+ const next=size-count%size,progress=count%(2*size);
+ const term=game.program?.kill||'Kill',target=progress>=size?'double '+term:term;
+ if(count>=2)good.push(count+' straight defensive stops');
+ const panel=(label,values,tone)=>'<section class="'+tone+'"><h3>'+label+'</h3>'+values.slice(0,3).map(x=>'<p>'+esc(x)+'</p>').join('')+'</section>';
+ const comparison=tiles.filter(t=>game.quickStats.includes(t.id)&&!['score','kills'].includes(t.id))
+  .map(t=>[t.id==='ppp'?'Points per possession':t.label,t.us,t.opp]);
+ const boards=boardCreditLink(game,scope);
+ const shots=scope==='all'&&!game.transferLocked?M.missingScorers(game).length:0;
+ const unknown=breakdown(game).reduce((n,x)=>n+x.unknown,0);
+ const cleanup=boards||shots||unknown?'<details class="coach-fold"><summary>Data cleanup</summary>'+
+  (unknown?'<p>'+unknown+' missed shots have no rebound outcome. Review those possessions before relying on rebounding percentages.</p>':'')+
+  boards+(shots?button('Assign uncredited shots · '+shots,'missing-scorers'):'')+'</details>':'';
+ return '<section class="coach-view"><div class="coach-score"><div>'+esc(game.team)+'<strong>'+score.us+'</strong></div><b>'+lead+'</b><div>'+esc(game.opponent)+'<strong>'+score.opp+'</strong></div></div>'+
+  (pending?'<p>Rebound pending. Finish the play to update trends.</p>':
+   '<div class="coach-signals">'+panel('What’s working',good.length?good:['No clear advantage yet.'],'plus')+panel('Watch closely',watch.length?watch:['No clear concern yet.'],'minus')+'</div>')+
+  (comparison.length?statsTable(['Team comparison',game.team,game.opponent],comparison):'')+
+  (!pending&&game.quickStats.includes('kills')?'<div class="coach-stops"><strong>'+count+' straight stops</strong> · '+esc(term)+' × '+kills+' · '+next+' more for '+esc(target)+'<div aria-hidden="true">'+Array.from({length:2*size},(_,i)=>'<i class="'+(i<progress?'filled':'')+'"></i>').join('')+'</div></div>':'')+
+  (unknown?'<small>Rebound rates incomplete · '+unknown+' missing outcome'+(unknown===1?'':'s')+'</small>':'')+
+  '<details class="coach-fold"><summary>Advanced view</summary>'+gameBrief(game,{interval:scope==='all',quick:true})+overview(game)+factors(game)+'</details>'+cleanup+'</section>';
 }
 function defenseRead(g){
- const s=B.stops(M.activeLog(g));
+ const s=B.stops(M.activeLog(g),A.settings(g).kill||3);
  return `<h3>Our defense · ${s.streak} straight stops</h3><p>${s.kills} kills on ${s.chances} chances (${s.rate}) · ${s.doubles} double kills · best streak ${s.best}</p>
- <p>${s.lostBoards} third-stop chances lost with a second chance. We scored ${s.after} points on ${s.converted} trips after kills.</p>`+
+ <p>${s.lostBoards} kill chances lost with a second chance. We scored ${s.after} points on ${s.converted} trips after kills.</p>`+
  compareStats(g,{turnovers:'Turnovers',live:'Live ball',dead:'Dead ball',after:'Points off turnovers',livePts:'Off live-ball turnovers',second:'Second-chance points',multiple:'Trips with multiple OREBs'})+groupReport(g,'types','Turnover causes');
 }
 function groupReport(g,key,title){
@@ -768,7 +866,7 @@ function lineupReport(game,{live=false,fold=false}={}){
  const pending=liveBoard(game)&&log.at(-1)?.possessionId===current?.possessions.at(-1)?.possessionId;
  if(pending)log.pop();
  const r=B.rotation(log,live?game.lineup:null);
- if(!r.units.length&&!r.latest)return fold?'':'<p>Choose five on the live screen to start tracking. Only completed trips with five selected count.</p>';
+ if(!r.units.length&&!r.latest)return fold?'':'<p>No complete lineups in this range. Tap Choose five during a game to start tracking.</p>';
  const {latest,prior,leaders}=r;
  const ppp=v=>v==null?'—':v.toFixed(2);
  const margin=n=>n>0?'+'+n:String(n);
@@ -783,27 +881,32 @@ function lineupReport(game,{live=false,fold=false}={}){
  if(leaders.off)notes.push('Highest offensive PPP · '+leaders.off.key+' · '+ppp(leaders.off.offense)+' over '+leaders.off.off+' trips');
  if(leaders.def)notes.push('Lowest defensive PPP · '+leaders.def.key+' · '+ppp(leaders.def.defense)+' over '+leaders.def.def+' trips');
  if(leaders.pair)notes.push('Highest pair net PPP · '+names(leaders.pair)+' · '+ppp(leaders.pair.net)+' across '+counts(leaders.pair)+' offensive / defensive trips');
- let stretch='';
+ let stretch='',stretchStats='';
  if(latest){
   const changed=prior?['In','Out'].map((label,i)=>{
    const [a,b]=i?[prior,latest]:[latest,prior];
    return label+' · '+a.players.filter(j=>!b.players.includes(j)).map(j=>C.playerLabel(game,'us',j)).join(', ');
   }).join(' / '):'';
-  stretch='<h3>'+(live&&game.lineup?.length===5?'Current five':'Latest tracked five')+'</h3><p>'+esc(names(latest))+'</p>'+
+  const both=[latest,prior].filter(Boolean);
+  const summaryTable=statsTable(['','Points scored','Allowed','Margin','Turnovers'],both.map(u=>[u===latest?'Current':'Previous',u.scored,u.allowed,margin(u.margin),u.losses]));
+  const observation=latest.def&&!latest.allowed?' · '+latest.def+' stops in '+latest.def+' defensive possessions':'';
+  stretch='<h3>'+(live&&game.lineup?.length===5?'Current five':'Latest tracked five')+'</h3><div class="coach-five">'+
+   latest.players.map(j=>'<span>'+esc(C.playerLabel(game,'us',j))+'</span>').join('')+'</div>'+
    (changed?'<p><strong>'+esc(changed)+'</strong></p>':'')+
-   (latest.off+latest.def?efficiency('Stretch',[latest,prior].filter(Boolean),u=>u===latest?'Latest':'Previous'):'<p>Waiting for the first completed trip with this five.</p>');
+   (latest.off+latest.def?'<p class="stretch-score">'+(prior?'Since the change':'This stretch')+' · '+latest.scored+'–'+latest.allowed+observation+'</p>'+summaryTable:'<p>Waiting for the first completed possession with this five.</p>');
+  stretchStats=efficiency('Stretch',both,u=>u===latest?'Latest':'Previous');
  }
  const note='<p class="field-note">'+r.covered+' of '+r.total+' trips with five recorded. Credit goes to the five at possession end. Stretches use consecutive tracked trips with the same five. Technical free throws and score adjustments are excluded. Short stretches can swing quickly.</p>';
- if(!r.covered)return stretch+note;
+ if(!r.covered)return '<section class="rotation-read">'+stretch+'</section>';
  const summary=notes.map(n=>'<p><strong>'+esc(n)+'</strong></p>').join('')+
   '<p class="field-note">Leaders require two groups with at least '+B.lineupMinimum+' trips on the relevant side, or on both sides for pairs. Tied leaders are left unranked.</p>';
- const details=summary+efficiency('Our five',r.units)+
+ const details=note+summary+stretchStats+efficiency('Our five',r.units)+
   '<details><summary>Rebounding by lineup</summary>'+statsTable(['Our five','OREB','DREB','Opp OREB','Unknown','DREB%'],boardRows)+'<p>Missing rebound outcomes on opponent field goal misses hide DREB%.</p></details>'+
   '<details><summary>Player pairs · shared trips</summary>'+efficiency('Pair',r.pairs,names)+'</details>'+
   '<details><summary>Players · on and off the floor</summary><p>Team results across tracked lineups. Teammates and opponents can change between stretches.</p>'+
   statsTable(['Player','On O / D','On +/−','Offense PPP','Defense PPP','On net','Bench O / D','Bench net'],r.individuals.map(u=>[names(u),counts(u),margin(u.margin),ppp(u.offense),ppp(u.defense),ppp(u.net),counts(u.bench),ppp(u.bench.net)]))+'</details>';
- return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+note+
-  (fold?'<details><summary>Lineups, pairs and player impact</summary>'+details+'</details>':details)+'</section>';
+ return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+'<small>'+r.covered+' of '+r.total+' trips with five recorded</small>'+
+  '<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
 }
 function swing(g){
  const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
@@ -828,7 +931,7 @@ let quickGame;
 function showQuick(tab='Overview',scope='all'){
  if(tab==='Game plan')scope='all';
  const game=quickGame=B.windowGame(current,scope),log=M.activeLog(game);
- const tabs=['Overview','Shooting','Defense','Players','Lineups','Momentum','Game plan'];
+ const tabs=['Overview','Shooting','Defense','Players','Lineups','Momentum','Situations','Game plan'];
  const ranges=[['all','Game to date'],['first','First half'],['second','Second half'],...Array.from({length:current.period},(_,i)=>[String(i+1),'Period '+(i+1)]),['last5','Last 5 trips combined'],['last10','Last 10 trips combined']];
  const content=()=>{
   switch(tab){
@@ -841,12 +944,13 @@ function showQuick(tab='Overview',scope='all'){
    case 'Lineups':return lineupReport(game,{live:scope==='all'&&game.status==='live'});
    case 'Momentum':return swing(game);
    case 'Game plan':return planRead(game);
-   default:return boardCreditLink(game,scope)+gameBrief(game,{interval:scope==='all',quick:true})+overview(game)+factors(game)+groupReport(game,'groups','Situations · overlapping groups');
+   case 'Situations':return situations(game);
+   default:return coachView(game,scope);
   }
  };
- modal('Quick Stats',`<nav class="stat-nav">${tabs.map(t=>`<button data-tab="${t}" class="${tab===t?'active':''}">${t}</button>`).join('')}</nav>
+ modal('Quick Stats',`<nav class="stat-nav quick-tabs">${tabs.map(t=>`<button data-tab="${t}" class="${tab===t?'active':''}">${t}</button>`).join('')}</nav>
  <select aria-label="Time range" id="scope" ${tab==='Game plan'?'disabled':''}>${ranges.map(([k,v])=>`<option value="${k}" ${scope===k?'selected':''}>${v}</option>`).join('')}</select>
- ${game.trackingGaps?.some(x=>!x.resolved)?'<p>Tracking gap · totals may be incomplete.</p>':''}${content()}`,periodName(current));
+ ${game.trackingGaps?.some(x=>!x.resolved)?'<p>Tracking gap · totals may be incomplete.</p>':''}${content()}`,periodName(current)+(tab==='Overview'?' · Coach view':''));
  $('scope').onchange=e=>showQuick(tab,e.target.value);
  for(const b of $('modalBody').querySelectorAll('[data-tab]'))b.onclick=()=>showQuick(b.dataset.tab,scope);
  $('modal').scrollTop=0;
