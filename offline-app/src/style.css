@@ -473,3 +473,29 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .five-highlights small,.five-shift small{color:#36516b}
 .five-shift{margin:8px 0;border-left:4px solid #347ab6}
 #subs .unit-grid button.entering{background:#cff4df;color:#113b2a;box-shadow:inset 0 0 0 3px #147449}
+.integrated .readiness,.integrated [data-action="prepare"],.integrated [data-action="team-link"]{display:none}
+.huddle-panels.instant{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:6px 0}
+.instant .huddle-panel{margin:0;padding:10px 12px;min-width:0;border-radius:10px}
+.instant .huddle-panel.attention{border-left:5px solid #c55931}
+.instant .huddle-panel.positive{border-left:5px solid #14845f}
+.instant .huddle-panel .huddle-panel-label{margin:0 0 5px;font-size:16px}
+.instant .huddle-panel .huddle-item{padding:0;margin:0}
+.instant .huddle-panel .huddle-item h3{font-size:15px;margin:0;line-height:1.25}
+.instant .huddle-panel p{margin:4px 0;font-size:13px;line-height:1.25}
+@media(max-width:530px){.huddle-panels.instant{grid-template-columns:1fr}}
+
+.report-brand{display:flex;align-items:center;gap:14px;border-bottom:4px solid var(--accent,#185490);padding:12px 0;margin-bottom:16px;break-inside:avoid}
+.report-brand img{width:66px;height:66px;object-fit:contain}
+.report-brand b{font-size:22px;padding:12px;border:2px solid var(--accent,#185490);border-radius:10px}
+.report-brand strong,.report-brand small{display:block;overflow-wrap:anywhere}
+.report-brand strong{font-size:24px}
+.print-brand{display:none}
+#seasonPanel>.actions{margin:12px 0}
+@media print{
+ #printReportRoot .print-brand{display:block}
+ #printReportRoot .stat-scroll{overflow:visible;max-height:none}
+ #printReportRoot table{width:100%;min-width:0;font-size:9pt}
+ #printReportRoot td,#printReportRoot th{white-space:normal;overflow-wrap:anywhere;padding:4px}
+ #printReportRoot h3{break-after:avoid}
+ #printReportRoot tr{break-inside:avoid}
+}

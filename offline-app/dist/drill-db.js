@@ -1,9 +1,9 @@
-import {practice} from './db.js';
+import {practice,desk} from './db.js';
 import {validate as validateDrill} from './drills.js';
 let connection;
 export function openDrillDB(){
  if(connection)return connection;
- connection=new Promise((resolve,reject)=>{const req=indexedDB.open(practice?'coachiq-training-drills-v1':'coachiq-gameday-drills-v1',1);
+ connection=new Promise((resolve,reject)=>{const req=indexedDB.open(desk?'coachiq-desk-drills-'+desk.scope:practice?'coachiq-training-drills-v1':'coachiq-gameday-drills-v1',1);
  req.onupgradeneeded=()=>req.result.createObjectStore('records',{keyPath:'id'});
  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();connection=null;};resolve(db);};
  req.onerror=()=>{connection=null;reject(req.error);};req.onblocked=()=>{connection=null;reject(Error('Close the other GameDay tab and reopen the drill library.'));};});return connection;

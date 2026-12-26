@@ -55,3 +55,25 @@ test('team link includes only requested accessible current players and preserves
  const packet=ctx.exportCoachIQOfflineTeams(true);
  assert.deepEqual(JSON.parse(JSON.stringify(packet.rosters)),[{team:'Varsity',players:[{jersey:'0',name:'Sam Jones'}],skipped:1}]);
 });
+
+test('integrated workspace scopes local libraries to staff and team access and checks preparation ownership',()=>{
+ const {ctx}=fixture();
+ let access={configured:true,email:'coach@school.edu',role:'Coach',positions:[]};
+ ctx.requireStaffCapability_=c=>{assert.equal(c,'run_sessions');return access;};
+ ctx.SpreadsheetApp.getActive=()=>({getId:()=>'school',getOwner:()=>({getEmail:()=>'owner@school.edu'})});
+ ctx.HtmlService={createHtmlOutputFromFile:name=>({getContent:()=>name})};
+ ctx.exportCoachIQOfflineTeams=rosters=>({teams:['Blue'],rosters});
+ ctx.exportCoachIQOfflinePreparation=team=>({team});
+ const packet=ctx.openCoachIQGameDay('Blue',true);
+ assert.equal(packet.bundle,'GameDayBundle');
+ assert.equal(packet.link.rosters,true);
+ assert.throws(()=>ctx.openCoachIQGameDay('Other',false),/no longer available/);
+ access.positions=['Guard'];
+ assert.notEqual(ctx.openCoachIQGameDay('',false).scope,packet.scope);
+ access={...access,positions:[],email:'another@school.edu'};
+ assert.notEqual(ctx.openCoachIQGameDay('',false).scope,packet.scope);
+ access.configured=false;
+ assert.throws(()=>ctx.openCoachIQGameDay('',false),/configure staff/);
+ ctx.requireStaffCapability_=()=>{throw Error('Denied');};
+ assert.throws(()=>ctx.openCoachIQGameDay('',false),/Denied/);
+});

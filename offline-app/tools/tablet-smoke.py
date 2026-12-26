@@ -26,6 +26,41 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
+def check_desk(browser, url):
+    page = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
+    page.set_default_timeout(6000)
+    page.route("**/coach-host", lambda route: route.fulfill(content_type="text/html", body="<body></body>"))
+    page.goto(url + "coach-host")
+    root = Path(__file__).resolve().parents[2]
+    client = (root / "Scripts.html").read_text()
+    page.add_script_tag(content=client[client.index("function openGameDayDesk_("):client.index("function downloadGameDayTeams_(")])
+    page.evaluate("""bundle=>{
+        const link={format:'coachiq-team-link',schema:1,schoolName:'Test',season:'2026',teams:['Blue']};
+        const prep={team:'Blue',opponent:'East',gameDate:'2026-11-01',season:'2026',objectives:[]};
+        window.google={script:{run:{withSuccessHandler(ok){this.ok=ok;return this},withFailureHandler(f){this.fail=f;return this},
+          openCoachIQGameDay(){this.ok({link,prep,bundle,scope:'test'})},
+          importCoachIQOfflineResult(g){window.result=g;this.ok({message:'Final saved'})},
+          getLiveGameSetupData(){this.ok({})}
+        }}};
+        openGameDayDesk_('test');
+    }""", (root / "GameDayBundle.html").read_text())
+    desk = page.frame_locator("#coachDesk iframe")
+    expect(desk.locator("#newOpponent")).to_have_value("East")
+    desk.locator("#newTracking").select_option("Basic")
+    desk.locator("#newGameForm").evaluate("(form)=>form.requestSubmit()")
+    desk.locator('[data-action=points][data-points="2"]').tap()
+    expect(desk.locator(".scoreboard strong").first).to_have_text("2")
+    desk.locator("[data-action=game-more]").tap()
+    desk.locator("[data-action=finish]").tap()
+    desk.locator("#finishForm button[type=submit]").tap()
+    desk.locator("#modal [data-close]").first.tap()
+    desk.locator("[data-action=send-final]").tap()
+    desk.locator("[data-action=confirm-send]").tap()
+    expect(desk.locator("#modalBody")).to_contain_text("Final saved")
+    assert page.evaluate("result.transferLocked && result.finalScore.our === 2")
+    page.close()
+
+
 def check_bonus(browser, url):
     page = browser.new_page(viewport={"width": 889, "height": 1280}, has_touch=True)
     page.set_default_timeout(7000)
@@ -70,6 +105,7 @@ def check_bonus(browser, url):
 
 
 def exercise(browser, url):
+    check_desk(browser, url)
     check_bonus(browser, url)
     profile = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
     profile.set_default_timeout(6000)
@@ -188,6 +224,8 @@ def exercise(browser, url):
     expect(profile.locator("#modalBody")).to_contain_text("What changed?")
     profile.keyboard.press("Escape")
     profile.tap("[data-action=report]")
+    expect(profile.locator(".instant .huddle-panel-label")).to_have_text(["Fix now", "Keep doing"])
+    expect(profile.locator(".instant")).to_be_visible()
     expect(profile.locator(".bench-read")).to_contain_text("Scored / trip")
     expect(profile.locator(".huddle-return [data-action=close]")).to_be_in_viewport(ratio=1)
     expect(profile.locator(".game-brief")).to_contain_text("Second chance")
@@ -282,6 +320,26 @@ def exercise(browser, url):
     page.tap("#homeButton")
     tap("season")
     expect(page.locator(".season-kpis")).to_contain_text("3–2")
+    page.tap('#seasonPanel [data-action=appearance]')
+    page.fill('#brandName', 'Harbor Athletics')
+    page.set_input_files('#reportLogo', str(Path(__file__).resolve().parents[1] / 'dist/icon-192.png'))
+    page.tap('#lookForm button[type=submit], #lookForm button.primary')
+    expect(page.locator('#modal')).not_to_be_visible()
+    page.tap('#seasonPrint')
+    expect(page.locator('#modalBody .report-brand')).to_contain_text('Harbor Athletics')
+    page.keyboard.press("Escape")
+    page.select_option('#opponent', 'Pines')
+    page.tap('#seasonPrint')
+    expect(page.locator('#modalBody .opponent-book')).to_contain_text('2 meetings')
+    expect(page.locator('#modalBody .opponent-book')).to_contain_text('Opponent scoring')
+    page.evaluate("window.print=()=>{}")
+    page.tap('#modalBody [data-action=print]')
+    expect(page.locator('#printReportRoot .report-brand img')).to_have_count(1)
+    if browser.browser_type.name == "chromium":
+        pdf = page.pdf(format="Letter", print_background=True)
+        assert pdf.startswith(b"%PDF") and len(pdf) > 10000
+    page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    page.keyboard.press("Escape")
     tap("toggle-practice")
     expect(page.locator(".game-card")).to_have_count(1)
     tap("open")
