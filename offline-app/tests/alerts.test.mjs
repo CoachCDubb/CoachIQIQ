@@ -238,3 +238,16 @@ test('a live paint touch clears the dry stretch before the bonus FT, undo restor
  M.undoDraft(g);
  assert.ok(find(g,'paint'));
 });
+
+test('removing paint and switching off boards retires old tracking alerts',()=>{
+ const g=game();
+ for(let i=0;i<5;i++)trip(g,'offense');
+ for(let i=0;i<5;i++)trip(g,'defense',0,'','offensiveRebound');
+ assert.ok(find(g,'paint'));
+ assert.ok(find(g,'boards'));
+ M.setFocusBySide(g,{offense:[],defense:[]});
+ g.tracking={reboundMode:'off',manualBoard:false};
+ assert.ok(!find(g,'paint'));
+ assert.ok(!find(g,'boards'));
+ assert.ok(find(g,'dry'));
+});

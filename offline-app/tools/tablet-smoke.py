@@ -128,8 +128,31 @@ def exercise(browser, url):
     expect(profile.locator("#modalBody")).to_contain_text("≥78%")
     profile.tap("[data-action=set-arrow][data-side=our]")
     expect(profile.locator(".table-status")).to_contain_text("←")
-    profile.tap("[data-action=quick-entry]")
-    profile.tap("[data-result=made3]")
+    # Hold a touch across the preceding tag save. The original target must
+    # survive until release, and the single click must enable Quick Entry.
+    profile.evaluate("""() => {
+        const mode = document.querySelector('[data-action=quick-entry]');
+        document.querySelector('.tracking-tags button[data-tone=purple]').click();
+        mode.dispatchEvent(new PointerEvent('pointerdown', {isPrimary:true, pointerId:81, bubbles:true}));
+        window.heldMode = mode;
+    }""")
+    profile.wait_for_timeout(150)
+    assert profile.evaluate("""() => {
+        const mode = window.heldMode;
+        mode.dispatchEvent(new PointerEvent('pointerup', {isPrimary:true, pointerId:81, bubbles:true}));
+        mode.click();
+        return mode.isConnected;
+    }""")
+    expect(profile.locator("[data-result=made3]")).to_be_visible()
+    # A queued score after a tag is accepted, a duplicate for the old trip is ignored.
+    profile.evaluate("""() => {
+        document.querySelector('.tracking-tags button[data-tone=purple]').click();
+        queueMicrotask(() => {
+            const shot = document.querySelector('[data-result=made3]');
+            shot.click();
+            shot.click();
+        });
+    }""")
     expect(profile.locator(".scoreboard strong")).to_have_text(["3", "0"])
     expect(profile.locator(".tracking-tags")).to_contain_text("Deflection")
     expect(profile.locator(".tracking-tags")).not_to_contain_text("Horns")
