@@ -1,4 +1,4 @@
-# CoachIQ release review · GameDay 2026.10.30.50
+# CoachIQ release review · GameDay 2026.10.30.51
 
 **Recommendation — supervised pilot after deployment checks. Hold public sales.** This is a repository and browser review. Live Google tenant behavior, device retention, privacy compliance and sustained multi-school load remain unverified.
 
@@ -13,7 +13,7 @@
 ## Release procedure
 
 1. Back up the spreadsheet, the current Apps Script version and local games. Build with `npm ci --prefix offline-app` and `npm --prefix offline-app run build`. The generated GameDayBundle.html contains only the static client. Never paste any roster into that file.
-2. Merge and verify the Pages workflow. This publishes the standalone build only. Update the bound Apps Script project with Game.html, Scripts.html, OfflineGameService.gs and GameDayBundle.html from the same revision. Preserve the project's other files and configuration. Version and deploy the updated web app to a test school first.
+2. Merge and verify the Pages workflow. This publishes the standalone build only. Update the bound Apps Script project with Game.html, Scripts.html and OfflineGameService.gs from the same revision. Preserve the project's other files and configuration. Version and deploy the updated web app to a test school first.
 3. With a test owner, limited coach and unauthorized account, check allowed teams, redacted roster fields, a denied team, and a revoked user. Use artificial data. Confirm the embedded frame, signed-in email, browser storage and server callbacks work under the actual Google sandbox.
 4. Run a two-device rehearsal. Test in portrait and landscape, including an uncredited shot, dead ball, final FT, substitution, timeout, halftime, correction and final. Confirm a branded PDF has readable tables. Drop connectivity during final submission, reconnect and retry. Verify exactly one final, correct score, player attribution, period and season in both views. Restore a backup on a clean device and compare the log. Run offline-app/READINESS.md on the standalone app.
 5. Stop rollout on lost events, duplicates, unauthorized access, or a failed restore. Preserve both backups and the locked payload. Restore the prior Apps Script deployment and Pages build together. Do not clear device storage or delete staged import rows during rollback.

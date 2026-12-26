@@ -43,7 +43,7 @@ jobs:
           npm run check:syntax
           npm test
           node offline-app/tools/check-release.cjs
-          git diff --exit-code -- offline-app/dist GameDayBundle.html
+          git diff --exit-code -- offline-app/dist GameDayBundle.html OfflineGameService.gs
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

@@ -35,7 +35,20 @@ function error(e){
 }
 function modal(title,html,kicker='CoachIQ GameDay'){ $('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
 function close(){if($('modal').open)$('modal').close();editor=null;}
-function status(){ $('connectionStatus').textContent=busy?'Saving on this iPad…':!navigator.onLine?'Offline · device saved':'Online · device saved';}
+function status(){
+ if(desk){
+  let notice=$('deskNotice');
+  if(!notice){
+   notice=document.createElement('aside');
+   notice.id='deskNotice';
+   notice.className='note-box';
+   notice.setAttribute('role','status');
+   $('main').before(notice);
+  }
+  notice.hidden=navigator.onLine;
+  notice.innerHTML=notice.hidden?'':'Offline · Keep CoachIQ open. Plays save in this browser. Reconnect to reopen or send the final. '+(current?button('Save backup','backup'):'');
+ }
+ $('connectionStatus').textContent=busy?'Saving on this iPad…':!navigator.onLine?'Offline · device saved':'Online · device saved';}
 async function refresh(){games=await listGames();render();}
 let pendingBoard=null;
 // Keep the original touch target attached until the browser delivers its click.
@@ -1443,10 +1456,16 @@ async function prepare(){if(desk)return toast('Use the standalone iPad app for o
 
 async function sendFinal(){
  if(!desk||!current?.transferLocked||current.status!=='completed'||current.practice)return;
+ if(!navigator.onLine){
+  modal('Final saved on this device','<p>Offline. Keep this window open and reconnect to send your locked result.</p>'+button('Save backup','backup')+button('Retry','send-final','primary'));
+  return;
+ }
  const result=JSON.parse(JSON.stringify(current));
  modal('Sending final','<p>Keep this window open until CoachIQ confirms the result.</p>');
  try{
-  const msg=await desk.send(result);
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Confirmation timed out.')),30000);});
+  const msg=await Promise.race([desk.send(result),timeout]).finally(()=>clearTimeout(timer));
   modal('Saved to CoachIQ','<p>'+esc(msg)+'</p>'+button('Done','close','primary'));
  }catch(err){
   modal('Final saved locally','<p>'+esc(err.message)+' Reconnect and retry the same locked result.</p>'+button('Retry','send-final','primary')+button('Download backup','backup'));
