@@ -11,3 +11,38 @@ test('an open stale game cannot silently recreate its deleted record on the next
 test('repeated deletion is idempotent and settings cannot be deleted through the game API',async()=>{const first=await db.putGame(game(),0);await db.deleteGame(first.id,first.revision);assert.equal(await db.deleteGame(first.id,first.revision),false);await assert.rejects(db.deleteGame('TEAM-LINK',1),/saved GameDay game/);assert.ok(await db.getTeamLink());});
 test('closing the database and reopening through a fresh module retains games and drafts',async()=>{const first=game();tapTag(first,first.focus[0]);const saved=await db.putGame(first,0);(await db.openDB()).close();db=await import('../dist/db.js?reopened='+Date.now());const read=await db.getGame(saved.id);assert.equal(read.draft.playEvents.length,1);assert.equal(read.team,'Varsity');assert.equal(read.revision,1);});
 after(async()=>{(await db.openDB()).close();});
+
+test('one recovery snapshot rotates with successful saves only and disappears on delete or lock',async()=>{
+ const first=await db.putGame(game(),0);
+ const edited=structuredClone(first);
+ tapTag(edited,edited.focus[0]);
+ const next=await db.putGame(edited,first.revision);
+ assert.deepEqual(await db.previousGame(next),first);
+ await assert.rejects(db.putGame(first,first.revision));
+ await assert.rejects(db.putGame({...next,bad:()=>0},next.revision));
+ assert.deepEqual(await db.previousGame(next),first);
+ const restored=await db.putGame(first,next.revision);
+ assert.deepEqual(await db.previousGame(restored),next);
+ await db.deleteGame(first.id,restored.revision);
+ assert.equal(await db.previousGame(restored),null);
+ const live=await db.putGame(game(),0);
+ const saved=await db.putGame(live,1);
+ await db.putGame({...saved,transferLocked:true},2);
+ assert.equal(await db.previousGame(saved),null);
+});
+test('library restore is atomic, rejects duplicate IDs and never overwrites another tab',async()=>{
+ const [a,b,c]=[game(),game(),game()];
+ await assert.rejects(db.restoreGames([a,a]));
+ await assert.rejects(db.restoreGames([a,{...b,bad:()=>0},c]));
+ assert.equal(await db.getGame(a.id),undefined);
+ assert.equal(await db.getGame(c.id),undefined);
+ const [first,second]=await Promise.all([db.restoreGames([a,b]),db.restoreGames([{...b,opponent:'Changed'},c])]);
+ assert.equal(first.length+second.length,3);
+ assert.equal((await db.getGame(b.id)).opponent,b.opponent);
+ assert.deepEqual(await db.restoreGames([a,b,c]),[]);
+});
+test('write probe leaves no visible records',async()=>{
+ const before=await db.listGames();
+ assert.equal(await db.verifyStorage(),true);
+ assert.deepEqual(await db.listGames(),before);
+});

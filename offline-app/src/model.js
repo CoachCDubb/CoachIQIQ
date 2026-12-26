@@ -1,8 +1,8 @@
 import * as C from './credit.js';
 import * as O from './objectives.js';
-import {buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
+import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.32';
+export const VERSION='2026.10.30.33';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -57,7 +57,18 @@ export function validateImportedGame(value){if(!value||typeof value!=='object')t
  if(p.lineup!=null&&(!Array.isArray(p.lineup)||![0,5].includes(p.lineup.length)||new Set(p.lineup).size!==p.lineup.length||p.lineup.some(j=>typeof j!=='string'||!/^\d{1,3}$/.test(j))))throw Error('Invalid lineup.');
  if(p.situations!=null&&(!Array.isArray(p.situations)||p.situations.length>20||p.situations.some(t=>typeof t!=='string'||t.length>50)))throw Error('Invalid situation.');
 }
-validateExtras(value);if(value.draft)validateExtras(value.draft);
+validateExtras(value);
+if(typeof value.team!=='string'||typeof value.opponent!=='string'||(value.transferLocked&&value.status!=='completed'))throw Error('Invalid team or game lock.');
+if(value.alertHistory!=null&&(!Array.isArray(value.alertHistory)||value.alertHistory.some(a=>!a||typeof a!=='object')))throw Error('Invalid alerts in backup.');
+function checkDraft(d){
+ if(!d||typeof d.id!=='string'||!['offense','defense'].includes(d.teamSide)||!Array.isArray(d.playEvents)||!Number.isInteger(d.offensiveRebounds)||d.offensiveRebounds<0||d.offensiveRebounds>10)throw Error('Invalid saved draft.');
+ validateExtras(d);
+ d.playEvents=cleanLiveAnalyticsPlayEvents_(d.playEvents,d.teamSide);
+ if(d.offensiveRebounds!==d.playEvents.filter(e=>e.type==='offensiveRebound').length)throw Error('Inconsistent draft rebound count.');
+ if(d.ftCreditAsked!=null&&!Array.isArray(d.ftCreditAsked))throw Error('Invalid free throw history.');
+}
+checkDraft(value.draft);
+if(Array.isArray(value.draftHistory))value.draftHistory.slice(-100).forEach(checkDraft);
 value.possessions=value.possessions.map((p,i)=>{validateExtras(p);if(seen.has(p.possessionId))throw Error('Duplicate possession ID in backup.');seen.add(p.possessionId);return{...p,...cleanLiveAnalyticsPossession_(p,p.period),sequence:i+1,voided:p.voided===true,revision:Number(p.revision)||0};});if(!['live','completed'].includes(value.status))throw Error('Invalid game status.');if(value.status==='completed'&&(!Number.isInteger(value.finalScore?.our)||!Number.isInteger(value.finalScore?.opponent)||value.finalScore.our<0||value.finalScore.opponent<0||value.finalScore.our===value.finalScore.opponent))throw Error('Invalid final score.');if(!value.draft||!['offense','defense'].includes(value.draft.teamSide)||!Array.isArray(value.draft.playEvents))throw Error('Invalid saved draft.');value.draftHistory=Array.isArray(value.draftHistory)?value.draftHistory.slice(-100):[];value.corrections=Array.isArray(value.corrections)?value.corrections:[];value.scoreAdjustments=Array.isArray(value.scoreAdjustments)?value.scoreAdjustments:[];if(value.scoreAdjustments.length>200||value.scoreAdjustments.some(a=>!a||!['our','opponent'].includes(a.side)||!Number.isInteger(a.delta)||!a.delta||Math.abs(a.delta)>10))throw Error('Invalid score adjustment in backup.');if(value.markers.some((m,i)=>!m||m.kind!=='tactical'||!Number.isInteger(m.boundarySequence)||m.boundarySequence<0||m.boundarySequence>value.possessions.length||!['offense','defense','both'].includes(m.side)||(i>0&&m.boundarySequence<value.markers[i-1].boundarySequence)))throw Error('Invalid adjustment markers in backup.');if(value.transferLocked&&value.status!=='completed')throw Error('A live game cannot be export-locked.');if(value.corrections.length>2000||value.corrections.some(c=>!c||typeof c.reason!=='string'||!c.before))throw Error('Invalid correction history.');for(const players of [value.ourRoster,value.opponentRoster])if(!Array.isArray(players)||players.length>20||players.some(p=>!p||!/^\d{1,3}$/.test(String(p.jersey||''))||!String(p.name||'').trim()))throw Error('Invalid roster in backup.');if(value.reportCheckpoints!=null){if(!Array.isArray(value.reportCheckpoints)||value.reportCheckpoints.length>200||new Set(value.reportCheckpoints.map(c=>c?.id)).size!==value.reportCheckpoints.length||value.reportCheckpoints.some((c,i)=>!c||!/^REPORT-[a-f0-9-]{36}$/i.test(c.id)||!['timeout','period','postgame'].includes(c.kind)||!Number.isInteger(c.boundarySequence)||c.boundarySequence<0||c.boundarySequence>value.possessions.length||!Number.isInteger(c.period)||c.period<1||c.period>20||c.period>value.period||(i>0&&c.boundarySequence<value.reportCheckpoints[i-1].boundarySequence)||typeof c.fingerprint!=='string'||c.fingerprint.length>100||!Number.isInteger(c.correctionCount)||c.correctionCount<0||!Array.isArray(c.snapshot?.issues)||c.snapshot.issues.length>6||c.snapshot.issues.some(i=>!i||typeof i.key!=='string'||!i.key||i.key.length>200||!['offense','defense'].includes(i.side)||!Number.isFinite(i.value))||(c.snapshot.offsets&&(!Number.isFinite(c.snapshot.offsets.our)||!Number.isFinite(c.snapshot.offsets.opponent)))))throw Error('Invalid report checkpoints in backup.');}value.quickStats=Array.isArray(value.quickStats)?value.quickStats:['score','ppp','paint','rebounds','kills','turnovers'];value.trackingGaps=cleanOfflineTrackingGaps_(value.trackingGaps,value.period,value.possessions.length);O.validateGame(value);C.validateGame(value);for(const cp of value.reportCheckpoints||[])if(cp.snapshot?.gapCount!=null&&(!Number.isInteger(cp.snapshot.gapCount)||cp.snapshot.gapCount<0||cp.snapshot.gapCount>value.trackingGaps.length))throw Error('Invalid report gap boundary.');for(const cp of value.reportCheckpoints||[])if(cp.snapshot?.technicalEventCount!=null&&(!Number.isInteger(cp.snapshot.technicalEventCount)||cp.snapshot.technicalEventCount<0||cp.snapshot.technicalEventCount>value.technicalFreeThrows.length))throw Error('Invalid report technical FT boundary.');return value;}
 
 export function cleanTeamLink(value){
@@ -201,4 +212,24 @@ export function assignMissingRebound(g,entry,jersey){
    if(snapshot.id===p.id&&e?.type===p.playEvents[entry.index].type)e[field]=jersey;
   }
  }else correctPossession(g,entry.id,p,'Assigned previously uncredited '+match.type);
+}
+
+// Keep every downloadable part within the same bounds as Import file.
+export const backupLimit=8*1024*1024;
+export function gameBackups(games,limit=backupLimit){
+ const makePart=()=>({format:'coachiq-offline-library',schema:1,version:VERSION,games:[]});
+ const size=value=>new TextEncoder().encode(JSON.stringify(value)).length;
+ const parts=[],base=size(makePart());
+ let part=makePart(),bytes=base;
+ for(const g of games){
+  const n=size(g);
+  if(n+base>limit)throw Error('Game '+g.id+' exceeds the backup size limit. Export it separately.');
+  if(part.games.length===100||bytes+n+1>limit&&part.games.length){
+   parts.push(part);part=makePart();bytes=base;
+  }
+  bytes+=n+(part.games.length?1:0);
+  part.games.push(g);
+ }
+ if(part.games.length)parts.push(part);
+ return parts;
 }
