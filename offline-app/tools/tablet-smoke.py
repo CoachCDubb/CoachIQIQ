@@ -11,6 +11,15 @@ from playwright.sync_api import sync_playwright, expect
 
 
 class Static(SimpleHTTPRequestHandler):
+    unavailable = threading.Event()
+
+    def do_GET(self):
+        if self.unavailable.is_set():
+            # Drop the transport before sending any HTTP status, even for assets.
+            self.close_connection = True
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -38,7 +47,12 @@ def exercise(browser, url):
     page.tap('[data-action=tag][data-index="0"]')
     expect(page.locator(".tracking-tags")).to_contain_text("×1")
     page.wait_for_function("navigator.serviceWorker.controller !== null")
-    context.set_offline(True)
+    # WebKit automation can reject navigation before consulting the worker
+    # when set_offline is used. Take the origin down for both engines instead.
+    Static.unavailable.set()
+    assert page.evaluate("fetch('/uncached-probe').then(() => false, () => true)")
+    if browser.browser_type.name == "chromium":
+        context.set_offline(True)
     page.reload()
     tap("open")
     expect(page.locator(".tracking-tags")).to_contain_text("×1")
@@ -48,9 +62,9 @@ def exercise(browser, url):
     expect(page.locator(".tracking-tags")).not_to_contain_text("×1")
     expect(page.locator(".scoreboard strong").first).to_have_text("2")
 
-    # Open the second window online, as WebKit may reject the first navigation
-    # in a brand new offline window before consulting the service worker.
-    context.set_offline(False)
+    Static.unavailable.clear()
+    if browser.browser_type.name == "chromium":
+        context.set_offline(False)
     stale = context.new_page()
     stale.goto(url)
     stale.tap("[data-action=open]")
