@@ -1006,7 +1006,7 @@ function scoreSources(g){
 }
 function zoneRead(shots,side,jersey){
  const zones=B.zones(shots);
- if(!zones.length)return '';
+ if(!zones.length)return '<p class="field-note">Shot zones &amp; heat map appear after a shot is placed on the court. Quick Entry skips locations.</p>';
  const previous=current.season?games.filter(g=>g.status==='completed'&&g.id!==current.id&&g.team===current.team&&g.season===current.season&&
   g.trackingProgram===current.trackingProgram&&g.gameDate<=current.gameDate&&(side==='offense'||g.opponent===current.opponent)):[];
  const prior=B.zones(previous.flatMap(g=>shootingAttempts(g.possessions,side,[],jersey)));
@@ -1264,6 +1264,32 @@ function lineupReport(game,{live=false,fold=false}={}){
   if(returned)stretch+='<details><summary>All stretches with this five · '+full.scored+' – '+full.allowed+'</summary>'+scoreCard(full,'Combined score')+'</details>';
   stretchStats=efficiency('Stretch',both,u=>u===latest?'Latest':'Previous');
  }
+ const insights=B.lineupInsights(r);
+ const signed=v=>(v>=0?'+':'')+v.toFixed(2);
+ const sample=u=>u.off+' offense · '+u.def+' defense';
+ const cards=[];
+ function card(title,u,stat,detail){
+  if(u)cards.push(`<article><small>${title}</small><strong>${esc(stat(u))}</strong><span>${esc(names(u))}</span><small>${esc(detail(u))}</small></article>`);
+ }
+ const net=u=>signed(u.net*10)+' per 10 trips';
+ const volume=u=>u.scored+'–'+u.allowed+' · '+sample(u);
+ card('Best scoring balance',insights.best,net,volume);
+ card('Lowest scoring balance',insights.worst,net,volume);
+ card('Fewest points allowed per trip',leaders.def,u=>ppp(u.defense),u=>u.stops+' stops in '+u.def+' trips');
+ card('Best defensive rebounding',insights.boards,u=>Math.round(100*u.dreb/(u.dreb+u.conceded))+'%',u=>u.dreb+' of '+(u.dreb+u.conceded)+' rebounds');
+ card('Best scoring balance · pair',leaders.pair,net,volume);
+ card('Most points scored per trip',leaders.off,u=>ppp(u.offense),u=>u.scored+' points in '+u.off+' trips');
+ const highlights=cards.length?'<h3>Lineup comparisons</h3><div class="five-highlights">'+cards.join('')+'</div><small>Balance compares points scored on 10 offensive trips with points allowed on 10 defensive trips. At least five trips on each relevant side or five known rebound chances. Tied leaders omitted.</small>':'';
+ if(latest&&prior&&latest.off+latest.def){
+  const stops=u=>u.def?Math.round(100*u.stops/u.def)+'%':'—';
+  const delta=insights.change===null?'Early sample':signed(insights.change*10)+' points per 10 trips';
+  stretch+='<div class="five-shift"><strong>Before → after sub · '+delta+'</strong><span>Stops '+stops(prior)+' → '+stops(latest)+' · Turnover rate '+rate(prior)+' → '+rate(latest)+'</span><small>'+sample(prior)+' → '+sample(latest)+'</small></div>';
+ }
+ const season=latest&&B.seasonFive(game,games,latest.players);
+ if(season){
+  const full=r.units.find(u=>u.key===latest.key);
+  stretch+='<div class="five-shift"><strong>This five · scoring balance</strong><span>This view '+(full?.net!=null?net(full):'—')+' · Season '+net(season)+'</span><small>'+season.games+' other games · '+sample(season)+'</small></div>';
+ }
  const note='<p class="field-note">'+r.covered+' of '+r.total+' trips with five recorded. Credit goes to the five at possession end. Stretches use consecutive tracked trips with the same five. Technical free throws and score adjustments are excluded. Short stretches can swing quickly.</p>';
  if(!r.covered)return '<section class="rotation-read">'+stretch+(pending?'<p>Rebound pending</p>':'')+'</section>';
  const summary=notes.map(n=>'<p><strong>'+esc(n)+'</strong></p>').join('')+
@@ -1274,7 +1300,7 @@ function lineupReport(game,{live=false,fold=false}={}){
   '<details><summary>Players · on and off the floor</summary><p>Team results across tracked lineups. Teammates and opponents can change between stretches.</p>'+
   statsTable(['Player','On O / D','On +/−','Offense PPP','Defense PPP','On net','Bench O / D','Bench net'],r.individuals.map(u=>[names(u),counts(u),margin(u.margin),ppp(u.offense),ppp(u.defense),ppp(u.net),counts(u.bench),ppp(u.bench.net)]))+'</details>';
  return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+(r.covered<r.total?'<small>Lineups recorded for '+r.covered+' of '+r.total+' possessions.</small>':'')+
-  '<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
+  highlights+'<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
 }
 function swing(g,full=true){
  const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
@@ -1819,7 +1845,7 @@ function unitBar(g){
 function five(out=''){
  const selected=new Set(current.lineup||[]),players=knownShooters('offense');
  const starting=selected.size!==5;
- let busy=false,drag;
+ let busy=false,drag,incoming='';
  modal(starting?'Choose our five':'Substitutions',`
  <div id="subs"></div>
  <div class="actions"><input inputmode="numeric" maxlength="3" id="subNumber" placeholder="Jersey #" aria-label="Jersey number"><button id="addSub">Add number</button>
@@ -1831,10 +1857,10 @@ function five(out=''){
  <button id="removePhoto">Remove photo</button><p role="status" id="photoStatus"></p></details>
  <small>Saving five enables lineup tracking for this game. The five at the end of each possession get credit.</small>`,current.team+' · Offense & defense');
  function draw(){
-  const card=p=>`<button data-j="${esc(p.jersey)}" class="${out===p.jersey?'leaving':''}">${portrait(p.jersey)}<b>#${esc(p.jersey)}</b><span>${esc(p.name)}</span></button>`;
+  const card=p=>`<button data-j="${esc(p.jersey)}" class="${out===p.jersey?'leaving':incoming===p.jersey?'entering':''}">${portrait(p.jersey)}<b>#${esc(p.jersey)}</b><span>${esc(p.name)}</span></button>`;
   const bench=players.filter(p=>!selected.has(p.jersey));
   $('subs').innerHTML=`<h3>On court · ${selected.size}/5</h3><div class="unit-grid">${players.filter(p=>selected.has(p.jersey)).map(card).join('')}</div>
-  <p aria-live="polite">${starting?'Tap five players, then save.':out?'Replacing '+esc(C.playerLabel(current,'us',out))+' · tap a bench player to sub in now.':'Tap a player coming out or drag a substitute onto them.'}</p>
+  <p aria-live="polite">${starting?'Tap five players, then save.':out?'Replacing '+esc(C.playerLabel(current,'us',out))+' · tap a bench player to sub in now.':incoming?esc(C.playerLabel(current,'us',incoming))+' coming in · tap who leaves.':'Tap one player from each group in either order, or drag a sub onto the floor.'}</p>
   <h3>Bench</h3><div class="unit-grid">${bench.map(card).join('')||'Add a jersey number below.'}</div>`;
   $('saveFive').disabled=selected.size!==5;
   $('saveFive').textContent=starting?'Save five · '+selected.size+'/5':'Done';
@@ -1857,9 +1883,12 @@ function five(out=''){
    if(selected.has(j))selected.delete(j);
    else if(selected.size<5)selected.add(j);
    else return toast('Tap a starter to remove them first.');
-  }else if(selected.has(j))out=out===j?'':j;
+  }else if(selected.has(j)){
+   if(incoming){out=j;return save([...selected].map(n=>n===j?incoming:n));}
+   out=out===j?'':j;
+  }
   else if(out)return save([...selected].map(n=>n===out?j:n));
-  else return toast('Tap the player coming out first.');
+  else incoming=incoming===j?'':j;
   draw();
  }
  const subs=$('subs');
@@ -1883,7 +1912,7 @@ function five(out=''){
   if(!/^\d{1,3}$/.test(j))return toast('Enter a jersey number.');
   if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
   $('subNumber').value='';
-  if(!selected.has(j)&&(starting||out))choose(j);else draw();
+  if(!selected.has(j))choose(j);else draw();
  };
  $('saveFive').onclick=()=>{out='';save([...selected]);};
  async function update(file){

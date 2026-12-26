@@ -466,3 +466,10 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .bench-note{margin-top:6px;padding:7px 10px;border-radius:7px;background:#e3effb;color:#173959;overflow-wrap:anywhere}
 .bench-note b{margin-right:8px}
 @media(max-width:530px){.bench-metrics{grid-template-columns:1fr 1fr}.bench-row{font-size:13px}.bench-metrics strong{font-size:21px}}
+
+.five-highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:10px 0}
+.five-highlights article,.five-shift{display:grid;align-content:start;gap:5px;padding:12px;border-radius:10px;background:#edf4fc;color:#173856;overflow-wrap:anywhere}
+.five-highlights strong{font-size:21px}
+.five-highlights small,.five-shift small{color:#36516b}
+.five-shift{margin:8px 0;border-left:4px solid #347ab6}
+#subs .unit-grid button.entering{background:#cff4df;color:#113b2a;box-shadow:inset 0 0 0 3px #147449}

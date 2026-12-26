@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotation} from '../dist/basketball.js';
+import {rotation,lineupInsights,seasonFive} from '../dist/basketball.js';
 import * as M from '../dist/model.js';
 
 const a=['0','00','2','3','4'],b=['0','00','2','3','5'];
@@ -73,4 +73,32 @@ test('snapshot separates scoring trips from points and counts stops even after a
  assert.equal(r.latest.def,3);
  assert.equal(r.latest.losses,1);
  assert.equal(r.prior.stops,0);
+});
+test('lineup rankings and sub deltas require comparable groups and known boards',()=>{
+ const log=[];
+ for(const unit of [a,b])for(let i=0;i<5;i++){
+  log.push(trip(unit,unit===a?3:2));
+  log.push(trip(unit,0,'defense',{offensiveRebounds:unit===a?0:1,playEvents:[{type:'miss2',rebound:unit===a?'defensive':'offensive'}]}));
+ }
+ const s=lineupInsights(rotation(log));
+ assert.deepEqual(s.best.players,a);
+ assert.deepEqual(s.worst.players,b);
+ assert.deepEqual(s.boards.players,a);
+ assert.equal(s.change,-1);
+ assert.equal(lineupInsights(rotation(log.slice(1))).best,null);
+ log.at(-1).playEvents.push({type:'miss3'});
+ assert.equal(lineupInsights(rotation(log)).boards,null);
+ log.at(-1).gapBefore=true;
+ assert.equal(lineupInsights(rotation(log)).change,null);
+ for(const p of log)if(p.teamSide==='offense')p.points=2;
+ assert.equal(lineupInsights(rotation(log)).best,null);
+});
+test('season five pools identical names and numbers and excludes gaps and reassigned jerseys',()=>{
+ const g={id:'live',team:'A',gameDate:'2026-03-10',season:'Winter',ourRoster:a.map(jersey=>({jersey,name:'Player '+jersey}))};
+ const prior=(id,n,points)=>({...g,id,status:'completed',possessions:Array.from({length:n},()=>[trip([...a].reverse(),points),trip(a,1,'defense')]).flat()});
+ const history=[prior('1',4,3),prior('2',6,2)];
+ assert.equal(seasonFive(g,history,a).net,1.4);
+ for(const patch of [{season:'Fall'},{trackingGaps:[{}]},{gameDate:'2026-03-11'},{ourRoster:[]},{trackingProgram:'Elsewhere'},{ourRoster:g.ourRoster.map(p=>p.jersey==='00'?{...p,name:'Other'}:p)}]){
+  assert.equal(seasonFive(g,[history[0],{...history[1],...patch}],a),null);
+ }
 });
