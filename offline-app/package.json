@@ -7,6 +7,7 @@
     "test": "node --test --test-isolation=none tests/*.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "fake-indexeddb": "^6.2.6"
   }
 }

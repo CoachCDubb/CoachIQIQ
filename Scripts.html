@@ -360,6 +360,46 @@ function updateLiveGameTrackingOptions(){
 }
 
 function downloadCoachIQJSON_(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);}
+function openGameDayDesk_(gameId){
+  if(document.getElementById('coachDesk'))return;
+  const dialog=document.createElement('dialog');
+  dialog.id='coachDesk';
+  dialog.style.cssText='width:100vw;height:100dvh;max-width:100%;max-height:100%;padding:0;border:0;margin:0;background:#102943;color:white';
+  dialog.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:5px 12px"><button class="btn" type="button">Back to CoachIQ</button><span role="status">Opening GameDay…</span></div>';
+  const status=dialog.querySelector('span');
+  const frame=document.createElement('iframe');
+  frame.title='CoachIQ GameDay';
+  frame.style.cssText='display:block;width:100%;flex:1;min-height:0;border:0;background:white';
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  dialog.style.display='flex';
+  dialog.style.flexDirection='column';
+  google.script.run.withFailureHandler(e=>{status.textContent=e.message||'Unable to open GameDay.';})
+    .withSuccessHandler(packet=>{
+      if(!dialog.open)return;
+      frame.coachDesk={
+        scope:packet.scope,link:packet.link,prep:packet.prep,
+        send:data=>new Promise((resolve,reject)=>{
+          google.script.run.withFailureHandler(e=>reject(new Error(e.message||'Reconnect and retry.')))
+            .withSuccessHandler(result=>{
+              resolve(result.message);
+              google.script.run.withSuccessHandler(setup=>{
+                if(!document.getElementById('liveGameHistoryPanel'))return;
+                CoachIQ.liveGame.setup=setup;
+                renderRecentLiveGames(setup.recentGames||[]);
+                renderCompletedLiveGames(setup.completedGames||[]);
+              }).withFailureHandler(()=>{}).getLiveGameSetupData();
+            }).importCoachIQOfflineResult(JSON.parse(JSON.stringify(data)));
+        })
+      };
+      status.textContent='Saved in this browser · reopen online';
+      frame.srcdoc=new TextDecoder().decode(Uint8Array.from(atob(packet.bundle),c=>c.charCodeAt(0)));
+      dialog.append(frame);
+    }).openCoachIQGameDay(gameId||'',document.getElementById('includeGameDayRosters')?.checked===true);
+}
+
 function downloadGameDayTeams_(){const button=document.getElementById("downloadGameDayTeamsButton");if(button)button.disabled=true;google.script.run.withSuccessHandler(function(packet){if(button)button.disabled=false;downloadCoachIQJSON_(packet,"CoachIQ-team-link.json");showToast("Save the team-link JSON to Files, then import it in GameDay.");}).withFailureHandler(function(error){if(button)button.disabled=false;showToast(error.message||"Unable to download team names.","error");}).exportCoachIQOfflineTeams(document.getElementById("includeGameDayRosters")?.checked===true);}
 function downloadGameDayPreparation_(savedGameId,trigger){const gameId=savedGameId||CoachIQ.liveGame.lastGameId;if(!gameId){showToast("Save a fresh game setup first.","error");return;}const button=trigger||document.getElementById("downloadGameDayPreparationButton");if(button)button.disabled=true;google.script.run.withSuccessHandler(function(packet){if(button)button.disabled=false;downloadCoachIQJSON_(packet,"CoachIQ-preparation-"+gameId+".json");showToast("Preparation download requested. Open GameDay and import that JSON file.");}).withFailureHandler(function(e){if(button)button.disabled=false;showToast(e.message||"Unable to prepare the offline game.","error");}).exportCoachIQOfflinePreparation(gameId);}
 async function chooseGameDayResult_(input){const file=input.files&&input.files[0];input.value="";if(!file)return;try{if(file.size>8000000)throw new Error("Choose a GameDay result smaller than 8 MB.");const data=JSON.parse(await file.text());if(data.format!=="coachiq-offline-game"||data.status!=="completed"||!data.transferLocked)throw new Error("Finish the game in GameDay and use Export final result & lock first.");showConfirmModal("Import completed offline game?",String(data.team||"")+" vs. "+String(data.opponent||"")+" · "+String((data.finalScore||{}).our)+"–"+String((data.finalScore||{}).opponent)+". This creates a separate completed game. Existing games and the original preparation setup are not overwritten. Identical retries do not create duplicates.","Import GameDay result",function(){const button=document.getElementById("importGameDayResultButton");if(button)button.disabled=true;google.script.run.withSuccessHandler(function(result){if(button)button.disabled=false;showToast(result.message);google.script.run.withSuccessHandler(function(setup){CoachIQ.liveGame.setup=setup;renderRecentLiveGames(setup.recentGames||[]);renderCompletedLiveGames(setup.completedGames||[]);}).getLiveGameSetupData();}).withFailureHandler(function(e){if(button)button.disabled=false;showToast((e.message||"Import could not finish.")+" Keep the file; an identical retry resumes the same staged import.","error");}).importCoachIQOfflineResult(data);});}catch(e){showToast(e.message||"Unable to read this result file.","error");}}
@@ -370,7 +410,7 @@ function renderRecentLiveGames(games){
   panel.innerHTML = '<div class="live-game-resume-heading"><div><strong>Resume a Saved Game</strong><p>Saved setups are available on your laptop and iPad. Download GameDay prep on the device you will use courtside, before recording plays here.</p></div></div>' +
     '<div class="live-game-resume-list">' + games.map(function(game){
       return `<div class="live-game-history-row live-game-saved-card"><button type="button" onclick="openLiveGameTracker('${escapeHtmlValue(game.gameId)}')"><span><strong>${escapeHtmlValue(liveGameTeamDisplayName_(game.team))} vs. ${escapeHtmlValue(game.opponent)}</strong>` +
-        `<small>${escapeHtmlValue(game.gameDate)} · ${escapeHtmlValue(game.gameType)}</small></span><b>${escapeHtmlValue(game.status)}</b></button><div class="live-game-history-actions" aria-label="Saved game actions"><button class="live-game-prep-button" type="button" onclick="downloadGameDayPreparation_('${escapeHtmlValue(game.gameId)}',this)">Download GameDay prep</button><button class="live-game-archive-button" type="button" onclick="archiveLiveGameFromList('${escapeHtmlValue(game.gameId)}','${escapeHtmlValue(game.opponent)}')">Archive</button></div></div>`;
+        `<small>${escapeHtmlValue(game.gameDate)} · ${escapeHtmlValue(game.gameType)}</small></span><b>${escapeHtmlValue(game.status)}</b></button><div class="live-game-history-actions" aria-label="Saved game actions"><button type="button" class="live-game-prep-button" data-prep="${escapeHtmlValue(game.gameId)}" onclick="openGameDayDesk_(this.dataset.prep)">Track in CoachIQ</button><button class="live-game-prep-button" type="button" onclick="downloadGameDayPreparation_('${escapeHtmlValue(game.gameId)}',this)">Download GameDay prep</button><button class="live-game-archive-button" type="button" onclick="archiveLiveGameFromList('${escapeHtmlValue(game.gameId)}','${escapeHtmlValue(game.opponent)}')">Archive</button></div></div>`;
     }).join("") + '</div>';
   panel.hidden = false;
 }
@@ -2667,15 +2707,15 @@ function saveCoachIQWorkspaceModeUI(){
   }).withFailureHandler(function(error){button.disabled=false;showToast(error.message||"Workspace could not be saved.","error");}).saveCoachIQWorkspaceMode(mode);
 }
 function gameWorkspaceHomeHTML_(){
-  return `<section class="game-workspace-home"><div class="page-header"><div><span class="page-kicker">Scouting &amp; Games</span><h2>Ready for your next game</h2><p>Prepare in CoachIQ. Track offline in GameDay. Bring the result back here.</p></div></div>
+  return `<section class="game-workspace-home"><div class="page-header"><div><span class="page-kicker">Scouting &amp; Games</span><h2>Ready for your next game</h2><p>Track games here, or prepare the standalone iPad app for offline travel.</p><button class="btn" data-capability="run_sessions" onclick="openGameDayDesk_()">Track in CoachIQ</button></div></div>
   <div class="game-workspace-grid">
     <article class="card"><h3>1 · Set up your team</h3><p>Confirm your school, season and team names in Settings. Add active players with their jersey numbers to Players.</p><button class="btn" onclick="loadPage('Players')">Open roster</button></article>
     <article class="card" data-capability="run_sessions"><h3>2 · Scout the opponent</h3><p>Create the scouting report, opponent roster and the priorities you want to watch tonight.</p><button class="btn" onclick="loadPage('Scouting')">Open scouting</button></article>
-    <article class="card" data-capability="run_sessions"><h3>3 · Prepare the matchup</h3><p>Set up Live Game, choose offense and defense tracking tags, then download the GameDay prep file and team link. Objectives are optional.</p><button class="btn" onclick="loadPage('Game')">Open Live Game</button></article>
+    <article class="card" data-capability="run_sessions"><h3>3 · Prepare the matchup</h3><p>Choose Track in CoachIQ on a fresh setup. For offline travel, download the GameDay prep file and team link. Objectives are optional.</p><button class="btn" onclick="loadPage('Game')">Open Live Game</button></article>
     <article class="card"><h3>4 · Get the iPad ready</h3><p>Import your prep into GameDay. Confirm both rosters and tags. Tap Prepare for offline or Check again while online.</p><a class="btn" href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">Open GameDay</a></article>
     <article class="card"><h3>5 · Prove it works offline</h3><p>Use a practice game. Enable Airplane Mode and turn Wi-Fi off. Record possessions, open a report, close the app fully and reopen from its Home Screen icon. Confirm the plays are still there.</p></article>
-    <article class="card"><h3>6 · Track and review</h3><p>Track in GameDay and save backups to Files at breaks. Finish and export the locked result, then import it through Live Game. Intelligence reviews imported games against recorded scouting evidence.</p><button class="btn" data-capability="view_intelligence" onclick="loadPage('AI')">Review game intelligence</button></article>
-  </div><p class="game-workspace-note">Each team should use its own CoachIQ spreadsheet. GameDay records stay on the device that recorded them; prep and results move by file import/export.</p></section>`;
+    <article class="card"><h3>6 · Track and review</h3><p>Save backups to Files at breaks. Use Send final to CoachIQ after tracking here. From the standalone app, import the locked result through Live Game. Intelligence reviews imported games against recorded scouting evidence.</p><button class="btn" data-capability="view_intelligence" onclick="loadPage('AI')">Review game intelligence</button></article>
+  </div><p class="game-workspace-note">Each team should use its own CoachIQ spreadsheet. Live records stay in the browser that recorded them. The standalone app uses a separate library and transfers files.</p></section>`;
 }
 
 function getCoachGreeting(hour){

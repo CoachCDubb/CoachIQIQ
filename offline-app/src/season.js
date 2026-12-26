@@ -177,3 +177,56 @@ export function dashboard(games,previous,state,{esc,table,select}){
  }
  return hero+note+nav+'<section class="surface season-body">'+body()+'<p class="field-note">Players match by jersey and roster name. Without a name, the jersey alone identifies a player.</p></section>';
 }
+
+// Scout only the selected program, team and season. Never combine unidentified
+// shooters into a fictitious player or treat a missing location as a miss.
+export function meetings(list,target){
+ const key=s=>String(s||'').trim().toLowerCase();
+ if(!target.season||!key(target.opponent))return [];
+ return list.filter(g=>g.id!==target.id&&!g.excluded&&g.status==='completed'&&
+  g.season===target.season&&g.team===target.team&&g.trackingProgram===target.trackingProgram&&
+  !!g.practice===!!target.practice&&key(g.opponent)===key(target.opponent)&&
+  (!target.gameDate||g.gameDate<=target.gameDate));
+}
+export function scout(games){
+ const players=new Map(),spots=[],actions=new Map();
+ let unassigned=0,attempts=0;
+ for(const g of games){
+  const log=active(g);
+  for(const e of shootingAttempts(log,'defense',g.technicalFreeThrows)){
+   const fg=/^(made|miss)[23]$/.test(e.type);
+   if(fg){attempts++;if(e.spot)spots.push(e);}
+   const points=e.type==='ftMade'?1:e.type.startsWith('made')?Number(e.type.at(-1)):0;
+   if(!e.jersey){unassigned+=points;continue;}
+   const name=g.opponentRoster?.find(p=>p.jersey===e.jersey)?.name?.trim();
+   const id='#'+e.jersey+(name?' · '+name:'');
+   const row=players.get(id)||{id,points:0,shots:[],games:new Set()};
+   row.games.add(g.id);row.points+=points;row.shots.push(e);players.set(id,row);
+  }
+  for(const p of log.filter(x=>x.teamSide==='defense')){
+   const tags=new Set();
+   if(p.transition)tags.add('Transition');
+   if(p.paintTouch)tags.add('Paint touch');
+   for(const e of p.playEvents||[]){
+    const name=e.type==='customTag'?e.label:({pickRoll:'Pick & roll',postUp:'Post-up',isolation:'Isolation',cut:'Cut',ato:'After timeout',driveKick:'Drive & kick',setPlay:'Set play',putback:'Putback'})[e.type];
+    if(name)tags.add(name);
+   }
+   for(const name of tags){
+    const row=actions.get(name)||{name,n:0,points:0};
+    row.n++;row.points+=p.points;actions.set(name,row);
+   }
+  }
+ }
+ return {attempts,spots,unassigned,players:[...players.values()].sort((a,b)=>b.points-a.points).map(p=>{
+  const [all,,three]=shootingSplits(p.shots);
+  return [p.id,p.games.size,p.points,all.made+'/'+all.total,three.made+'/'+three.total];
+ }),actions:[...actions.values()].sort((a,b)=>b.n-a.n).map(r=>[r.name,r.n,r.points,ratio(r.points,r.n)])};
+}
+
+export function formChange(list){
+ const clean=list.filter(g=>!g.trackingGaps?.some(x=>!x.resolved)&&['offense','defense'].every(s=>active(g).some(p=>p.teamSide===s)));
+ if(clean.length<6)return [];
+ const recent=aggregate(clean.slice(0,3)),prior=aggregate(clean.slice(3,6));
+ return [['Points scored / trip','attack'],['Points allowed / trip','defense'],['Turnover rate','lossRate'],['Defensive rebound rate','boards']]
+  .filter(([,k])=>![recent[k],prior[k]].includes('—')).map(([title,k])=>[title,prior[k],recent[k]]);
+}

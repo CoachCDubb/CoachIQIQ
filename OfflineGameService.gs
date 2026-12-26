@@ -168,3 +168,20 @@ function offlineTrackingQuality_(possessions,technical,gaps){
  (technical||[]).filter(function(e){return !e.voided;}).forEach(function(e){const row=sides[e.side];if(e.made){row.totalPoints++;if(!e.jersey)row.points++;}if(!e.jersey)row.unassignedFT++;});
  const active=(gaps||[]).filter(function(g){return !g.resolved;});return{gaps:active.length,lastGapBoundary:active.length?Math.max.apply(null,active.map(function(g){return g.boundarySequence;})):null,our:sides.our,opponent:sides.opponent};
 }
+
+/** Same staff and team policies as the file flow. No external app URLs or tokens. */
+function openCoachIQGameDay(gameId,includeRosters){
+  const access=requireStaffCapability_("run_sessions");
+  const account=access.email||Session.getActiveUser().getEmail();
+  if(!account)throw new Error("A signed-in staff email is required for integrated GameDay. Use the standalone iPad version instead.");
+  if(!access.configured){
+    const owner=SpreadsheetApp.getActive().getOwner();
+    if(!owner||owner.getEmail().toLowerCase()!==account.toLowerCase())throw new Error("Ask the spreadsheet owner to configure staff profiles before opening integrated GameDay.");
+  }
+  const link=exportCoachIQOfflineTeams(includeRosters===true);
+  const prep=gameId?exportCoachIQOfflinePreparation(String(gameId)):null;
+  if(prep&&link.teams.indexOf(prep.team)<0)throw new Error("This team is no longer available.");
+  const scope=[SpreadsheetApp.getActive().getId(),account.toLowerCase(),link.teams.slice().sort(),(access.positions||[]).slice().sort(),access.role||""];
+  return {scope:offlineResultHash_(scope),link:link,prep:prep,
+    bundle:HtmlService.createHtmlOutputFromFile("GameDayBundle").getContent().trim()};
+}

@@ -1,5 +1,6 @@
+export const desk=typeof COACHIQ_DESK!=='undefined'&&COACHIQ_DESK?window.frameElement.coachDesk:null;
 export const practice=new URLSearchParams(globalThis.location?.search).get('practice')==='1';
-const NAME=practice?'coachiq-training-v1':'coachiq-gameday-v1';
+const NAME=desk?'coachiq-desk-'+desk.scope:practice?'coachiq-training-v1':'coachiq-gameday-v1';
 const slot=(id,revision)=>'SAVE-'+revision%3+'-'+id;
 function clearHistory(store,id){
  store.delete('PREVIOUS-'+id);
