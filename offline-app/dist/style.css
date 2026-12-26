@@ -203,3 +203,8 @@ main:has(.courtside){padding-top:8px}
 .tracker .outcomes [data-action=make]{background:#12654c;border-color:#12654c}
 .tracker .outcomes [data-action=points][data-points="1"]{color:#123455;background:#e7f1fc;border-color:#b1c8e3}
 .scoreboard .table-status{display:block;margin:3px auto 0;color:white;background:#ffffff14;border:1px solid #ffffff70;font-size:12px;line-height:1.25;min-height:32px;padding:4px 10px}
+.tracker .fast-entry{grid-template-columns:repeat(5,minmax(0,1fr))}
+.fast-entry button[data-result^=made]{background:#12654c;color:white;border-color:#12654c}
+.fast-entry button[data-result^=miss]{background:#fff0da;color:#743900;border-color:#dda458}
+.tracker .flow-link{width:100%;font-size:14px;color:#123455;background:#edf5ff;padding:6px;min-height:38px}
+@media(max-width:600px){.tracker .fast-entry{grid-template-columns:repeat(2,1fr)}.fast-entry button:last-child{grid-column:1/-1}}

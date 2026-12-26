@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.35';
+export const VERSION='2026.10.30.36';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -245,4 +245,16 @@ export function gameBackups(games,limit=backupLimit){
  }
  if(part.games.length)parts.push(part);
  return parts;
+}
+
+// Use the normal possession pipeline without changing saved tracking preferences.
+export function quickOutcome(g,outcome,draftId){
+ if(g.draft.id!==draftId)return false;
+ if(hasFreeThrows(g.draft)||g.pendingCredit||g.pendingShotCredit)throw Error('Finish the current prompt first.');
+ if(!['made2','made3','miss2','miss3','turnover'].includes(outcome))throw Error('Choose a shot or turnover.');
+ const points=Number(outcome.slice(-1));
+ if(outcome.startsWith('miss'))recordMiss(g,points,undefined,false);
+ else finishPossession(g,outcome==='turnover'?0:points,outcome==='turnover',draftId);
+ g.pendingCredit=null;
+ return true;
 }
