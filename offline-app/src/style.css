@@ -420,3 +420,26 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .trip-grid>span:nth-child(2){grid-column:1/-1;grid-row:2}
  .trip-title br{display:none}
 }
+
+.layout-builder{display:grid;gap:12px;margin:12px 0;min-width:0}
+.layout-builder [data-message]{font-weight:700}
+.layout-row,.layout-add{display:grid;grid-template-columns:minmax(0,1fr) 110px repeat(3,46px);gap:6px;align-items:center;margin:8px 0}
+.layout-add{grid-template-columns:1fr 1fr auto}
+.layout-row strong{overflow-wrap:anywhere;background:#213b55;color:white;border-radius:9px;padding:12px}
+.layout-row button{padding:6px;min-height:46px;font-size:20px}
+.layout-builder input,.layout-builder select{min-width:0}
+[data-tone=blue]{--tag-bg:#175ba2}
+[data-tone=green]{--tag-bg:#116845}
+[data-tone=orange]{--tag-bg:#98400b}
+[data-tone=purple]{--tag-bg:#673ba0}
+[data-tone=red]{--tag-bg:#a0283c}
+.layout-row strong[data-tone],.tracker .tracking-tags button[data-tone]:not([data-tone=""]){background:var(--tag-bg,#213b55);color:white}
+.tracker .tracking-tags button[data-tone].active{box-shadow:inset 0 0 0 3px #77edc2}
+@media(max-width:600px){
+ .layout-row{grid-template-columns:minmax(0,1fr) repeat(3,44px)}
+ .layout-row strong{grid-column:1/-1}
+ .layout-add{grid-template-columns:minmax(0,1fr) auto}
+ .layout-add select{grid-column:1/-1}
+}
+.board-actions.ft-board-actions{grid-template-columns:1fr 1fr}
+@media(max-width:650px){.board-actions.ft-board-actions{grid-template-columns:1fr}}
