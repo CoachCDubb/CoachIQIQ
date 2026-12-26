@@ -297,3 +297,53 @@ test('stop progress uses the selected goal and respects gaps',()=>{
  assert.equal(B.stops(stops,2).streak,2);
  assert.equal(B.stops(stops,2).doubles,0);
 });
+
+test('custom button order and colors survive backup without changing tag identity',()=>{
+ const g=game();
+ const offense=[{type:'customTag',label:'Horns',color:'purple'},{type:'cut',label:'Cut',color:'orange'}];
+ M.setFocusBySide(g,{offense,defense:[{type:'deflection',color:'invalid'}]});
+ const restored=M.validateImportedGame(M.clone(g));
+ assert.deepEqual(M.focusForSide(restored),offense);
+ assert.deepEqual(M.focusForSide(restored,'defense'),[{type:'deflection',label:'Deflection'}]);
+ M.tapTag(restored,offense[0]);
+ assert.equal(restored.draft.playEvents[0].label,'Horns');
+});
+function missedFT(side){
+ const g=game();
+ g.creditSettings.offense=false;
+ g.draft.teamSide=side;
+ g.lineup=['0','2','3','4','5'];
+ M.startFreeThrows(g);
+ M.recordFreeThrow(g,true);
+ M.recordFreeThrow(g,false);
+ return g;
+}
+test('a missed second FT and putback remain one possession, with one credited board',()=>{
+ const g=missedFT('offense');
+ M.resolveFreeThrowBoard(g,'offensive','0');
+ assert.throws(()=>M.resolveFreeThrowBoard(g,'offensive','0'));
+ assert.equal(g.possessions.length,0);
+ M.addFreeThrowBasket(g,2);
+ M.finishFreeThrows(g,g.draft.id);
+ assert.equal(g.possessions[0].points,3);
+ assert.deepEqual(B.reboundRows(g.possessions),[{jersey:'0',oreb:1,dreb:0}]);
+});
+test('FT defensive rebound switches sides even in manual mode and supports late credit',()=>{
+ const g=missedFT('defense');
+ g.autoSwitch=false;
+ M.resolveFreeThrowBoard(g,'defensive');
+ assert.equal(g.draft.teamSide,'offense');
+ assert.equal(g.possessions[0].points,1);
+ M.assignMissingRebound(g,M.missingRebounds(g)[0],'2');
+ assert.equal(B.reboundRows(g.possessions)[0].dreb,1);
+});
+test('FT dead ball, undo and third shot do not award a rebound',()=>{
+ const g=missedFT('offense');
+ M.resolveFreeThrowBoard(g,'retain');
+ assert.equal(g.draft.offensiveRebounds,0);
+ M.undoDraft(g);
+ assert.equal(g.draft.playEvents.at(-1).rebound,undefined);
+ M.recordFreeThrow(g,true);
+ assert.throws(()=>M.resolveFreeThrowBoard(g,'offensive'));
+ assert.equal(M.freeThrowSummary(g.draft).points,2);
+});

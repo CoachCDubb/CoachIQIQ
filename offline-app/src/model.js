@@ -3,13 +3,14 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.44';
+export const VERSION='2026.10.30.45';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
 export function blankDraft(side='offense'){return{id:id('DRAFT-'),teamSide:side,paintTouch:false,transition:false,rightHandDrive:false,offensiveRebounds:0,playEvents:[],jersey:''};}
 export function roster(text){const lines=String(text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length>20)throw Error('Up to twenty players per roster.');const seen=new Set();return lines.map((line,index)=>{const m=line.match(/^#?(\d{1,3})\s*[,\t ]\s*(.+)$/);if(!m)throw Error('Roster line '+(index+1)+': use “12, Player Name”.');if(seen.has(m[1]))throw Error('Duplicate jersey #'+m[1]);seen.add(m[1]);return{jersey:m[1],name:m[2].trim().slice(0,80)};});}
-export function cleanFocus(focus){if(!Array.isArray(focus)||focus.length>6)throw Error('Choose up to six focus tags.');const seen=new Set();return focus.map(t=>{const label=t.type==='customTag'?String(t.label||'').trim():TAGS.find(x=>x[0]===t.type)?.[1];if(!label||label.length>40||/[\x00-\x1f]/.test(label))throw Error('Choose a valid tag name.');const key=t.type+':'+label;if(seen.has(key))throw Error('Choose each focus tag once.');seen.add(key);return{type:t.type,label};});}
+export const buttonColors=Object.freeze(['blue','green','orange','purple','red']);
+export function cleanFocus(focus){if(!Array.isArray(focus)||focus.length>6)throw Error('Choose up to six focus tags.');const seen=new Set();return focus.map(t=>{const label=t.type==='customTag'?String(t.label||'').trim():TAGS.find(x=>x[0]===t.type)?.[1];if(!label||label.length>40||/[\x00-\x1f]/.test(label))throw Error('Choose a valid tag name.');const key=t.type+':'+label;if(seen.has(key))throw Error('Choose each focus tag once.');seen.add(key);return buttonColors.includes(t.color)?{type:t.type,label,color:t.color}:{type:t.type,label};});}
 export function cleanFocusBySide(value,fallback){const shared=cleanFocus(fallback??[{type:'paintTouch'},{type:'offensiveRebound'}]);if(value==null)return{offense:cleanFocus(shared),defense:cleanFocus(shared)};if(typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.offense)||!Array.isArray(value.defense))throw Error('Choose offense and defense tag lists.');return{offense:cleanFocus(value.offense),defense:cleanFocus(value.defense)};}
 export function focusForSide(g,side=g.draft?.teamSide||'offense'){return cleanFocusBySide(g.focusBySide,g.focus)[side];}
 export function focusCatalogForGame(g){const all=cleanFocusBySide(g.focusBySide,g.focus),seen=new Set();return [...all.offense,...all.defense].filter(t=>{const key=t.type+':'+t.label;if(seen.has(key))return false;seen.add(key);return true;});}
@@ -192,18 +193,39 @@ export function resolveBoard(g,before,result,jersey=''){
 
 // OREB credit lives on its own event. DREB credit belongs to the opponent's
 // missed shot, where jersey must remain the shooter.
+// A miss can be the front end of a one-and-one. Only a rebound or a
+// dead-ball award confirms that there are no more attempts in this set.
+export function resolveFreeThrowBoard(g,result,jersey='',revision=g.revision){
+ live(g);
+ const d=g.draft,miss=d.playEvents.at(-1);
+ if(g.revision!==revision||miss?.type!=='ftMiss'||miss.rebound||
+    !['offensive','defensive','retain','change'].includes(result))throw Error('This rebound is no longer available.');
+ if(jersey&&(!g.lineup?.includes(jersey)||result!==(d.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose our rebounder on the floor.');
+ if(result==='offensive'&&(d.offensiveRebounds>=10||d.playEvents.length>=99))throw Error('Check rebound count and possession length.');
+ rememberPlay(g);
+ miss.rebound=['retain','change'].includes(result)?'dead':result;
+ if(result==='offensive'){
+  d.offensiveRebounds++;
+  d.playEvents.push(credited('offensiveRebound',jersey,d.teamSide));
+ }else if(result!=='retain'){
+  if(jersey)miss.rebounder=jersey;
+  finishFreeThrows(g,d.id);
+  g.draft.teamSide=d.teamSide==='offense'?'defense':'offense';
+ }
+}
+
 export function missingRebounds(g){
  const entries=[];
  function scan(p,draft){
   p.playEvents.forEach((e,index)=>{
    const offensive=p.teamSide==='offense'&&e.type==='offensiveRebound';
-   const defensive=p.teamSide==='defense'&&/^miss[23]$/.test(e.type)&&e.rebound==='defensive';
+   const defensive=p.teamSide==='defense'&&/^(miss[23]|ftMiss)$/.test(e.type)&&e.rebound==='defensive';
    if(!offensive&&!defensive)return;
    if(offensive?e.jersey:e.rebounder)return;
    const shot=offensive?p.playEvents[index-1]:e;
    entries.push({game:g.id,revision:g.revision,id:draft?p.id:p.possessionId,draft,index,
     type:offensive?'OREB':'DREB',period:draft?g.period:p.period,sequence:p.sequence,
-    lineup:draft?g.lineup:p.lineup,shooter:/^miss[23]$/.test(shot?.type)?shot.jersey:''});
+    lineup:draft?g.lineup:p.lineup,shooter:/^(miss[23]|ftMiss)$/.test(shot?.type)?shot.jersey:''});
   });
  }
  for(const p of activeLog(g))scan(p,false);

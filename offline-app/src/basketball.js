@@ -159,7 +159,7 @@ export function rotation(log,currentFive=null){
   if(!five){stint=null;continue;}
   const boards={won:0,unknown:0};
   if(p.teamSide==='defense')for(const e of p.playEvents||[]){
-   if(!/^miss[23]$/.test(e.type))continue;
+   if(!/^miss[23]$/.test(e.type)&&!(e.type==='ftMiss'&&e.rebound))continue;
    if(e.rebound==='defensive')boards.won++;
    else if(!e.rebound)boards.unknown++;
   }
