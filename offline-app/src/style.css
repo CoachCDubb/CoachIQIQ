@@ -302,3 +302,54 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .season-body .season-signal p{font-size:14px}
 @media(max-width:620px){.season-body{padding:14px}.season-filters label{font-size:14px}.season-filters select{font-size:16px}}
 .home-hero button{overflow-wrap:anywhere;max-width:100%}.home-hero .actions{min-width:0}.season-body .ppp-bars b{white-space:nowrap}
+
+/* Courtside reading order */
+.program-simple{margin-top:16px}
+.program-simple summary,.coach-fold>summary{padding:12px 14px;background:#edf4fb;color:#143859;border-radius:10px;font-weight:750;cursor:pointer}
+.program-simple details[open]>summary,.coach-fold[open]>summary{margin-bottom:12px}
+.program-simple .form-grid{margin-top:10px}
+.program-simple h3{margin:6px 0}
+#fillGoals{margin:10px 0;color:white;background:var(--accent)}
+.goal-row{display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:center;gap:8px 14px;border-top:1px solid var(--line);padding:12px 0}
+.goal-row label{font-size:16px}
+.goal-row small{display:block;font-weight:400;font-size:14px;line-height:1.35}
+.goal-value{display:flex;align-items:center;gap:7px}
+.goal-value input{font-size:18px;padding:8px;min-width:0}
+.goal-error{grid-column:1/-1;font-weight:700}
+.goal-error:empty{display:none}
+.quick-tabs.stat-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.quick-tabs button{padding:7px 3px;min-width:0}
+.coach-view,.rotation-read{margin:12px 0}
+.coach-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--navy);border-radius:14px;padding:12px;color:white;text-align:center;gap:12px;overflow-wrap:anywhere}
+.coach-score strong{display:block;font-size:34px;line-height:1.1}
+.coach-score b{color:#aeffcf;max-width:24ch}
+.coach-signals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.coach-signals section,.stretch-score{padding:12px 14px;border-radius:12px;overflow-wrap:anywhere}
+.coach-signals p{line-height:1.35;margin-top:5px}
+.coach-signals .plus{background:#e2f6ec;color:#11513b}
+.coach-signals .minus{background:#fff1df;color:#713608}
+.coach-stops{margin:12px 0}
+.coach-stops>div{display:flex;gap:5px;margin:8px 0}
+.coach-stops i{flex:1;background:#cfdae4;height:7px;border-radius:6px}
+.coach-stops .filled{background:#14815e}
+.coach-fold{margin:10px 0}
+.coach-fold td details summary{cursor:pointer;font-weight:650}
+.coach-fold td details p{max-width:32em}
+.coach-five{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.coach-five span,.stretch-score{background:#edf4fb;color:#143859;font-weight:700}
+.coach-five span{padding:9px;border-radius:8px}
+.stretch-score{margin:12px 0}
+.coach-view>.stat-scroll table,.rotation-read>.stat-scroll table{min-width:0;font-size:16px}
+@media(max-width:600px){
+ .quick-tabs.stat-nav{display:flex;flex-wrap:wrap}
+ .quick-tabs button{flex:1 1 90px}
+ .goal-row{grid-template-columns:minmax(0,1fr) 97px}
+ .coach-signals{grid-template-columns:1fr}
+ .coach-score{grid-template-columns:1fr 1fr}
+ .coach-score b{grid-row:2;grid-column:1/-1;justify-self:center}
+}
+@media screen{
+ [data-theme=dark] :is(.coach-fold>summary,.program-simple summary,.coach-five span,.stretch-score){background:#254361;color:white}
+ [data-theme=dark] .coach-signals .plus{background:#113f35;color:#bef9d9}
+ [data-theme=dark] .coach-signals .minus{background:#493420;color:#ffe2ba}
+}

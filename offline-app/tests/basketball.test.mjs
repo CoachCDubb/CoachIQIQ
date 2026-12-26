@@ -45,7 +45,7 @@ test('known boards exclude dead balls and unknowns',()=>{
  M.recordMiss(g,2,null,false,'3',{rebound:'defensive'});
  M.recordMiss(g,2,null,false,'4',{rebound:'dead'});
  M.recordMiss(g,2,null,false,'3');
- assert.equal(B.study(g.possessions,'offense').orb,'0%');
+ assert.equal(B.study(g.possessions,'offense').orb,'Incomplete');
  assert.equal(B.study(g.possessions,'defense').orb,'—');
  assert.equal(B.study(g.possessions,'offense').unknown,1);
 });
@@ -277,4 +277,23 @@ test('only explicit uncredited team rebounds appear and exported games stay lock
  g.transferLocked=false;
  g.possessions.at(-1).voided=true;
  assert.deepEqual(M.missingRebounds(g),[]);
+});
+
+test('an uncredited team rebound counts, but unknown outcomes suppress a misleading perfect rate',()=>{
+ const p={teamSide:'offense',period:1,points:0,offensiveRebounds:1,playEvents:[
+  {type:'miss2',rebound:'offensive'},{type:'offensiveRebound',jersey:''},{type:'miss3'}]};
+ const other={...p,teamSide:'defense',offensiveRebounds:0,playEvents:[{type:'miss3',rebound:'defensive'}]};
+ assert.equal(B.study([p,other],'offense').orb,'Incomplete');
+ assert.equal(B.study([p,other],'defense').orb,'0%');
+ p.playEvents.at(-1).rebound='dead';
+ assert.equal(B.study([p],'offense').orb,'100%');
+ assert.equal(B.study([p],'offense').groups.find(r=>r.label==='Possessions with an offensive rebound').n,1);
+});
+test('stop progress uses the selected goal and respects gaps',()=>{
+ const stops=Array.from({length:4},()=>({teamSide:'defense',points:0}));
+ assert.equal(B.stops(stops,2).kills,2);
+ assert.equal(B.stops(stops,2).doubles,1);
+ stops[2].gapBefore=true;
+ assert.equal(B.stops(stops,2).streak,2);
+ assert.equal(B.stops(stops,2).doubles,0);
 });
