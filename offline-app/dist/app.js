@@ -881,23 +881,47 @@ function lineupReport(game,{live=false,fold=false}={}){
  if(leaders.off)notes.push('Highest offensive PPP · '+leaders.off.key+' · '+ppp(leaders.off.offense)+' over '+leaders.off.off+' trips');
  if(leaders.def)notes.push('Lowest defensive PPP · '+leaders.def.key+' · '+ppp(leaders.def.defense)+' over '+leaders.def.def+' trips');
  if(leaders.pair)notes.push('Highest pair net PPP · '+names(leaders.pair)+' · '+ppp(leaders.pair.net)+' across '+counts(leaders.pair)+' offensive / defensive trips');
+ const roster=new Map((game.ourRoster||[]).map(p=>[String(p.jersey),p.name]));
+ const playerList=(u,compare)=>'<ul class="floor-list">'+u.players.map(j=>{
+  const incoming=compare&&!compare.players.includes(j);
+  return '<li><b>#'+esc(j)+'</b><span>'+esc(roster.get(j)||'No name on file')+'</span>'+(incoming?'<em>IN</em>':'')+'</li>';
+ }).join('')+'</ul>';
+ const change=(a,b)=>a.players.filter(j=>!b.players.includes(j)).map(j=>esc(C.playerLabel(game,'us',j))).join(', ');
+ const difference=u=>!u.off&&!u.def?'':u.margin===0?'Even':margin(u.margin);
+ const fraction=(n,d)=>d?n+' of '+d:'—';
+ const metrics=u=>[
+  ['Scoring possessions',fraction(u.scoringTrips,u.off)],
+  ['Defensive stops',fraction(u.stops,u.def)],
+  ['Our turnovers',u.off?u.losses:'—'],
+  ['Offensive rebounds',u.off?u.oreb:'—'],
+  ['Offensive rebounds allowed',u.def?u.conceded:'—']
+ ];
+ const scoreCard=(u,title)=>{
+  if(!u.off&&!u.def)return '<div class="unit-start"><strong>Ready for the next play</strong><p>Stats start after this five completes a possession.</p></div>';
+  return '<div class="unit-result"><div class="unit-score"><div><span>'+title+'</span><strong aria-label="We scored '+u.scored+' and allowed '+u.allowed+'">'+u.scored+' – '+u.allowed+'</strong></div><b class="'+(u.margin<0?'trailing':'')+'">'+difference(u)+'</b></div>'+
+   '<dl>'+metrics(u).slice(0,3).map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl></div>';
+ };
  let stretch='',stretchStats='';
  if(latest){
-  const changed=prior?['In','Out'].map((label,i)=>{
-   const [a,b]=i?[prior,latest]:[latest,prior];
-   return label+' · '+a.players.filter(j=>!b.players.includes(j)).map(j=>C.playerLabel(game,'us',j)).join(', ');
-  }).join(' / '):'';
   const both=[latest,prior].filter(Boolean);
-  const summaryTable=statsTable(['','Points scored','Allowed','Margin','Turnovers'],both.map(u=>[u===latest?'Current':'Previous',u.scored,u.allowed,margin(u.margin),u.losses]));
-  const observation=latest.def&&!latest.allowed?' · '+latest.def+' stops in '+latest.def+' defensive possessions':'';
-  stretch='<h3>'+(live&&game.lineup?.length===5?'Current five':'Latest tracked five')+'</h3><div class="coach-five">'+
-   latest.players.map(j=>'<span>'+esc(C.playerLabel(game,'us',j))+'</span>').join('')+'</div>'+
-   (changed?'<p><strong>'+esc(changed)+'</strong></p>':'')+
-   (latest.off+latest.def?'<p class="stretch-score">'+(prior?'Since the change':'This stretch')+' · '+latest.scored+'–'+latest.allowed+observation+'</p>'+summaryTable:'<p>Waiting for the first completed possession with this five.</p>');
+  const onFloor=live&&game.lineup?.length===5;
+  const full=r.units.find(u=>u.key===latest.key);
+  const returned=full&&(full.off+full.def>latest.off+latest.def);
+  const changes=prior?'<div class="unit-change"><span><b>In</b> '+change(latest,prior)+'</span><span><b>Out</b> '+change(prior,latest)+'</span></div>':'';
+  stretch='<div class="unit-summary"><div><h3>'+(onFloor?'On the floor':'Latest tracked five')+'</h3>'+playerList(latest,prior)+'</div>'+
+   scoreCard(latest,prior?'Since the substitution':'This stretch')+'</div>'+changes;
+  if(prior){
+   stretch+='<details class="unit-compare"><summary>Previous five · '+prior.scored+' – '+prior.allowed+' · '+difference(prior)+'</summary>'+
+    '<p>'+esc(names(prior))+'</p>'+statsTable(['','Latest five','Previous five'],[
+     ['Our points',latest.scored,prior.scored],['Their points',latest.allowed,prior.allowed],
+     ...metrics(latest).map(([label,value],i)=>[label,value,metrics(prior)[i][1]])
+    ])+'</details>';
+  }
+  if(returned)stretch+='<details><summary>All stretches with this five · '+full.scored+' – '+full.allowed+'</summary>'+scoreCard(full,'Combined score')+'</details>';
   stretchStats=efficiency('Stretch',both,u=>u===latest?'Latest':'Previous');
  }
  const note='<p class="field-note">'+r.covered+' of '+r.total+' trips with five recorded. Credit goes to the five at possession end. Stretches use consecutive tracked trips with the same five. Technical free throws and score adjustments are excluded. Short stretches can swing quickly.</p>';
- if(!r.covered)return '<section class="rotation-read">'+stretch+'</section>';
+ if(!r.covered)return '<section class="rotation-read">'+stretch+(pending?'<p>Rebound pending</p>':'')+'</section>';
  const summary=notes.map(n=>'<p><strong>'+esc(n)+'</strong></p>').join('')+
   '<p class="field-note">Leaders require two groups with at least '+B.lineupMinimum+' trips on the relevant side, or on both sides for pairs. Tied leaders are left unranked.</p>';
  const details=note+summary+stretchStats+efficiency('Our five',r.units)+
@@ -905,7 +929,7 @@ function lineupReport(game,{live=false,fold=false}={}){
   '<details><summary>Player pairs · shared trips</summary>'+efficiency('Pair',r.pairs,names)+'</details>'+
   '<details><summary>Players · on and off the floor</summary><p>Team results across tracked lineups. Teammates and opponents can change between stretches.</p>'+
   statsTable(['Player','On O / D','On +/−','Offense PPP','Defense PPP','On net','Bench O / D','Bench net'],r.individuals.map(u=>[names(u),counts(u),margin(u.margin),ppp(u.offense),ppp(u.defense),ppp(u.net),counts(u.bench),ppp(u.bench.net)]))+'</details>';
- return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+'<small>'+r.covered+' of '+r.total+' trips with five recorded</small>'+
+ return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+(r.covered<r.total?'<small>Lineups recorded for '+r.covered+' of '+r.total+' possessions.</small>':'')+
   '<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
 }
 function swing(g){

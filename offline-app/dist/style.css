@@ -353,3 +353,34 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  [data-theme=dark] .coach-signals .plus{background:#113f35;color:#bef9d9}
  [data-theme=dark] .coach-signals .minus{background:#493420;color:#ffe2ba}
 }
+
+/* Lineup snapshot */
+.unit-summary{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:16px;align-items:stretch}
+.unit-summary h3{margin-bottom:6px}
+.floor-list{list-style:none;margin:0;padding:0}
+.floor-list li,.unit-result dl>div,.unit-score{display:flex;gap:10px;align-items:center}
+.floor-list li{padding:6px 0;font-size:17px;font-weight:650}
+.floor-list li+li,.unit-result dl>div+div{border-top:1px solid var(--line)}
+.floor-list b{background:#e3edf7;color:#123455;font-size:15px;min-width:46px;text-align:center;padding:5px;border-radius:8px}
+.floor-list em,.unit-change b{font-style:normal;font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:12px;background:#d6f5e5;color:#10573c;border-radius:6px;padding:5px 8px}
+.floor-list em{margin-left:auto}
+.unit-result,.unit-start{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.unit-start{padding:20px;align-content:center}
+.unit-score{background:var(--navy);color:white;justify-content:space-between;padding:16px 18px}
+.unit-score span{font-size:15px}
+.unit-score strong{display:block;font-size:36px;line-height:1.2}
+.unit-score b{background:#b7f7d7;color:#0b472f;padding:8px 12px;font-size:18px;border-radius:10px;white-space:nowrap}
+.unit-score b.trailing{background:#ffe4ce;color:#7b320b}
+.unit-result dl{margin:0 16px}
+.unit-result dl>div{justify-content:space-between;padding:13px 0;font-size:16px}
+.unit-result dd{margin:0;font-size:19px;font-weight:800;white-space:nowrap}
+.unit-change{display:flex;flex-wrap:wrap;gap:12px 24px;margin:14px 0;font-weight:650}
+.unit-change span{display:flex;gap:8px;align-items:center}
+.unit-change span+span b{background:#fee6cf;color:#733613}
+.rotation-read .unit-compare summary{background:transparent;border:1px solid var(--line);color:inherit}
+.rotation-read .unit-compare td:first-child{min-width:0}
+@media(max-width:680px){
+ .unit-summary{grid-template-columns:1fr;gap:10px}
+ .unit-summary .unit-result,.unit-summary .unit-start{grid-row:1}
+ .floor-list li{padding:4px 0}
+}
