@@ -353,3 +353,18 @@ export function sinceTimeout(g,checkpointId){
   trips:log.length,losses:sum(a,isTO),ours:a.length,stops:d.filter(p=>!p.points).length,theirs:d.length,
   ppp:comparable?[sum(before)/5,sum(d.slice(0,5))/5]:null};
 }
+
+// Live prompts follow the active tracking choices. Reports also preserve
+// observations made earlier in the game before settings changed.
+export function boardTracking(g){
+ return reboundMode(g)!=='off'||!!g.tracking?.manualBoard;
+}
+export function coverage(g){
+ const log=g.possessions.filter(p=>!p.voided);
+ const boards=boardTracking(g)||log.some(p=>p.offensiveRebounds||p.playEvents?.some(e=>e.rebound));
+ const detail=config(g).detail||log.some(p=>p.ball||p.cause);
+ const tag=(key,side)=>[side||'offense',side||'defense'].some(s=>
+  (g.focusBySide?.[s]||g.focus||[]).some(t=>t.type===key)||
+  log.some(p=>p.teamSide===s&&(p.trackedTags?.includes(key)||p.playEvents?.some(e=>e.type===key))));
+ return {boards,detail,tag};
+}

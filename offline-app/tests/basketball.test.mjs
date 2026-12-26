@@ -347,3 +347,19 @@ test('FT dead ball, undo and third shot do not award a rebound',()=>{
  assert.throws(()=>M.resolveFreeThrowBoard(g,'offensive'));
  assert.equal(M.freeThrowSummary(g.draft).points,2);
 });
+
+test('reports preserve past tracking and ignore voided observations',()=>{
+ const g=game();
+ M.setFocusBySide(g,{offense:[],defense:[]});
+ g.tracking={reboundMode:'off',manualBoard:false,detail:false};
+ assert.equal(B.coverage(g).boards,false);
+ assert.equal(B.coverage(g).tag('paintTouch'),false);
+ M.tapTag(g,{type:'offensiveRebound'});
+ M.tapTag(g,{type:'paintTouch'});
+ M.finishPossession(g,2);
+ assert.equal(B.coverage(g).boards,true);
+ assert.equal(B.coverage(g).tag('paintTouch','offense'),true);
+ assert.equal(B.coverage(g).tag('paintTouch','defense'),false);
+ g.possessions[0].voided=true;
+ assert.equal(B.coverage(g).boards,false);
+});

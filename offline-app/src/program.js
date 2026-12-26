@@ -1,4 +1,4 @@
-import {study} from './basketball.js';
+import {study,boardTracking} from './basketball.js';
 import {courtFouls} from './court.js';
 
 const school={format:'Quarters',minutes:8,ot:4,limit:5,bonus:5,double:5,clock:0,line:'High school'};
@@ -38,7 +38,7 @@ export function standards(g){
  if(!p||!Object.keys(metrics).some(k=>p[k]!=null))return [];
  const log=g.possessions.filter(x=>!x.voided),a=study(log,'offense',g.technicalFreeThrows),d=study(log,'defense');
  const data={dreb:[d.defensive,d.defensive+d.rebounds],to:[a.turnovers,a.trips],ft:[a.ft.made,a.ft.total],ppp:[a.points,a.trips],allowed:[d.points,d.trips]};
- return Object.keys(metrics).filter(k=>p[k]!=null).map(k=>{
+ return Object.keys(metrics).filter(k=>p[k]!=null&&(k!=='dreb'||boardTracking(g))).map(k=>{
   const [num,n]=data[k],pct=k!=='ppp'&&k!=='allowed',max=k==='to'||k==='allowed';
   const value=Number((num*(pct?100:1)/n).toFixed(pct?1:2));
   const missing=k==='dreb'&&d.unknown;

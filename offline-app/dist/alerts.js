@@ -1,3 +1,4 @@
+import {boardTracking} from './basketball.js';
 import {standards} from './program.js';
 import {courtFouls} from './court.js';
 import {playerLabel} from './credit.js';
@@ -115,6 +116,9 @@ function droughtRead(trips){
 }
 export function evaluate(g){
  const cfg=settings(g),out=[];
+ const focus=g.focusBySide?.offense||g.focus;
+ if(focus&&!focus.some(t=>t.type==='paintTouch'))cfg.paint=cfg.lift=0;
+ if(!boardTracking(g))cfg.boards=cfg.glass=0;
  const all=g.possessions.filter(p=>!p.voided);
  const gap=(g.trackingGaps||[]).reduce((n,x)=>x.resolved?n:Math.max(n,x.boundarySequence),-1);
  const log=all.filter(p=>p.sequence>gap);
