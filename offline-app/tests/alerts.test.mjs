@@ -225,3 +225,16 @@ test('a drought of good looks differs from difficult shots and respects alert mo
   assert.deepEqual(A.details({...g,alertSettings:{mode:'facts'}},h),[]);
  }
 });
+test('a live paint touch clears the dry stretch before the bonus FT, undo restores it',()=>{
+ const g=game();
+ for(let i=0;i<4;i++)trip(g,'offense');
+ M.switchSide(g,'offense');
+ assert.match(find(g,'paint').title,/4 completed possessions/);
+ M.tapTag(g,{type:'paintTouch'});
+ assert.ok(!find(g,'paint'));
+ M.startAndOne(g,2);
+ assert.ok(!find(g,'paint'));
+ M.undoDraft(g);
+ M.undoDraft(g);
+ assert.ok(find(g,'paint'));
+});

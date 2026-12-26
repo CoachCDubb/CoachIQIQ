@@ -384,3 +384,16 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .unit-summary .unit-result,.unit-summary .unit-start{grid-row:1}
  .floor-list li{padding:4px 0}
 }
+
+/* Keep the pending play and the next action legible in either appearance. */
+.free-throw-panel .bonus-step{margin:0 0 12px;font-weight:700;line-height:1.4}
+.free-throw-panel .ft-outcomes button:disabled{opacity:1;cursor:not-allowed;color:#475569;background:#e2e8f0;border-color:#cbd5e1;-webkit-text-fill-color:currentColor}
+@media screen{
+ [data-theme=dark] .free-throw-panel,
+ [data-theme=dark] .alert-strip{background:#1b334c;color:#f1f6fd;border:1px solid #47637e}
+ [data-theme=dark] .free-throw-panel .field-note,
+ [data-theme=dark] .free-throw-panel small{color:#d2e2f4}
+ [data-theme=dark] .free-throw-panel .bonus-step{color:#a4f0c4}
+ [data-theme=dark] .possession-chip:not(.made):not(.missed){background:#102942;color:#f1f6fd;border-color:#64819d}
+ [data-theme=dark] .free-throw-panel .ft-outcomes button:disabled{background:#263e55;color:#b7c9da;border-color:#47637e}
+}

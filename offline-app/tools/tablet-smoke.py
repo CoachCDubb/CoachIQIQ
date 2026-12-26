@@ -26,7 +26,51 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
+def check_bonus(browser, url):
+    page = browser.new_page(viewport={"width": 889, "height": 1280}, has_touch=True)
+    page.set_default_timeout(7000)
+    page.goto(url)
+    page.evaluate("""async () => {
+        const M=await import('./model.js'), B=await import('./basketball.js'), D=await import('./db.js');
+        const game=M.createGame({team:'Blue',opponent:'West',gameDate:'2026-12-26'});
+        B.apply(game,B.preset('Basic'));
+        for(let i=0;i<4;i++){
+            game.draft.jersey='10';
+            M.finishPossession(game,2);
+            M.finishPossession(game,0);
+        }
+        await D.putGame(game,0);
+        await D.putGame({id:'WORKSPACE-STYLE',theme:'Dark'},0);
+    }""")
+    page.reload()
+    page.locator("[data-action=open]").first.tap()
+    page.tap('[data-action=tag][data-index="0"]')
+    page.tap('[data-action=and-one][data-points="2"]')
+    page.tap('[data-action=save-foul][data-jersey=""]')
+    expect(page.locator(".bonus-step")).to_be_visible()
+    expect(page.locator("[data-action=ft-finish]")).to_be_disabled()
+    for selector in [".free-throw-panel", ".possession-chip", ".alert-strip", "[data-action=ft-finish]"]:
+        item = page.locator(selector).first
+        expect(item).to_be_visible()
+        contrast = item.evaluate("""el => {
+            const luminance = rgb => rgb.match(/[0-9]+/g).slice(0,3).reduce((v,c,i)=>{
+                const x=Number(c)/255;
+                return v+[0.2126,0.7152,0.0722][i]*(x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+            },0);
+            const css=getComputedStyle(el);
+            const a=luminance(css.color), b=luminance(css.backgroundColor);
+            return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+        }""")
+        assert contrast >= 4.5, (selector, contrast)
+    page.tap("[data-action=ft-made]")
+    expect(page.locator("[data-action=ft-finish]")).to_be_enabled()
+    page.tap("[data-action=ft-finish]")
+    expect(page.locator(".scoreboard strong")).to_have_text(["11", "0"])
+    page.context.close()
+
+
 def exercise(browser, url):
+    check_bonus(browser, url)
     profile = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
     profile.set_default_timeout(6000)
     profile.goto(url)

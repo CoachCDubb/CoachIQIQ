@@ -221,7 +221,8 @@ export function evaluate(g){
  if(cfg.pressure&&theirs.length>=7&&forced>=cfg.pressure)add('pressure',48,forced+' turnovers forced in 7 trips','Keep pressure on the ball without losing containment.');
  if(cfg.glass&&ours.length>=6&&glass>=cfg.glass)add('glass',46,'Offensive boards on '+glass+' of 6 trips','Keep attacking the glass with floor balance.','offense');
  const noTouch=streak(ours,p=>tagged(p,'paintTouch')&&!p.paintTouch);
- if(cfg.paint&&noTouch>=cfg.paint)add('paint',73,noTouch+' trips without a paint touch','Where can we create a paint touch in our offense?','offense','paint');
+ const touched=g.status==='live'&&g.draft?.teamSide==='offense'&&(g.draft.paintTouch||g.draft.playEvents?.some(e=>e.type==='paintTouch'));
+ if(cfg.paint&&!touched&&noTouch>=cfg.paint)add('paint',73,noTouch+' completed possessions without a recorded paint touch','Where can we create a paint touch in our offense?','offense','paint');
  const covered=ours.filter(p=>tagged(p,'paintTouch')),inside=covered.filter(p=>p.paintTouch),other=covered.filter(p=>!p.paintTouch);
  if(cfg.lift&&inside.length>=4&&other.length>=4&&rate(inside)-rate(other)>=cfg.lift)
   add('lift',47,'Paint touch '+rate(inside).toFixed(2)+' PPP ('+inside.length+') vs '+rate(other).toFixed(2)+' ('+other.length+')','Check which paint entries created a good look. This is a recorded sample.','offense');
