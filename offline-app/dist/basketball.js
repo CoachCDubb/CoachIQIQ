@@ -1,6 +1,7 @@
 import {signedDistance,shootingAttempts,shootingSplits} from './court.js';
 
 export const fields={
+ assist:'Assists',steal:'Steals',block:'Blocks',drawn:'Fouls drawn',
  chart:'Shot chart',fast:'Make from location',players:'Individual shot credit',defense:'Defensive responsibility',
  turnovers:'Turnover player',detail:'Turnover type and live/dead ball',quality:'Shot quality',
  askBoard:'Ask who got the ball after every miss',rebounds:'Track misses even with chart and player credit off',manualBoard:'Standalone OREB for unrecorded misses',situations:'Situational tags',lineups:'Our five on the floor',auto:'Auto-switch'
@@ -367,4 +368,86 @@ export function coverage(g){
   (g.focusBySide?.[s]||g.focus||[]).some(t=>t.type===key)||
   log.some(p=>p.teamSide===s&&(p.trackedTags?.includes(key)||p.playEvents?.some(e=>e.type===key))));
  return {boards,detail,tag};
+}
+
+// Only explicit credits count. A forced turnover alone is not a steal.
+export const creditNames={assist:'Assist',steal:'Steal',block:'Block',drawn:'Foul drawn'};
+export function creditPlays(p){
+ if(!p||p.voided)return [];
+ const rows=[];
+ function add(kind,index,defense,actor=''){
+  const key=kind+'-'+index,side=defense?other(p.teamSide):p.teamSide;
+  const value=p.extraCredits?.[key];
+  const valid=value==='none'||(typeof value==='string'&&/^\d{1,3}$/.test(value)&&!(kind==='assist'&&actor===value));
+  rows.push({pid:p.possessionId,sequence:p.sequence,period:p.period,key,index,kind,side,actor,value:valid?value:''});
+ }
+ (p.playEvents||[]).forEach((e,i)=>{
+  if(/^made[23]$/.test(e.type))add('assist',i,false,e.jersey);
+  if(/^miss[23]$/.test(e.type))add('block',i,true,e.jersey);
+  if(['foulRetained','foulFreeThrows'].includes(e.type))add('drawn',i,false,e.jersey);
+ });
+ if(isTO(p)&&p.ball!=='Dead')add('steal',0,true);
+ return rows;
+}
+export function setExtra(g,pid,key,value,revision){
+ const p=g.possessions.find(x=>x.possessionId===pid&&!x.voided);
+ const play=creditPlays(p).find(x=>x.key===key);
+ if(!play||g.transferLocked||revision!==g.revision)throw Error('This play changed. Reopen player stats.');
+ if(typeof value!=='string'||!/^([0-9]{1,3}|none)?$/.test(value))throw Error('Enter a jersey number.');
+ if(value&&play.kind==='assist'&&value===play.actor)throw Error('Choose a teammate of the scorer.');
+ p.extraCredits={...p.extraCredits};
+ if(value)p.extraCredits[key]=value;
+ else delete p.extraCredits[key];
+}
+export function playerImpact(log,side,technical=[]){
+ const rows=new Map();
+ function get(j){
+  if(!j||!/^\d{1,3}$/.test(j))return;
+  if(!rows.has(j))rows.set(j,{jersey:j,assist:0,steal:0,block:0,drawn:0,to:0,margin:0,trips:0});
+  return rows.get(j);
+ }
+ for(const p of log){
+  if(p.voided)continue;
+  if(side==='offense'&&p.lineup?.length===5)for(const j of p.lineup){
+   const r=get(j);
+   r.trips++;r.margin+=p.teamSide==='offense'?p.points:-p.points;
+  }
+  for(const c of creditPlays(p))if(c.side===side&&get(c.value))get(c.value)[c.kind]++;
+  if(p.teamSide===side)for(const e of p.playEvents||[]){
+   if(e.type==='turnoverCommitted'&&get(e.jersey))get(e.jersey).to++;
+  }
+ }
+ const shots=shootingAttempts(log,side,technical);
+ for(const e of shots)get(e.jersey);
+ for(const r of rows.values()){
+  const [fg,two,three,ft]=shootingSplits(shots.filter(e=>e.jersey===r.jersey));
+  const attempts=fg.total+.44*ft.total;
+  r.ts=attempts?pct(2*two.made+3*three.made+ft.made,2*attempts):'—';
+  r.ratio=r.to?(r.assist/r.to).toFixed(2):'—';
+ }
+ return [...rows.values()].sort((a,b)=>Number(a.jersey)-Number(b.jersey));
+}
+export function zones(events){
+ const bins=new Map();
+ const located=events.filter(e=>e.spot&&/^(made|miss)[23]$/.test(e.type));
+ for(const e of located){
+  const {x,y}=e.spot,dx=Math.abs(x-250);
+  const label=e.type.endsWith('3')?(y<=100?(x<250?'Left corner 3':'Right corner 3'):'Above break 3'):
+   Math.hypot(dx,y-52.5)<=40?'Rim':dx<=60&&y<=190?'Other paint':'Midrange';
+  const row=bins.get(label)||{label,n:0,made:0,points:0};
+  row.n++;
+  if(e.type.startsWith('made')){row.made++;row.points+=Number(e.type.at(-1));}
+  bins.set(label,row);
+ }
+ return [...bins.values()].map(r=>({...r,share:pct(r.n,located.length),fg:pct(r.made,r.n),pps:(r.points/r.n).toFixed(2)}));
+}
+export function scoringProfile(log,side){
+ const active=log.filter(p=>!p.voided),trips=active.filter(p=>p.teamSide===side);
+ const sample=ps=>({n:ps.length,points:sum(ps),ppp:ps.length?(sum(ps)/ps.length).toFixed(2):'—'});
+ const data=study(active,side);
+ const paint=shootingAttempts(active,side).filter(e=>e.type==='made2'&&e.spot&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190);
+ return {paint:paint.length*2,second:data.second,after:data.after,
+  transition:sample(trips.filter(p=>p.transition)),
+  half:sample(trips.filter(p=>!p.transition&&p.trackedTags?.includes('transition'))),
+  ato:sample(trips.filter(p=>p.playEvents?.some(e=>e.type==='ato')||p.situations?.includes('ATO')))};
 }

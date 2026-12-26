@@ -443,3 +443,10 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 }
 .board-actions.ft-board-actions{grid-template-columns:1fr 1fr}
 @media(max-width:650px){.board-actions.ft-board-actions{grid-template-columns:1fr}}
+
+.extra-live,.extra-review{margin:10px 0;padding:12px;border:1px solid #8099ae;border-radius:12px}
+.extra-row>div{display:flex;gap:6px;overflow-x:auto;padding:6px 0}
+.extra-row button{flex:0 0 auto;max-width:165px;white-space:normal;min-height:48px}
+.extra-review .extra-row>div{flex-wrap:wrap}
+.extra-live small{font-weight:600}
+.zones .shot-court{margin:8px auto;max-width:460px}
