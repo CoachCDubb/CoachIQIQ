@@ -404,3 +404,19 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .pregame .warning{background:#fff0d5;color:#6b3500;padding:10px;border-radius:8px}
 .training-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:#ffdf97;color:#492804;padding:6px}
 .practice-mode [data-action=export-result],.practice-mode [data-action=team-link]{display:none}
+
+/* Recent possessions, oldest to newest within each team. */
+.tracker button.trip-grid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;background:#162f48;color:white;border:1px solid #526a80;padding:8px 12px;font-variant-numeric:tabular-nums}
+.trip-title{text-align:left}
+.trip-lane{display:grid;grid-template-columns:3.3em repeat(5,minmax(0,1fr)) 4em;gap:4px;align-items:center;text-align:left}
+.trip-lane+.trip-lane{margin-top:4px}
+.trip-lane span:last-child{text-align:right}
+.trip-lane b{border-radius:5px;text-align:center;line-height:1.55;background:#28455e;color:#cedbe6}
+.trip-lane b.won{color:#103e31;background:#a3ebce}
+.trip-lane b.lost{color:#582519;background:#ffd5be}
+.compact-goals{margin-bottom:12px}
+@media(max-width:540px){
+ .tracker button.trip-grid{grid-template-columns:1fr auto;gap:4px;padding:6px;font-size:13px}
+ .trip-grid>span:nth-child(2){grid-column:1/-1;grid-row:2}
+ .trip-title br{display:none}
+}

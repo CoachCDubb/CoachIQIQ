@@ -43,4 +43,8 @@ test('equal windows handle uneven sides, voids and missing stretches',()=>{
  assert.equal(B.gameFlow(g)[0].prior,null);
  g.trackingGaps=[{boundarySequence:8}];
  assert.equal(B.gameFlow(g)[0].recent.n,2);
+ assert.deepEqual(B.gameFlow(g)[0].series,[0,0]);
+ g.possessions[9].voided=true;
+ assert.deepEqual(B.gameFlow(g)[0].series,[0]);
+ assert.deepEqual(B.gameFlow(g)[1].series,[]);
 });
