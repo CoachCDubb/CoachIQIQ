@@ -125,13 +125,15 @@ function orderedFive(lineup){
  return [...lineup].sort((a,b)=>Number(a)-Number(b)||String(a).localeCompare(String(b)));
 }
 function groupRow(players){
- return {players,key:players.map(j=>'#'+j).join(' '),off:0,def:0,scored:0,allowed:0,losses:0,forced:0,oreb:0,dreb:0,conceded:0,unknown:0};
+ return {players,key:players.map(j=>'#'+j).join(' '),off:0,def:0,scored:0,allowed:0,scoringTrips:0,stops:0,losses:0,forced:0,oreb:0,dreb:0,conceded:0,unknown:0};
 }
 function updateRow(row,p,boards){
  if(p.teamSide==='offense'){
+  if(p.points>0)row.scoringTrips++;
   row.off++;row.scored+=p.points;row.oreb+=p.offensiveRebounds||0;
   if(isTO(p))row.losses++;
  }else{
+  if(!p.points)row.stops++;
   row.def++;row.allowed+=p.points;row.conceded+=p.offensiveRebounds||0;
   if(isTO(p))row.forced++;
   row.dreb+=boards.won;row.unknown+=boards.unknown;

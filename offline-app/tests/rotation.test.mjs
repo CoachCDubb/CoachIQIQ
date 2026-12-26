@@ -64,3 +64,13 @@ test('a pair can lead across different fives that individually have too few trip
  assert.equal(r.leaders.pair.net,2);
  assert.equal(r.leaders.off,undefined);
 });
+test('snapshot separates scoring trips from points and counts stops even after a basket',()=>{
+ const r=rotation([trip(a,2),trip(b,3),trip(b,0,'offense',{turnover:true}),
+  trip(b,0,'defense'),trip(b,2,'defense'),trip(b,0,'defense'),trip(b,3,'defense',{voided:true})]);
+ assert.equal(r.latest.scoringTrips,1);
+ assert.equal(r.latest.off,2);
+ assert.equal(r.latest.stops,2);
+ assert.equal(r.latest.def,3);
+ assert.equal(r.latest.losses,1);
+ assert.equal(r.prior.stops,0);
+});
