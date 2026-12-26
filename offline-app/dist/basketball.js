@@ -497,3 +497,48 @@ export function benchRead(g,games=[],half=false){
  }
  return {total,baseline,gap,games:history.length,periods,flow:gameFlow(g),shifts:shifts(g)};
 }
+
+export function lineupInsights(r){
+ const qualified=u=>Math.min(u.off,u.def)>=lineupMinimum;
+ function winner(rows,measure){
+  const sorted=rows.slice().sort((a,b)=>measure(b)-measure(a));
+  return sorted.length>1&&measure(sorted[0])-measure(sorted[1])>1e-6?sorted[0]:null;
+ }
+ const groups=r.units.filter(qualified);
+ const rebounding=r.units.filter(u=>!u.unknown&&u.dreb+u.conceded>=lineupMinimum);
+ const latest=r.latest,prior=r.prior;
+ return {
+  best:winner(groups,u=>u.net),worst:winner(groups,u=>-u.net),
+  boards:winner(rebounding,u=>u.dreb/(u.dreb+u.conceded)),
+  change:latest&&prior&&qualified(latest)&&qualified(prior)?latest.net-prior.net:null
+ };
+}
+
+// Pool trips, not game averages. An unnamed or reassigned jersey cannot
+// establish that a group of five is the same group across games.
+export function seasonFive(g,games,players){
+ const five=orderedFive(players);
+ if(!five||!g.season||incomplete(g))return null;
+ function names(game){
+  return five.map(j=>game.ourRoster?.find(p=>p.jersey===j)?.name?.trim().toLowerCase());
+ }
+ const identity=names(g);
+ if(!identity.every(Boolean))return null;
+ const combined=groupRow(five);
+ let count=0;
+ for(const x of games){
+  if(x.id===g.id||x.status!=='completed'||x.team!==g.team||x.season!==g.season||
+   x.trackingProgram!==g.trackingProgram||!!x.practice!==!!g.practice||
+   !x.gameDate||x.gameDate>g.gameDate||incomplete(x)||names(x).some((n,i)=>n!==identity[i]))continue;
+  let matched=false;
+  for(const p of x.possessions){
+   if(p.voided||orderedFive(p.lineup)?.join('/')!==five.join('/'))continue;
+   matched=true;
+   if(p.teamSide==='offense'){combined.off++;combined.scored+=p.points;}
+   else{combined.def++;combined.allowed+=p.points;}
+  }
+  if(matched)count++;
+ }
+ if(count<2||Math.min(combined.off,combined.def)<10)return null;
+ return {...rates(combined),games:count};
+}
