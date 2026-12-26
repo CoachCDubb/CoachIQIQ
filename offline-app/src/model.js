@@ -2,7 +2,8 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.34';
+import {clean as cleanProgram} from './program.js';
+export const VERSION='2026.10.30.35';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -69,6 +70,7 @@ export function validateImportedGame(value){if(!value||typeof value!=='object')t
  if(p.situations!=null&&(!Array.isArray(p.situations)||p.situations.length>20||p.situations.some(t=>typeof t!=='string'||t.length>50)))throw Error('Invalid situation.');
 }
 validateExtras(value);
+if(value.program)value.program=cleanProgram(value.program);
 if(typeof value.team!=='string'||typeof value.opponent!=='string'||(value.transferLocked&&value.status!=='completed'))throw Error('Invalid team or game lock.');
 if(value.alertHistory!=null&&(!Array.isArray(value.alertHistory)||value.alertHistory.some(a=>!a||typeof a!=='object')))throw Error('Invalid alerts in backup.');
 function checkDraft(d){
