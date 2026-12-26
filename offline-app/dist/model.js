@@ -2,7 +2,7 @@ import * as C from './credit.js';
 import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
-export const VERSION='2026.10.30.33';
+export const VERSION='2026.10.30.34';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -25,7 +25,13 @@ export function freeThrowSummary(d){const events=d.playEvents||[];return{made:ev
 function rememberPlay(g){g.draftHistory.push(clone(g.draft));g.draftHistory=g.draftHistory.slice(-100);}
 export function startFreeThrows(g){live(g);if(hasFreeThrows(g.draft))return;if(g.draft.playEvents.length>=98)throw Error('Finish this possession before adding more plays.');rememberPlay(g);g.draft.freeThrows=true;g.draft.playEvents.push(credited('freeThrows',g.draft.jersey,g.draft.teamSide));}
 export function recordFoul(g,outcome,jersey=''){live(g);if(!['retained','freeThrows'].includes(outcome))throw Error('Choose keeps ball or free throws.');if(g.draft.playEvents.length>=97)throw Error('Finish this possession before adding more plays.');const foul=credited(outcome==='retained'?'foulRetained':'foulFreeThrows',jersey,g.draft.teamSide);rememberPlay(g);g.draft.playEvents.push(foul);if(outcome==='freeThrows'&&!hasFreeThrows(g.draft)){g.draft.freeThrows=true;g.draft.playEvents.push(credited('freeThrows',g.draft.jersey,g.draft.teamSide));}}
-export function recordFreeThrow(g,made){live(g);if(typeof made!=='boolean')throw Error('Choose FT made or FT missed.');if(!hasFreeThrows(g.draft))throw Error('Choose Free throws first.');if(g.draft.playEvents.length>=98)throw Error('Finish this possession before adding more plays.');if(made&&freeThrowSummary(g.draft).points>=20)throw Error('Check this possession: maximum 20 points.');rememberPlay(g);g.draft.playEvents.push(credited(made?'ftMade':'ftMiss',g.draft.jersey,g.draft.teamSide));if(C.settings(g.creditSettings).offense){const index=g.draft.playEvents.length-1;g.draft.ftCreditAsked=[...(g.draft.ftCreditAsked||[]),index];g.pendingShotCredit={kind:'regular',draftId:g.draft.id,index};}}
+export function previousFTShooter(g){
+ const last=g.draft?.playEvents.at(-1);
+ return C.settings(g.creditSettings).offense&&['ftMade','ftMiss'].includes(last?.type)?last.jersey||'':'';
+}
+export function recordFreeThrow(g,made,repeat=''){live(g);
+ if(repeat&&repeat!==previousFTShooter(g))throw Error('Free throw shooter changed. Check the last attempt.');
+ if(typeof made!=='boolean')throw Error('Choose FT made or FT missed.');if(!hasFreeThrows(g.draft))throw Error('Choose Free throws first.');if(g.draft.playEvents.length>=98)throw Error('Finish this possession before adding more plays.');if(made&&freeThrowSummary(g.draft).points>=20)throw Error('Check this possession: maximum 20 points.');rememberPlay(g);g.draft.playEvents.push(credited(made?'ftMade':'ftMiss',repeat||g.draft.jersey,g.draft.teamSide));if(C.settings(g.creditSettings).offense){const index=g.draft.playEvents.length-1;g.draft.ftCreditAsked=[...(g.draft.ftCreditAsked||[]),index];if(!repeat)g.pendingShotCredit={kind:'regular',draftId:g.draft.id,index};}}
 export function startAndOne(g,points,jersey=''){
  live(g);
  if(hasFreeThrows(g.draft)||![2,3].includes(points))throw Error('Choose a made 2 or 3 before starting free throws.');
@@ -44,7 +50,12 @@ export function finishPossession(g,points,turnover=false,draftId,spot,meta={}){i
  ...(d.situations?.length?{situations:[...d.situations]}:{}),
  ...(turnover&&meta.ball?{ball:meta.ball,cause:meta.cause}:{}),...(d.ftCreditAsked?.length?{ftCreditAsked:clone(d.ftCreditAsked)}:{}),sequence:g.possessions.length+1,timestamp:new Date().toISOString(),revision:0});g.pendingCredit=C.shouldPrompt(g,clean,d)?clean.possessionId:null;g.draft=blankDraft(g.autoSwitch?(d.teamSide==='offense'?'defense':'offense'):d.teamSide);g.draftHistory=[];return true;}
 export function undoDraft(g){live(g);if(!g.draftHistory.length)throw Error('No tag to undo in this possession.');g.draft=g.draftHistory.pop();}
-export function undoPossession(g){live(g);const latest=activeLog(g).at(-1);if(!latest)throw Error('No saved possession to undo.');const before=clone(latest);latest.voided=true;g.corrections.push({id:id('EDIT-'),possessionId:latest.possessionId,kind:'void',reason:'Undo latest possession',at:new Date().toISOString(),before});}
+export function undoPossession(g){live(g);const latest=g.possessions.findLast(p=>!p.voided);if(!latest)throw Error('No saved possession to undo.');const before=clone(latest);latest.voided=true;
+ if(g.autoSwitch&&latest.period===g.period&&!g.draft.playEvents.length&&!g.draft.situations?.length&&!g.draft.transition&&!g.draft.rightHandDrive&&!g.draft.jersey){
+  g.draft=blankDraft(latest.teamSide);
+  g.draftHistory=[];
+ }
+ g.corrections.push({id:id('EDIT-'),possessionId:latest.possessionId,kind:'void',reason:'Undo latest possession',at:new Date().toISOString(),before});}
 export function switchSide(g,side){live(g);if(g.draft.situations?.length||g.draft.playEvents.length||g.draft.transition||g.draft.rightHandDrive)throw Error('Finish this possession or undo its tags before switching sides.');g.draft=blankDraft(side);g.draftHistory=[];}
 export function advancePeriod(g){live(g);if(g.draft.situations?.length||g.draft.playEvents.length||g.draft.transition||g.draft.rightHandDrive)throw Error('Finish the current possession before ending the period.');if(g.period>=20)throw Error('Maximum period reached.');g.period++;}
 export function addMarker(g,label,side){live(g);if(!String(label).trim())throw Error('Name the adjustment.');if(g.markers.length>=20)throw Error('Up to twenty adjustment markers per game.');g.markers.push({kind:'tactical',adjustmentId:id('TACTIC-'),label:String(label).trim().slice(0,80),side:['offense','defense','both'].includes(side)?side:'defense',boundarySequence:g.possessions.length,period:g.period,changedAt:new Date().toISOString()});}
