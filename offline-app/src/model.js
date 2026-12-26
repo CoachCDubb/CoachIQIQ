@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.42';
+export const VERSION='2026.10.30.43';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -257,4 +257,38 @@ export function quickOutcome(g,outcome,draftId){
  else finishPossession(g,outcome==='turnover'?0:points,outcome==='turnover',draftId);
  g.pendingCredit=null;
  return true;
+}
+
+// Only seed the isolated training workspace. Repeat visits keep the user's practice plays.
+export function trainingGames(){
+ const ourRoster=roster('0, Avery West\n3, Casey Park\n10, Alex Reed\n12, Drew Hayes\n23, Blake Morgan\n44, Riley Stone');
+ const opponentRoster=roster('2, Finley Hart\n6, Jordan Dale\n8, River Banks\n14, Eden Moss\n32, Ellis Lane');
+ return ['Pines','Storm','Falcons','Pines','Comets','Storm'].map((opponent,i)=>{
+  const g=createGame({team:'Harbor Hawks',gameDate:'2026-01-'+(10+i),ourRoster,opponentRoster,opponent},{season:'Practice season'});
+  g.practice=true;
+  g.id='OFFGAME-00000000-0000-4000-8000-00000000000'+i;
+  g.program=cleanProgram({to:15,ppp:1,allowed:0.9});
+  g.tracking={lineups:true,chart:true,fast:true,players:true};
+  g.lineup=ourRoster.slice(0,5).map(p=>p.jersey);
+  for(let n=0;n<(i===5?12:96);n++){
+   if(n&&n%24===0)advancePeriod(g);
+   if(n%12===0)g.lineup[4]=n%24?'44':'23';
+   const ours=g.draft.teamSide==='offense',j=Math.floor(n/2);
+   const code=(j*7+i*3+(ours?0:4))%13;
+   const make=code<(ours?5+i%3:6),three=code%3===0;
+   g.draft.jersey=ours?g.lineup[(j+i)%5]:opponentRoster[(j+2)%5].jersey;
+   const spot=three?{x:65+(j*63)%360,y:280+(n*7)%85}:{x:160+(j*43)%180,y:60+(n*19)%120};
+   if(code===12)quickOutcome(g,'turnover',g.draft.id);
+   else if(make)finishPossession(g,three?3:2,false,g.draft.id,spot);
+   else recordMiss(g,three?3:2,spot,false,g.draft.jersey,{rebound:'defensive'});
+   g.pendingCredit=null;
+  }
+  if(i<5){
+   const {score}=totals(g);
+   if(score.our===score.opponent)quickOutcome(g,'made2',g.draft.id);
+   const final=totals(g).score;
+   finishGame(g,final.our,final.opponent);
+  }
+  return g;
+ });
 }

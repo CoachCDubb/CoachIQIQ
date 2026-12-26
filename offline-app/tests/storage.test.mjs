@@ -46,3 +46,41 @@ test('write probe leaves no visible records',async()=>{
  assert.equal(await db.verifyStorage(),true);
  assert.deepEqual(await db.listGames(),before);
 });
+
+test('history keeps three revisions, ignores failed writes and clears every slot on lock or deletion',async()=>{
+ for(const lock of [false,true]){
+  let g=await db.putGame(game(),0);
+  for(let n=0;n<5;n++)g=await db.putGame({...g,opponent:'Team '+n},g.revision);
+  await assert.rejects(db.putGame({...g,invalid:()=>null},g.revision));
+  const history=await db.recoveryHistory(g);
+  assert.deepEqual(history.map(p=>p.revision),[5,4,3]);
+  const restored=await db.putGame(history[2],g.revision);
+  assert.equal(restored.opponent,'Team 1');
+  assert.deepEqual(await db.previousGame(restored),g);
+  if(lock)await db.putGame({...restored,transferLocked:true},restored.revision);
+  else await db.deleteGame(restored.id,restored.revision);
+  assert.deepEqual(await db.recoveryHistory(restored),[]);
+ }
+});
+test('a pending rebound survives reopening and only applies to the matching saved miss',async()=>{
+ const M=await import('../dist/model.js');
+ const g=game();
+ M.tapTag(g,g.focus[0]);
+ const before=await db.putGame(structuredClone(g),0);
+ M.quickOutcome(g,'miss2',g.draft.id);
+ const miss=await db.putGame(g,before.revision,true);
+ const prior=await db.pendingRebound(await db.getGame(g.id));
+ assert.deepEqual(prior,before);
+ const retained=structuredClone(miss);
+ M.resolveBoard(retained,prior,'offensive');
+ assert.equal(retained.possessions.length,0);
+ assert.equal(retained.draft.offensiveRebounds,1);
+ assert.equal(retained.draft.paintTouch,true);
+ const skipped=await db.putGame(miss,miss.revision);
+ assert.equal(await db.pendingRebound(skipped),null);
+});
+test('old recovery saves still open after a version update',async()=>{
+ const prior=await db.putGame(game(),0);
+ await db.putGame({id:'PREVIOUS-'+prior.id,previous:prior},0);
+ assert.deepEqual(await db.previousGame({...prior,revision:2}),prior);
+});
