@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as B from '../dist/basketball.js';
+import * as M from '../dist/model.js';
+import * as A from '../dist/alerts.js';
+
+function game(){
+ const g=M.createGame({team:'A',opponent:'B',gameDate:'2026-01-10'},{season:'Winter'});
+ g.trackingProgram='School';
+ return g;
+}
+function pair(g,a,d){
+ for(const n of [a,d])M.quickOutcome(g,n?'made'+n:'turnover',g.draft.id);
+}
+function final(n,points){
+ const g=game();
+ for(let i=0;i<n;i++)pair(g,points,2);
+ return {...g,status:'completed'};
+}
+test('baseline pools eligible possessions and filters unrelated, future, incomplete and practice games',()=>{
+ const g=game(),a=final(5,3),b=final(10,2),c=final(15,0);
+ const exclude=[{team:'Other'},{season:'Summer'},{trackingProgram:'Elsewhere'},{practice:true},
+  {id:g.id},{gameDate:'2026-01-11'},{status:'live'},{trackingGaps:[{resolved:false}]}];
+ const history=[a,b,c,...exclude.map(x=>({...final(2,2),...x}))];
+ const read=B.benchRead(g,history);
+ assert.equal(read.games,3);
+ assert.deepEqual(read.baseline,{points:35,allowed:60,off:30,def:30,losses:15,stops:0});
+ assert.equal(B.benchRead(g,[a,b]).baseline,null);
+ assert.equal(B.benchRead(g,[a,b,final(4,3)]).baseline,null);
+ assert.equal(B.benchRead({...g,season:''},history).baseline,null);
+ assert.equal(B.benchRead({...g,trackingGaps:[{boundarySequence:0}]},history).baseline,null);
+});
+test('first-half splits use periods or chronological groups in two-half games',()=>{
+ const g=game();pair(g,3,0);pair(g,0,2);
+ M.advancePeriod(g);pair(g,2,2);pair(g,0,0);
+ const read=B.benchRead(g,[],true);
+ assert.deepEqual(read.periods.map(p=>[p.label,p.points,p.allowed,p.losses,p.stops]),[['Q1',3,2,1,1],['Q2',2,2,1,1]]);
+ assert.deepEqual(B.benchRead({...g,gameFormat:'Halves'},[],true).periods.map(p=>p.label),['Opening trips','Later trips']);
+ assert.equal(B.benchRead(g).periods.length,0);
+});
+test('swing needs two complete windows, respects settings, voids and gaps',()=>{
+ const g=game();
+ g.alertSettings=Object.fromEntries(Object.keys(A.rules).map(k=>[k,k==='swing'?5:0]));
+ for(let i=0;i<5;i++)pair(g,2,0);
+ for(let i=0;i<4;i++)pair(g,2,2);
+ assert.equal(A.evaluate(g).length,0);
+ pair(g,2,2);
+ assert.deepEqual(A.evaluate(g).map(h=>h.key),['swing:defense:down']);
+ assert.equal(B.shifts(g)[0].impact,-10);
+ g.alertSettings.leak=4;
+ assert.ok(!A.evaluate(g).some(h=>h.key.startsWith('swing:')));
+ g.alertSettings.leak=0;g.alertSettings.swing=0;
+ assert.equal(A.evaluate(g).length,0);
+ g.alertSettings.swing=5;
+ g.possessions[1].voided=true;
+ assert.equal(A.evaluate(g).length,0);
+ g.possessions[1].voided=false;
+ g.trackingGaps=[{boundarySequence:4}];
+ assert.equal(B.shifts(g).length,0);
+ assert.equal(A.evaluate(g).length,0);
+});

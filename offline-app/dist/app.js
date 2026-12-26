@@ -256,11 +256,43 @@ function alertBanner(state){
  return `<aside class="coach-banner" aria-live="polite">${h?coachingCard(h):''}
  ${button('Alerts'+(state.unread?' · '+state.unread+' new':''),'alerts',h?'primary':'quiet')}</aside>`;
 }
-function alertBrief(g){
- const {live}=A.snapshot(g);
- if(!live.length)return '';
- const top=A.priorities(live);
- return `<section class="coach-brief"><h3>Live coaching alerts</h3>${top.map(h=>coachingCard(h)).join('')}</section>`;
+function benchDashboard(g,half=false,checkpointId=null){
+ const {total,baseline,gap,games:count,periods,flow,shifts}=B.benchRead(g,games,half);
+ const since=checkpointId?B.sinceTimeout(g,checkpointId):null;
+ const rate=(n,d)=>d?(n/d).toFixed(2):'—';
+ const cards=[['Scored / trip','points','off'],['Allowed / trip','allowed','def'],['Turnover %','losses','off'],['Stop %','stops','def']];
+ const metrics=cards.map(([label,key,den])=>{
+  const value=t=>label.endsWith('%')?(t[den]?Math.round(100*t[key]/t[den])+'%':'—'):rate(t[key],t[den]);
+  const compare=baseline&&total[den]>=5;
+  return `<div><small>${label}</small><strong>${value(total)}</strong>
+   <small>${compare?'Season '+value(baseline):total[den]+' trips'}</small></div>`;
+ }).join('');
+ const rows=flow.filter(x=>x.recent.n).map(({side,recent:r,prior})=>{
+  const us=side==='offense';
+  const change=prior?(r.points-prior.points)*(us?1:-1):0;
+  return `<div class="bench-row"><b>${us?'Scored':'Allowed'}</b>
+   <strong class="${change>0?'better':change<0?'worse':''}">${prior?prior.points+' → ':''}${r.points} pts</strong>
+   <span>${r.n} trips · ${us?r.losses+' TO':r.empty+' stops'}</span></div>`;
+ }).join('');
+ const live=A.snapshot(g).live;
+ const highlights=A.priorities(live).slice(0,2);
+ const foul=live.find(h=>h.key.startsWith('foul:offense:'));
+ if(foul&&!highlights.includes(foul))highlights[1]=foul;
+ const focus=highlights.filter(h=>!h.key.startsWith('swing:')).map(h=>`<div class="bench-note"><b>${alertTone(h)}</b> ${esc(h.title)}</div>`).join('');
+ const edges=half&&!gap?B.scoringEdges(M.activeLog(g),g.technicalFreeThrows):[];
+ const reasons=[edges.find(x=>x.diff>0),edges.find(x=>x.diff<0)].filter(Boolean)
+  .map(x=>`<div class="bench-note"><b>${x.diff>0?'Edge':'Deficit'}</b> ${esc(x.label)} · ${signedMargin(x.diff)} points</div>`).join('');
+ const change=periods.map(t=>`<div class="bench-row"><b>${t.label}</b><strong>${t.points} – ${t.allowed}</strong><span>${t.losses} TO${t.def?' · '+t.stops+'/'+t.def+' stops':''}</span></div>`).join('');
+ return `<section class="bench-read" aria-label="Courtside snapshot">
+  <div class="bench-metrics">${metrics}</div>
+  ${baseline&&Math.max(total.off,total.def)>=5?`<small>Season · ${count} completed games · ${baseline.off} offensive and ${baseline.def} defensive trips</small>`:''}
+  ${since&&!since.gap?`<p><b>Since last timeout report</b> · Us ${since.us} – ${since.them} them · ${since.losses} TO${since.theirs?' · '+since.stops+'/'+since.theirs+' stops':''}</p>`:''}
+  ${gap?'<small>Tracking gap · season comparison paused. Recent trips start after the gap.</small>':''}
+  ${change?'<h3>First half · us vs them</h3>'+change:''}
+  ${rows?'<h3>'+(shifts.length?'Previous 5 → latest 5':'Latest trips')+(gap?' since gap':'')+'</h3>'+rows:''}
+  ${reasons}${focus}
+  <small>Rates use completed trips. Score corrections are excluded. Timeout scoring includes technical free throws.</small>
+ </section>`;
 }
 function showAlerts(){
  const {live,history}=A.snapshot(current);
@@ -1244,11 +1276,11 @@ function lineupReport(game,{live=false,fold=false}={}){
  return '<section class="rotation-read">'+(pending?'<p>Pending rebound excluded.</p>':'')+stretch+(r.covered<r.total?'<small>Lineups recorded for '+r.covered+' of '+r.total+' possessions.</small>':'')+
   '<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
 }
-function swing(g){
+function swing(g,full=true){
  const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
  const range=Math.max(1,...points.map(Math.abs));
  const path=points.map((p,i)=>[10+580*i/Math.max(points.length-1,1),100-90*p/range].join(',')).join(' ');
- return `${flowRead(g)}<h3>Scoring margin in this window · ${points.at(-1)>0?'+':''}${points.at(-1)}</h3>
+ return `${full?benchDashboard(g):''}${flowRead(g)}<h3>Scoring margin in this window · ${points.at(-1)>0?'+':''}${points.at(-1)}</h3>
  <svg viewBox="0 0 600 200" width="100%" role="img" aria-label="Running point differential"><rect width="600" height="100" fill="#def3ea"/><rect y="100" width="600" height="100" fill="#ffebe1"/><path d="M0 100H600" stroke="#657080"/><polyline fill="none" stroke="#153768" stroke-width="4" points="${path}"/></svg>
  <p>Above center favors ${esc(g.team)}. High +${Math.max(...points)} · low ${Math.min(...points)}. Each step is a completed trip or made technical FT. Score corrections excluded.</p>`;
 }
@@ -1284,7 +1316,7 @@ function showQuick(tab='Overview',scope='all'){
     return teamBanner(side)+playerShooting(shootingRows(jerseys,shootingAttempts(liveShotLog(game),side,game.technicalFreeThrows)),ours);
    }).join('');
    case 'Lineups':return lineupReport(game,{live:scope==='all'&&game.status==='live'});
-   case 'Momentum':return swing(game);
+   case 'Momentum':return swing(game,scope==='all');
    case 'Game plan':return planRead(game);
    case 'Situations':return scoreSources(game)+situations(game);
    default:return coachView(game,scope);
@@ -1584,7 +1616,7 @@ function showHuddleReport(title,reportGame,r,checkpointId){
    const label=index?(item.tone==='neutral'?'Build next':'Keep doing'):(item.tone==='neutral'?'Look at':'Fix now');
    return huddlePanel(label,[item],item.tone);
  }).join('')||'<p>Keep tracking. No clear adjustment yet.</p>';
- modal(title,`<div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}${alertBrief(r.objectiveGame)}${gameBrief(r.objectiveGame,{checkpointId})}${/half/i.test(title)?factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments'):''}<div class="huddle-panels">${panels}</div><div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}</div>${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ modal(title,`<div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}${benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)}<div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}</div>${fold('Game trends & coaching notes',A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId})+'<div class="huddle-panels">'+panels+'</div>')}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
 }
 
 function huddlePanel(label,items,tone,empty){return `<section class="huddle-brief huddle-panel ${tone}"><h2 class="huddle-panel-label">${label}</h2>${items.length?items.map(item=>`<article class="huddle-item"><h3>${esc(item.headline)}</h3>${item.early?'<small class="observation-label">Recorded observation · not an established trend</small>':''}<p class="huddle-evidence">${esc(item.evidence)}</p><p class="huddle-cue"><b>${tone==='positive'?'Keep it going:':'Next possession:'}</b> ${esc(item.action)}</p></article>`).join(''):'<p class="huddle-empty">'+esc(empty)+'</p>'}</section>`;}
