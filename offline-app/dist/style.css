@@ -208,3 +208,10 @@ main:has(.courtside){padding-top:8px}
 .fast-entry button[data-result^=miss]{background:#fff0da;color:#743900;border-color:#dda458}
 .tracker .flow-link{width:100%;font-size:14px;color:#123455;background:#edf5ff;padding:6px;min-height:38px}
 @media(max-width:600px){.tracker .fast-entry{grid-template-columns:repeat(2,1fr)}.fast-entry button:last-child{grid-column:1/-1}}
+.game-brief{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:white;overflow-wrap:anywhere}
+.game-brief h3,.game-brief p{margin:0 0 8px}
+.game-brief .edge-grid{display:flex;gap:8px;flex-wrap:wrap}
+.edge-grid>div{flex:1 1 230px;border-radius:8px;padding:10px;margin-bottom:8px}
+.edge-grid strong{float:right}
+.edge-grid .ahead{background:#e1f6eb;color:#15523e}
+.edge-grid .behind{background:#fff0e9;color:#832e15}

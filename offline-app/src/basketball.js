@@ -226,3 +226,62 @@ export function flowChange({recent,prior}){
   .filter(([,k])=>prior[k]!==recent[k]).map(([label,k])=>label+' '+prior[k]+' → '+recent[k]);
  return [change?Math.abs(change)+(change>0?' more':' fewer')+(Math.abs(change)===1?' point':' points'):'Scoring even',...shifts].join(' · ');
 }
+
+// The categories overlap. Never sum them to reconstruct a score.
+export function scoringEdges(log,technical=[]){
+ const active=log.filter(p=>!p.voided);
+ const sides=['offense','defense'].map(side=>{
+  const s=study(active,side,technical);
+  const shots=shootingAttempts(active,side);
+  const paint=shots.filter(e=>e.type==='made2'&&e.spot&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190);
+  return [s.after,s.second,s.ft.made,3*s.three.made,2*paint.length,
+   sum(active.filter(p=>p.teamSide===side&&p.transition))];
+ });
+ const labels=['Off turnovers','Second chance','Free throws','Three-pointers','Paint · located','Transition · tagged'];
+ return labels.map((label,i)=>({label,us:sides[0][i],them:sides[1][i],diff:sides[0][i]-sides[1][i]}))
+  .filter(x=>x.us||x.them).sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
+}
+
+export function opponentRead(log,gaps=[]){
+ const boundary=Math.max(-1,...gaps.filter(x=>!x.resolved).map(x=>x.boundarySequence));
+ const trips=log.filter(p=>!p.voided&&p.teamSide==='defense'&&p.sequence>boundary).slice(-8);
+ if(trips.length<5)return [];
+ const lines=[],shots=shootingAttempts(trips,'defense'),players=new Map();
+ const points=sum(trips);
+ for(const p of trips)for(const e of p.playEvents||[]){
+  if(!e.jersey)continue;
+  const n=e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0;
+  if(n)players.set(e.jersey,(players.get(e.jersey)||0)+n);
+ }
+ const top=[...players].sort((a,b)=>b[1]-a[1])[0];
+ if(top&&top[1]>=6&&top[1]>points/2&&top[1]<=points)lines.push('#'+top[0]+' scored '+top[1]+' of '+points+' points');
+ const fg=shots.filter(e=>/^(made|miss)[23]$/.test(e.type));
+ const threes=fg.filter(e=>e.type.endsWith('3'));
+ if(fg.length>=5&&threes.length>=fg.length/2)lines.push(threes.length+' of '+fg.length+' shots from three · '+threes.filter(e=>e.type==='made3').length+' made');
+ const paint=fg.filter(e=>e.type.endsWith('2')&&e.spot&&Math.abs(e.spot.x-250)<=60&&e.spot.y<=190);
+ if(paint.length>=4)lines.push(paint.filter(e=>e.type==='made2').length+'/'+paint.length+' on located paint shots');
+ const scores=trips.filter(p=>p.points>0).length;
+ if(scores<=trips.length/3||scores>=trips.length*2/3)lines.push('Scored on '+scores+' of '+trips.length+' trips');
+ return lines.slice(0,2).map(text=>({text,n:trips.length}));
+}
+
+// A timeout report is a timestamp, not evidence of who called a timeout.
+export function sinceTimeout(g,checkpointId){
+ const reports=g.reportCheckpoints||[];
+ const index=checkpointId?reports.findIndex(c=>c.id===checkpointId):reports.length;
+ if(index<0)return null;
+ const last=reports.slice(0,index).findLast(c=>c.kind==='timeout');
+ if(!last)return null;
+ const end=reports[index],start=last.boundarySequence;
+ const gaps=(g.trackingGaps||[]).slice(0,end?.snapshot.gapCount);
+ if(gaps.some(x=>!x.resolved&&x.boundarySequence>=start))return {gap:true};
+ const log=g.possessions.filter(p=>!p.voided&&p.sequence>start&&(!end||p.sequence<=end.boundarySequence));
+ const ft=(g.technicalFreeThrows||[]).slice(last.snapshot.technicalEventCount||0,end?.snapshot.technicalEventCount).filter(t=>!t.voided&&t.made);
+ if(!log.length&&!ft.length)return null;
+ const a=log.filter(p=>p.teamSide==='offense'),d=log.filter(p=>p.teamSide==='defense');
+ const before=g.possessions.filter(p=>!p.voided&&p.teamSide==='defense'&&p.sequence<=start).slice(-5);
+ const comparable=before.length===5&&d.length>=5&&!gaps.some(x=>!x.resolved&&x.boundarySequence>=before[0].sequence);
+ return {us:sum(a)+ft.filter(t=>t.side==='our').length,them:sum(d)+ft.filter(t=>t.side==='opponent').length,
+  trips:log.length,losses:sum(a,isTO),ours:a.length,stops:d.filter(p=>!p.points).length,theirs:d.length,
+  ppp:comparable?[sum(before)/5,sum(d.slice(0,5))/5]:null};
+}
