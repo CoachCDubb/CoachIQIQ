@@ -220,3 +220,85 @@ main:has(.courtside){padding-top:8px}
 .rotation-read summary{padding:12px;background:#edf5ff;border-radius:8px;color:#123455;font-weight:700}
 .rotation-read td:first-child{min-width:11em;white-space:normal}
 .rotation-read th{white-space:nowrap}
+
+/* Shared workspace and season view */
+:root{--navy:#102942;--ink:#142b43;--muted:#50657a;--bg:#f1f5f9;--line:#d7e1ec;--accent:#185490}
+body{font-variant-numeric:tabular-nums}
+.app-header{background:linear-gradient(105deg,#0c2036,var(--accent));border-bottom:0}
+.brand small{color:#d8eefc;overflow-wrap:anywhere;max-width:26em}
+.brand-mark{border-radius:50%}
+.workspace-nav{flex-wrap:wrap;gap:6px;padding:0 24px}
+.workspace-nav button{background:transparent;border:1px solid transparent}
+.workspace-nav button[aria-pressed=true],.primary{background:var(--accent);border-color:var(--accent)}
+.workspace-nav button:last-child{margin-left:auto;border-color:var(--line)}
+.home-hero{background:radial-gradient(circle at 75% 100%,transparent 0 92px,#ffffff19 93px 95px,transparent 96px 160px,#ffffff19 161px 163px,transparent 164px),linear-gradient(110deg,#102942,var(--accent));border-radius:20px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;padding:clamp(20px,4vw,44px);color:white}
+.home-hero .eyebrow{color:#b4f4d7;overflow-wrap:anywhere}
+.home-hero h1{margin:8px 0}.home-hero p{color:#edf5ff}
+.home-tools{margin:16px 0}.team-info{margin-bottom:14px}
+.surface,.season-kpis article{box-shadow:0 4px 16px #10294208}
+.game-card{border-top:4px solid var(--accent)}
+.season-filters{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+.season-filters label,.season-body label{min-width:0}
+.season-filters select,.season-body select{width:100%;min-width:0;max-width:100%}
+.season-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0 10px}
+.season-kpis article{background:white;border:1px solid var(--line);padding:16px;border-radius:14px;min-width:0}
+.season-kpis strong{display:block;font-size:clamp(20px,3vw,34px);letter-spacing:-.04em;margin:6px 0}
+.season-kpis small{font-weight:600}
+#seasonPanel .stat-nav{margin:18px 0;display:flex;flex-wrap:wrap;gap:6px;position:static}
+.season-body h2,.season-body h3{margin-bottom:12px}
+.season-body h3{margin-top:24px}
+.season-body .field-note{margin-top:16px}
+.season-body table th,.season-body td:not(:first-child){white-space:nowrap}
+.season-body table td:first-child{min-width:10em;overflow-wrap:anywhere}
+.season-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.season-charts figure{margin:0;max-width:620px}
+.season-charts figcaption{padding:10px 0;font-weight:750}
+.ppp-bars{margin:14px 0}
+.ppp-bars>div{display:grid;grid-template-columns:minmax(85px,20%) 1fr 1fr;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ppp-bars>div>div{display:grid;grid-template-columns:1fr 54px;align-items:center;gap:8px;font-size:13px}
+.ppp-bars i{height:12px;border-radius:4px;background:var(--accent)}
+.ppp-bars>div>div:last-child i{background:#c05226}
+#lookForm,#labelsForm{display:grid;gap:16px}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #3182cf;outline-offset:3px}
+@media(max-width:840px){
+ .season-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .season-kpis{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+ .season-kpis article{padding:10px}
+ .workspace-nav{padding:0 16px}.workspace-nav button{padding-inline:10px}
+}
+@media(max-width:540px){
+ .workspace-nav{display:grid;grid-template-columns:1fr 1fr}.workspace-nav button:last-child{margin:0}
+ .ppp-bars>div{grid-template-columns:1fr 1fr;gap:6px}.ppp-bars span{grid-column:1/-1}
+ .home-tools button{flex:1 1 42%}
+}
+@media screen{
+ html[data-theme=dark]{background:#091525;color:#e9f2fc;--line:#41546a;--muted:#b2c5da;--ink:#e9f2fc;--bg:#091525;--blue:#93caff;color-scheme:dark}
+ [data-theme=dark] :is(.surface,.season-kpis article,dialog,dialog>header,.stat-nav,.game-brief,.stat-scroll td){background:#14263a;color:#edf5ff}
+ [data-theme=dark] :is(input,select,textarea,.stat-scroll th,.unit-bar,.rotation-read summary){background:#243b53;color:#eef6ff}
+ [data-theme=dark] button:not(.active,.mint,.primary,.danger,.brand,.quiet,.table-status,[aria-pressed=true],[data-result],[data-action=make],[data-action=points]){background:#223a53;color:#f3f8ff}
+ [data-theme=dark] .workspace-nav button[aria-pressed=true]{color:white}
+ [data-theme=dark] :is(.field-note,.footer-note,.muted,.unit-bar small,.season-kpis small,.game-card small){color:#bccfe2}
+ [data-theme=dark] :is(.note-box,.coach-card,.huddle-brief,.board-actions,.step-grid article,.report-pattern,.edge-grid>div,.game-brief details,.pill){color:#142b43;--ink:#142b43;--muted:#50657a;--blue:#185490}
+ [data-theme=dark] .game-brief details{background:#edf5ff;padding:8px;border-radius:8px}
+ [data-theme=dark] .game-brief details .field-note{color:#435b71}
+ [data-theme=dark] button:is(.active,[aria-pressed=true]){background:var(--accent);color:white}
+ [data-theme=dark] .tracker .outcomes [data-action=points]:not([data-points="1"]){background:#284460;color:white}
+ [data-theme=dark] .ppp-bars i{background:#70bffe}
+ [data-theme=dark] .ppp-bars>div>div:last-child i{background:#ffa57c}
+}
+@media screen{
+ [data-theme=dark] .save-status,[data-theme=dark] .drill-save-status{color:#92edbd}
+ [data-theme=dark] .possession-bar{background:#203c59;color:white}
+ [data-theme=dark] .possession-bar>div:first-child>b{color:#98efbf}
+ [data-theme=dark] .possession-bar .muted{color:#e0ecfa}
+ [data-theme=dark] .unit-bar .primary small{color:#fff}
+ [data-theme=dark] .season-body p{color:#d8e3ef}
+ [data-theme=dark] .season-body .field-note{color:#bccfe2}
+ [data-theme=dark] button[data-action=quick-outcome][data-result^=miss]{color:#683100}
+ [data-theme=dark] .readiness.ready{background:#163b37}
+}
+.season-body .season-signal{border-left:4px solid var(--accent);padding:8px 14px;margin:0 0 12px}
+.season-body .season-signal strong{display:block}
+.season-body .season-signal p{font-size:14px}
+@media(max-width:620px){.season-body{padding:14px}.season-filters label{font-size:14px}.season-filters select{font-size:16px}}
+.home-hero button{overflow-wrap:anywhere;max-width:100%}.home-hero .actions{min-width:0}.season-body .ppp-bars b{white-space:nowrap}
