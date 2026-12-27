@@ -90,3 +90,15 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .coach-notice.signal-watch{background:#fff1d1;color:#734306}
 .coach-notice.signal-positive{background:#d3f8e6;color:#07543b}
 .coach>small{display:block;margin-bottom:8px}
+
+.postgame .hero{margin:0;--school:#72deb6}
+.postgame .hero h2{margin:4px 0;font-size:clamp(21px,4vw,32px)}
+.postgame .periods,.play-filters{display:flex;flex-wrap:wrap;gap:8px}
+.postgame .periods div{background:var(--secondary);border-radius:10px;padding:10px;text-align:center;flex:1 0 75px}
+.postgame .periods b{display:block;font-size:20px}
+.postgame article strong{float:right}
+.postgame select{margin:5px 0;flex:1 1 150px}
+.postgame svg{width:100%;display:block}
+.postgame td:first-child{text-align:left}
+.postgame .live-columns section{min-width:0;overflow:auto}
+#search{margin:0;min-width:0}

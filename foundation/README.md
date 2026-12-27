@@ -1,4 +1,4 @@
-# Phase 8C.3 · Game backup and device handoff
+# Phase 8C.4 · Game history and postgame reports
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -35,7 +35,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8C.3. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 8C.4. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -69,3 +69,15 @@ Run the automated rehearsal from this directory after building with Playwright a
 ```sh
 npx firebase emulators:exec --project demo-coachiq --only auth,firestore "python offline-smoke.py"
 ```
+
+## 8C.4 · Review a final from another device
+
+Open History to filter completed games by team, opponent or date (YYYY-MM-DD). Averages use all matching posted scores, including manual entries. Seasons are labels, so filter by date to narrow the sample.
+
+On another device sign in as the owner or as staff with results access. Open Game report for a backed-up final while online. No takeover or local game import is needed. The report reads the locked cloud copy once. Reopen it to refresh. If someone corrected the posted score, the report shows both scores and keeps the original play data.
+
+- Overview shows period scores, recorded coaching patterns and tracking gaps.
+- Box score & shots includes player names, fouls, shooting splits and shot locations. Select a shooter on either team to filter the chart and splits. The player table still shows the whole team.
+- Possessions filters completed trips by period, team and outcome. Technical free throws and manual adjustments affect the score separately.
+
+Score-only games have no detailed cloud report. Read-only staff can see the posted results but cannot read private backups. Test with fictional rosters, and close the report and sign out before sharing a device.

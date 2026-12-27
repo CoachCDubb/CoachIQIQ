@@ -117,10 +117,10 @@ function node(parent,tag,text){
  parent.append(el);
  return el;
 }
-function render(body,data,names){
+export function renderStats(body,data,names,rosters){
  body.replaceChildren();
  const {teams,period,stops,kills,run,leader}=data;
- node(body,'h2',period+' · Read only');
+ if(!rosters)node(body,'h2',period+' · Read only');
  const stats=node(body,'table');
  function row(title,...values){
   const tr=node(stats,'tr');node(tr,'th',title);
@@ -136,20 +136,33 @@ function render(body,data,names){
  compare('Paint touches',t=>t.paint);
  const alerts=node(body,'aside');
  node(alerts,'strong',stops+' straight stops · '+kills+' kills');
- node(body,'p','Score uses completed possessions. Shooting and fouls include pending plays. Only recorded events count.');
+ if(!rosters)node(body,'p','Score uses completed possessions. Shooting and fouls include pending plays. Only recorded events count.');
  const columns=node(body,'div');columns.className='live-columns';
  teams.forEach((t,i)=>{
   const section=node(columns,'section');
   node(section,'h3',names[i]+(i?' · Opponent':' · Us'));
-  const shots=plottedShots(t.shots);
+  const players=new Map((rosters?.[i]||[]).map(p=>[String(p.jersey),p.name]));
+  const player=j=>j?'#'+jersey(j)+(players.has(j)?' '+players.get(j):''):'—';
   const chart=node(section,'div');
-  chart.innerHTML=court(shots);
-  node(section,'small','● Made · × Missed · '+shots.length+' located');
-  const splits=node(section,'table');
-  for(const s of shootingSplits(t.shots)){
-   const tr=node(splits,'tr');
-   node(tr,'th',s.label);node(tr,'td',s.made+'/'+s.total);node(tr,'td',s.pct);
+  function plot(events){
+   const shots=plottedShots(events);
+   chart.innerHTML=court(shots);
+   node(chart,'small','● Made · × Missed · '+shots.length+' located');
+   const splits=node(chart,'table');
+   for(const s of shootingSplits(events)){
+    const tr=node(splits,'tr');
+    node(tr,'th',s.label);node(tr,'td',s.made+'/'+s.total);node(tr,'td',s.pct);
+   }
   }
+  if(rosters){
+   const select=document.createElement('select');
+   select.setAttribute('aria-label',names[i]+' shot chart');
+   select.add(new Option('All shooters','all'));
+   for(const j of new Set(t.shots.map(e=>e.jersey)))select.add(new Option(j?player(j):'Unassigned',j));
+   select.onchange=()=>plot(t.shots.filter(e=>select.value==='all'||e.jersey===select.value));
+   section.insertBefore(select,chart);
+  }
+  plot(t.shots);
   const table=node(section,'table'),head=node(table,'tr');
   for(const title of ['Player','Pts','FG','FT','PF'])node(head,'th',title);
   const ids=new Set([...t.numbers,...t.shots.map(e=>e.jersey),...t.fouls.map(([j])=>j)]);
@@ -157,7 +170,7 @@ function render(body,data,names){
   for(const j of [...ids].sort((a,b)=>(a===''?Infinity:+a)-(b===''?Infinity:+b))){
    const [fg,two,three,ft]=shootingSplits(t.shots.filter(e=>e.jersey===j));
    const tr=node(table,'tr');
-   for(const value of [j?'#'+jersey(j):'—',2*two.made+3*three.made+ft.made,fg.made+'/'+fg.total,ft.made+'/'+ft.total,fouls.get(j)||0])node(tr,'td',value);
+   for(const value of [player(j),2*two.made+3*three.made+ft.made,fg.made+'/'+fg.total,ft.made+'/'+ft.total,fouls.get(j)||0])node(tr,'td',value);
   }
   if(ids.has(''))node(section,'small','— Unassigned');
  });
@@ -212,7 +225,7 @@ export function watch(db,match,owner){
   stamp=snap.data()?.at?.toMillis()||0;
   if(stamp)try{
    const data=JSON.parse(snap.data().payload);
-   render(body,data,[match.team,match.opponent]);
+   renderStats(body,data,[match.team,match.opponent]);
    alerts.update(data,!cached&&navigator.onLine&&Date.now()-stamp<35000);
   }
   catch{stamp=0;}
