@@ -21,6 +21,7 @@ function getCoachIQBootstrap() {
  * Saves first-run settings without touching operational data sheets.
  */
 function completeCoachIQOnboarding(data) {
+  requireStaffCapability_("manage_settings");
   data = data || {};
   const required = {
     programName: "Program Name",

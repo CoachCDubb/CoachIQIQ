@@ -320,7 +320,7 @@ function buildLiveAnalyticsProgramBenchmark_(completedGames) {
 
 function getLiveAnalyticsProgramBenchmark_(team) {
   requireLiveGameTeamAccess_(team);
-  const sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);
+  const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);
   if(!sheet||sheet.getLastRow()<2)return buildLiveAnalyticsProgramBenchmark_([]);
   const values=sheet.getDataRange().getValues(),headers=values.shift(),cols=liveGameHeaderMap_(headers),access=getCurrentStaffAccess_();
   const rows=filterCoachIQRowsForCurrentSeason_(headers,values).filter(function(row){

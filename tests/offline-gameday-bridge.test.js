@@ -73,6 +73,9 @@ test('integrated workspace scopes local libraries to staff and team access and c
  const packet=ctx.openCoachIQGameDay('Blue',true);
  assert.equal(packet.bundle,fs.readFileSync('GameDayBundle.html','utf8').trim());
  assert.equal(packet.link.rosters,true);
+ ctx.getCoachIQSpreadsheet_=ctx.SpreadsheetApp.getActive;
+ ctx.SpreadsheetApp.getActive=()=>null;
+ assert.equal(ctx.openCoachIQGameDay('Blue',true).scope,packet.scope);
  assert.throws(()=>ctx.openCoachIQGameDay('Other',false),/no longer available/);
  access.positions=['Guard'];
  assert.notEqual(ctx.openCoachIQGameDay('',false).scope,packet.scope);

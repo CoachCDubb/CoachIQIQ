@@ -39,7 +39,7 @@ function getProgramIntelligence(mode, teamFilter) {
   const playerMap = {};
   players.forEach(function(player) { playerMap[String(player[0])] = {id:String(player[0]),name:String(player[1])+" "+String(player[2]),team:String(player[5]||""),position:String(player[6]||"Unassigned")}; });
   const recentSessions = getRecentSessions(Number.MAX_SAFE_INTEGER);
-  const sheet = SpreadsheetApp.getActive().getSheetByName("Practice Evaluations");
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName("Practice Evaluations");
   const data = sheet.getDataRange().getValues();
   const headers = data[0] || [];
   const columns = {}; headers.forEach(function(header,index){columns[header]=index;});

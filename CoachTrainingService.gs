@@ -620,7 +620,7 @@ function requireCoachTrainingAccess_() {
 }
 
 function coachTrainingKey_(lessonId) {
-  return "coach-training-v1:" + SpreadsheetApp.getActive().getId() + ":" + (/^case_/.test(lessonId)?"case-progress":lessonId);
+  return "coach-training-v1:" + (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getId() + ":" + (/^case_/.test(lessonId)?"case-progress":lessonId);
 }
 
 function readCoachTrainingProgress_() {

@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.56';
+export const VERSION='2026.10.30.57';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -327,4 +327,18 @@ export function trainingGames(){
   }
   return g;
  });
+}
+
+// Technical makes already have a matching score adjustment. Include it once.
+export function periodScores(g){
+ const rows=Array.from({length:g.period},(_,i)=>({period:i+1,our:0,opponent:0}));
+ for(const p of activeLog(g)){
+  const row=rows[p.period-1];
+  if(row)row[p.teamSide==='offense'?'our':'opponent']+=p.points;
+ }
+ for(const a of g.scoreAdjustments){
+  const row=rows[a.period-1];
+  if(row)row[a.side]+=a.delta;
+ }
+ return rows;
 }

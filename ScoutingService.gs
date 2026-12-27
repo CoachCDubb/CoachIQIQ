@@ -63,7 +63,7 @@ function sendScoutingReportToLiveGame(reportId) {
   const report=scoutingRowToObject_(record.values);requireScoutingTeamAccess_(report.team);
   const objectives=report.sections.filter(function(section){return section.tracking&&section.tracking.enabled;}).map(function(section,index){const tracking=section.tracking,safeId=String(section.id||index).toLowerCase().replace(/[^a-z0-9_]/g,"_").slice(0,45);return{id:"objective_scout_"+safeId,label:tracking.label||section.title,goalType:tracking.goalType,subject:tracking.subject,target:tracking.target,direction:tracking.direction,unit:tracking.unit,order:index};});
   if(!objectives.length)return{reportId:report.reportId,team:report.team,opponent:report.opponent,objectives:[],watchlist:scoutingWatchlistFromSections_(report.sections)};
-  initializeLiveGameSheets_();const cleaned=cleanLiveGameTrackingPlan_(objectives),name=("Scout: "+report.opponent).slice(0,60),sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_TEMPLATES_SHEET),rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,LIVE_GAME_TEMPLATE_HEADERS.length).getValues():[],index=rows.findIndex(function(row){return String(row[1]||"").toLowerCase()===name.toLowerCase()&&String(row[2]||"")===report.team;}),now=new Date();let templateId;
+  initializeLiveGameSheets_();const cleaned=cleanLiveGameTrackingPlan_(objectives),name=("Scout: "+report.opponent).slice(0,60),sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_TEMPLATES_SHEET),rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,LIVE_GAME_TEMPLATE_HEADERS.length).getValues():[],index=rows.findIndex(function(row){return String(row[1]||"").toLowerCase()===name.toLowerCase()&&String(row[2]||"")===report.team;}),now=new Date();let templateId;
   if(index>=0){templateId=String(rows[index][0]);sheet.getRange(index+2,4).setValue(JSON.stringify(cleaned));sheet.getRange(index+2,7).setValue(now);}else{templateId="TPL-"+Utilities.getUuid().slice(0,10).toUpperCase();sheet.appendRow([templateId,safeLiveGameValue_(name),safeLiveGameValue_(report.team),JSON.stringify(cleaned),Session.getActiveUser().getEmail()||"",now,now]);}
   return{reportId:report.reportId,templateId:templateId,templateName:name,team:report.team,opponent:report.opponent,objectives:cleaned,watchlist:scoutingWatchlistFromSections_(report.sections)};
 }
@@ -95,7 +95,7 @@ function writeGameReportSnapshot_(gameId,kind,value){
   sheet.getRange(sheet.getLastRow()+1,1,rows.length,GAME_REPORT_SNAPSHOT_HEADERS.length).setValues(rows);return snapshotId;
 }
 function readGameReportSnapshot_(gameId,kind,snapshotId){
-  if(!snapshotId)return null;const sheet=SpreadsheetApp.getActive().getSheetByName(GAME_REPORT_SNAPSHOTS_SHEET);if(!sheet||sheet.getLastRow()<2)return null;
+  if(!snapshotId)return null;const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(GAME_REPORT_SNAPSHOTS_SHEET);if(!sheet||sheet.getLastRow()<2)return null;
   // Read only the small index first, never every game's large report payload.
   const index=sheet.getRange(2,1,sheet.getLastRow()-1,4).getValues();
   const matches=index.map(function(row,offset){return{row:row,number:offset+2};}).filter(function(entry){return String(entry.row[0])===String(snapshotId)&&String(entry.row[1])===String(gameId)&&String(entry.row[2])===kind;}).sort(function(a,b){return Number(a.row[3])-Number(b.row[3]);});if(!matches.length)return null;

@@ -183,7 +183,7 @@ function createLiveGameSetup(data) {
   const gameId = "GAME-" + Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyyMMdd-HHmmss") +
     "-" + Utilities.getUuid().slice(0, 6).toUpperCase();
   const userEmail = Session.getActiveUser().getEmail() || "";
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -241,7 +241,7 @@ function initializeLiveGameSheets_() {
   coachIQLiveSheetsInitialized_=true;
 }
 
-function ensureLiveGameOptionalColumn_(sheetName,header){const sheet=SpreadsheetApp.getActive().getSheetByName(sheetName);const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];if(headers.indexOf(header)<0)sheet.getRange(1,sheet.getLastColumn()+1).setValue(header).setFontWeight("bold");}
+function ensureLiveGameOptionalColumn_(sheetName,header){const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(sheetName);const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];if(headers.indexOf(header)<0)sheet.getRange(1,sheet.getLastColumn()+1).setValue(header).setFontWeight("bold");}
 
 function cleanLiveGameOpponentPlayers_(players){
   if(!Array.isArray(players))return[];
@@ -260,7 +260,7 @@ function cleanLiveGameOpponentPlayers_(players){
 }
 
 function getLiveGameOpponentRosters_(){
-  const sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_OPPONENTS_SHEET);if(!sheet||sheet.getLastRow()<2)return[];
+  const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_OPPONENTS_SHEET);if(!sheet||sheet.getLastRow()<2)return[];
   return sheet.getRange(2,1,sheet.getLastRow()-1,LIVE_GAME_OPPONENT_HEADERS.length).getValues().map(function(row){return{
     opponentId:String(row[0]||""),name:String(row[1]||""),sport:String(row[2]||"Other"),level:String(row[3]||""),season:String(row[4]||""),
     players:parseLiveGameJson_(row[5],[]),updatedAt:formatLiveGameTimestamp_(row[8])
@@ -273,7 +273,7 @@ function saveLiveGameOpponentRoster(data){
   const presets=getLiveGameSportPresets_();const sport=Object.prototype.hasOwnProperty.call(presets,String(data.sport||""))?String(data.sport):"Other";
   const level=String(data.level||"").trim().slice(0,40),season=String(data.season||getCoachIQCurrentSeason_()||"").trim().slice(0,40);
   const players=cleanLiveGameOpponentPlayers_(data.players);if(!players.length)throw new Error("Add at least one opponent player.");
-  const requestedId=String(data.opponentId||"");const sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_OPPONENTS_SHEET);
+  const requestedId=String(data.opponentId||"");const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_OPPONENTS_SHEET);
   const lock=LockService.getScriptLock();lock.waitLock(10000);let opponentId=requestedId;let beforeValue="Roster did not exist";
   try{
     const rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,LIVE_GAME_OPPONENT_HEADERS.length).getValues():[];
@@ -309,7 +309,7 @@ function ensureLiveGameSheet_(sheetName, headers) {
   // merged optional header turn into a positional requirement for old workbooks.
   const optionalHeaders=["Opponent Roster","Tracker Mode","Game Result","Archive Status"];
   const requiredHeaders=(headers||[]).filter(function(header){return optionalHeaders.indexOf(String(header||""))<0;});
-  const spreadsheet = SpreadsheetApp.getActive();
+  const spreadsheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_());
   let sheet = spreadsheet.getSheetByName(sheetName);
   if (!sheet) {
     sheet = spreadsheet.insertSheet(sheetName);
@@ -404,7 +404,7 @@ function normalizeLiveGameCategoryKey_(value) {
 }
 
 function getLiveGamePlanTemplates_() {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return [];
   const access = getCurrentStaffAccess_();
   return sheet.getRange(2, 1, sheet.getLastRow() - 1, LIVE_GAME_TEMPLATE_HEADERS.length).getValues()
@@ -412,7 +412,7 @@ function getLiveGamePlanTemplates_() {
     .filter(function(template) { return !access.configured || access.role === "Head Coach" || !access.teams.length || access.teams.indexOf(template.team) >= 0; });
 }
 
-function getLiveGameSheetSnapshot_(){const sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);if(!sheet||sheet.getLastRow()<2)return{headers:[],values:[]};const rows=sheet.getDataRange().getValues();return{headers:rows[0]||[],values:rows.slice(1)};}
+function getLiveGameSheetSnapshot_(){const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);if(!sheet||sheet.getLastRow()<2)return{headers:[],values:[]};const rows=sheet.getDataRange().getValues();return{headers:rows[0]||[],values:rows.slice(1)};}
 
 function getLastLiveGamePlans_(providedSnapshot) {
   const snapshot=providedSnapshot||getLiveGameSheetSnapshot_(),headers=snapshot.headers,values=snapshot.values,cols=liveGameHeaderMap_(headers);
@@ -435,7 +435,7 @@ function saveLiveGamePlanTemplate(data) {
   requireLiveGameTeamAccess_(team);
   const objectives = cleanLiveGameTrackingPlan_(data.objectives);
   if (!objectives.length) throw new Error("Add at least one objective before saving a template.");
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
   const rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, LIVE_GAME_TEMPLATE_HEADERS.length).getValues() : [];
   const duplicate = rows.some(function(row) { return String(row[1] || "").toLowerCase() === name.toLowerCase() && String(row[2] || "") === team; });
   if (duplicate) throw new Error("That team already has a template with this name.");
@@ -450,7 +450,7 @@ function saveLiveGamePlanTemplate(data) {
 
 function deleteLiveGamePlanTemplate(templateId) {
   requireStaffCapability_("run_sessions"); initializeLiveGameSheets_();
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_TEMPLATES_SHEET);
   if (!sheet || sheet.getLastRow() < 2) throw new Error("The template was not found.");
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, LIVE_GAME_TEMPLATE_HEADERS.length).getValues();
   const index = rows.findIndex(function(row) { return String(row[0] || "") === String(templateId); });
@@ -650,7 +650,7 @@ function saveLivePossessionFocus(gameId,focus){
   try{const record=findLiveGameRecord_(gameId);requireLiveGameTeamAccess_(record.game.Team);if(String(record.game.Status||"")==="Completed")throw new Error("A completed game cannot be changed.");
     const mode=parseLiveGameObject_(record.game["Tracker Mode"],{});
     mode.focus=cleaned;mode.focusBySide=cleanLivePossessionFocusBySide_(null,cleaned);
-    SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET).getRange(record.rowNumber,record.cols["Tracker Mode"]+1).setValue(JSON.stringify(mode));
+    (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET).getRange(record.rowNumber,record.cols["Tracker Mode"]+1).setValue(JSON.stringify(mode));
   }finally{lock.releaseLock();}return cleaned;
 }
 
@@ -658,7 +658,7 @@ function saveLivePossessionFocusBySide(gameId,choices){
   requireStaffCapability_("run_sessions");initializeLiveGameSheets_();const cleaned=cleanLivePossessionFocusBySide_(choices),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{const record=findLiveGameRecord_(gameId);requireLiveGameTeamAccess_(record.game.Team);if(["Completed","Offline Importing"].indexOf(String(record.game.Status||""))>=0)throw new Error("This game's tracking choices cannot be changed.");
     const mode=parseLiveGameObject_(record.game["Tracker Mode"],{});mode.focusBySide=cleaned;mode.focus=cleaned.offense;
-    SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET).getRange(record.rowNumber,record.cols["Tracker Mode"]+1).setValue(JSON.stringify(mode));
+    (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET).getRange(record.rowNumber,record.cols["Tracker Mode"]+1).setValue(JSON.stringify(mode));
   }finally{lock.releaseLock();}return cleaned;
 }
 
@@ -698,7 +698,7 @@ function recordLiveGameObjectiveEvents(gameId, events) {
     throw new Error("A completed game cannot accept more events.");
   }
   const objectives = parseLiveGameJson_(gameRecord.game["Active Tracking Plan"], parseLiveGameJson_(gameRecord.game["Tracking Plan"], []));
-  const eventSheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_EVENTS_SHEET);
+  const eventSheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_EVENTS_SHEET);
   const userEmail = Session.getActiveUser().getEmail() || "";
   const normalizedEvents = events.map(function(rawEvent) {
     const event = rawEvent || {};
@@ -858,7 +858,7 @@ function recordLiveGameEvent(gameId, event) {
     throw new Error("Select a player within your assigned roster scope.");
   }
 
-  const eventSheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_EVENTS_SHEET);
+  const eventSheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_EVENTS_SHEET);
   const requestedId = String(event.eventId || "");
   const eventId = requestedId || "GEVT-" + Utilities.getUuid().slice(0, 12).toUpperCase();
   const lock = LockService.getScriptLock();
@@ -888,7 +888,7 @@ function voidLiveGameEvent(gameId, eventId) {
   const gameRecord = findLiveGameRecord_(gameId);
   requireLiveGameTeamAccess_(gameRecord.game.Team);
   if (String(gameRecord.game.Status || "") === "Completed") throw new Error("A completed game cannot be changed.");
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_EVENTS_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_EVENTS_SHEET);
   if (sheet.getLastRow() < 2) throw new Error("No game events were found.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try {
@@ -920,7 +920,7 @@ function createLiveGameCheckpoint(gameId, checkpointType) {
     tracker = getLiveGameTracker(gameId);
     if ((!tracker.objectives || !tracker.objectives.length) && !tracker.game.analyticsEnabled) throw new Error("This game does not have an active tracker.");
     report = buildLiveGameCheckpointReport_(tracker, checkpointType);
-    const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_CHECKPOINTS_SHEET);
+    const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_CHECKPOINTS_SHEET);
     const checkpointId = "GCHK-" + Utilities.getUuid().slice(0, 12).toUpperCase();
     sheet.appendRow([checkpointId, String(gameId), checkpointType, tracker.game.currentPeriod, "", new Date(),
       JSON.stringify(report.objectives), JSON.stringify(report.recommendations)]);
@@ -1130,7 +1130,7 @@ function buildLiveGamePostgameReport_(tracker, previousReports) {
 }
 
 function getPreviousCompletedReports_(team) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return [];
   const values = sheet.getDataRange().getValues(); const headers = values.shift(); const cols = liveGameHeaderMap_(headers);
   return filterCoachIQRowsForCurrentSeason_(headers,values).filter(function(row) { return !isLiveGameArchived_(row,cols) && String(row[cols.Status] || "") === "Completed" && String(row[cols.Team] || "") === String(team); })
@@ -1157,7 +1157,7 @@ function buildLiveGameTrends_(currentObjectives, previousReports) {
 
 function getLiveGameProgramTrends_(teamFilter) {
   initializeLiveGameSheets_();
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return {gamesAnalyzed:0,categories:[],alerts:[]};
   const values = sheet.getDataRange().getValues(); const headers = values.shift(); const cols = liveGameHeaderMap_(headers);
   const access = getCurrentStaffAccess_();
@@ -1236,7 +1236,7 @@ function buildLiveGameActions_(selectedStats, customStats) {
 }
 
 function getLiveGameEvents_(gameId) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAME_EVENTS_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAME_EVENTS_SHEET);
   coachIQRecordedEventIdsForRequest_[String(gameId)]=[];
   if (!sheet || sheet.getLastRow() < 2) return [];
   const rows=sheet.getRange(2, 1, sheet.getLastRow() - 1, LIVE_GAME_EVENT_HEADERS.length).getValues();coachIQRecordedEventIdsForRequest_[String(gameId)]=rows.filter(function(row){return String(row[1]||"")===String(gameId);}).map(function(row){return String(row[0]||"");});
@@ -1271,7 +1271,7 @@ function updateLiveGameStateFromEvents_(gameRecord, period) {
 }
 
 function findLiveGameRecord_(gameId) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(LIVE_GAMES_SHEET);
+  const sheet = (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_GAMES_SHEET);
   const values = sheet.getDataRange().getValues();
   const headers = values[0];
   const cols = liveGameHeaderMap_(headers);
