@@ -58,9 +58,22 @@ test('request identity, approvals, separate team permissions and revocation',asy
  const live=doc(assistant,root+'/live/one');
  const viewer=user('viewer');
  await assertSucceeds(updateDoc(p,{members:['h','a','viewer']}));
+ const plan=root+'/devicePlans/one',planRef=doc(head,plan);
+ const setup={payload:'[]',version:1,at:serverTimestamp()};
+ await assertFails(setDoc(doc(head,root+'/devicePlans/missing'),setup));
+ await assertFails(setDoc(doc(assistant,plan),setup));
+ await assertFails(setDoc(planRef,{...setup,payload:'x'.repeat(8193)}));
+ await assertSucceeds(setDoc(planRef,setup));
+ await assertSucceeds(getDoc(doc(viewer,plan)));
+ await assertFails(getDoc(doc(other,plan)));
+ await assertFails(getDocs(collection(head,root+'/devicePlans')));
+ await assertFails(setDoc(planRef,setup));
+ await assertSucceeds(setDoc(planRef,{...setup,version:2}));
+ await assertFails(deleteDoc(planRef));
  const board={writer:'a',source:'tracker',at:serverTimestamp(),revision:2,payload:'{}'};
  await assertFails(setDoc(live,board));
  await assertSucceeds(grant('Statistician'));
+ await assertFails(setDoc(doc(assistant,plan),{...setup,version:3}));
  await assertSucceeds(setDoc(live,board));
  await assertSucceeds(getDoc(doc(head,root+'/live/one')));
  await assertSucceeds(getDoc(doc(viewer,root+'/live/one')));
@@ -77,6 +90,11 @@ test('request identity, approvals, separate team permissions and revocation',asy
  await assertSucceeds(updateDoc(p,{members:['h']}));
  await assertFails(getDoc(g));
  await assertFails(getDoc(live));
+ await assertFails(getDoc(doc(viewer,plan)));
+ await assertFails(setDoc(planRef,{...setup,version:3}));
+ const cleanup=writeBatch(head);
+ cleanup.delete(planRef);cleanup.delete(doc(head,game));
+ await assertSucceeds(cleanup.commit());
  await assertFails(updateDoc(g,{us:56,at:serverTimestamp()}));
 });
 

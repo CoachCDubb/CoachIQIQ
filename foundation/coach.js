@@ -11,7 +11,7 @@ function button(parent,label,fn){
  el.type='button';el.onclick=fn;
  return el;
 }
-export function coach(panel,scope){
+export function coach(panel,scope,initial='Alerts'){
  const notice=make(panel,'button');
  notice.className='coach-notice';notice.hidden=true;
  notice.setAttribute('role','button');
@@ -24,7 +24,7 @@ export function coach(panel,scope){
  const storage='coach-alerts:'+scope;
  let config={};
  try{config=JSON.parse(localStorage.getItem(storage))||{};}catch{}
- let audio,mode='Alerts',current=[],history=[],last='',data,fresh=false;
+ let audio,mode=initial,current=[],history=[],last='',data,fresh=false;
  let pinned=null;
  function pin(entry){
   pinned=entry;

@@ -1,3 +1,4 @@
+import {duties} from './device-data.js';
 import {measures} from './signals.js';
 import {coach} from './coach.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
@@ -175,11 +176,14 @@ export function renderStats(body,data,names,rosters){
   if(ids.has(''))node(section,'small','— Unassigned');
  });
 }
-export function watch(db,match,owner){
+export function watch(db,match,owner,station){
  const panel=node(document.body,'dialog');panel.className='watch live-view';
  const top=node(panel,'div');top.className='bar';
  node(top,'button','Close').onclick=()=>panel.close();
- const status=node(top,'strong'),alerts=coach(panel,match.scope),body=node(panel,'div');
+ if(station)node(top,'small',duties[station][0]+' · Read only');
+ const status=node(top,'strong'),alerts=coach(panel,match.scope,station==='coach'?'Timeout':'Alerts'),body=node(panel,'div');
+ if(['shots','fouls','stats'].includes(station))panel.querySelector('.coach').before(body);
+
  let stamp=0,cached=true,ended=false;
  if(owner){
   const reset=node(top,'button','Clear stale feed');
@@ -226,6 +230,13 @@ export function watch(db,match,owner){
   if(stamp)try{
    const data=JSON.parse(snap.data().payload);
    renderStats(body,data,[match.team,match.opponent]);
+   if(station==='shots'||station==='fouls'){
+    const columns=body.querySelector('.live-columns');
+    body.querySelector('h2').after(columns);
+    if(station==='fouls'){
+     for(const section of columns.children)section.querySelector('h3').after(section.lastElementChild);
+    }
+   }
    alerts.update(data,!cached&&navigator.onLine&&Date.now()-stamp<35000);
   }
   catch{stamp=0;}

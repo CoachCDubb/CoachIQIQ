@@ -409,3 +409,30 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .score-pick{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid #ffffff30;padding-top:9px}
 .score-pick b{font-size:14px;flex:1 1 130px}
 #scorePick{margin:0;background:#102940;color:white;border-color:#ffffff45;min-height:44px;flex:1 1 170px;min-width:0;padding:6px;font-size:13px}
+
+/* Per-game iPad assignments */
+.devices{width:min(96%,1020px);padding:0;max-height:94dvh;overflow:hidden}
+.devices[open]{display:flex;flex-direction:column}
+.device-head,.device-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.device-head{background:linear-gradient(110deg,#0c233b,#105353);color:white;padding:18px 24px;justify-content:space-between}
+.device-head small{color:#8ef2d2}
+.device-head h2{margin:4px 0 0;line-height:1.15;letter-spacing:-.6px}
+.device-head button,.device-tools button{width:auto;min-height:46px;margin:0;padding:10px 14px}
+.device-body{overflow:auto;padding:18px 22px;overscroll-behavior:contain}
+.device-body p{font-size:16px;color:var(--muted);margin:12px 0}
+.device-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.device-card{display:flex;flex-direction:column;border-radius:16px;padding:16px;background:var(--secondary);border:1px solid var(--line);min-width:0}
+.device-card small{color:var(--link);text-transform:uppercase;margin:0 0 8px}
+.device-card h3{margin:0;font-size:23px}
+.device-card label{display:block;font-size:14px;font-weight:650}
+.device-card input,.device-card select{width:100%;min-height:46px;margin:3px 0 8px;padding:9px;font:16px system-ui;border-radius:9px}
+.device-card button{margin:auto 0 4px;min-height:46px}
+.device-card .device-remove{background:transparent;color:var(--muted);padding:8px}
+.device-save{position:sticky;bottom:-18px;background:var(--surface);padding:12px 0;border-top:1px solid var(--line);margin-top:14px}
+.device-save .primary{margin-left:auto}
+.device-message{padding:10px 22px;background:var(--secondary);color:var(--muted);font-weight:650;font-size:15px}
+@media(max-width:620px){.device-head,.device-body{padding:12px}.device-head h2{font-size:19px}.device-head>div{flex:1}.device-tools{gap:6px}.device-tools button{font-size:15px;padding:8px}.device-save{bottom:-12px}.watch .bar{flex-wrap:wrap}}
+.device-card label{margin:0}
+.device-head button{background:#fff;color:#113c50}
+.device-feed{font-size:14px;color:#b7ffea;margin-left:auto;max-width:42%;padding:6px 10px;background:#07192d55;border-radius:10px}
+@media(max-width:650px){.device-feed{order:3;max-width:100%;margin:0}.device-card{padding:12px}}
