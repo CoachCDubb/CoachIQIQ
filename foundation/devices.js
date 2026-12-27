@@ -33,7 +33,8 @@ export function openDevices(db,program,game,p,uid,launch){
  const title=add(header,'div');
  add(title,'small',game.team+' vs '+game.opponent+' · '+game.day);
  add(title,'h2','GameDay Device Setup');
- const close=button(header,'Close',()=>panel.close());
+ const feed=add(header,'div','Checking live feed…','device-feed');
+ const close=button(header,'Close',()=>{if(!warn())panel.close();});
  const body=add(panel,'div',null,'device-body');
  const message=add(panel,'div','Loading assignments…','device-message');
  message.setAttribute('role','status');
@@ -41,14 +42,17 @@ export function openDevices(db,program,game,p,uid,launch){
  const person=id=>id===p.owner?'Head coach':!id?'Any viewer':
   !p.members.includes(id)?'Former staff':p.staff?.[id]?.name||'Staff '+(p.members.indexOf(id)+1);
  const warn=()=>dirty&&!confirm('Discard unpublished assignments?');
- close.onclick=()=>{if(!warn())panel.close();};
+
  panel.oncancel=e=>{if(saving||warn())e.preventDefault();};
  function begin(rows){
   draft=rows;dirty=false;base=version;draw();
  }
+ function countLabel(rows){
+  return rows.length===1?'Solo · One scorer':'One scorer · '+(rows.length-1)+(rows.length===2?' viewer':' viewers');
+ }
  function change(){
   dirty=true;
-  message.textContent=issue(draft,p)||'Ready to publish · One scorer and '+(draft.length-1)+' viewers';
+  message.textContent=issue(draft,p)||'Ready to publish · '+countLabel(draft);
  }
  function replace(rows){
   if(warn())return;
@@ -102,10 +106,14 @@ export function openDevices(db,program,game,p,uid,launch){
   add(card,'strong',duties[r.role][0]);
   add(card,'p',person(r.user)+(r.user===uid?' · You':''));
   add(card,'p',duties[r.role][1]);
-  if(mine){
+  if(mine&&!issue(published,p)){
    const key=JSON.stringify([version,i]);
    button(card,scoring?'Start / resume':'Open '+duties[r.role][0],()=>{
-    if(scoring&&!confirm('Only one iPad should score. If switching devices, cancel and use Cloud recovery after the first tracker syncs. Continue on the scoring iPad?'))return;
+    if(scoring&&live?.writer&&live.writer!==uid){
+     message.textContent='Another account has shared this game. Check Watch live and use Cloud recovery for a handoff.';
+     return;
+    }
+    if(scoring&&!confirm('Continue on the only scoring iPad? If switching devices, cancel and use Cloud recovery after the first tracker syncs.'))return;
     remember(last,key);panel.close();launch(r.role);
    },'primary');
    if(read(last)===key)add(card,'small','Last opened here');
@@ -144,8 +152,8 @@ export function openDevices(db,program,game,p,uid,launch){
    });
    if(version)button(actions,'Cancel',()=>{if(!warn())begin(null);});
    button(actions,'Publish setup',publish,'primary');
-   message.textContent=issue(rows,p)||'Ready to publish · '+rows.length+' devices';
-  }else message.textContent=issue(rows,p)||'Published · '+rows.length+' devices · Plan '+version;
+   message.textContent=issue(rows,p)||'Ready to publish · '+countLabel(rows);
+  }else message.textContent=issue(rows,p)||'Published · '+countLabel(rows)+' · Plan '+version;
  }
  panel.showModal();
  const stop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
@@ -167,6 +175,18 @@ export function openDevices(db,program,game,p,uid,launch){
  },()=>{
   body.replaceChildren();message.textContent='Assignments unavailable. Check your connection and program access.';
  });
- panel.onclose=()=>{stop();panel.remove();};
+ // A feed indicates who shared the game, not which physical tablet is online.
+ let live=null,cached=true,failed=false;
+ function refresh(){
+  const time=live?.at?.toMillis();
+  const age=time?Math.max(0,Math.floor((Date.now()-time)/1000)):0;
+  feed.textContent=failed?'Feed unavailable':!navigator.onLine?'Offline':cached?'Checking live feed…':
+   !time?'Waiting for Share live':(age>35?'Delayed':'Live')+' · '+person(live.writer)+' · '+age+'s ago';
+ }
+ const unwatch=onSnapshot(doc(db,'programs',program,'live',game.id),{includeMetadataChanges:true},snap=>{
+  live=snap.data();cached=snap.metadata.fromCache;refresh();
+ },()=>{failed=true;refresh();});
+ const timer=setInterval(refresh,1000);
+ panel.onclose=()=>{clearInterval(timer);unwatch();stop();panel.remove();};
  return panel;
 }
