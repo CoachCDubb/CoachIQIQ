@@ -1,3 +1,5 @@
+import {measures} from './signals.js';
+import {coach} from './coach.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {court,shootingAttempts,shootingSplits,plottedShots,courtFouls,teamJerseys} from '../offline-app/dist/court.js';
 
@@ -27,7 +29,7 @@ export function snapshot(g,period,score,analytics,log){
   }
   if(p.gapBefore)break;
  }
- return {period,teams,stops,kills,run,leader};
+ return {period,teams,stops,kills,run,leader,metrics:measures(g)};
 }
 
 export function publisher(db,match,uid,panel){
@@ -134,10 +136,6 @@ function render(body,data,names){
  compare('Paint touches',t=>t.paint);
  const alerts=node(body,'aside');
  node(alerts,'strong',stops+' straight stops · '+kills+' kills');
- if(run>=6)node(alerts,'div',names[leader]+' · '+run+' unanswered possession points');
- for(const [i,t] of teams.entries()){
-  for(const [j,n] of t.fouls)if(j&&n>=3)node(alerts,'div',names[i]+' #'+jersey(j)+' · '+n+' fouls');
- }
  node(body,'p','Score uses completed possessions. Shooting and fouls include pending plays. Only recorded events count.');
  const columns=node(body,'div');columns.className='live-columns';
  teams.forEach((t,i)=>{
@@ -168,7 +166,7 @@ export function watch(db,match,owner){
  const panel=node(document.body,'dialog');panel.className='watch';
  const top=node(panel,'div');top.className='bar';
  node(top,'button','Close').onclick=()=>panel.close();
- const status=node(top,'strong'),body=node(panel,'div');
+ const status=node(top,'strong'),alerts=coach(panel,match.scope),body=node(panel,'div');
  let stamp=0,cached=true,ended=false;
  if(owner){
   const reset=node(top,'button','Clear stale feed');
@@ -187,7 +185,7 @@ export function watch(db,match,owner){
  const finalOff=onSnapshot(doc(db,'programs',match.program,'games',match.id),snap=>{
   const game=snap.data();
   if(game?.us!=null){
-   ended=true;
+   ended=true;alerts.hide();
    body.replaceChildren();
    status.textContent='Final · '+match.team+' '+game.us+' – '+game.them+' '+match.opponent;
   }
@@ -198,6 +196,7 @@ export function watch(db,match,owner){
   const age=Math.max(0,Math.floor((Date.now()-stamp)/1000));
   if(owner)top.lastChild.hidden=!stamp||age<=35||!navigator.onLine;
   if(!stamp||age>=120){
+   alerts.hide();
    body.replaceChildren();
    status.textContent=!navigator.onLine?'Offline':'Waiting for tracker · tap Share live on the scoring device';
    return;
@@ -211,10 +210,14 @@ export function watch(db,match,owner){
   if(ended)return;
   cached=snap.metadata.fromCache;
   stamp=snap.data()?.at?.toMillis()||0;
-  if(stamp)try{render(body,JSON.parse(snap.data().payload),[match.team,match.opponent]);}
+  if(stamp)try{
+   const data=JSON.parse(snap.data().payload);
+   render(body,data,[match.team,match.opponent]);
+   alerts.update(data,!cached&&navigator.onLine&&Date.now()-stamp<35000);
+  }
   catch{stamp=0;}
   tick();
- },()=>{clearInterval(interval);body.replaceChildren();status.textContent='Feed unavailable. Check program access.';});
- panel.onclose=()=>{finalOff();off();clearInterval(interval);panel.remove();};
+ },()=>{clearInterval(interval);alerts.hide();body.replaceChildren();status.textContent='Feed unavailable. Check program access.';});
+ panel.onclose=()=>{alerts.close();finalOff();off();clearInterval(interval);panel.remove();};
  tick();panel.showModal();
 }

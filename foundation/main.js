@@ -225,7 +225,7 @@ function workspace(user){
     const saved=savedCourt(uid);
     if(saved)openCourt(auth,db,saved);
    }
-   if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id},p.owner===uid);
+   if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
    if(act==='track'){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
