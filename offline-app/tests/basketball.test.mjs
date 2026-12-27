@@ -363,3 +363,21 @@ test('reports preserve past tracking and ignore voided observations',()=>{
  g.possessions[0].voided=true;
  assert.equal(B.coverage(g).boards,false);
 });
+
+test('individual boards without a five accept our roster without assigning lineup minutes',()=>{
+ const g=game();
+ g.ourRoster=M.roster('0, Avery\n12, Morgan');
+ g.lineup=[];
+ const before=M.clone(g);
+ M.recordMiss(g,2,undefined,false);
+ g.revision++;
+ assert.throws(()=>M.resolveBoard(g,before,'offensive','17'));
+ M.resolveBoard(g,before,'offensive','0');
+ assert.equal(g.draft.playEvents.at(-1).jersey,'0');
+ assert.deepEqual(g.lineup,[]);
+ const ft=missedFT('defense');
+ ft.lineup=[];
+ ft.ourRoster=g.ourRoster;
+ M.resolveFreeThrowBoard(ft,'defensive','12');
+ assert.equal(ft.possessions.at(-1).playEvents.at(-1).rebounder,'12');
+});
