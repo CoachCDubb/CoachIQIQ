@@ -1,3 +1,4 @@
+import {bindDevice} from './pairing.js';
 import {managerContacts,isManager} from './manager-data.js';
 import {shared,split,grantMap,categories,contributor} from './shared-data.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
@@ -28,6 +29,9 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  const board=doc(db,'programs',program,'statBoards',game.id);
  const access=doc(db,'programs',program,'managerAccess',game.id);
  const emails={};
+ let devices={};
+ const directory='operator-names:'+uid+':'+program;
+ const savedNames=()=>{try{return JSON.parse(read(directory))||[];}catch{return [];}};
  let direct=editing;
  const template='device-template:'+uid+':'+program;
  const last='device-station:'+uid+':'+program+':'+game.id;
@@ -75,7 +79,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  async function publish(){
   const rows=draft.map(r=>({...r,name:r.name.trim()}));
   let contacts;
-  try{contacts=managerContacts(rows,emails);}catch(e){message.textContent=e.message;return;}
+  try{contacts=managerContacts(rows,emails,true);}catch(e){message.textContent=e.message;return;}
   const error=issue(rows,p);
   if(error){message.textContent=error;return;}
   if(saving)return;
@@ -90,13 +94,16 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const scheduled=(await tx.get(fixture)).data();
     if(!scheduled||scheduled.us!=null||scheduled.crew&&!shared(rows))throw Error('conflict');
     if(shared(rows)){
+     const old=scheduled.crew?.managers?(await tx.get(access)).data()?.devices:{};
+     devices=Object.fromEntries(Object.entries(old||{}).filter(([,d])=>rows.some(r=>r.user===d.operator&&!emails[r.user]&&published?.find(x=>x.user===r.user)?.manager===r.manager)));
      if(!scheduled.crew)tx.set(board,{events:{},version:expected+1,revision:0});
      tx.update(fixture,{crew:grantMap(rows,expected+1)});
-     if(Object.keys(contacts).length||scheduled.crew?.managers)
-      tx.set(access,{contacts,version:expected+1});
+     if(rows.some(r=>isManager(r.user))||scheduled.crew?.managers)
+      tx.set(access,{contacts,devices,version:expected+1});
     }
     tx.set(ref,{payload,version:expected+1,at:serverTimestamp()});
    });
+   remember(directory,JSON.stringify([...new Set([...rows.filter(r=>isManager(r.user)).map(r=>r.manager),...savedNames()])].slice(0,40)));
    // A game-only invitation must never transfer to another matchup.
    remember(template,JSON.stringify(rows.map(r=>isManager(r.user)?{...r,user:'',manager:undefined}:r)));
    if(version<=expected){version=expected+1;published=rows;}
@@ -167,10 +174,18 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    const label=add(card,'label','Manager name'),input=add(label,'input');
    input.maxLength=50;input.value=r.manager||'';
    input.oninput=()=>{r.manager=input.value;change();};
-   const mail=add(add(card,'label','Verified sign-in email'),'input');
+   if(savedNames().length){
+    const list=add(card,'datalist');list.id='operator-'+i;input.setAttribute('list',list.id);
+    for(const name of savedNames())add(list,'option',name).value=name;
+   }
+   add(card,'p','Name only. Publish, then pair the manager’s iPad. Changing their name disconnects a paired iPad.');
+   const link=add(card,'details');
+   add(link,'summary','Use an email invitation instead');
+   link.open=!!emails[r.user];
+   const mail=add(add(link,'label','Verified sign-in email'),'input');
    mail.type='email';mail.maxLength=254;mail.value=emails[r.user]||'';
    mail.oninput=()=>{emails[r.user]=mail.value;change();};
-   add(card,'p','Game only. Copy their private link after publishing. No email is sent automatically.');
+   add(link,'p','Game only. Copy their private link after publishing. No email is sent automatically.');
   }
   if(shared(draft)){
    add(card,'p',r.role==='scorer'?'Controls the period and posts the final.':'Uncheck all stats for a viewer.');
@@ -198,7 +213,29 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   add(card,'h3',r.name);
   add(card,'strong',shared(published)?(scoring?'Game lead':r.stats.length?'Stat entry':'Viewer'):duties[r.role][0]);
   add(card,'p',isManager(r.user)?r.manager+' · Game manager':person(r.user)+(r.user===uid?' · You':''));
-  if(owner&&isManager(r.user))button(card,'Copy manager link',async()=>{
+  if(owner&&isManager(r.user)&&!emails[r.user]){
+   const paired=Object.values(devices).some(d=>d.operator===r.user);
+   add(card,'strong',paired?'iPad paired':'Awaiting iPad');
+   if(!paired)add(card,'p','On the manager’s sign-in screen, tap Pair iPad. Enter the code here within 10 minutes.');
+   const code=add(card,'input');
+   code.placeholder='XXXX XXXX XXXX';code.setAttribute('aria-label','Pairing code for '+r.manager);
+   async function pair(value){
+    if(!value&&!confirm('Disconnect this iPad now? Sync its entries first.'))return;
+    body.inert=true;message.textContent='Updating access…';
+    try{
+     devices=await bindDevice(db,program,game.id,r.user,version,value);
+     draw();message.textContent=value?'Paired · '+r.manager:'Disconnected · '+r.manager;
+    }catch{message.textContent='Pairing failed. Check the code and connection or request a new code.';}
+    finally{body.inert=false;}
+   }
+   button(card,paired?'Replace iPad':'Pair iPad',()=>{
+    const value=code.value.toUpperCase().replace(/[ -]/g,'');
+    if(!/^[A-Z2-9]{12}$/.test(value)){message.textContent='Enter all 12 characters from the iPad.';return;}
+    pair(value);
+   },'primary');
+   if(paired)button(card,'Disconnect iPad',()=>pair(''));
+  }
+  if(owner&&isManager(r.user)&&emails[r.user])button(card,'Copy manager link',async()=>{
    const url=location.origin+location.pathname+'#manager='+program+'/'+game.id+'/'+r.user;
    try{await navigator.clipboard.writeText(url);message.textContent='Link copied for '+r.manager+'. Share it privately.';}
    catch{prompt('Copy the private game link for '+r.manager,url);}
@@ -308,6 +345,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const saved=(await getDocFromServer(access)).data();
     if(!panel.open||version!==expected)return;
     if(saved?.version!==expected)throw Error();
+    devices=saved.devices||{};
+    for(const id of Object.keys(emails))delete emails[id];
     for(const [email,id] of Object.entries(saved.contacts))emails[id]=email;
     body.inert=false;
    }catch{message.textContent='Could not verify manager contacts. Reopen online.';return;}

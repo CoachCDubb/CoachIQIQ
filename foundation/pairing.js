@@ -1,0 +1,64 @@
+import {doc,deleteDoc,setDoc,serverTimestamp,runTransaction,onSnapshot} from 'firebase/firestore';
+import {managerScreen} from './game-manager.js';
+
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function pairingScreen(db,user,container){
+ const key='bench-pair:'+user.uid;
+ let done=false,off,close,timer,ref;
+ const title=document.createElement('h2'),info=document.createElement('p'),pin=document.createElement('code');
+ const retry=document.createElement('button');
+ title.textContent='Pair this iPad';retry.textContent='New code';
+ function open(route){
+  clearTimeout(timer);off?.();
+  if(done)return;
+  sessionStorage.setItem(key,JSON.stringify(route));
+  close=managerScreen(db,route,container,true);
+ }
+ async function generate(){
+  off?.();clearTimeout(timer);
+  if(ref)deleteDoc(ref).catch(()=>{});
+  container.replaceChildren(title,info,pin,retry);
+  retry.disabled=true;pin.textContent='';info.textContent='Connecting…';
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>alphabet[v%32]).join('');
+  ref=doc(db,'benchPairs',code);
+  try{
+   await setDoc(ref,{uid:user.uid,at:serverTimestamp()});
+   if(done)return;
+   pin.textContent=code.match(/.{4}/g).join(' ');
+   info.textContent='Show this code only to your coach. It expires in 10 minutes.';
+   timer=setTimeout(()=>{pin.textContent='';info.textContent='Code expired. Request another.';},600000);
+   const current=ref;
+   off=onSnapshot(current,snap=>{
+    const data=snap.data();
+    if(data?.operator&&!done&&current===ref){
+     open([data.program,data.game,data.operator]);
+     deleteDoc(current).catch(()=>{});
+    }
+   },()=>{info.textContent='Pairing interrupted. Request a new code.';});
+  }catch{info.textContent='Could not get a pairing code. Check your connection.';}
+  finally{retry.disabled=false;}
+ }
+ retry.onclick=generate;
+ const route=sessionStorage.getItem(key);
+ if(route)open(JSON.parse(route));else generate();
+ return ()=>{done=true;clearTimeout(timer);off?.();close?.();if(ref)deleteDoc(ref).catch(()=>{});};
+}
+
+export function bindDevice(db,program,game,operator,version,code){
+ const access=doc(db,'programs',program,'managerAccess',game);
+ return runTransaction(db,async tx=>{
+  const data=(await tx.get(access)).data();
+  if(data?.version!==version)throw Error('Reopen assignments.');
+  const devices={...data.devices};
+  for(const [id,d] of Object.entries(devices))if(d.operator===operator)delete devices[id];
+  if(code){
+   const link=doc(db,'benchPairs',code);
+   const ticket=(await tx.get(link)).data();
+   if(!ticket||ticket.operator||devices[ticket.uid])throw Error('Invalid or used code.');
+   devices[ticket.uid]={operator,at:serverTimestamp()};
+   tx.update(link,{program,game,operator});
+  }
+  tx.update(access,{devices});
+  return devices;
+ });
+}

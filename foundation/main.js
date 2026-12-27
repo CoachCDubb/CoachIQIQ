@@ -1,3 +1,4 @@
+import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
 import {managerScreen} from './game-manager.js';
 import {openShared} from './shared.js';
@@ -16,7 +17,7 @@ import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
 import {openCourt,remember,savedCourt,forgetCourt} from './court.js';
-import {browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
+import {signInAnonymously,browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
 import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
 const local=location.hostname==='127.0.0.1';
@@ -79,6 +80,7 @@ function login(create=false){
  <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
  </g></svg></div>
  <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
+ <button id="pairBench">Pair iPad · Game manager</button>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -86,6 +88,10 @@ function login(create=false){
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
  ${create?'':'<button id="reset">Send password reset email</button>'}</div></div>`;
  el('switch').onclick=()=>{say('');login(!create);};
+ click('pairBench',async()=>{
+  try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
+  catch{return 'Pairing unavailable. Check the connection and ask the coach to enable Anonymous sign-in.';}
+ });
  click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
  submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
  if(!create)click('reset',async()=>{
@@ -103,6 +109,11 @@ function show(user){
  view.innerHTML='<h1>My programs</h1><p id="account"></p><div id="content"></div><button id="out">Sign out</button>';
  el('account').textContent=user.email;
  click('out',()=>signOut(auth));
+ if(user.isAnonymous){
+  view.querySelector('h1').textContent='GameDay';
+  el('out').textContent='Leave station';
+  stop=pairingScreen(db,user,el('content'));return;
+ }
  if(!user.emailVerified){
   el('content').innerHTML='<p>Verify your email to open a program. Send the link, open it in your inbox, then return here.</p><button class="primary" id="verify">Send verification email</button><button id="check">I verified my email</button>';
   click('verify',async()=>{await sendEmailVerification(user);return 'Check your inbox and spam folder.';});

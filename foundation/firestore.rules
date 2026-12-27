@@ -2,7 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function coach() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.token.get('email_verified',false) == true;
+    }
+    function anonymousDevice() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    match /benchPairs/{code} {
+      function validOwner(d) {
+        return coach() && d.program.matches('[A-Za-z0-9]{20}') && d.game.matches('[A-Za-z0-9]{20}')
+          && get(/databases/$(database)/documents/programs/$(d.program)).data.owner == request.auth.uid
+          && getAfter(/databases/$(database)/documents/programs/$(d.program)/managerAccess/$(d.game)).data.devices[resource.data.uid].operator == d.operator;
+      }
+      allow create: if anonymousDevice() && code.matches('[A-Z2-9]{12}')
+        && request.resource.data.keys().hasOnly(['uid','at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time;
+      allow get: if (anonymousDevice() && request.auth.uid == resource.data.uid)
+        || (coach() && !('operator' in resource.data) && request.time < resource.data.at + duration.value(10,'m'));
+      allow update: if !('operator' in resource.data) && request.time < resource.data.at + duration.value(10,'m')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['program','game','operator'])
+        && validOwner(request.resource.data);
+      allow delete: if anonymousDevice() && request.auth.uid == resource.data.uid;
     }
     match /programs/{program} {
       function valid() {
@@ -267,11 +286,14 @@ service cloud.firestore {
         return /databases/$(database)/documents/programs/$(program)/managerAccess/$(game);
       }
       function managerId(game) {
-        return get(managerPath(game)).data.contacts.get(request.auth.token.get('email','').lower(),'');
+        let access=get(managerPath(game)).data;
+        return coach() ? access.contacts.get(request.auth.token.get('email','').lower(),'')
+          : access.devices[request.auth.uid].operator;
       }
       function invited(game,g) {
-        return coach() && g.us == null && 'crew' in g && 'managers' in g.crew
+        return request.auth != null && g.us == null && 'crew' in g && 'managers' in g.crew
           && exists(managerPath(game)) && get(managerPath(game)).data.version == g.crew.version
+          && (coach() || (anonymousDevice() && request.time < get(managerPath(game)).data.devices[request.auth.uid].at + duration.value(12,'h')))
           && managerId(game).matches('manager-[a-f0-9-]{36}') && managerId(game) in g.crew.managers;
       }
       match /managerAccess/{game} {
@@ -280,7 +302,8 @@ service cloud.firestore {
         }
         allow get: if coach() && request.auth.uid == parent().owner;
         allow create, update: if coach() && request.auth.uid == parent().owner
-          && request.resource.data.keys().hasOnly(['contacts','version'])
+          && request.resource.data.keys().hasOnly(['contacts','version','devices'])
+          && request.resource.data.get('devices',{}) is map && request.resource.data.get('devices',{}).size() <= 10
           && request.resource.data.contacts is map && request.resource.data.contacts.size() <= 10
           && getAfter(fixture()).data.us == null
           && request.resource.data.version == getAfter(fixture()).data.crew.version;
@@ -340,7 +363,7 @@ service cloud.firestore {
           && getAfter(fixture()).data.crew.version == request.resource.data.version
           && request.resource.data.keys().hasOnly(['version','events','revision'])
           && request.resource.data.events == {} && request.resource.data.revision == 0;
-        allow update: if coach() && change();
+        allow update: if (coach() || anonymousDevice()) && change();
         allow delete: if coach() && parent().owner == request.auth.uid && !existsAfter(fixture());
       }
       match /games/{game} {
