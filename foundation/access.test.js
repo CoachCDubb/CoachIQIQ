@@ -218,3 +218,42 @@ test('practice, directory and development grants are separate and revocable',asy
  await assertFails(getDoc(plan));
  await assertSucceeds(getDoc(doc(coach,path,'practices/p')));
 });
+
+import {blank} from './scout-data.js';
+test('scouting is opt-in, isolated by program and tied to a scheduled game',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const user=id=>env.authenticatedContext(id,{email_verified:true}).firestore();
+ const owner=user('owner'),assistant=user('assistant'),base='programs/scouting';
+ const p=doc(owner,base),game=doc(owner,base,'games/m'),plan=db=>doc(db,base,'scouts/m');
+ await setDoc(p,{name:'Program',owner:'owner',members:['owner'],teams:['JV']});
+ const role='Assistant coach';
+ await updateDoc(p,{members:['owner','assistant','reader','analyst'],staff:{
+  assistant:{role,scout:true},reader:{role:'Read only',scout:true},analyst:{role,results:true,practice:true}}});
+ const record=(version,by='assistant')=>({by,version,at:serverTimestamp(),data:{...blank(),focus:'Pressure'}});
+ await assertFails(setDoc(plan(assistant),record(1)));
+ await setDoc(game,{team:'JV',opponent:'East',day:'2027-01-01',site:'Away',by:'owner',at:serverTimestamp(),us:null,them:null});
+ await assertFails(setDoc(plan(assistant),record(1,'owner')));
+ await assertSucceeds(setDoc(plan(assistant),record(1)));
+ await assertSucceeds(getDoc(plan(owner)));
+ for(const id of ['reader','analyst','outsider']){
+  const db=user(id);
+  await assertFails(getDoc(plan(db)));
+  await assertFails(setDoc(plan(db),record(2,id)));
+ }
+ await assertFails(getDoc(doc(assistant,base,'recovery/m')));
+ await assertFails(getDoc(doc(assistant,base,'directory/players')));
+ await assertFails(getDocs(collection(assistant,base,'scouts')));
+ await assertFails(setDoc(plan(assistant),record(1)));
+ const invalid=record(2);
+ invalid.data.tasks=Array(13).fill({});
+ await assertFails(setDoc(plan(assistant),invalid));
+ await assertSucceeds(setDoc(plan(assistant),record(2)));
+ await assertFails(deleteDoc(plan(owner)));
+ await updateDoc(p,{'staff.assistant.scout':false});
+ await assertFails(getDoc(plan(assistant)));
+ await assertFails(setDoc(plan(assistant),record(3)));
+ const batch=writeBatch(owner);
+ batch.delete(game);batch.delete(plan(owner));
+ await assertSucceeds(batch.commit());
+});

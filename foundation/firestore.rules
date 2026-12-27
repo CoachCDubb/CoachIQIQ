@@ -219,6 +219,32 @@ service cloud.firestore {
           || (permits('results') && getAfter(backup(game)).data.writer == request.auth.uid
             && getAfter(backup(game)).data.device != get(backup(game)).data.device));
       }
+      match /scouts/{game} {
+        function matchup() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        function textField(value) {
+          return value is string && value.size() <= 800;
+        }
+        function validPlan() {
+          let d = request.resource.data;
+          let x = d.data;
+          return permits('scout') && existsAfter(matchup())
+            && d.keys().hasOnly(['version','by','at','data'])
+            && d.by == request.auth.uid && d.at == request.time && d.version is int
+            && x.keys().hasOnly(['focus','offense','defense','transition','special','notes','review','matchups','tasks','goals'])
+            && textField(x.focus) && x.focus.size() > 0 && textField(x.offense)
+            && textField(x.defense) && textField(x.transition) && textField(x.special)
+            && textField(x.notes) && textField(x.review)
+            && x.matchups is list && x.matchups.size() <= 12
+            && x.tasks is list && x.tasks.size() <= 12
+            && x.goals is list && x.goals.size() <= 12;
+        }
+        allow get: if permits('scout') && exists(matchup());
+        allow create: if validPlan() && request.resource.data.version == 1;
+        allow update: if validPlan() && request.resource.data.version == resource.data.version + 1;
+        allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(matchup());
+      }
       match /games/{game} {
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
