@@ -1,3 +1,4 @@
+import {openDevices} from './devices.js';
 import {gameGroups,icon,coachHome,headToHead} from './dashboard.js';
 import {today} from './practice-data.js';
 import {openPilot} from './pilot.js';
@@ -177,6 +178,7 @@ function workspace(user){
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
+  document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.live-view')?.close();
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
@@ -227,6 +229,8 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
+  const devices=document.querySelector('dialog.devices[open]');
+  if(devices&&!devices.matchesContext(p,games))devices.close();
   if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
   if(pilotPanel?.open&&(!p||pilotPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))pilotPanel.close();
   if(dialog.open&&dialog.dataset.resultsProgram&&!can('results'))dialog.close();
@@ -260,6 +264,7 @@ function workspace(user){
    ${g.us==null?'':`<strong class="final-score">${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}</div>
    <div class="match-actions">
    ${can('scout')?btn('Game plan','scout',g.id):''}
+   ${g.us==null&&sportOf(p)==='basketball'?btn('Device setup','devices',g.id):''}
    ${g.us==null?btn('Watch live','watch',g.id):''}
    ${can('results')&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
    ${page==='History'?'':`
@@ -336,7 +341,9 @@ function workspace(user){
  view.onclick=async e=>{
   const button=e.target.closest('[data-act]');
   if(!button)return;
-  const {act,id}=button.dataset;
+  return perform(button.dataset);
+ };
+ async function perform({act,id}){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
@@ -364,6 +371,20 @@ function workspace(user){
      report=openReport(db,{...g,program:active.id});
      report.addEventListener('close',e=>{if(report===e.target)report=null;},{once:true});
     }
+   }
+   if(act==='devices'){
+    const game=games.find(g=>g.id===id);
+    if(!game||game.us!=null||sportOf(p)!=='basketball')return;
+    const program=active.id;
+    return openDevices(db,program,game,p,uid,role=>{
+     if(closed||active?.id!==program||auth.currentUser?.uid!==uid)return;
+     const current=games.find(g=>g.id===id);
+     if(!current||current.us!=null)return;
+     if(role==='scorer'){
+      if(allowed(active.data(),uid,'results'))
+       perform({act:'track',id});
+     }else watch(db,{...current,program,scope:uid+":"+program},p.owner===uid,role);
+    });
    }
    if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
    if(act==='track'||act==='recover'){
@@ -470,6 +491,7 @@ function workspace(user){
     const batch=writeBatch(db);
     batch.delete(doc(ref,'live',id));
     batch.delete(doc(ref,'scouts',id));
+    batch.delete(doc(ref,'devicePlans',id));
     batch.delete(doc(ref,'games',id));
     batch.delete(doc(ref,'recovery',id));
     batch.delete(doc(ref,'playerLinks',id));

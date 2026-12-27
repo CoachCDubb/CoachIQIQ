@@ -245,6 +245,24 @@ service cloud.firestore {
         allow update: if validPlan() && request.resource.data.version == resource.data.version + 1;
         allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(matchup());
       }
+      match /devicePlans/{game} {
+        function scheduledGame() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        function validPlan() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['payload','version','at'])
+            && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 8192
+            && d.version is int && d.at == request.time
+            && getAfter(scheduledGame()).data.us == null;
+        }
+        allow get: if member() && exists(scheduledGame());
+        allow create: if coach() && request.auth.uid == parent().owner
+          && validPlan() && request.resource.data.version == 1;
+        allow update: if coach() && request.auth.uid == parent().owner
+          && validPlan() && request.resource.data.version == resource.data.version + 1;
+        allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(scheduledGame());
+      }
       match /games/{game} {
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
