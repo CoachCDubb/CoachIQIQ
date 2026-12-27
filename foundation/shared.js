@@ -105,12 +105,12 @@ export function openShared(db,program,game,p,uid){
     return note('Enter a new jersey and select an on-court player to come off. Leave Sub out blank to add a starter.');
    extra.out=off;
   }
-  const now=Date.now(),signature=JSON.stringify([kind,side,extra]);
-  if(last===signature&&now-when<450)return;
+  const now=Date.now(),signature=JSON.stringify([kind,side,extra,kind==='sub'?number:'']);
+  if(last===signature&&now-when<400)return note('Double tap ignored. Tap again to add a second play.');
   const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
   try{store.submit(e);}catch{return note('Local storage unavailable. Entry was not saved.');}
   last=signature;when=now;
-  if(kind!=='spot'){player.value='';if(out)out.value='';}
+  if(kind!=='spot'){player.value='';if(out)out.value='';render();}
   note(describe(e)+' · '+names[e.side]);
  }
  for(const k of keys){
@@ -156,7 +156,7 @@ export function openShared(db,program,game,p,uid){
   const {pending,data,cached,failed}=source;
   const events={...data.events};
   for(const q of pending){
-   if(q.version!==crew.version||game.us!=null)continue;
+   if(q.version!==crew.version||game.us!=null||failed)continue;
    if(q.undo&&events[q.entry.id])events[q.entry.id]={...events[q.entry.id],void:true};
    if(!q.undo&&!events[q.entry.id])events[q.entry.id]=q.entry;
   }
@@ -177,7 +177,23 @@ export function openShared(db,program,game,p,uid){
     if(confirm('Discard this unsynced change from this browser?'))store.discard(q.id);
    });
   }
-  if(tab==='Box score')box(info,state,names);
+  if(tab==='Box score'){
+   box(info,state,names);
+   if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
+    const rows=[['Team','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','ORB','DRB','PF','Team only','AST','TO','STL','BLK','DEF','CHG','LB']];
+    for(const [side,t] of state.teams.entries()){
+     for(const [j,c] of [['Total',t.total],...t.players]){
+      rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose]);
+     }
+    }
+    const quote=v=>'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
+    const csv=rows.map(r=>r.map(quote).join(',')).join('\r\n');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));
+    link.download='GameDay-'+game.day+'.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+   });
+  }
   if(tab==='Shot charts'){
    const grid=add(info,'div',null,'device-grid');
    names.forEach((n,i)=>{const card=add(grid,'div');add(card,'h3',n);add(card,'div').innerHTML=chart(state,i);});
@@ -189,7 +205,14 @@ export function openShared(db,program,game,p,uid){
   const five=state.teams[side].five;
   add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
   const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
-  for(const n of numbers)tap(picks,'#'+n,()=>{if(out&&five.has(n)&&player.value&&player.value!==n)out.value=n;else player.value=n;});
+  for(const n of numbers)tap(picks,'#'+n,()=>{
+   player.value=player.value===n?'':n;
+   for(const button of picks.querySelectorAll('button'))button.classList.toggle('selected',button.textContent==='#'+player.value);
+  },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
+  if(out&&five.size){
+   const off=add(picks,'div','Sub out ');
+   for(const n of five)tap(off,'#'+n,()=>{out.value=out.value===n?'':n;});
+  }
   locations.replaceChildren();
   if(can('spot')){
    const missing=state.log.filter(e=>!e.void&&e.kind==='fg'&&!state.spots.has(e.id));

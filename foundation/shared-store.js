@@ -30,7 +30,8 @@ export function connectBoard(db,program,game,uid,changed){
   try{
    await updateDoc(ref,{version,last:entry.id,revision:increment(1),
     ['events.'+entry.id+(undo?'.void':'')]:undo?true:entry});
-   clear(id);
+   // Keep the optimistic overlay until the server snapshot includes this action.
+   // Another pending write can delay that snapshot past the write response.
   }catch{
    failed=true;
   }finally{sending.delete(id);notify();}
@@ -50,6 +51,7 @@ export function connectBoard(db,program,game,uid,changed){
     else if(!failed)send(item);
    }
   }
+  if(!queue.size)failed=false;
   notify();
  },()=>{failed=true;cached=true;notify();});
  window.addEventListener('online',retry);
@@ -62,7 +64,7 @@ export function connectBoard(db,program,game,uid,changed){
    queue.set(id,item);send(item);notify();
   },
   retry,
-  discard(id){if(!sending.has(id))clear(id);failed=false;notify();},
+  discard(id){if(!sending.has(id))clear(id);if(!queue.size)failed=false;notify();},
   async finish(revision){
    if(queue.size||cached||!navigator.onLine)throw Error('Wait for sync.');
    await runTransaction(db,async tx=>{

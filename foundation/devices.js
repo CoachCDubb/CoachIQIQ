@@ -67,6 +67,7 @@ export function openDevices(db,program,game,p,uid,launch){
   const error=issue(rows,p);
   if(error){message.textContent=error;return;}
   if(saving)return;
+  if(shared(published)&&!confirm('Change assignments for all stations? Check that every iPad is synced first. Staff will need to reopen Shared stats.'))return;
   if(shared(rows)&&!shared(published)&&!confirm('Use shared entry for this game? Start before recording any plays. This replaces the solo tracker for this matchup and cannot import an existing game.'))return;
   const expected=base,payload=JSON.stringify(rows);
   saving=true;body.inert=true;close.disabled=true;message.textContent='Publishing…';
@@ -111,7 +112,11 @@ export function openDevices(db,program,game,p,uid,launch){
   select(card,'Assigned to',[['',r.role==='scorer'?'Select scorer':'Any viewer'],...people],r.user,id=>{r.user=id;change();});
   if(shared(draft)){
    add(card,'p',r.role==='scorer'?'Controls the period and posts the final.':'Uncheck all stats for a viewer.');
-   add(card,'strong',r.stats.length+' assigned');
+   const tools=add(card,'div',null,'stat-tools');
+   add(tools,'strong',r.stats.length+' assigned');
+   if(r.stats.length)button(tools,'Clear stats',()=>{
+    const scroll=body.scrollTop;r.stats=[];dirty=true;draw();body.scrollTop=scroll;
+   });
    const choices=add(card,'div',null,'stat-choices');
    for(const [key,label] of Object.entries(categories)){
     const field=add(choices,'label'),box=add(field,'input');
@@ -153,6 +158,7 @@ export function openDevices(db,program,game,p,uid,launch){
  function draw(){
   body.replaceChildren();
   const rows=draft||published;
+  if(shared(rows))feed.textContent=navigator.onLine?'Shared entry':'Offline';
   if(!rows){
    add(body,'h3','Waiting for the head coach');
    add(body,'p','The assignments will appear here when published. You can still use Watch live from Game Day.');
@@ -160,7 +166,10 @@ export function openDevices(db,program,game,p,uid,launch){
   }
   const bar=add(body,'div',null,'device-tools');
   if(draft){
-   if(!shared(draft))button(bar,'Split stats',()=>{draft=split(draft);dirty=true;draw();},'primary');
+   if(!shared(draft))button(bar,'Split stats',()=>{
+    if(draft.length===1)draft.push(station(1));
+    draft=split(draft);dirty=true;draw();
+   },'primary');
    else if(!shared(published))button(bar,'Single tracker',()=>{draft=draft.map(({stats,...r})=>r);dirty=true;draw();});
    for(const [label,count] of Object.entries(presets))
     button(bar,label+' · '+count,()=>replace(shared(draft)?split(preset(count,p,uid)):preset(count,p,uid)));
@@ -215,7 +224,7 @@ export function openDevices(db,program,game,p,uid,launch){
  // A feed indicates who shared the game, not which physical tablet is online.
  let live=null,cached=true,failed=false;
  function refresh(){
-  if(shared(published)){feed.textContent=navigator.onLine?'Shared entry':'Offline';return;}
+  if(shared(draft||published)){feed.textContent=navigator.onLine?'Shared entry':'Offline';return;}
   const time=live?.at?.toMillis();
   const age=time?Math.max(0,Math.floor((Date.now()-time)/1000)):0;
   feed.textContent=failed?'Feed unavailable':!navigator.onLine?'Offline':cached?'Checking live feed…':
