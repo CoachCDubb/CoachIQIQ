@@ -48,6 +48,7 @@ with sync_playwright() as pw:
         return page
     page=open_page()
     provision(page)
+    expect(page.locator("#status")).to_contain_text("Connected")
     page.tap('[data-act=track]')
     page.check('[name=trusted]')
     page.tap('#editor form button')
