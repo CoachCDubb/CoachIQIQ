@@ -120,3 +120,42 @@ test('rotation story breaks on gaps, unknown units and periods and ignores voids
   assert.equal(B.rotationStory(log.map((p,i)=>i===2?{...p,...change}:p)).leaders.length,0);
  }
 });
+
+test('synthetic full game ties after regulation, survives overtime, foul and backup',()=>{
+ const g=game();
+ B.apply(g,B.preset('Basic'));
+ const book=[[16,14],[14,16],[18,12],[12,18],[5,3]];
+ for(let period=0;period<5;period++){
+  if(period)M.advancePeriod(g);
+  if(period<4){
+   for(let i=0;i<15;i++)pair(g,i<book[period][0]/2?2:0,i<book[period][1]/2?2:0);
+  }else{
+   assert.deepEqual(M.totals(g).score,{our:60,opponent:60});
+   assert.throws(()=>M.finishGame(g,60,60),/winner/);
+   M.recordFoul(g,'freeThrows','12');
+   M.recordFreeThrow(g,true);
+   M.recordFreeThrow(g,false);
+   M.resolveFreeThrowBoard(g,'offensive');
+   M.addFreeThrowBasket(g,2);
+   M.finishFreeThrows(g);
+   M.finishPossession(g,3);
+   M.recordTechnicalFreeThrow(g,'our',true);
+   M.undoTechnicalFreeThrow(g);
+   M.finishPossession(g,2);
+  }
+ }
+ assert.equal(M.livePersonalFouls(g).length,1);
+ assert.deepEqual(M.periodScores(g).map(r=>[r.our,r.opponent]),book);
+ assert.deepEqual(M.totals(g).score,{our:65,opponent:63});
+ M.finishGame(g,65,63);
+ const restored=M.validateImportedGame(JSON.parse(JSON.stringify(g)));
+ assert.deepEqual(M.periodScores(restored),M.periodScores(g));
+ assert.deepEqual(M.totals(restored).score,g.finalScore);
+});
+test('period scoring excludes voided possessions and counts technical makes once',()=>{
+ const g=game();
+ pair(g,3,2);M.undoPossession(g);
+ M.recordTechnicalFreeThrow(g,'opponent',true);
+ M.recordTechnicalFreeThrow(g,'opponent',false);
+ assert.deepEqual(M.periodScores(g),[{period:1,our:3,opponent:1}]);
+});

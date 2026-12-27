@@ -2,7 +2,7 @@
 const LIVE_POSSESSION_EDITS_SHEET = "Live Possession Edits";
 const LIVE_POSSESSION_EDIT_HEADERS = ["Edit ID","Game ID","Possession ID","Revision","Changed At","Changed By","Reason","Before JSON","After JSON"];
 function getLivePossessionEditRows_(gameIds,latestOnly){
-  const sheet=SpreadsheetApp.getActive().getSheetByName(LIVE_POSSESSION_EDITS_SHEET);if(!sheet||sheet.getLastRow()<2)return[];
+  const sheet=(SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getSheetByName(LIVE_POSSESSION_EDITS_SHEET);if(!sheet||sheet.getLastRow()<2)return[];
   const ids=new Set(gameIds.map(String)),index=sheet.getRange(2,1,sheet.getLastRow()-1,4).getValues(),selected=[];
   index.forEach(function(row,i){if(ids.has(String(row[1])))selected.push({row:i+2,metadata:row});});
   let needed=selected;if(latestOnly){const latest=Object.create(null);selected.forEach(function(item){const key=JSON.stringify([String(item.metadata[1]),String(item.metadata[2])]);if(!latest[key]||Number(item.metadata[3])>Number(latest[key].metadata[3]))latest[key]=item;});needed=Object.keys(latest).map(function(key){return latest[key];}).sort(function(a,b){return a.row-b.row;});}

@@ -1,4 +1,4 @@
-# CoachIQ release review · GameDay 2026.10.30.56
+# CoachIQ release review · GameDay 2026.10.30.57
 
 **Recommendation — supervised pilot after deployment checks. Hold public sales.** This is a repository and browser review. Live Google tenant behavior, device retention, privacy compliance and sustained multi-school load remain unverified.
 
@@ -9,6 +9,23 @@
 - Integrated storage is local to browser, origin, spreadsheet, staff identity and access scope. A change in permissions, deployment origin or browser may make an old library unavailable. The namespace prevents accidental mixing and does not protect data against someone controlling the same browser profile. Use separate managed profiles. Take independent backups before changes.
 - For offline reopening, prepare the standalone Home Screen app before travel. Existing standalone games stay there. Use backup export/import for deliberate migration. Never record one game in both libraries. There is no automatic merge, cloud backup or multi-writer live sync.
 - Season filters scope opponent reports. Unlabeled seasons can span years. Automatic rematch history requires a season. Scouting uses recorded opponent events and jersey/name combinations. Gaps and missing attribution limit interpretation. Season trends compare the latest three eligible games with the preceding three.
+
+## Phase 6.5 pilot update
+
+For a project already running 2026.10.30.56, use the eleven changed Apps Script files in this release. Compare them with an exported copy of the live project first, especially where the live project has changes absent from GitHub. Preserve those changes. Test on an isolated copy with synthetic data and confirm its workbook binding before writing.
+
+- Access and setup — SettingsService.gs, OnboardingService.gs
+- Tracking and reports — OfflineGameService.gs, GameService.gs, GameReviewService.gs, AnalyticsService.gs, ScoutingService.gs
+- Other workbook access — BackupService.gs, InsightService.gs, CoachTrainingService.gs, PracticeSessionService.gs
+
+Run checkGameDayInstall in the Apps Script editor. Expect GameDay ready · 2026.10.30.57. Deploy a new test version. Before rolling out, verify that Google supplies the signed-in email, the owner can configure staff and a registered Head Coach can reopen settings. Ownerless workbooks with no configured staff will fail setup. Invalid staff JSON must be restored from a trusted backup. Preserve the prior deployment for rollback.
+
+### Coach rehearsal
+
+1. Find a saved matchup by opponent, switch between finals and in-progress games, then clear filters. Resume an unfinished game.
+2. Use Game options → Backups & device check. Download and verify each file. Verification checks file readability and game validation. Also test full import in a clean browser profile.
+3. Use Game options → Finish game. Compare each period with a paper scorebook. Check that a tie keeps the game open and a different official score displays a warning. Verify player totals independently, including offensive rebounds after free throws.
+4. Use an independent tracker for a complete game. Record missed or repeated taps, ambiguous prompts, time to substitute and whether the coach can find the last lineup and timeout stats unassisted. Compare field goals, free throws, fouls, turnovers, possession counts and rebounds by side and player. Save any mismatch with its period and play number.
 
 ## Release procedure
 
@@ -22,7 +39,7 @@
 
 | Priority | Evidence and impact | Release condition |
 | --- | --- | --- |
-| Blocker | SettingsService.gs getCurrentStaffAccess_ assigns broad setup capabilities when no verified profiles are found, including a parse failure. The new launcher independently checks ownership in setup. Other legacy routes still rely on the broad fallback. appsscript.json requests ANYONE and USER_ACCESSING. | Restrict deployments to approved users. Verify ownership for setup across all services, deny invalid configuration, test the permission matrix and review spreadsheet sharing before admitting other schools. |
+| Blocker | Setup checks workbook ownership and signed-in staff identity. Missing identity, invalid directory data and unlisted users now stop access through the shared staff check. The manifest still requests ANYONE and USER_ACCESSING. | Restrict deployments to approved users. Verify each role against the live web app and spreadsheet sharing. Check routes outside the common guard before admitting other schools. |
 | Blocker | IndexedDB save history shares device failure and removal risks. No remote live-game recovery or conflict resolution across devices. | Define a recovery target, provide school-controlled backups and demonstrate restore after device loss. Separate local profiles and validate data removal on staff departure. |
 | Blocker | Rosters, photos, scouting, exported files and generated PDFs may contain student records. | Establish school authorization, data retention, deletion, export controls, support access and incident procedures. Review student privacy requirements in each target market. |
 | High | Browser simulation cannot establish Apps Script quotas, Sheet lock contention, response latency or origin stability. No representative fleet telemetry was reviewed. | Run consented load and failure drills, document quotas, monitor failed saves and retries without logging player data, and assign support and rollback owners. |
@@ -31,4 +48,4 @@
 
 ## Evidence
 
-Local clean installation reproduced the embedded bundle. The release validator, syntax checks, 359 main tests and 268 GameDay tests passed. Chromium tablet automation exercised the actual embedded bundle with simulated Google RPC, timeout card visibility, offline opponent reporting, logo upload and PDF output. npm audit reported no known dependency vulnerabilities for the checked lockfile. None of these checks certify a live deployment.
+Local clean installation reproduced the embedded bundle. The release validator, syntax checks, 363 main tests and 276 GameDay tests passed. Chromium tablet automation exercised the actual embedded bundle with simulated Google RPC, timeout card visibility, offline opponent reporting, logo upload and PDF output. npm audit reported no known dependency vulnerabilities for the checked lockfile. None of these checks certify a live deployment.

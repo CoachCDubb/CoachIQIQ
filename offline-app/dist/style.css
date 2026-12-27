@@ -509,3 +509,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .court-cards .loss{border-left-color:#db7933}
 .court-cards b{display:block;font-size:16px;line-height:1.35}
 @media screen{.huddle-return{position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0;margin:8px 0}}
+.library-search{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px}
+.library-search label{flex:1 1 140px;margin:0}
+.library-search label:first-child{flex-grow:3}
+.game-card[hidden]{display:none}
+.check-score{margin-bottom:14px}
+.check-score .actions{margin-top:10px}

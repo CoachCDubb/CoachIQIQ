@@ -11,7 +11,7 @@ function getCoachIQBackupStatus() {
 
 function enableAutomaticCoachIQBackups() {
   requireStaffCapability_("manage_settings");
-  PropertiesService.getScriptProperties().setProperty("COACHIQ_SPREADSHEET_ID", SpreadsheetApp.getActive().getId());
+  PropertiesService.getScriptProperties().setProperty("COACHIQ_SPREADSHEET_ID", (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getId());
   const triggers = getCoachIQBackupTriggers_();
   if (!triggers.length) ScriptApp.newTrigger(COACHIQ_BACKUP_HANDLER).timeBased().everyDays(1).atHour(3).create();
   triggers.slice(1).forEach(function(trigger) { ScriptApp.deleteTrigger(trigger); });
@@ -23,13 +23,19 @@ function createCoachIQBackup() {
   return createCoachIQBackup_("Manual settings backup");
 }
 
-function runAutomaticCoachIQBackup() { return createCoachIQBackup_("Daily automatic backup"); }
+function runAutomaticCoachIQBackup(event) {
+  const scheduled = event && event.triggerUid && getCoachIQBackupTriggers_().some(function(trigger) {
+    return String(trigger.getUniqueId()) === String(event.triggerUid);
+  });
+  if (!scheduled) requireStaffCapability_("manage_settings");
+  return createCoachIQBackup_("Daily automatic backup");
+}
 function createCoachIQSafetyBackup_(reason) { return createCoachIQBackup_(String(reason || "Safety backup")); }
 
 function createCoachIQBackup_(reason) {
   const properties = PropertiesService.getScriptProperties();
   try {
-    const spreadsheetId = properties.getProperty("COACHIQ_SPREADSHEET_ID") || SpreadsheetApp.getActive().getId();
+    const spreadsheetId = properties.getProperty("COACHIQ_SPREADSHEET_ID") || (SpreadsheetApp.getActive() || getCoachIQSpreadsheet_()).getId();
     properties.setProperty("COACHIQ_SPREADSHEET_ID", spreadsheetId);
     const folder = getCoachIQBackupFolder_();
     const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HHmmss");

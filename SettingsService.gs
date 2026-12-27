@@ -10,6 +10,11 @@ const SETTINGS_SHEET = "Settings";
  * Returns a setting by name.
  */
 function getSetting(settingName) {
+  if (settingName === "Staff Profiles") requireStaffCapability_("manage_settings");
+  return readSetting_(settingName);
+}
+
+function readSetting_(settingName) {
 
   const sheet = getCoachIQSpreadsheet_().getSheetByName(SETTINGS_SHEET);
 
@@ -329,6 +334,8 @@ function saveStaffProfiles(profiles) {
     const name = String(profile.name || "").trim();
     if (!name) throw new Error("Every staff member needs a name.");
     const role = allowedRoles.indexOf(profile.role) >= 0 ? profile.role : "Assistant Coach";
+    if ((profile.teams || []).some(t => !validTeams.includes(t)) || (profile.positions || []).some(p => !validPositions.includes(p)))
+      throw new Error("Review the teams and positions for " + name + " before saving.");
     const positions = (profile.positions || []).filter(function(position) { return validPositions.indexOf(position) >= 0; });
     if (role === "Position Coach" && !positions.length) throw new Error(name + " is a Position Coach and needs at least one position group.");
     return {id: String(profile.id || "staff-" + (index + 1)), name: name, email: String(profile.email || "").trim().toLowerCase(), role: role,
@@ -337,6 +344,10 @@ function saveStaffProfiles(profiles) {
   });
   const activeEmail = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
   const verifiedProfiles = cleaned.filter(function(profile) { return profile.email; });
+  if (new Set(verifiedProfiles.map(p => p.email)).size !== verifiedProfiles.length)
+    throw new Error("Use a different Google email for each staff member.");
+  if (!verifiedProfiles.length && previousProfiles.some(p => p && String(p.email || "").trim()))
+    throw new Error("Keep a Head Coach email in the staff directory.");
   if (verifiedProfiles.length) {
     if (!activeEmail) throw new Error("Google did not provide your account email, so access control cannot be enabled safely.");
     const owner = cleaned.some(function(profile) { return profile.role === "Head Coach" && profile.email === activeEmail; });
@@ -428,17 +439,32 @@ function saveSettingList(settingName, items) {
 }
 
 function getCurrentStaffAccess_(settingsMap) {
-  let profiles = [];
-  try {
-    const rawProfiles=settingsMap&&typeof settingsMap==="object"?settingsMap["Staff Profiles"]:getSetting("Staff Profiles");
-    profiles = JSON.parse(rawProfiles || "[]");
-  } catch (error) { profiles = []; }
-  const verified = Array.isArray(profiles) ? profiles.filter(function(profile) { return String(profile.email || "").trim(); }) : [];
-  const allCapabilities = ["manage_roster", "run_sessions", "evaluate_players", "view_intelligence", "manage_settings"];
-  if (!verified.length) return {configured: false, email: "", role: "Owner setup", teams: [], positions: [], capabilities: allCapabilities};
+  const raw = settingsMap ? settingsMap["Staff Profiles"] : readSetting_("Staff Profiles");
+  const invalid = "Staff access settings are invalid. Ask the spreadsheet owner to restore Staff Profiles from backup.";
+  let profiles;
+  try { profiles = JSON.parse(raw == null || raw === "" ? "[]" : raw); }
+  catch (error) { throw new Error(invalid); }
+  if (!Array.isArray(profiles)) throw new Error(invalid);
+  const verified = new Map();
+  for (const p of profiles) {
+    if (!p || typeof p !== "object" || Array.isArray(p) || (p.email != null && typeof p.email !== "string")) throw new Error(invalid);
+    const key = String(p.email || "").trim().toLowerCase();
+    if (!key) continue;
+    if (verified.has(key) || !["teams","positions","capabilities"].every(k =>
+      p[k] === undefined || (Array.isArray(p[k]) && p[k].every(x => typeof x === "string" && x.trim())))) throw new Error(invalid);
+    verified.set(key,p);
+  }
   const email = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
-  const profile = verified.find(function(item) { return String(item.email || "").trim().toLowerCase() === email; });
-  if (!profile) return {configured: true, email: email, role: "Unassigned", teams: [], positions: [], capabilities: []};
+  if (!email) throw new Error("Google could not verify your email. Sign in with your school account or contact your administrator.");
+  const allCapabilities = ["manage_roster", "run_sessions", "evaluate_players", "view_intelligence", "manage_settings"];
+  if (!verified.size) {
+    const owner = getCoachIQSpreadsheet_().getOwner();
+    if (!owner || String(owner.getEmail() || "").trim().toLowerCase() !== email)
+      throw new Error("Ask the spreadsheet owner to set up staff access before opening CoachIQ.");
+    return {configured:false,email:email,role:"Owner setup",teams:[],positions:[],capabilities:allCapabilities};
+  }
+  const profile = verified.get(email);
+  if (!profile) throw new Error("Ask your head coach to add your Google email to the staff directory.");
   const capabilities = profile.role === "Head Coach" ? allCapabilities : (profile.capabilities || []);
   return {configured: true, email: email, name: profile.name, role: profile.role, teams: profile.teams || [], positions: profile.positions || [], capabilities: capabilities};
 }
