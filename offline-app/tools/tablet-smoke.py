@@ -323,6 +323,21 @@ def exercise(browser, url):
     expect(profile.locator(".bench-read .court-cards")).to_be_visible()
     expect(profile.locator(".huddle-return [data-action=close]")).to_be_in_viewport(ratio=1)
     expect(profile.locator(".game-brief")).to_contain_text("Second chance")
+    copy_button = profile.locator(".huddle-return [data-action=save-copy]")
+    profile.evaluate("""()=>{
+        Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+        Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})=>{
+            window.copy=JSON.parse(await files[0].text());
+            throw new DOMException('cancel','AbortError');
+        }});
+    }""")
+    copy_button.tap()
+    expect(profile.locator(".copy-status")).to_contain_text("canceled")
+    assert profile.evaluate("copy.status==='live' && copy.possessions.length>0")
+    profile.evaluate("Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});void 0")
+    with profile.expect_download() as saved_copy:
+        copy_button.tap()
+    assert json.loads(saved_copy.value.path().read_bytes()) == profile.evaluate("window.copy")
     profile.tap(".huddle-return [data-action=close]")
     profile.tap("[data-result=made2]")
     expect(profile.locator(".scoreboard strong")).to_have_text(["5", "2"])
@@ -483,6 +498,19 @@ def exercise(browser, url):
     page.set_input_files("#checkBackup", {"name":"game.json","mimeType":"application/json","buffer":payload})
     expect(page.locator("#backupStatus")).to_contain_text("2 possessions")
 
+    expect(page.locator("#backupStatus")).to_contain_text("Matches this device")
+    expect(page.locator("#restoreMissing")).to_have_count(0)
+    mixed = json.loads(payload)
+    mixed["games"][0]["opponent"] = "Other team"
+    extra = dict(mixed["games"][0], id="OFFGAME-11111111-1111-4111-8111-111111111111", importId="OFFIMPORT-22222222-2222-4222-8222-222222222222")
+    mixed["games"].append(extra)
+    page.set_input_files("#checkBackup", {"name":"mixed.json","mimeType":"application/json","buffer":json.dumps(mixed).encode()})
+    expect(page.locator("#backupStatus")).to_contain_text("1 different · 1 missing")
+    page.tap("#restoreMissing")
+    tap("device-health")
+    expect(page.locator("#modalBody")).to_contain_text("Back up all games · 2")
+    page.set_input_files("#checkBackup", {"name":"game.json","mimeType":"application/json","buffer":payload})
+    expect(page.locator("#backupStatus")).to_contain_text("Matches this device")
     clean = browser.new_context(has_touch=True)
     restored = clean.new_page()
     restored.on("pageerror", lambda error: errors.append(str(error)))
