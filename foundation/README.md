@@ -31,6 +31,6 @@ Membership is by exact account ID. There is no email invitation or directory loo
 
 ## Local development
 
-Use Node 24 and Java 21. Run npm ci, npm run build and npm test. Tests use a demo Firestore emulator. For browser testing run npx firebase emulators:start --project demo-coachiq --only auth,firestore and serve public on 127.0.0.1. Only that exact hostname selects emulators. Do not put a service account key in the app.
+Use Node 24 and Java 25. Run npm ci, npm run build and npm test. Tests use a demo Firestore emulator. For browser testing run npx firebase emulators:start --project demo-coachiq --only auth,firestore and serve public on 127.0.0.1. Only that exact hostname selects emulators. Do not put a service account key in the app.
 
 Before commercial use, review abuse prevention, account recovery, verified school onboarding, staff identity, retention and data privacy. The pilot does not implement game synchronization.
