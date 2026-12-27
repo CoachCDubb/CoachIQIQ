@@ -92,6 +92,37 @@ function mutate(command,offerBoard=false,quickLabel='',queue=false){const gameId
   console.error('GameDay render failed',e.name);
  }
  return saved;}).catch(e=>{error(e);return null;}).finally(()=>{busy=false;status();});return work;}
+async function saveGameCopy(trigger){
+ if(!current||trigger.disabled)return;
+ let note=trigger.parentNode.querySelector('.copy-status');
+ if(!note){
+  note=document.createElement('small');
+  note.className='copy-status';
+  note.setAttribute('role','status');
+  trigger.parentNode.appendChild(note);
+ }
+ if(busy){note.textContent='Finishing a save. Tap Back up again in a moment.';return;}
+ const g=current;
+ const name='CoachIQ-'+g.id+'-P'+g.period+'-R'+g.revision+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+ trigger.disabled=true;
+ try{
+  const file=new File([JSON.stringify(g)],name,{type:'application/json'});
+  if(file.size>M.backupLimit){note.textContent='This game exceeds the 8 MB restore limit. Keep the original on this device.';return;}
+  const data={files:[file]};
+  if(navigator.share&&navigator.canShare?.(data)){
+   try{
+    await navigator.share(data);
+    note.textContent='Check the saved file in your chosen location before switching devices.';
+    return;
+   }catch(err){
+    if(err.name==='AbortError'){note.textContent='Sharing canceled. Your game is still here.';return;}
+   }
+  }
+  download(g,name);
+  note.textContent='Check Downloads. Move the file to private school storage and verify it in Backups & device check.';
+ }catch{note.textContent='Could not share. Use Game options → Download game backup.';}
+ finally{trigger.disabled=false;}
+}
 function download(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Download requested. Confirm the file appears in Files / Downloads.');}
 function render(){status();
  if(!current)$('storageError').hidden=true;
@@ -114,7 +145,7 @@ async function deviceHealth(){
  <p>Save every part to a private location outside this browser. Each includes game data, player names, rosters and unfinished possessions. Photos, settings, practice plans, huddle notes and drill records stay on this iPad.</p>
  <div class="actions">${parts.map((part,i)=>`<button class="primary" data-part="${i}">Download ${parts.length===1?'all games':'part '+(i+1)+' of '+parts.length} (${part.games.length})</button>`).join('')}</div>
  <label>Verify a backup without importing it<input id="checkBackup" type="file" accept=".json,application/json"></label><div id="backupStatus" role="status"></div>
- <p>Check Files after downloading. To restore, use Import file for each part. Existing game IDs stay unchanged.</p>
+ <p>Check Files after downloading. Select each part above to compare it and restore missing games. Existing game IDs stay unchanged.</p>
  ${button('Close','close')}`);
  $('checkBackup').onchange=checkBackup;
  for(const b of $('modalBody').querySelectorAll('[data-part]'))b.onclick=()=>{
@@ -1651,20 +1682,73 @@ function readBackup(value){
  if(new Set(validated.map(g=>g.id)).size!==validated.length)throw Error('Duplicate game in backup.');
  return validated;
 }
+function backupContents(game){
+ // Restores start a new local revision and save time, even for identical data.
+ const {revision,updatedAt,...data}=game;
+ return JSON.stringify(data);
+}
+function backupLine(g){
+ const score=g.finalScore||M.totals(g).score;
+ return g.gameDate+' · '+g.team+' '+score.our+' – '+score.opponent+' '+g.opponent+' · '+M.activeLog(g).length+' possessions';
+}
 async function checkBackup(e){
  const input=e.target,file=input.files[0],note=$('backupStatus');
  if(!file)return;
  input.disabled=true;
+ note.textContent='Checking game data…';
  try{
   if(file.size>M.backupLimit)throw Error('Choose a file under 8 MB.');
-  const games=readBackup(JSON.parse(await file.text()));
-  note.textContent='Readable backup · '+games.length+' games. Nothing was imported.';
-  for(const g of games){
-   const score=g.finalScore||M.totals(g).score;
-   const line=document.createElement('p');
-   line.textContent=g.gameDate+' · '+g.team+' '+score.our+' – '+score.opponent+' '+g.opponent+' · '+M.activeLog(g).length+' possessions';
-   note.append(line);
+  const raw=JSON.parse(await file.text());
+  const checked=readBackup(structuredClone(raw));
+  const originals=raw.format==='coachiq-offline-library'?raw.games:[raw];
+  const local=new Map((await listGames()).map(g=>[g.id,g]));
+  const missing=[];
+  const rows=document.createDocumentFragment();
+  let matches=0;
+  checked.forEach((g,i)=>{
+   const existing=local.get(g.id);
+   const line=document.createElement('p'),label=document.createElement('strong');
+   const same=existing&&backupContents(existing)===backupContents(originals[i]);
+   if(!existing){
+    missing.push(g);
+    label.textContent='Available to restore';
+   }else if(same){
+    matches++;
+    label.textContent='Matches this device';
+   }else{
+    label.textContent='Different copy · existing game protected';
+   }
+   line.append(label,document.createElement('br'),backupLine(g));
+   if(existing&&!same)line.append(document.createElement('br'),'On device · '+backupLine(existing));
+   rows.append(line);
+  });
+  const different=checked.length-missing.length-matches;
+  note.textContent='Readable backup · '+matches+' matching · '+different+' different · '+missing.length+' missing here. Nothing was imported.';
+  if(different)note.append(' Check both copies before switching devices. To keep the latest plays, back up again from the tracking device.');
+  if(missing.length&&!current){
+   const restore=document.createElement('button');
+   restore.className='primary';
+   restore.id='restoreMissing';
+   restore.textContent='Restore '+missing.length+' missing game'+(missing.length===1?'':'s');
+   restore.onclick=async()=>{
+    if(restore.disabled)return;
+    restore.disabled=input.disabled=true;
+    let added;
+    try{added=await restoreGames(missing);}
+    catch{
+     note.textContent='Restore failed. Keep your file, check device storage and select it again.';
+     input.disabled=false;
+     return;
+    }
+    input.disabled=false;
+    if(!note.isConnected)return;
+    close();
+    await refresh();
+    toast(added.length+' restored. Existing games stayed unchanged.');
+   };
+   note.append(document.createElement('br'),restore);
   }
+  note.append(rows);
  }catch(err){note.textContent='Cannot verify this file. '+(err instanceof SyntaxError?'Choose a CoachIQ JSON backup.':err.message);}
  finally{input.value='';input.disabled=false;}
 }
@@ -1975,6 +2059,7 @@ else if(action==='edit-add'){if(editor.playEvents.length>=99)throw Error('Maximu
 else if(action==='edit-remove'){editor.playEvents.splice(Number(b.dataset.index),1);renderEditorEvents();}
 else if(action==='period'){const period=current.period,name=periodName(current),halftime=current.gameFormat==='Halves'?period===1:period===2;if(await mutate(g=>{M.advancePeriod(g);M.recordReportCheckpoint(g,'period',period);}))showReport(halftime?'Halftime report':name+' report',period,current.reportCheckpoints.at(-1).id,current.lastReportReused);}
 else if(action==='marker')showMarker();else if(action==='finish')showFinish();else if(action==='focus')showFocus();else if(action==='score')showScore();else if(action==='scout')showScout();else if(action==='relink-team')showRelinkTeam();
+else if(action==='save-copy')return saveGameCopy(b);
 else if(action==='backup'){await work;download(current,'CoachIQ-backup-'+current.id+'.json');}
 else if(action==='export-result')await exportResult();
 else if(action==='send-final'&&desk){
@@ -2029,7 +2114,7 @@ function showGameMore(){
  ${live?'<h3>Game controls</h3><div class="settings-menu">'+button('Finish game','finish','mint')+button('Correct scoreboard','score')+button('Mark coaching adjustment','marker')+'</div>':''}
  <h3>Review and correct</h3>
  <div class="settings-menu">${button('Review possessions','review')}${current.transferLocked?'':button('Recover previous save','recover-save')}${button('Correct team for import','relink-team')}</div>
- <h3>Save and leave</h3><div class="settings-menu">${button('Download game backup','backup')}${button('Backups & device check','device-health')}${button('Back to games','home')}</div>`);
+ <h3>Save and leave</h3><p>Backups include roster and player data. Use a private, school-approved location.</p><div class="settings-menu">${button('Save a copy…','save-copy')}${button('Download game backup','backup')}${button('Backups & device check','device-health')}${button('Back to games','home')}</div>`);
 }
 
 function playerReport(game,players){
@@ -2061,7 +2146,7 @@ function showHuddleReport(title,reportGame,r,checkpointId){
   const detail=item&&item.tone!=='neutral'?item:null;
   return huddlePanel(label,detail?[detail]:[],i?'positive':'attention','No clear pattern yet.');
  }).join('');
- modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="huddle-panels instant">${panels}</div>${benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)}<div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}</div>${fold('Game trends & coaching notes',A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="huddle-panels instant">${panels}</div>${benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)}<div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}${button('Back up','save-copy','','title="Includes player data. Use private school storage."')}</div>${fold('Game trends & coaching notes',A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
 }
 
 function huddlePanel(label,items,tone,empty){return `<section class="huddle-brief huddle-panel ${tone}"><h2 class="huddle-panel-label">${label}</h2>${items.length?items.map(item=>`<article class="huddle-item"><h3>${esc(item.headline)}</h3>${item.early?'<small class="observation-label">Recorded observation · not an established trend</small>':''}<p class="huddle-evidence">${esc(item.evidence)}</p>${A.mode(current)==='suggestions'?'<p class="huddle-cue">'+esc(item.action)+'</p>':''}</article>`).join(''):'<p class="huddle-empty">'+esc(empty)+'</p>'}</section>`;}

@@ -529,3 +529,4 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .tracker .extra-live .extra-row>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr));overflow:visible;clear:both}
 .tracker .extra-live button{display:flex;align-items:center;justify-content:center;gap:4px;padding:5px;max-width:none;min-width:0;overflow-wrap:anywhere;font-size:14px}
 .extra-live .player-photo{width:28px;height:28px}
+.huddle-return{flex-wrap:wrap}.copy-status{flex:1 0 100%;grid-column:1/-1;line-height:1.4}

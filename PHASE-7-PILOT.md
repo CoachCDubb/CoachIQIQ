@@ -28,3 +28,13 @@ Existing programs retain their settings. Open Getting Started or use the Scoutin
 2. As the head coach or initial owner, open Paste players by jersey number. Paste one player per line with jersey first, then first and last names. Use spaces, commas or spreadsheet columns. Review the preview and tap Add. This writes to the program roster. Use Players to correct existing records or manage grades, positions and other details.
 3. Choose New game to open the selected team with its current linked roster. Add the opponent, choose tracking options and review the starting five. For a game already in progress on this device, choose Resume or review.
 4. Test a second team and limited staff account before real use. Each team's unsaved paste stays separate only while the setup card remains open. The standalone Home Screen app still uses file import for transfers. No cross-device live game sync is included.
+
+## Phase 7.4 · Game recovery at breaks
+
+Starting from #266, save your current Apps Script source and replace OfflineGameService.gs and OnboardingService.gs together. Run checkCoachIQSetup. The setup label remains 7.3 and the GameDay build should end in .59. Deploy a new web app version. For standalone installations publish offline-app/dist separately.
+
+1. Start a test game and record a basket. During a timeout or halftime tap Back up, or use Game options → Save a copy. Choose Save to Files if available. Otherwise check Downloads. Keep files private in school-approved storage because they include player data.
+2. From Game center open Backups & device check. Select the JSON file. Matches this device means the saved data matches, excluding local save time and revision. Different copy can mean changes on either device. Compare the scores and possessions and take a fresh backup from the tracking device before switching.
+3. On a second device in the same workspace type, check the file and tap Restore missing games. Open the restored game and confirm the score and pending play before continuing. Keep tracking on one device. Existing IDs are skipped even if the file has more plays. Never delete the original to try a restore.
+
+This is a manual snapshot. It does not sync games, photos or device settings. Opening embedded Track requires connectivity. Test standalone offline reopening on your actual iPad before game day.
