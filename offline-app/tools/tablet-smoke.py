@@ -38,6 +38,11 @@ def check_courtside(browser, url):
     page.select_option('#newTracking', 'Basic')
     page.locator('#newGameForm').evaluate('form => form.requestSubmit()')
     pad = page.locator('[data-action=points][data-points="2"]')
+    pad.wait_for()
+    print("Phone opening layout", pad.evaluate("""btn => ({
+        top: btn.getBoundingClientRect().top, height: innerHeight, scroll: scrollY,
+        sections: [...document.querySelectorAll('.app-header,.courtside,.scoreboard,.tracker-heading')].map(el=>el.offsetHeight)
+    })"""))
     expect(pad).to_be_in_viewport(ratio=1)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.tap('[data-action=quick-entry]')

@@ -226,11 +226,18 @@ if(desk?.board&&!practice){
  window.addEventListener('online',()=>{if(feed)broadcast(feed);});
  window.addEventListener('offline',()=>{if(feed){feed.label='Offline · sharing paused';boardStatus();}});
 }
+let displayedGameId;
 function render(){status();
+ const enteringGame=current&&displayedGameId!==current.id;
+ displayedGameId=current?.id;
  if(!current||current.id!==keysFor||current.status!=='live')keysFor=null;
  if(feed&&(current?.id!==feed.id||current.status!=='live'||current.team!==feed.team))stopFeed();
  if(!current)$('storageError').hidden=true;
- $('workspaceNav').hidden=!!current;document.querySelectorAll('#workspaceNav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===workspace)));if(current)renderLive();else if(workspace==='season')seasonScreen();else if(workspace==='drills'){drillUI.open();}else renderHome();const chips=document.querySelector("#currentPossessionBar .possession-chips");if(chips)chips.scrollTop=chips.scrollHeight;announceAlert();}
+ $('workspaceNav').hidden=!!current;document.querySelectorAll('#workspaceNav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===workspace)));if(current){
+  renderLive();
+  // A scrolled game list or setup dialog should never push the first play off screen.
+  if(enteringGame)window.scrollTo({top:0,left:0,behavior:'instant'});
+ }else if(workspace==='season')seasonScreen();else if(workspace==='drills'){drillUI.open();}else renderHome();const chips=document.querySelector("#currentPossessionBar .possession-chips");if(chips)chips.scrollTop=chips.scrollHeight;announceAlert();}
 async function deviceHealth(){
  await work;
  const records=await listGames();
