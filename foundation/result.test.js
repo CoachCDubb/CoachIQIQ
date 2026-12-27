@@ -39,3 +39,32 @@ test('live view separates teams, preserves 0 and 00, and omits private records',
  assert.equal(info.stops,3);
  assert.ok(!JSON.stringify(info).includes('private'));
 });
+
+import {signals,measures} from './signals.js';
+const five=['0','00','2','3','4'];
+function possession(sequence,teamSide,points){
+ return {sequence,teamSide,points,lineup:five,trackedTags:['paintTouch'],turnover:points===0,
+  offensiveRebounds:1,playEvents:points?[{type:'made2',jersey:'00',label:'private'}]:[]};
+}
+const feed=game=>({metrics:measures({period:1,focus:[{type:'paintTouch'}],lineup:five,...game}),
+ teams:[{fouls:[['5',2]]},{fouls:[]}]});
+test('early foul, opposing scorer, run, rebounding, paint, turnover and lineup signals',()=>{
+ const possessions=Array.from({length:12},(_,i)=>possession(i+1,i%2?'defense':'offense',i%2?2:0));
+ const data=feed({possessions});
+ const keys=signals(data).map(a=>a.key);
+ for(const key of ['foul05-2','solo100','hot100','run1','dry','leak','losses','boards','paint','lineup-1'])assert.ok(keys.includes(key),key);
+ assert.ok(!JSON.stringify(data).includes('private'));
+ assert.ok(!signals(data,{hot:0,early:3,run:14}).some(a=>/^(run|hot|foul)/.test(a.key)));
+ const gap=feed({possessions,trackingGaps:[{boundarySequence:10}]});
+ assert.equal(signals(gap).length,1);
+ const off=feed({possessions,tracking:{reboundMode:'off'},focus:[],lineup:[]});
+ assert.ok(!signals(off).some(a=>/^(boards|paint|lineup)/.test(a.key)));
+});
+test('a scoring change breaks a run and a new five starts a new stretch',()=>{
+ const possessions=Array.from({length:10},(_,i)=>possession(i+1,i%2?'defense':'offense',i%2?0:2));
+ possessions[9]=possession(10,'defense',2);
+ const data=feed({possessions,lineup:['1','2','3','4','5']});
+ assert.equal(data.metrics.lineup,0);
+ assert.equal(data.metrics.run,2);
+ assert.ok(signals(data).some(a=>a.key==='swing1'));
+});

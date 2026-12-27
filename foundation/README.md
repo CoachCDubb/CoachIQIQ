@@ -1,4 +1,4 @@
-# Phase 8C.2 · Live staff view
+# Phase 8C.25 · Live staff view
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -44,3 +44,12 @@ After deployment open the site online, close all tabs for this site, then reopen
 5. Finish and Send final. Posting a final removes the feed and updates the record. Do not treat the feed as a backup. Keep manual backups. Confirm actual gym performance before game use.
 
 Live sharing is optional and covers all current program staff, including read-only members. It transmits team metrics, jersey numbers, fouls and shot data. It omits player names and photos. Keep this pilot limited to test data. Watch Firebase read/write usage as viewers and games increase.
+
+## 8C.25 · Head coach alerts
+
+Update both devices. From the scheduled game, the assistant starts tracking and taps Share live. On the other iPad tap Watch live. The coach sees the two highest priority new alerts, with Show all for more. Attention, Watch and Positive are labeled in addition to color. Alerts are calculated on the viewing device from the latest counters, without additional polling. All program members who can watch can use them.
+
+- Acknowledge clears a banner and keeps it available during a timeout. Dismiss also removes it from Timeout. History holds the latest 50 alerts seen while this viewer is open. It clears when the viewer closes. A continuing signal updates in place. A signal that ends and returns can alert again.
+- Timeout immediately shows Fix and Keep Doing, up to three current items each. No extra tracking tap is needed. Questions and sounds default off. Settings saves thresholds and coaching questions for this browser, account and program. Sound requires enabling for each viewing session. Keep the site visible and check volume and silent mode.
+- Set a threshold to zero to disable it. Early, first-half and all-game foul thresholds overlap. Paint warnings require tracked paint touches. Rebounding uses offensive boards allowed over five defensive trips. Margin compares the last five trips on each side. Current-five margin requires at least six consecutive recorded trips with the same five. Streaks reset at unresolved tracking gaps. Team points from manual score corrections are excluded from streaks.
+- Alerts describe recorded plays. Missing tags or uncredited players can affect them. Treat delayed feeds as last known information. When offline, the tablet cannot hear about new plays. This is an in-app feature, with no background notifications.
