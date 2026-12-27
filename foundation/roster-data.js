@@ -58,23 +58,29 @@ export function linkPlayers(game,match,players){
  }
 }
 
-export function career(games,program,id){
- const rows=[];
- if(!validId(id))throw Error('Invalid player.');
+// Resolve credits within one frozen roster at a time, then combine by ID.
+// Ambiguous rows from imported files cannot be assigned safely.
+export function linkedPlayers(games,program){
+ const players=new Map();
  for(const g of games){
-  if(g.rosterProgram!==program)continue;
-  const found=g.ourRoster.filter(p=>p.playerId===id);
-  if(found.length!==1)continue;
-  const {jersey,name}=found[0];
-  if(g.ourRoster.filter(p=>String(p.jersey)===String(jersey)).length!==1)continue;
-  // Resolve credits inside this game only, before combining games by ID.
-  const stats=aggregate([g]),label='#'+jersey+' · '+name.trim();
-  const totals=stats.players.get(label);
-  const shots=stats.scorers.get(label)||[];
-  rows.push({day:g.gameDate,season:g.season,team:g.team,opponent:g.opponent,jersey,
-   gaps:g.trackingGaps?.some(x=>!x.resolved),totals,shots,line:g.program.line});
+  if(!program||g.rosterProgram!==program)continue;
+  let stats;
+  for(const {playerId:id,jersey,name} of g.ourRoster){
+   if(!validId(id)||typeof name!=='string'||g.ourRoster.filter(p=>p.playerId===id).length!==1)continue;
+   if(g.ourRoster.filter(p=>String(p.jersey)===String(jersey)).length!==1)continue;
+   stats??=aggregate([g]);
+   const label='#'+jersey+' · '+name.trim();
+   if(!players.has(id))players.set(id,[]);
+   players.get(id).push({day:g.gameDate,season:g.season,team:g.team,opponent:g.opponent,jersey,name,
+    gaps:g.trackingGaps?.some(x=>!x.resolved),totals:stats.players.get(label),
+    shots:stats.scorers.get(label)||[],line:g.program.line});
+  }
  }
- return rows;
+ return players;
+}
+
+export function career(games,program,id){
+ return linkedPlayers(games,program).get(id)||[];
 }
 
 export function summary(rows){

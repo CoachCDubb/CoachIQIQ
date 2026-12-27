@@ -39,10 +39,10 @@ function profile(body,person,program,{games,issues},school){
  const title=add(body,'div');
  title.className='hero';
  const bio=add(title,'div');
- add(bio,'small',school+' · '+person.status);
+ add(bio,'small',school+' · '+person.status+' · ID '+person.id.slice(0,8));
  add(bio,'h2',person.name);
  add(bio,'div',[person.team,'#'+person.jersey,person.position,person.year&&'Class of '+person.year].filter(Boolean).join(' · '));
- add(body,'p',rows.length+' linked roster entries across '+games.length+' usable finals. Only exact player IDs count. Older unlinked games stay separate.');
+ add(body,'p',rows.length+(rows.length===1?' linked roster entry':' linked roster entries')+' across '+games.length+' usable '+(games.length===1?'final':'finals')+'. Only exact player IDs count. Older unlinked games stay separate.');
  if(issues.length){
   const details=add(body,'details');
   add(details,'summary','Review '+issues.length+' backup and score notices');
@@ -207,7 +207,7 @@ export function openPlayers(db,program,p,owner,schedule){
     const info=add(row,'div');
     add(info,'strong','#'+x.jersey+' · '+x.name);
     add(info,'br');
-    add(info,'small',[x.team,x.position,x.year,x.status].filter(Boolean).join(' · '));
+    add(info,'small',[x.team,x.position,x.year,x.status,'ID '+x.id.slice(0,8)].filter(Boolean).join(' · '));
     button(row,'Profile',()=>show(x));
     if(owner)button(row,'Edit',()=>edit(x));
    }

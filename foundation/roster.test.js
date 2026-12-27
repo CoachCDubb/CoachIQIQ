@@ -49,3 +49,24 @@ test('career uses frozen IDs across seasons, promotions, renames and reused jers
  assert.deepEqual(career(games,'another',p.id),[]);
  assert.equal(summary(career(games,'p',other.ourRoster[0].playerId))[2],2);
 });
+
+import {linkedPlayers} from './roster-data.js';
+import {analysisHTML} from './season-view.js';
+test('season program totals combine a number change but keep another player with the old name and number separate',()=>{
+ const p=person('00');
+ const a=final(p,'2026',2),b=final({...p,jersey:'24'},'2026',3),c=final(person('00'),'2026',2);
+ const games=[b,c,a,{...a,rosterProgram:'foreign'}];
+ const groups=linkedPlayers(games,'p');
+ assert.equal(groups.size,2);
+ assert.deepEqual(summary(groups.get(p.id)).slice(0,3),[2,2,5]);
+ const html=analysisHTML(games,{team:'JV',season:'2026',program:'p',tab:'Players'});
+ assert.match(html,/Program players/);
+ assert.match(html,/#24, #00/);
+});
+test('ambiguous linked rosters cannot double credit a career',()=>{
+ const p=person('00'),g=final(p,'2026',2);
+ g.ourRoster.push({...g.ourRoster[0],jersey:'01'});
+ assert.deepEqual(career([g],'p',p.id),[]);
+ g.ourRoster[1]={...g.ourRoster[0],playerId:crypto.randomUUID()};
+ assert.deepEqual(career([g],'p',p.id),[]);
+});

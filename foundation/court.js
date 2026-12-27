@@ -41,7 +41,7 @@ export function openCourt(auth,db,match,players=[]){
   observe:feed.observe,
   backup:backup.observe,
   scope:scopeFor(uid,match,token),
-  link:{format:'coachiq-team-link',schema:1,teams:[match.team],season:match.season},
+  link:{format:'coachiq-team-link',schema:1,teams:[match.team],season:match.season,rosters:[{team:match.team,players}]},
   prep:{team:match.team,opponent:match.opponent,gameDate:match.day,season:match.season,ourRoster:players,objectives:[]},
   async send(game){
    const score=validateFinal(game,match);
