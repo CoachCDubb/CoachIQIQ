@@ -12,7 +12,7 @@ function table(head,rows){
 }
 function select(label,key,values,current,any){
  const option=(v,name)=>'<option value="'+esc(v)+'"'+(current===v?' selected':'')+'>'+esc(name)+'</option>';
- return '<label>'+esc(label)+'<select data-field="'+key+'">'+(any?option('',any):'')+
+ return '<label>'+esc(label)+'<select aria-label="'+esc(label)+'" data-field="'+key+'">'+(any?option('',any):'')+
   values.map(v=>option(v,v||'No season label')).join('')+'</select></label>';
 }
 
@@ -35,9 +35,11 @@ function recentForm({recent,prior},player){
 export function analysisHTML(all,state){
  const chosen=selection(all,state);
  const {games,previous,pool}=chosen;
- const filters=select('Season','season',unique(all.map(g=>g.season)),state.season)+
+ const primary=select('Season','season',unique(all.map(g=>g.season)),state.season)+
+  select('Window','limit',['3','5','10'],state.limit,'All games');
+ const applied=[state.opponent,state.venue,state.result,state.league].filter(Boolean).map(esc).join(' · ');
+ const filters=
   select('Opponent','opponent',unique(pool.map(g=>g.opponent)).sort(),state.opponent,'All opponents')+
-  select('Window','limit',['3','5','10'],state.limit,'All loaded games')+
   select('Location','venue',venues,state.venue,'All locations')+
   select('Result','result',['Win','Loss','Tie'],state.result,'All results')+
   select('League','league',leagues,state.league,'All leagues');
@@ -59,12 +61,14 @@ export function analysisHTML(all,state){
   }else extra='<aside>Choose an opponent to see credited scorers and scoring actions.</aside>';
  }
  const html=dashboard(games,previous,state,{esc,select,table});
- return '<div class="season-filters">'+filters+'</div><button data-reset>Clear filters</button>'+
+ return '<div class="season-filters primary-fields">'+primary+'</div>'+
+  '<details data-filters><summary>Filters · '+(applied||'Opponent, location, result, league')+'</summary>'+
+  '<div class="season-filters">'+filters+'</div><button data-reset>Clear filters</button></details>'+
   html.replace('<section class="surface season-body">',()=>'<section class="surface season-body">'+extra);
 }
 
 function explore(target,{games,issues},team,preferred,total){
- target.innerHTML='<h2>'+esc(team)+' · '+games.length+' of '+total+' finals with usable backups</h2>'+
+ target.innerHTML='<p class="coverage">'+games.length+' of '+total+' finals with usable backups</p>'+
   (issues.length?'<details><summary>Review '+issues.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],issues)+'</details>':'');
  if(!games.length){
   target.insertAdjacentHTML('beforeend','<p>Check the date range and connection. Detailed stats require a backed-up final.</p>');
@@ -75,7 +79,9 @@ function explore(target,{games,issues},team,preferred,total){
  const state={team,tab:'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
  function reset(){Object.assign(state,{opponent:'',venue:'',league:'',result:'',limit:'',player:''});}
  function draw(focus){
+  const expanded=area.querySelector('[data-filters]')?.open;
   area.innerHTML=analysisHTML(games,state);
+  area.querySelector('[data-filters]').open=!!expanded;
   if(focus)area.querySelector(focus)?.focus({preventScroll:true});
  }
  area.onchange=e=>{
@@ -103,7 +109,7 @@ export function openSeason(db,program,schedule,initial,preferred){
  const key=scheduleKey(schedule);
  panel.matchesSchedule=games=>scheduleKey(games)===key;
  const teams=unique(schedule.filter(g=>g.us!=null).map(g=>g.team)).sort();
- panel.innerHTML='<div class="bar"><button>Close</button><strong>Season analytics · Read only</strong></div>';
+ panel.innerHTML='<div class="bar"><button>Close</button><strong>Season analytics</strong></div>';
  panel.querySelector('button').onclick=()=>panel.close();
  let request=0;
  panel.onclose=()=>{request++;panel.remove();};
@@ -113,14 +119,15 @@ export function openSeason(db,program,schedule,initial,preferred){
   panel.insertAdjacentHTML('beforeend','<p>Finish a scheduled game with cloud backup enabled to start a season report.</p>');
   return panel;
  }
- panel.insertAdjacentHTML('beforeend','<form><div class="season-filters">'+select('Team','team',teams,initial)+
+ panel.insertAdjacentHTML('beforeend','<details open><summary>Team and date range</summary><form><div class="season-filters">'+select('Team','team',teams,initial)+
   '<label>From<input name="from" type="date"></label><label>Through<input name="until" type="date"></label></div>'+
-  '<button>Load finals</button></form><p role="status"></p><div data-analysis></div>');
+  '<button>Load finals</button></form></details><p role="status"></p><div data-analysis></div>');
  const form=panel.querySelector('form'),status=panel.querySelector('[role=status]'),target=panel.querySelector('[data-analysis]');
  const teamSelect=form.querySelector('select'),submit=form.querySelector('button');
  function rows(){return candidates(schedule,teamSelect.value,form.elements.from.value,form.elements.until.value);}
  form.oninput=()=>{
   request++;
+  form.previousElementSibling.textContent='Team and date range';
   target.replaceChildren();
   const count=rows().length;
   submit.disabled=!count;
@@ -138,10 +145,15 @@ export function openSeason(db,program,schedule,initial,preferred){
   try{
    const result=await loadFinals(list,async m=>(await getDocFromServer(doc(db,'programs',program,'recovery',m.id))).data(),active,progress);
    if(!active())return;
-   status.textContent='Posted scores determine results. Recorded possessions determine rates. Reload to refresh.';
+   status.textContent='';
+   const from=form.elements.from.value,until=form.elements.until.value;
+   const range=from&&until?from+' to '+until:from?'From '+from:until?'Through '+until:'All dates';
+   form.previousElementSibling.textContent='Reload · '+team+' · '+range;
+   if(result.games.length)form.parentElement.open=false;
    explore(target,result,team,preferred,list.length);
   }catch(err){
    if(active()){
+    form.parentElement.open=true;
     target.replaceChildren();
     status.textContent=err.code==='permission-denied'?'Results access required.':'Could not load season data. Check your connection and retry.';
    }
