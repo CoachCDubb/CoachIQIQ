@@ -54,11 +54,15 @@ test('request identity, approvals, separate team permissions and revocation',asy
  await assertFails(updateDoc(g,{us:1,them:2,at:serverTimestamp()}));
  await assertFails(getDoc(doc(other,game)));
  const live=doc(assistant,root+'/live/one');
+ const viewer=user('viewer');
+ await assertSucceeds(updateDoc(p,{members:['h','a','viewer']}));
  const board={writer:'a',source:'tracker',at:serverTimestamp(),revision:2,payload:'{}'};
  await assertFails(setDoc(live,board));
  await assertSucceeds(grant('Statistician'));
  await assertSucceeds(setDoc(live,board));
  await assertSucceeds(getDoc(doc(head,root+'/live/one')));
+ await assertSucceeds(getDoc(doc(viewer,root+'/live/one')));
+ await assertFails(setDoc(doc(viewer,root+'/live/one'),{...board,writer:'viewer'}));
  await assertFails(getDoc(doc(other,root+'/live/one')));
  await assertFails(setDoc(live,{...board,revision:1}));
  await assertFails(setDoc(live,{...board,source:'second'}));

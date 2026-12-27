@@ -60,8 +60,8 @@ service cloud.firestore {
           && request.resource.data.source == resource.data.source
           && request.resource.data.revision >= resource.data.revision;
         allow delete: if member() && (request.auth.uid == parent().owner
-          || resource.data.writer == request.auth.uid
-          || (permits('results') && getAfter(schedule()).data.us != null));
+          || (permits('results') && getAfter(schedule()).data.us != null)
+          || resource.data.writer == request.auth.uid);
       }
       match /games/{game} {
         function score(n) { return n is int && n >= 0 && n <= 999; }

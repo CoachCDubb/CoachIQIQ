@@ -2,7 +2,7 @@ import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
 import {openCourt,remember,savedCourt} from './court.js';
 import {browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
-import {getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
+import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
 const local=location.hostname==='127.0.0.1';
 const app=initializeApp({
@@ -225,7 +225,7 @@ function workspace(user){
     const saved=savedCourt(uid);
     if(saved)openCourt(auth,db,saved);
    }
-   if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id});
+   if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id},p.owner===uid);
    if(act==='track'){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
@@ -278,10 +278,18 @@ function workspace(user){
     edit('Final score',field(g.team,'us',g.us,3,'number')+field(g.opponent,'them',g.them,3,'number'),async data=>{
      const us=Number(data.us),them=Number(data.them);
      if(![us,them].every(n=>Number.isInteger(n)&&n>=0&&n<=999))throw Error('Use whole scores from 0 to 999.');
-     await updateDoc(doc(ref,'games',id),{us,them,at:serverTimestamp(),by:uid});
+     const batch=writeBatch(db);
+     batch.update(doc(ref,'games',id),{us,them,at:serverTimestamp(),by:uid});
+     batch.delete(doc(ref,'live',id));
+     await batch.commit();
     });
    }
-   if(act==='delete'&&confirm('Remove this game and any score?'))await deleteDoc(doc(ref,'games',id));
+   if(act==='delete'&&confirm('Remove this game and any score?')){
+    const batch=writeBatch(db);
+    batch.delete(doc(ref,'live',id));
+    batch.delete(doc(ref,'games',id));
+    await batch.commit();
+   }
    if(act==='decline')await deleteDoc(doc(ref,'requests',id));
    if(act==='remove'&&confirm('Remove this person from all program teams?'))await updateDoc(ref,{members:arrayRemove(id),['staff.'+id]:deleteField()});
    if(act==='review'){

@@ -90,5 +90,6 @@ with sync_playwright() as pw:
     expect(frame.locator('#finalControl')).to_contain_text('Queued')
     context.set_offline(False)
     expect(page.locator('.row')).to_contain_text('W 4',timeout=25000)
+    expect(viewer.locator('.watch .bar')).to_contain_text('Final',timeout=25000)
     print('Offline reopening, score recovery and final delivery passed')
     browser.close()

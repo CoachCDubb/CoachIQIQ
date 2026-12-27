@@ -164,14 +164,39 @@ function render(body,data,names){
   if(ids.has(''))node(section,'small','— Unassigned');
  });
 }
-export function watch(db,match){
+export function watch(db,match,owner){
  const panel=node(document.body,'dialog');panel.className='watch';
  const top=node(panel,'div');top.className='bar';
  node(top,'button','Close').onclick=()=>panel.close();
  const status=node(top,'strong'),body=node(panel,'div');
- let stamp=0,cached=true;
+ let stamp=0,cached=true,ended=false;
+ if(owner){
+  const reset=node(top,'button','Clear stale feed');
+  reset.hidden=true;
+  reset.onclick=async()=>{
+   if(!confirm('Clear the previous tracker’s snapshot? Make sure that tracker has stopped sharing first.'))return;
+   try{
+    await runTransaction(db,async tx=>{
+     const ref=board(db,match);
+     const saved=(await tx.get(ref)).data();
+     if(saved&&Date.now()-saved.at.toMillis()>35000)tx.delete(ref);
+    });
+   }catch{alert('Unable to clear. Check your connection and retry.');}
+  };
+ }
+ const finalOff=onSnapshot(doc(db,'programs',match.program,'games',match.id),snap=>{
+  const game=snap.data();
+  if(game?.us!=null){
+   ended=true;
+   body.replaceChildren();
+   status.textContent='Final · '+match.team+' '+game.us+' – '+game.them+' '+match.opponent;
+  }
+ },()=>{});
+
  function tick(){
+  if(ended)return;
   const age=Math.max(0,Math.floor((Date.now()-stamp)/1000));
+  if(owner)top.lastChild.hidden=!stamp||age<=35||!navigator.onLine;
   if(!stamp||age>=120){
    body.replaceChildren();
    status.textContent=!navigator.onLine?'Offline':'Waiting for tracker · tap Share live on the scoring device';
@@ -183,12 +208,13 @@ export function watch(db,match){
  }
  const interval=setInterval(tick,1000);
  const off=onSnapshot(board(db,match),{includeMetadataChanges:true},snap=>{
+  if(ended)return;
   cached=snap.metadata.fromCache;
   stamp=snap.data()?.at?.toMillis()||0;
   if(stamp)try{render(body,JSON.parse(snap.data().payload),[match.team,match.opponent]);}
   catch{stamp=0;}
   tick();
  },()=>{clearInterval(interval);body.replaceChildren();status.textContent='Feed unavailable. Check program access.';});
- panel.onclose=()=>{off();clearInterval(interval);panel.remove();};
+ panel.onclose=()=>{finalOff();off();clearInterval(interval);panel.remove();};
  tick();panel.showModal();
 }

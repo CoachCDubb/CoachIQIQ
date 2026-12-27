@@ -1,6 +1,6 @@
-# Phase 8C.1 · Scheduled GameDay
+# Phase 8C.2 · Live staff view
 
-Upgrade the existing 8B development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
+Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
 ```sh
 workdir=$(mktemp -d) &&
@@ -30,4 +30,17 @@ Open tracker, keep the scheduled team names and date, and start the game. Turn o
 
 Finish game, close the postgame report and confirm Send final. A queued final retries when connected with that tracker open or when reopened. If interrupted, reopen the same matchup and check delivery or tap Retry. Confirm the record in Home. A conflicting posted score requires review. Editing the score on the dashboard is a separate manual correction. Only final scores transfer. No live play sync, cloud recovery of plays or simultaneous input. The original standalone and Apps Script trackers have separate storage.
 
-To receive future updates, open the site online, close all its tabs and reopen it. The worker caches public assets only. The integrated engine is embedded from the repository GameDayBundle.html by npm run build.
+To receive future updates, open the site online, close all its tabs and reopen it. The worker caches public assets only. The integrated engine is compiled from offline-app/dist by npm run build.
+
+
+## Live staff rehearsal
+
+After deployment open the site online, close all tabs for this site, then reopen and verify 8C.2. Use a test matchup and two approved accounts in the same program.
+
+1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
+2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
+3. Record a located shot and undo it. Check both devices. Try airplane mode on the tracker, score and reconnect. Gameplay saves locally. The viewer flags updates older than 35 seconds and hides the snapshot at two minutes. The tracker publishes on changes plus a 20-second heartbeat. Real latency depends on connectivity, device and Firebase service availability.
+4. The tracker can stop sharing. Restart sharing after closing or reopening a game. If interrupted, the last snapshot can remain in Firestore. The head coach can clear a delayed snapshot from Watch live after confirming the original tracker is stopped. Clearing a snapshot does not transfer possessions. The head coach should check the score before posting the final.
+5. Finish and Send final. Posting a final removes the feed and updates the record. Do not treat the feed as a backup. Keep manual backups. Confirm actual gym performance before game use.
+
+Live sharing is optional and covers all current program staff, including read-only members. It transmits team metrics, jersey numbers, fouls and shot data. It omits player names and photos. Keep this pilot limited to test data. Watch Firebase read/write usage as viewers and games increase.
