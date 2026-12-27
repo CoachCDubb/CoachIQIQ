@@ -1,4 +1,4 @@
-# Phase 8C.6 · Program rosters and player careers
+# Phase 8C.7 · Roster continuity and season rollover
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -35,7 +35,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8C.6. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 8C.7. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -97,14 +97,24 @@ Rehearse with fictional data. Compare a selected player's shot counts with Game 
 
 ## 8C.6 · Players
 
-Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 8C.6. Use fictional names while testing.
+Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 8C.7. Use fictional names while testing.
 
 1. In Teams, create the squads you use (for example Freshman, JV and Varsity). In Players the program owner can add one player or paste new players, one per line in the format `00, Jordan Lee`. The whole paste must pass validation. Active jerseys must be unique per team. 0 and 00 are distinct. The directory holds 500 players, including up to 20 active per team.
-2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. Each player has one current team. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
+2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. A player can have additional teams with separate numbers. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
 3. Start a new scheduled game. Check the filled roster before saving. Only exact name and jersey matches link to the program player when the game is created. Skipping the roster allows manual setup if the directory is unavailable. Reopening an existing game uses the saved roster. Enable cloud backup only with approval, then send the final.
 4. On another device, open Players and select Profile. The first profile checks private finals across all teams. Further profiles reuse that snapshot until the directory closes. Career totals require matching program and player IDs. Earlier games without IDs remain available in History and are never guessed into a career. Tracking gaps, missed credits and score-only corrections can make box scores differ from posted scores.
 5. Enter strengths, a development priority and the next practice goal. Print evaluation or use the browser's Save as PDF option. These fields clear on leaving the profile. Keep printouts private.
 6. In Season analytics → Players, compare ID-linked program totals with the game-day breakdown by name and jersey. The latter still includes legacy and unlinked credits. After changing teams, open the individual profile for the combined view.
+
+## 8C.7 · Roster continuity and season rollover
+
+Deploy Hosting and rules together. The existing directory requires no migration. Owners manage links and rollover from Players. Staff with results permission see the adjusted career and linked season totals. Only the owner can open archived rosters.
+
+1. **Multi-team setup.** Add teams under Teams. Edit a player, expand Additional teams, and enter the jersey for each other squad. Leave the primary team blank in this section. Active assignments count toward each squad's 20-player limit. Clear a secondary number to remove it. Check both teams in new scheduled games.
+2. **Review game links.** Select a backed-up final and check the date, opponent, score and original roster. Choose a player using their name, assignments and ID. Preview the changes, then confirm. The same player cannot take credit for two jerseys in one game. Choose Original and confirm to undo a manual association, or Remove credit to detach an incorrect original ID. This is a per-game correction. No automatic matching occurs.
+3. **Check credits.** Reopen Players or reload Season analytics. Links affect ID-based totals only. Frozen game reports and game-day jersey breakdowns remain unchanged. Score-only games and finals with no roster cannot be linked. Loading analytics also checks a private association document per available backup.
+4. **Season rollover.** Finish games in progress first. Choose the new season label, mark a graduating class if desired, then check each returning player's team, jersey and status. Promotions drop the old primary assignment. Other secondary assignments carry over. Preview validates all assignments. Archive and start season saves the old roster and updates the season and directory together. Roster archives are permanent snapshots. They include all players and their statuses at the time of rollover.
+5. **Verify.** In Roster archives check the outgoing roster. Reopen Players to verify new assignments. Already saved games retain their labels. Unstarted games use the program season at setup. Use the season filter for detailed reports. Home and History still cover all posted scores.
 
 ## Phase roadmap
 
@@ -118,10 +128,10 @@ Deploy Hosting and Firestore rules together using the command above. Reopen the 
 | 8C.4 | History and cloud postgame reports |
 | 8C.5 | Season analytics, player trends and matchup scouting |
 | 8C.6 | Program rosters, permanent player IDs and career reports |
+| 8C.7 | Multi-team assignments, owner-reviewed historical links and season rollover |
 
 Proposed next steps, in order of dependency
 
-- **8C.7 — Roster continuity.** Review older credits manually, preview and undo links, support multi-team assignments and rehearse season rollover.
 - **8D — Practice and development.** Connect player goals, practice plans, attendance and progress reviews.
 - **8E — Scouting and game preparation.** Turn previous meetings into opponent plans, staff assignments and pregame objectives.
 - **8F — Pilot readiness.** Review privacy, retention, recovery, operating costs and physical-device performance before expanding access.

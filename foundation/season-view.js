@@ -1,5 +1,5 @@
 import {linkedPlayers,summary} from './roster-data.js';
-import {doc,getDocFromServer} from 'firebase/firestore';
+import {readFinal} from './continuity.js';
 import {dashboard,aggregate,scout,venues,leagues} from '../offline-app/dist/season.js';
 import {scheduleKey,candidates,selection,loadFinals,practiceNotes,playerWindow} from './season-data.js';
 
@@ -153,7 +153,7 @@ export function openSeason(db,program,schedule,initial,preferred){
   const progress=n=>status.textContent='Checking finals · '+n+' / '+list.length;
   progress(0);
   try{
-   const result=await loadFinals(list,async m=>(await getDocFromServer(doc(db,'programs',program,'recovery',m.id))).data(),active,progress);
+   const result=await loadFinals(list,m=>readFinal(db,program,m),active,progress);
    if(!active())return;
    status.textContent='';
    const from=form.elements.from.value,until=form.elements.until.value;

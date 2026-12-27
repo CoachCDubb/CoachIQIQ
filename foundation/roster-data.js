@@ -4,6 +4,7 @@ import {shootingSplits} from '../offline-app/dist/court.js';
 
 export const statuses=['Active','Inactive','Graduated'];
 export const positions=['Unspecified','Guard','Wing','Forward','Center','Guard / Forward','Forward / Center'];
+export const assignments=p=>[{team:p.team,jersey:p.jersey},...(p.extra||[])];
 const ref=(db,program)=>doc(db,'programs',program,'directory','players');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 
@@ -17,13 +18,19 @@ export function validateDirectory(data,teams){
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>80||/[\r\n\t]/.test(p.name))throw Error('Enter a name on one line.');
   if(!teams.includes(p.team)||!statuses.includes(p.status)||!positions.includes(p.position))throw Error('Check team, position and status.');
   if(typeof p.year!=='string'||(p.year&&!/^20\d{2}$/.test(p.year)))throw Error('Use a four-digit graduation year.');
-  if(typeof p.jersey!=='string'||!/^\d{1,3}$/.test(p.jersey))throw Error('Enter a jersey with 1–3 digits.');
-  if(p.status!=='Active')continue;
-  const key=JSON.stringify([p.team,p.jersey]);
-  if(shirts.has(key))throw Error('Jersey #'+p.jersey+' is already active on '+p.team+'.');
-  shirts.add(key);
-  counts.set(p.team,(counts.get(p.team)||0)+1);
-  if(counts.get(p.team)>20)throw Error('GameDay supports 20 active players per team. Move a player to Inactive first.');
+  if(p.extra!==undefined&&!Array.isArray(p.extra))throw Error('Invalid additional teams.');
+  const assigned=new Set();
+  for(const {team,jersey} of assignments(p)){
+   if(!teams.includes(team)||assigned.has(team))throw Error('Choose each team only once for '+p.name+'.');
+   assigned.add(team);
+   if(typeof jersey!=='string'||!/^\d{1,3}$/.test(jersey))throw Error('Enter a jersey with 1–3 digits for '+p.name+'.');
+   if(p.status!=='Active')continue;
+   const key=JSON.stringify([team,jersey]);
+   if(shirts.has(key))throw Error('Jersey #'+jersey+' is already active on '+team+'.');
+   shirts.add(key);
+   counts.set(team,(counts.get(team)||0)+1);
+   if(counts.get(team)>20)throw Error('GameDay supports 20 active players per team. Move a player to Inactive first.');
+  }
  }
  return data;
 }
@@ -42,7 +49,8 @@ export async function saveDirectory(db,program,teams,version,players){
  return next;
 }
 export function lineup(players,team){
- return players.filter(p=>p.status==='Active'&&p.team===team)
+ return players.filter(p=>p.status==='Active')
+  .flatMap(p=>assignments(p).filter(a=>a.team===team).map(a=>({...p,jersey:a.jersey})))
   .sort((a,b)=>Number(a.jersey)-Number(b.jersey)||a.jersey.localeCompare(b.jersey))
   .map(({id,jersey,name})=>({playerId:id,jersey,name}));
 }

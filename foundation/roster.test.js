@@ -70,3 +70,39 @@ test('ambiguous linked rosters cannot double credit a career',()=>{
  g.ourRoster[1]={...g.ourRoster[0],playerId:crypto.randomUUID()};
  assert.deepEqual(career([g],'p',p.id),[]);
 });
+
+import {applyLinks,planSeason} from './continuity.js';
+test('multi-team assignments share identity while enforcing each team capacity and jersey',()=>{
+ const p={...person('00'),extra:[{team:'Varsity',jersey:'3'}]};
+ check([p]);
+ assert.equal(lineup([p],'Varsity')[0].jersey,'3');
+ assert.equal(lineup([p],'JV')[0].playerId,lineup([p],'Varsity')[0].playerId);
+ assert.throws(()=>check([p,{...person('3'),team:'Varsity'}]),/already active/);
+ assert.throws(()=>check([{...p,team:'Varsity'}]),/only once/);
+ assert.throws(()=>check([p,...Array.from({length:20},(_,i)=>({...person(String(i+4)),team:'Varsity'}))]),/20 active/);
+});
+test('legacy links are reversible without mutating games or duplicating a player',()=>{
+ const p=person('12'),g=final(p,'2026',3);
+ const old={...g,rosterProgram:undefined,ourRoster:[{jersey:'12',name:p.name},{jersey:'4',name:'Other'}]};
+ const linked=applyLinks(old,'p',{'12':p.id});
+ assert.equal(summary(career([linked],'p',p.id))[2],3);
+ assert.equal(career([applyLinks(old,'p',{})],'p',p.id).length,0);
+ assert.equal(old.ourRoster[0].playerId,undefined);
+ assert.equal(career([applyLinks(g,'p',{'12':null})],'p',p.id).length,0);
+ assert.throws(()=>applyLinks(old,'p',{'12':p.id,'4':p.id}),/two jerseys/);
+ assert.throws(()=>applyLinks(g,'other',{}),/Different program/);
+ assert.throws(()=>applyLinks(old,'p',{'9':p.id}),/changed/);
+});
+test('rollover validates before changes, retains IDs and releases graduate assignments',()=>{
+ const a={...person('12'),extra:[{team:'Varsity',jersey:'1'}]},b={...person('2'),team:'Varsity'};
+ const directory={version:5,players:[a,b]};
+ const moves=new Map([[a.id,{team:'Varsity',jersey:'2',status:'Active'}]]);
+ assert.throws(()=>planSeason(directory,teams,'Fall','Spring',moves),/already active/);
+ moves.set(b.id,{team:'Varsity',jersey:'2',status:'Graduated'});
+ const {next}=planSeason(directory,teams,'Fall','Spring',moves);
+ assert.equal(next.version,6);
+ assert.deepEqual(lineup(next.players,'Varsity').map(p=>p.playerId),[a.id]);
+ assert.equal(next.players[1].status,'Graduated');
+ assert.equal(directory.players[0].team,'JV');
+ assert.throws(()=>planSeason(directory,teams,'Fall',' Fall ',moves),/different season/);
+});

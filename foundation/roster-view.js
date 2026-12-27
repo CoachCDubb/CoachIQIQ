@@ -1,8 +1,8 @@
-import {doc,getDocFromServer} from 'firebase/firestore';
+import {readFinal,applyLinks,saveLinks,planSeason,rollSeason,archives} from './continuity.js';
 import {roster} from '../offline-app/dist/model.js';
 import {court,plottedShots} from '../offline-app/dist/court.js';
 import {loadFinals,scheduleKey} from './season-data.js';
-import {readDirectory,saveDirectory,career,summary,statuses,positions} from './roster-data.js';
+import {assignments,readDirectory,saveDirectory,career,summary,statuses,positions} from './roster-data.js';
 
 function add(parent,tag,text){
  const el=document.createElement(tag);
@@ -34,6 +34,9 @@ function table(parent,heading,rows){
   for(const cell of row)add(tr,i?'td':'th',cell);
  }
 }
+const shirts=p=>assignments(p).map(a=>a.team+' #'+a.jersey).join(' · ');
+const badge=p=>p.name+' · '+shirts(p)+' · '+p.id.slice(0,8);
+
 function profile(body,person,program,{games,issues},school){
  const rows=career(games,program,person.id);
  const title=add(body,'div');
@@ -41,7 +44,7 @@ function profile(body,person,program,{games,issues},school){
  const bio=add(title,'div');
  add(bio,'small',school+' · '+person.status+' · ID '+person.id.slice(0,8));
  add(bio,'h2',person.name);
- add(bio,'div',[person.team,'#'+person.jersey,person.position,person.year&&'Class of '+person.year].filter(Boolean).join(' · '));
+ add(bio,'div',[shirts(person),person.position,person.year&&'Class of '+person.year].filter(Boolean).join(' · '));
  add(body,'p',rows.length+(rows.length===1?' linked roster entry':' linked roster entries')+' across '+games.length+' usable '+(games.length===1?'final':'finals')+'. Only exact player IDs count. Older unlinked games stay separate.');
  if(issues.length){
   const details=add(body,'details');
@@ -121,13 +124,14 @@ export function openPlayers(db,program,p,owner,schedule){
   try{
    if(!loaded){
     const finals=schedule.filter(g=>g.us!=null);
-    const result=await loadFinals(finals,async g=>(await getDocFromServer(doc(db,'programs',program,'recovery',g.id))).data(),
+    const result=await loadFinals(finals,g=>readFinal(db,program,g),
      active,n=>message.textContent='Checking finals · '+n+' / '+finals.length);
     if(!active())return;
     loaded=result;
    }
    message.remove();
-   profile(body,person,program,loaded,p.name);
+   if(person)profile(body,person,program,loaded,p.name);
+   else reviewLinks();
   }catch{
    if(active())message.textContent='Unable to load the profile. Check results access and connectivity.';
   }
@@ -138,6 +142,7 @@ export function openPlayers(db,program,p,owner,schedule){
   add(body,'p','Edit an existing player for promotions and number changes. Previous game rosters stay intact.');
   const form=add(body,'form');
   input(form,'Team','team',person?.team||team||teams[0],teams);
+  const extras=[];
   if(bulk){
    const box=add(add(form,'label','One new player per line, for example 12, Jordan Lee'),'textarea');
    box.name='rows';box.required=true;box.rows=8;
@@ -150,6 +155,17 @@ export function openPlayers(db,program,p,owner,schedule){
    const year=input(form,'Graduation year (optional)','year',person?.year||'');
    year.inputMode='numeric';year.maxLength=4;
    input(form,'Status','status',person?.status||'Active',statuses);
+   if(teams.length>1){
+    const group=add(form,'details');
+    add(group,'summary','Additional teams');
+    add(group,'p','Enter a number on each additional team. Leave the primary team blank here. Clear a number to remove that assignment.');
+    for(const squad of teams){
+     const number=input(group,squad+' jersey','',person?.extra?.find(x=>x.team===squad)?.jersey||'');
+     number.inputMode='numeric';number.maxLength=3;
+     extras.push({team:squad,number});
+    }
+    group.open=!!person?.extra?.length;
+   }
   }
   const alert=add(form,'p');
   alert.setAttribute('role','alert');
@@ -162,7 +178,8 @@ export function openPlayers(db,program,p,owner,schedule){
    try{
     const values=Object.fromEntries(new FormData(form));
     const changes=bulk?roster(values.rows).map(row=>({...row,id:crypto.randomUUID(),team:values.team,year:'',position:positions[0],status:'Active'})):
-     [{...values,name:values.name.trim(),id:person?.id||crypto.randomUUID()}];
+     [{...values,name:values.name.trim(),id:person?.id||crypto.randomUUID(),
+       extra:extras.filter(a=>a.number.value.trim()).map(a=>({team:a.team,jersey:a.number.value.trim()}))}];
     if(!changes.length)throw Error('Enter at least one player.');
     const players=directory.players.filter(row=>row.id!==person?.id).concat(changes);
     directory=await saveDirectory(db,program,teams,directory.version,players);
@@ -173,6 +190,147 @@ export function openPlayers(db,program,p,owner,schedule){
    }
   };
  }
+ function reviewLinks(){
+  add(body,'h2','Review game links');
+  add(body,'p','Choose a locked final. Only career and linked season totals change. Original plays, rosters and scores remain intact.');
+  if(loaded.issues.length)table(body,['Date','Opponent','Coverage'],loaded.issues);
+  const games=loaded.games.filter(g=>g.ourRoster.length&&(!g.rosterProgram||g.rosterProgram===program));
+  if(!games.length){add(body,'p','No backed-up finals with roster entries to review.');return;}
+  const picker=add(add(body,'label','Saved game'),'select');
+  for(const [i,g] of games.entries()){
+   const missing=g.ourRoster.filter(row=>!row.playerId).length;
+   picker.add(new Option(g.gameDate+' · '+g.team+' vs '+g.opponent+' · '+g.finalScore.our+'–'+g.finalScore.opponent+' · '+missing+' unlinked',String(i)));
+  }
+  const area=add(body,'div');
+  function draw(){
+   const game=games[Number(picker.value)],original=game.original||game;
+   area.replaceChildren();
+   const choices=[];
+   for(const row of original.ourRoster){
+    const key=row.jersey;
+    const label=add(area,'label','#'+key+' · '+row.name);
+    const field=add(label,'select');
+    const initial=original.rosterProgram===program&&row.playerId;
+    const person=directory.players.find(p=>p.id===initial);
+    field.add(new Option('Original · '+(person?badge(person):'Unlinked'),'original'));
+    if(initial)field.add(new Option('Remove credit','none'));
+    for(const p of directory.players)if(p.id!==initial)field.add(new Option(badge(p),p.id));
+    field.value=Object.hasOwn(game.changes,key)?game.changes[key]??'none':'original';
+    choices.push({key,field,before:field.value});
+   }
+   const preview=add(area,'div');
+   preview.setAttribute('role','status');
+   const check=button(area,'Preview links',()=>{
+    preview.replaceChildren();
+    const changes={},diff=[];
+    for(const {key,field,before} of choices){
+     if(field.value!=='original')changes[key]=field.value==='none'?null:field.value;
+     if(field.value!==before)diff.push(['#'+key,[...field.options].find(o=>o.value===before)?.text,field.selectedOptions[0].text]);
+    }
+    if(!diff.length){preview.textContent='No changes selected.';return;}
+    try{applyLinks(original,program,changes);}catch(err){preview.textContent=err.message;return;}
+    table(preview,['Game jersey','Before','After'],diff);
+    const save=button(preview,'Confirm links',async()=>{
+     const controls=body.querySelectorAll('button,select');
+     controls.forEach(el=>el.disabled=true);
+     try{
+      await saveLinks(db,program,game,changes,directory);
+      loaded=null;
+      if(panel.open){list();add(body,'aside','Links saved. Choose Original and confirm to undo.');}
+     }catch(err){
+      controls.forEach(el=>el.disabled=false);
+      save.disabled=true;
+      add(preview,'p',err.code?'Could not save links. Reopen Players and try again.':err.message);
+     }
+    });
+    save.className='primary';
+   });
+   area.insertBefore(check,preview);
+   area.onchange=()=>preview.replaceChildren();
+  }
+  picker.onchange=draw;
+  draw();
+ }
+ async function history(){
+  const token=screen();
+  button(body,'Back to players',list);
+  add(body,'h2','Roster archives');
+  const note=add(body,'p','Loading…');
+  try{
+   const records=await archives(db,program);
+   if(!panel.open||token!==generation)return;
+   note.textContent=records.length?'Saved before each rollover.':'No rollovers yet.';
+   for(const record of records){
+    const box=add(body,'details');
+    add(box,'summary',record.season+' → '+record.next+' · '+record.at.toDate().toLocaleDateString());
+    table(box,['Name','Assignments','Class','Status'],record.players.map(x=>[x.name,shirts(x),x.year,x.status]));
+   }
+  }catch{note.textContent='Could not load archives. Check your connection and owner permissions.';}
+ }
+ function rollover(){
+  screen();
+  button(body,'Back to players',list);
+  add(body,'h2','Season rollover');
+  add(body,'p','Archive '+p.season+' and start a new season. Existing games keep their saved labels. Unplayed games use the new label when started. Check any games still in progress first.');
+  const form=add(body,'div');
+  const next=input(form,'New season','season','');
+  next.maxLength=30;
+  const year=input(form,'Graduating class (optional)','year','');
+  year.maxLength=4;year.inputMode='numeric';
+  const fields=[];
+  const proposals=add(form,'div');
+  const preview=add(form,'div');
+  preview.setAttribute('role','status');
+  const batch=button(form,'Mark graduating class',()=>{
+   if(!/^20\d{2}$/.test(year.value)){preview.textContent='Enter a four-digit graduation year.';return;}
+   let n=0;
+   for(const field of fields)if(field.player.year===year.value){field.status.value='Graduated';n++;}
+   preview.textContent=n+' marked in this draft. Review before saving.';
+  });
+  form.insertBefore(batch,proposals);
+  add(proposals,'p','Choose promotions and jerseys. Additional teams carry forward unless promoted to primary. Graduating clears additional assignments.');
+  for(const player of directory.players.filter(p=>p.status!=='Graduated')){
+   const row=add(proposals,'article');
+   add(row,'strong',player.name+' · '+shirts(player)+(player.year?' · '+player.year:''));
+   const controls=add(row,'div');
+   controls.className='roster-grid';
+   const team=input(controls,'Primary team','team',player.team,teams);
+   const jersey=input(controls,'Jersey','jersey',player.jersey);
+   jersey.inputMode='numeric';jersey.maxLength=3;
+   const status=input(controls,'Status','status',player.status,statuses);
+   fields.push({player,team,jersey,status});
+  }
+  form.oninput=()=>preview.replaceChildren();
+  const check=button(form,'Preview rollover',()=>{
+   preview.replaceChildren();
+   const moves=new Map(fields.map(x=>[x.player.id,{team:x.team.value,jersey:x.jersey.value.trim(),status:x.status.value}]));
+   let plan;
+   try{plan=planSeason(directory,teams,p.season,next.value,moves);}catch(err){preview.textContent=err.message;return;}
+   add(preview,'h3',p.season+' → '+plan.season);
+   const desc=x=>shirts(x)+' · '+x.status;
+   const changes=plan.next.players.flatMap((x,i)=>{
+    const before=desc(directory.players[i]);
+    return before===desc(x)?[]:[[x.name,before,desc(x)]];
+   });
+   if(changes.length)table(preview,['Player','Before','After'],changes);
+   else add(preview,'p','All players keep their assignments.');
+   add(preview,'p',plan.next.players.filter(x=>x.status==='Active').length+' active players. This saves a permanent roster archive and changes the program season.');
+   const save=button(preview,'Archive and start season',async()=>{
+    const controls=body.querySelectorAll('button,input,select');
+    controls.forEach(el=>el.disabled=true);
+    try{
+     await rollSeason(db,program,p.season,directory,plan);
+     if(panel.open)panel.close();
+    }catch(err){
+     controls.forEach(el=>el.disabled=false);
+     save.disabled=true;
+     add(preview,'p',err.code?'Rollover failed. Check owner access and connection.':err.message);
+    }
+   });
+   save.className='primary';
+  });
+  form.insertBefore(check,preview);
+ }
  function list(){
   screen();
   if(!teams.length){add(body,'p','Add a team under Teams first.');return;}
@@ -181,6 +339,11 @@ export function openPlayers(db,program,p,owner,schedule){
   if(owner){
    button(controls,'Add player',()=>edit()).className='primary';
    button(controls,'Paste roster',()=>edit(null,true));
+   if(directory.players.length){
+    button(controls,'Review game links',()=>show(null));
+    button(controls,'Season rollover',rollover);
+   }
+   button(controls,'Roster archives',history);
   }
   function filter(label,key,items,value){
    const field=input(controls,label,key,value,items);
@@ -197,8 +360,8 @@ export function openPlayers(db,program,p,owner,schedule){
   const rows=add(body,'div');
   function draw(){
    team=group.value;status=state.value;search=query.value;
-   const visible=directory.players.filter(x=>(!team||x.team===team)&&(!status||x.status===status)&&
-    (x.name+' #'+x.jersey).toLowerCase().includes(search.toLowerCase().trim()))
+   const visible=directory.players.filter(x=>(!team||assignments(x).some(a=>a.team===team))&&(!status||x.status===status)&&
+    (x.name+' '+shirts(x)).toLowerCase().includes(search.toLowerCase().trim()))
     .sort((a,b)=>a.team.localeCompare(b.team)||Number(a.jersey)-Number(b.jersey)||a.name.localeCompare(b.name));
    count.textContent=visible.length+' of '+directory.players.length+' players';
    rows.replaceChildren();
@@ -207,7 +370,7 @@ export function openPlayers(db,program,p,owner,schedule){
     const info=add(row,'div');
     add(info,'strong','#'+x.jersey+' · '+x.name);
     add(info,'br');
-    add(info,'small',[x.team,x.position,x.year,x.status,'ID '+x.id.slice(0,8)].filter(Boolean).join(' · '));
+    add(info,'small',[shirts(x),x.position,x.year,x.status,'ID '+x.id.slice(0,8)].filter(Boolean).join(' · '));
     button(row,'Profile',()=>show(x));
     if(owner)button(row,'Edit',()=>edit(x));
    }

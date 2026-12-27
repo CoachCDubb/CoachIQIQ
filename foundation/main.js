@@ -235,7 +235,7 @@ function workspace(user){
     }
    }
    if(page==='Teams')html+=`<h2>Teams</h2>${teams.map(t=>btn(t,'open',t)).join('')}${head?btn('+ Add team','team','','primary'):''}`;
-   if(page==='Settings'&&head)html+=`<h2>Program settings</h2><p>Changing the season label keeps existing games and records.</p>${btn('Edit name, season and branding','settings','','primary')}`;
+   if(page==='Settings'&&head)html+=`<h2>Program settings</h2><p>For a new season use Players → Season rollover to archive rosters. Editing the label here only renames the current season.</p>${btn('Edit name, season and branding','settings','','primary')}`;
    if(page==='Staff'){
     if(head)html+=`<h2>Invite staff</h2><p>Send the link privately. Approve only verified emails you recognize.</p>${btn('Copy invitation link','invite','','primary')}
     ${requests.map(r=>`<div class="row">${safe(r.email)}${btn('Review','review',r.id)}${btn('Decline','decline',r.id)}</div>`).join('')}`;
@@ -361,6 +361,7 @@ function workspace(user){
     batch.delete(doc(ref,'live',id));
     batch.delete(doc(ref,'games',id));
     batch.delete(doc(ref,'recovery',id));
+    batch.delete(doc(ref,'playerLinks',id));
     for(const slot of ['0','1','2'])batch.delete(doc(ref,'recovery',id,'history',slot));
     await batch.commit();
    }

@@ -62,6 +62,39 @@ service cloud.firestore {
         return !exists(backup(game)) || (get(backup(game)).data.writer == request.auth.uid
           && d.get('device','') == get(backup(game)).data.device);
       }
+      match /playerLinks/{game} {
+        function schedulePath() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        function validLinks() {
+          let d = request.resource.data;
+          return coach() && parent().owner == request.auth.uid
+            && get(schedulePath()).data.us != null
+            && d.keys().hasOnly(['source','revision','version','changes','at'])
+            && d.source == get(backup(game)).data.source
+            && d.revision == get(backup(game)).data.revision
+            && d.at == request.time && d.version is int
+            && d.changes is map && d.changes.size() <= 20;
+        }
+        allow get: if permits('results') && exists(schedulePath());
+        allow create: if validLinks() && request.resource.data.version == 1;
+        allow update: if validLinks() && request.resource.data.version == resource.data.version + 1;
+        allow delete: if coach() && parent().owner == request.auth.uid && !existsAfter(schedulePath());
+      }
+      match /rosterArchives/{archive} {
+        function rosterPath() {
+          return /databases/$(database)/documents/programs/$(program)/directory/players;
+        }
+        allow read: if coach() && parent().owner == request.auth.uid;
+        allow create: if coach() && parent().owner == request.auth.uid
+          && request.resource.data.keys().hasOnly(['season','next','at','players'])
+          && request.resource.data.at == request.time
+          && request.resource.data.players == get(rosterPath()).data.players
+          && getAfter(rosterPath()).data.version == get(rosterPath()).data.version + 1
+          && request.resource.data.season == parent().get('season','')
+          && request.resource.data.next != request.resource.data.season
+          && request.resource.data.next == getAfter(/databases/$(database)/documents/programs/$(program)).data.season;
+      }
       match /recovery/{game} {
         function scheduled() {
           return /databases/$(database)/documents/programs/$(program)/games/$(game);
