@@ -12,14 +12,31 @@ function button(parent,label,fn){
  return el;
 }
 export function coach(panel,scope){
+ const notice=make(panel,'button');
+ notice.className='coach-notice';notice.hidden=true;
+ notice.setAttribute('role','button');
+ notice.setAttribute('aria-live','assertive');
  const box=make(panel,'div');box.className='coach';box.hidden=true;
  const nav=make(box,'div');nav.className='coach-nav';
+ const progress=make(box,'small');
  const cards=make(box,'div');
  cards.setAttribute('aria-live','polite');
  const storage='coach-alerts:'+scope;
  let config={};
  try{config=JSON.parse(localStorage.getItem(storage))||{};}catch{}
  let audio,mode='Alerts',current=[],history=[],last='',data,fresh=false;
+ let pinned=null;
+ function pin(entry){
+  pinned=entry;
+  notice.hidden=!entry;
+  if(!entry)return;
+  notice.className='coach-notice signal-'+entry.tone;
+  notice.textContent=entry.period+' · '+entry.score+' · '+entry.title+'   ›';
+ }
+ notice.onclick=()=>{
+  if(pinned?.period!=='TEST')mode=current.includes(pinned)?'Alerts':'History';
+  pin(null);draw();panel.scrollTop=0;
+ };
  function tone(){
   if(audio?.state!=='running')return;
   const note=audio.createOscillator(),gain=audio.createGain();
@@ -47,6 +64,10 @@ export function coach(panel,scope){
    const el=input(key,label,'number');
    el.min=0;el.max=max;el.required=true;el.value=config[key]??value;
   }
+  button(form,'Restore defaults',()=>{
+   for(const [key,[,value]] of Object.entries(categories))form.elements[key].value=value;
+   suggestions.checked=false;
+  });
   make(form,'button','Save alerts');
   button(dialog,'Cancel',()=>dialog.close());
   dialog.onclose=()=>dialog.remove();
@@ -70,7 +91,13 @@ export function coach(panel,scope){
  const tabs=['Alerts','Timeout','History'];
  const buttons=tabs.map(name=>button(nav,name,()=>{mode=name;draw();}));
  button(nav,'Settings',settings);
+ button(nav,'Test alert',()=>{
+  pin({period:'TEST',score:'Viewer only',title:'Alert banner working · tap to close',tone:'positive'});
+  panel.scrollTop=0;
+  tone();
+ });
  function draw(){
+  if(pinned?.state)pin(null);
   cards.replaceChildren();
   const active=current.filter(a=>!a.state);
   buttons.forEach((el,i)=>{
@@ -113,22 +140,35 @@ export function coach(panel,scope){
  function update(next,isFresh,silent=false){
   data=next;
   box.hidden=false;
+  const m=next.metrics||next;
+  const run=m.run||0;
+  const threshold=config.run??categories.run[1];
+  progress.textContent=(!next.metrics?'Limited feed · update the tracking device. ':'')+
+   (run?(m.leader?'Opponent':'Our team')+' · '+run+' unanswered points':'No active scoring run')+
+   (threshold?' · Run alert at '+threshold:' · Run alerts off');
   const rows=signals(next,config);
   const key=JSON.stringify([next.period,rows]);
   if(last===key&&fresh===isFresh&&!silent)return;
   last=key;fresh=isFresh;
   const prior=new Map(current.map(a=>[a.key,a]));
-  let added=false;
+  let added=null;
   current=rows.map(a=>{
    const prev=prior.get(a.key);
    if(prev)return Object.assign(prev,a);
    const entry={...a,period:next.period,score:next.teams.map(t=>t.score).join('–')};
    history.unshift(entry);history.length=Math.min(history.length,50);
-   added=true;
+   added??=entry;
    return entry;
   });
-  if(added&&fresh&&!silent&&document.visibilityState==='visible')tone();
+  if(silent)pin(null);
+  else if(added&&fresh){
+   pin(added);
+   if(document.visibilityState==='visible')tone();
+  }else if(pinned&&current.includes(pinned))pin(pinned);
+  else if(pinned&&pinned.period!=='TEST'&&!pinned.state){
+   notice.textContent='Earlier · '+pinned.period+' · '+pinned.score+' · '+pinned.title+' · History ›';
+  }
   draw();
  }
- return {update,hide(){box.hidden=true;data=null;},close(){audio?.close();box.remove();}};
+ return {update,hide(){pin(null);box.hidden=true;data=null;},close(){audio?.close();notice.remove();box.remove();}};
 }
