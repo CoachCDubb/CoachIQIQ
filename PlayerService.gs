@@ -32,8 +32,17 @@ function getPlayersForUI() {
 /**
  * Updates an existing player.
  */
+function requireRosterDestination_(access, player) {
+  if (!access || !player) throw new Error("Check player and staff access.");
+  if (access.configured && access.role !== "Head Coach" && !access.capabilities.includes("manage_settings")) {
+    if ((access.teams.length && !access.teams.includes(cleanRosterValue_(player.team))) ||
+        (access.positions.length && !access.positions.includes(cleanRosterValue_(player.position))))
+      throw new Error("Choose a player within your assigned teams and position groups.");
+  }
+}
+
 function updatePlayer(player) {
-  requireStaffCapability_("manage_roster");
+  const access = requireStaffCapability_("manage_roster");
 
   if (!player || !String(player.id || "").trim()) {
     throw new Error("Player ID is required.");
@@ -43,6 +52,7 @@ function updatePlayer(player) {
     throw new Error("First Name and Last Name are required.");
   }
   requirePlayerAccess_(player.id);
+  requireRosterDestination_(access,player);
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -131,7 +141,7 @@ function getNextPlayerId() {
  * Adds a new player.
  */
 function addPlayer(player) {
-  requireStaffCapability_("manage_roster");
+  requireRosterDestination_(requireStaffCapability_("manage_roster"),player);
 
   const sheet = getCoachIQSpreadsheet_()
     .getSheetByName(PLAYER_SHEET);
@@ -175,8 +185,9 @@ function addPlayer(player) {
 /**
  * Validates and imports a roster in one batch without overwriting players.
  */
-function importPlayers(roster) {
-  requireStaffCapability_("manage_roster");
+function importPlayers(roster, gameDay) {
+  const access = requireStaffCapability_("manage_roster");
+  if (gameDay && !["Head Coach","Owner setup"].includes(access.role)) throw new Error("Ask your head coach to add GameDay players.");
 
   if (!Array.isArray(roster) || roster.length === 0) {
     throw new Error("No players were provided for import.");
@@ -186,6 +197,7 @@ function importPlayers(roster) {
     throw new Error("A roster import is limited to 500 players at a time.");
   }
 
+  roster.forEach(p=>requireRosterDestination_(access,p));
   // Never begin this high-volume write unless the current workbook is safe.
   createCoachIQSafetyBackup_("Before roster import");
 
@@ -211,6 +223,7 @@ function importPlayers(roster) {
     const existing = sheet.getLastRow() > 1
       ? sheet.getRange(2, 1, sheet.getLastRow() - 1, lastColumn).getValues()
       : [];
+    if (gameDay) validateGameDayRoster_(roster, existing, cols);
     const existingNames = {};
     let highestId = 0;
 
@@ -306,6 +319,7 @@ function importPlayers(roster) {
     });
 
     if (rows.length) {
+      if(gameDay)sheet.getRange(sheet.getLastRow()+1,cols["Jersey Number"],rows.length,1).setNumberFormat("@");
       sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, lastColumn)
         .setValues(rows);
     }
@@ -351,6 +365,22 @@ function importPlayers(roster) {
     return result;
   } finally {
     lock.releaseLock();
+  }
+}
+
+// Run under the import lock so two simultaneous pastes cannot take one jersey.
+function validateGameDayRoster_(roster, existing, cols) {
+  const team=cleanRosterValue_(roster[0].team);
+  const numbers=new Set();
+  const players=existing.filter(r=>cleanRosterValue_(r[cols.Team-1])===team && r[cols.Status-1]!=="Archived");
+  const number=v=>cleanRosterValue_(v).replace(/^#/,"");
+  players.forEach(row=>numbers.add(number(row[cols["Jersey Number"]-1])));
+  if (players.length+roster.length>20) throw new Error("GameDay supports 20 players. Review existing entries in Players.");
+  for(const p of roster){
+    const jersey=cleanRosterValue_(p.jersey);
+    if(!team||cleanRosterValue_(p.team)!==team||!/^\d{1,3}$/.test(jersey))throw new Error("Check each team and jersey number.");
+    if(numbers.has(jersey))throw new Error("#"+jersey+" is already on this team. Refresh the roster and review the number.");
+    numbers.add(jersey);
   }
 }
 

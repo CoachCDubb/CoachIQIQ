@@ -17,3 +17,14 @@ Use one clean, separately permissioned workbook and bound Apps Script project pe
 Test a JV-only coach, a wrong email, a paused account and a second school using synthetic data. Confirm that unassigned teams and underlying Google files are inaccessible. Try reopening Track, including previously cached games. A menu restriction cannot prevent direct sheet access. If Google sharing would grant a restricted coach access to other teams' records, stop the pilot for that user. Verify authorized backups and practice rollback to the previous deployment and matching directory snapshot in the isolated project.
 
 A multi-school hosted service, automated provisioning, full authorization review, revocation of offline data and privacy approvals remain outstanding. Do not sell this pilot as a hosted multi-tenant service.
+
+## Phase 7.3 guided setup
+
+After #265, preserve your live code and apply the four updated files together in the pilot project. They are Onboarding.html, OnboardingService.gs, PlayerService.gs and Scripts.html. Run checkCoachIQSetup in the editor. Expect “CoachIQ 7.3 setup files found · GameDay ready · 2026.10.30.58”. This checks source markers and the embedded tracker. It cannot verify the deployed version, Google permissions or workbook contents. Create a new web app version under Manage deployments and reopen the deployed link.
+
+Existing programs retain their settings. Open Getting Started or use the Scouting & Games home screen. A fresh installation starts with a three-step form. Basketball is preselected and the season suggestion assumes a July start. Edit both as needed. Use Staff to invite staff separately.
+
+1. Choose a team. Check the names and numbers available for GameDay. Confirm the count against your roster, especially if you see skipped players.
+2. As the head coach or initial owner, open Paste players by jersey number. Paste one player per line with jersey first, then first and last names. Use spaces, commas or spreadsheet columns. Review the preview and tap Add. This writes to the program roster. Use Players to correct existing records or manage grades, positions and other details.
+3. Choose New game to open the selected team with its current linked roster. Add the opponent, choose tracking options and review the starting five. For a game already in progress on this device, choose Resume or review.
+4. Test a second team and limited staff account before real use. Each team's unsaved paste stays separate only while the setup card remains open. The standalone Home Screen app still uses file import for transfers. No cross-device live game sync is included.
