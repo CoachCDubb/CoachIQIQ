@@ -712,7 +712,7 @@ with sync_playwright() as pw:
     shared_setup.get_by_text('Close',exact=True).tap()
     expect(helper.get_by_role('button',name='Personal fouls',exact=True)).to_have_count(0)
     expect(helper.get_by_text('Defensive rebounds',exact=True)).to_be_visible()
-    primary.get_by_text('Personal fouls',exact=True).tap()
+    primary.get_by_role('button',name='Personal fouls',exact=True).tap()
     expect(helper.locator('.shared-score')).to_contain_text('Period fouls 2 – 0',timeout=15000)
     expect(helper.locator('.shared-feed')).to_contain_text('Riley')
     page.once('dialog',lambda d:d.accept())
