@@ -1,4 +1,4 @@
-# Phase 8F · Pilot readiness
+# Phase 9 · Coaching dashboard and roster imports
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -10,9 +10,19 @@ npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
 
+## Phase 9 quick start
+
+Home separates upcoming games from past dates awaiting a final. Dates use the device calendar. The record and scoring averages include posted finals across seasons for the selected team filter. Last five runs oldest to newest. Game Day and History keep the full lists.
+
+1. As the owner, create the team in Teams. Choose Import roster on Home or in Players. Download the [editable Excel template](public/CoachIQ-Roster.xlsx).
+2. On the first worksheet keep row 5 intact. Start in row 6 with jersey and name. Type 00 as text. Choose the default team during upload or enter team names in column C. Position, graduation year and status are optional. New players default to Active and Unspecified. Do not enter formulas. Use a maximum of 500 players per program and 20 active players per team.
+3. Save as .xlsx under 2 MB. Choose the file. Review additions, updates and unchanged rows. Nothing saves until Save roster changes. An invalid row or stale directory stops the entire save. The workbook stays in the browser.
+4. For edits, download the current roster and keep IDs. Secondary team assignments remain in CoachIQ. Edit them manually in Players. Without IDs only unchanged entries with a unique matching name, primary team and jersey are recognized. Use Add player for namesakes. Omitted players remain. Blank optional fields retain previous values. Keep downloaded files private.
+5. Verify player counts and numbers before tracking. Manual Add player and Paste roster are still available. Existing games keep their original lineup snapshots.
+
 ## Pilot checks after deployment
 
-Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 8F**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
+Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 9**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
 
 | Check | What to verify |
 | --- | --- |
@@ -60,7 +70,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8F. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 9. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -122,7 +132,7 @@ Rehearse with fictional data. Compare a selected player's shot counts with Game 
 
 ## 8C.6 · Players
 
-Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 8F. Use fictional names while testing.
+Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 9. Use fictional names while testing.
 
 1. In Teams, create the squads you use (for example Freshman, JV and Varsity). In Players the program owner can add one player or paste new players, one per line in the format `00, Jordan Lee`. The whole paste must pass validation. Active jerseys must be unique per team. 0 and 00 are distinct. The directory holds 500 players, including up to 20 active per team.
 2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. A player can have additional teams with separate numbers. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
@@ -143,7 +153,7 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the 8F label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the 9 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.
@@ -154,7 +164,7 @@ Deploy Firestore rules and Hosting together. Reopen online and check the 8F labe
 
 ## 8E · Scouting and game preparation
 
-After merging, run the deployment block at the top once. Reopen online and check PILOT · 8F. The rehearsal below uses fictional names and two approved test accounts.
+After merging, run the deployment block at the top once. Reopen online and check PILOT · 9. The rehearsal below uses fictional names and two approved test accounts.
 
 1. Schedule a matchup. Open Game plan on the matchup or choose Scouting and select a game. Owners have access. Other staff need the new Scouting permission, which covers all program teams and starts off. Read only blocks it. It grants shared editing of plans, including staff notes. It does not grant roster, evaluation or game backup access.
 2. Check earlier final scores for the same team and opponent across seasons. Names ignore case and extra spaces. Games on the same date are excluded because the schedule has no tipoff time. With results access, Analyze opponent checks up to ten recent meetings for backups. Check the backup notes. Review individual player shooting and tagged actions by game, plus recurring patterns within each season. Incomplete tracking can limit the report.
@@ -179,3 +189,4 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 8D | Practice calendar, drills, assignments, attendance and player development |
 | 8E | Opponent scouting, game plans, staff checklists, objectives and postgame review |
 | 8F | Device checks, privacy and access review, usage counts and pilot rehearsal |
+| 9 | Coaching dashboard, game schedule and editable roster imports |

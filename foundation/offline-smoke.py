@@ -527,5 +527,46 @@ with sync_playwright() as pw:
     mobile.get_by_text('Switch to tab-only sign-in',exact=True).tap()
     expect(mobile).to_contain_text('Sign-in is limited to this tab.')
     mobile.get_by_text('Close',exact=True).tap()
+    # Exercise a real exported workbook, including an ID edit and a new jersey.
+    review.tap('[data-id=Home]')
+    expect(review.locator('[data-act=upload]')).to_have_count(0)
+    page.tap('[data-id=Home]')
+    expect(page.locator('.workspace nav svg').first).to_be_visible()
+    page.tap('[data-act=upload]')
+    directory=page.locator('dialog.directory')
+    with page.expect_download() as capture:
+        directory.get_by_text('Download current roster',exact=True).tap()
+    from io import BytesIO
+    from zipfile import ZipFile
+    import xml.etree.ElementTree as ET
+    exported=capture.value.path().read_bytes()
+    def send_sheet(data):
+        directory.locator('[name=workbook]').set_input_files({
+            'name':'Roster.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':data})
+    send_sheet(exported)
+    expect(directory).to_contain_text('Roster already matches')
+    path='xl/worksheets/sheet1.xml'
+    out=BytesIO()
+    with ZipFile(BytesIO(exported)) as book, ZipFile(out,'w') as fixture:
+        tree=ET.fromstring(book.read(path))
+        ns='{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+        def cell(ref,text):
+            c=tree.find(f".//{ns}c[@r='{ref}']")
+            c.clear()
+            c.attrib.update(r=ref,t='inlineStr')
+            ET.SubElement(ET.SubElement(c,ns+'is'),ns+'t').text=text
+        cell('B7','Taylor Hill Jr.')
+        cell('A8','00')
+        cell('B8','Lée & Smith')
+        fixture.writestr(path,ET.tostring(tree))
+    send_sheet(out.getvalue())
+    expect(directory).to_contain_text('1 new · 1 updated · 1 unchanged')
+    directory.get_by_text('Save roster changes',exact=True).tap()
+    expect(directory).to_contain_text('#00 · Lée & Smith')
+    expect(directory).to_contain_text('Taylor Hill Jr.')
+    directory.get_by_text('Import roster',exact=True).tap()
+    send_sheet(out.getvalue())
+    expect(directory).to_contain_text('Roster already matches')
+    directory.get_by_text('Close',exact=True).tap()
     print('Offline reopening, score recovery and final delivery passed')
     browser.close()

@@ -1,3 +1,5 @@
+import {previewRoster} from './roster-import.js';
+import {template,readRoster,downloadRoster} from './roster-workbook.js';
 import {readFinal,applyLinks,saveLinks,planSeason,rollSeason,archives} from './continuity.js';
 import {roster} from '../offline-app/dist/model.js';
 import {court,plottedShots} from '../offline-app/dist/court.js';
@@ -95,7 +97,7 @@ function profile(body,person,program,{games,issues},school){
  button(body,'Print evaluation',()=>window.print()).className='primary';
 }
 
-export function openPlayers(db,program,p,owner,schedule){
+export function openPlayers(db,program,p,owner,schedule,startUpload=false,initial=''){
  const panel=add(document.body,'dialog');
  panel.className='watch directory';
  panel.setAttribute('aria-label','Program players');
@@ -107,7 +109,7 @@ export function openPlayers(db,program,p,owner,schedule){
  add(bar,'strong',p.name+' · Players');
  const body=add(panel,'div');
  const teams=p.teams||[];
- let directory,loaded,team='',status='',search='',generation=0;
+ let directory,loaded,team=teams.includes(initial)?initial:'',status='',search='',generation=0;
  panel.onclose=()=>panel.remove();
  panel.showModal();
  function screen(){
@@ -331,13 +333,66 @@ export function openPlayers(db,program,p,owner,schedule){
   });
   form.insertBefore(check,preview);
  }
+ function upload(){
+  const token=screen();
+  const active=()=>panel.open&&generation===token;
+  const back=button(body,'Back to players',list);
+  add(body,'h2','Import roster');
+  add(body,'p','Enter jerseys and names from row 6. Choose a default team here or enter teams in the workbook. Omitted players stay in the directory.');
+  const tools=add(body,'div');tools.className='roster-grid';
+  const blank=add(tools,'a','Download blank template');
+  blank.href=template;blank.download=template;
+  if(directory.players.length)button(tools,'Download current roster',async()=>{
+   try{await downloadRoster(directory.players);}
+   catch{message.textContent='Download failed. Reconnect and reopen Players.';}
+  });
+  add(body,'p','Use the current roster to change names or numbers. Keep player IDs intact. Blank optional fields keep existing values. Secondary teams stay in place. Keep downloaded files private.');
+  const group=input(body,'Default team','defaultTeam',team||teams[0],teams);
+  const picker=input(body,'Excel roster · .xlsx','workbook','');
+  picker.type='file';picker.accept='.xlsx';
+  const message=add(body,'p','The workbook stays on this device. Only confirmed player records are saved.');
+  message.setAttribute('role','status');
+  const preview=add(body,'div');
+  let run=0;
+  async function check(){
+   const request=++run;
+   preview.replaceChildren();message.textContent='';
+   if(!picker.files.length)return;
+   try{
+    const records=await readRoster(picker.files[0]);
+    if(!active()||request!==run)return;
+    const {players,changes}=previewRoster(records,directory.players,teams,group.value);
+    const count=action=>changes.filter(c=>c.action===action).length;
+    message.textContent=count('Add')+' new · '+count('Update')+' updated · '+count('Keep')+' unchanged';
+    const describe=p=>[p.team,'#'+p.jersey,p.name,p.position,p.year,p.status].filter(Boolean).join(' · ');
+    table(preview,['Row','Action','Roster entry','Before'],changes.map(c=>[c.line,c.action,describe(c.next),c.action==='Update'?describe(c.old):'—']));
+    const n=changes.length-count('Keep');
+    if(!n){add(preview,'p','Roster already matches. Nothing to save.');return;}
+    const save=button(preview,'Save roster changes',async()=>{
+     save.disabled=back.disabled=picker.disabled=group.disabled=true;
+     message.textContent='Saving roster…';
+     try{
+      directory=await saveDirectory(db,program,teams,directory.version,players);
+      if(!active())return;
+      team=status=search='';list();
+      const done=add(body,'p','Saved '+n+' roster changes.');
+      done.setAttribute('role','status');body.prepend(done);
+     }catch(err){message.textContent=err.code?'Save failed. Check access and connection.':err.message;}
+     finally{save.disabled=back.disabled=picker.disabled=group.disabled=false;}
+    });
+    save.className='primary';
+   }catch(err){if(request===run&&active())message.textContent=err.message;}
+  }
+  picker.onchange=group.onchange=check;
+ }
  function list(){
   screen();
   if(!teams.length){add(body,'p','Add a team under Teams first.');return;}
   const controls=add(body,'div');
   controls.className='roster-grid';
   if(owner){
-   button(controls,'Add player',()=>edit()).className='primary';
+   button(controls,'Import roster',upload).className='primary';
+   button(controls,'Add player',()=>edit());
    button(controls,'Paste roster',()=>edit(null,true));
    if(directory.players.length){
     button(controls,'Review game links',()=>show(null));
@@ -360,15 +415,17 @@ export function openPlayers(db,program,p,owner,schedule){
   const rows=add(body,'div');
   function draw(){
    team=group.value;status=state.value;search=query.value;
+   const jersey=p=>assignments(p).find(a=>a.team===team)?.jersey||p.jersey;
    const visible=directory.players.filter(x=>(!team||assignments(x).some(a=>a.team===team))&&(!status||x.status===status)&&
     (x.name+' '+shirts(x)).toLowerCase().includes(search.toLowerCase().trim()))
-    .sort((a,b)=>a.team.localeCompare(b.team)||Number(a.jersey)-Number(b.jersey)||a.name.localeCompare(b.name));
+     .sort((a,b)=>(team?0:a.team.localeCompare(b.team))||Number(jersey(a))-Number(jersey(b))||
+      jersey(a).localeCompare(jersey(b))||a.name.localeCompare(b.name));
    count.textContent=visible.length+' of '+directory.players.length+' players';
    rows.replaceChildren();
    for(const x of visible){
     const row=add(rows,'div');row.className='row';
     const info=add(row,'div');
-    add(info,'strong','#'+x.jersey+' · '+x.name);
+    add(info,'strong','#'+jersey(x)+' · '+x.name);
     add(info,'br');
     add(info,'small',[shirts(x),x.position,x.year,x.status,'ID '+x.id.slice(0,8)].filter(Boolean).join(' · '));
     button(row,'Profile',()=>show(x));
@@ -380,7 +437,7 @@ export function openPlayers(db,program,p,owner,schedule){
  }
  add(body,'p','Loading players…');
  readDirectory(db,program,teams).then(data=>{
-  if(panel.open){directory=data;list();}
+  if(panel.open){directory=data;if(owner&&startUpload&&teams.length)upload();else list();}
  }).catch(()=>{body.textContent='Unable to load the roster. Check connection, permissions and published rules.';});
  return panel;
 }
