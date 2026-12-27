@@ -256,7 +256,7 @@ main:has(#credentials),main:has(#verify){max-width:490px;margin:6vh auto}
 #credentials button,#google{min-height:52px}
 #credentials label,.directory label{font-size:14px;font-weight:650}
 #credentials input,.directory input{font-size:16px;font-weight:450}
-#view button,.directory button,.practice button{min-height:44px;font-size:15px;letter-spacing:-.15px;transition:background .16s,box-shadow .16s}
+#view button,.directory button,.practice button{min-height:44px;font-size:15px;letter-spacing:-.15px;transition:box-shadow .16s}
 #view button:hover:not(:disabled),.directory button:hover:not(:disabled){box-shadow:0 3px 12px #17365420}
 #view .primary,#view form button,.directory .primary,.practice .primary{background:#106250;color:white;border-color:#106250}
 #view>.bar:first-child{justify-content:space-between;margin:0 0 14px}
@@ -344,4 +344,30 @@ main:has(#credentials),main:has(#verify){max-width:490px;margin:6vh auto}
  .form-dots{min-height:28px}
  .form-strip>div{padding:9px;font-size:12px}
  .form-strip b{font-size:20px}
+}
+
+main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
+#view:has(#credentials){border:0;padding:0;overflow:hidden;box-shadow:0 20px 55px #0d233716}
+.welcome{display:grid;grid-template-columns:1fr 1fr}
+.playbook{background:radial-gradient(ellipse at bottom left,#116561,transparent 76%),#10253e;color:white;padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center}
+.playbook small{color:var(--mint)}
+.playbook h2{font-size:clamp(32px,4vw,48px);line-height:1.04;letter-spacing:-2px;margin:20px 0 0}
+.playbook p{color:#cce0ea;font-size:17px;max-width:31ch;margin-bottom:36px}
+.playbook svg{width:100%;max-height:280px}
+.sign-card{padding:clamp(22px,4vw,46px);align-self:center}
+.sign-card h1{font-size:28px;margin-top:0}
+#view #reset,#view #switch{border:none;background:transparent;color:var(--link);margin:0;padding:6px}
+#view #reset{font-weight:500;font-size:14px;color:var(--muted)}
+.divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:12px 0}
+.divider:before,.divider:after{content:"";height:1px;flex:1;background:var(--line)}
+#credentials input{height:48px}
+@media(max-width:740px){
+ main:has(#credentials){max-width:480px;margin:16px auto}
+ .welcome{display:block}
+ .playbook{display:block;position:relative;padding:20px 22px}
+ .playbook svg{position:absolute;width:32%;right:10px;bottom:0;max-height:110px;opacity:.65}
+ .playbook h2{font-size:26px;letter-spacing:-1px;margin:8px 0}
+ .playbook p{display:none}
+ .sign-card h1{font-size:23px;margin-bottom:10px}
+ .sign-card{padding:20px}
 }

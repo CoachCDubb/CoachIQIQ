@@ -418,7 +418,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
    const jersey=p=>assignments(p).find(a=>a.team===team)?.jersey||p.jersey;
    const visible=directory.players.filter(x=>(!team||assignments(x).some(a=>a.team===team))&&(!status||x.status===status)&&
     (x.name+' '+shirts(x)).toLowerCase().includes(search.toLowerCase().trim()))
-     .sort((a,b)=>(team?0:a.team.localeCompare(b.team))||Number(jersey(a))-Number(jersey(b))||
+    .sort((a,b)=>(team?0:a.team.localeCompare(b.team))||Number(jersey(a))-Number(jersey(b))||
       jersey(a).localeCompare(jersey(b))||a.name.localeCompare(b.name));
    count.textContent=visible.length+' of '+directory.players.length+' players';
    rows.replaceChildren();

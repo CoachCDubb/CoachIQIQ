@@ -58,13 +58,29 @@ function action(button,task){
 function click(id,task){el(id).onclick=action(el(id),task);}
 function submit(id,task){el(id).onsubmit=action(el(id).querySelector('button'),task);}
 function login(create=false){
- view.innerHTML=`<h1>${create?'Create a coach account':'Coach sign-in'}</h1>
+ view.innerHTML=`<div class="welcome">
+ <div class="playbook">
+ <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
+ <h2>Program<br>headquarters</h2>
+ <p>Plan practice, prepare for opponents and track games with your staff.</p>
+ <svg viewBox="0 0 400 310" fill="none" aria-hidden="true">
+ <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
+ <path d="M6 304V6h388v298M40 6v100a163 163 0 0 0 320 0V6M148 6v144h104V6"/>
+ <circle cx="200" cy="150" r="52"/><path d="M173 31h54M168 40a32 32 0 0 0 64 0M141 75h7m-7 25h7m104-25h7m-7 25h7"/><circle cx="200" cy="42" r="8"/>
+ </g>
+ <g stroke="#9dffda" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M76 201Q123 133 174 71m-18 5 18-5-2 18M317 161Q277 107 255 80m1 16-1-16 16 3"/>
+ <path d="M217 277 310 196" stroke-dasharray="6 8"/><path d="m296 196 14 0-2 14"/>
+ <circle cx="64" cy="219" r="13"/><circle cx="332" cy="176" r="13"/><circle cx="195" cy="289" r="13" fill="#9dffda"/>
+ <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
+ </g></svg></div>
+ <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
  <button id="google">Continue with Google</button>
- <form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
+ <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
  <button>${create?'Create account':'Sign in'}</button></form>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
- ${create?'':'<button id="reset">Send password reset email</button>'}`;
+ ${create?'':'<button id="reset">Send password reset email</button>'}</div></div>`;
  el('switch').onclick=()=>{say('');login(!create);};
  click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
  submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
