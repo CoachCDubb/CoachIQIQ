@@ -1,0 +1,215 @@
+import {categories,contributor,describe,summarize} from './shared-data.js';
+import {connectBoard} from './shared-store.js';
+import {court} from '../offline-app/dist/court.js';
+import {allowed} from './pilot-data.js';
+import {lineup,readDirectory} from './roster-data.js';
+
+function add(parent,tag,text,cls){
+ const node=document.createElement(tag);
+ if(text!=null)node.textContent=text;
+ if(cls)node.className=cls;
+ parent.append(node);
+ return node;
+}
+function tap(parent,text,fn,cls){
+ const b=add(parent,'button',text,cls);
+ b.onclick=fn;return b;
+}
+function jersey(parent,title){
+ const input=add(parent,'input');
+ input.placeholder=title;input.maxLength=3;input.inputMode='numeric';
+ input.setAttribute('aria-label',title);
+ return input;
+}
+function box(parent,state,names){
+ const headings=['Player','PTS','FG','3PT','FT','OR','DR','PF','AST','TO','STL','BLK','DEF','CHG','LB'];
+ for(const [side,t] of state.teams.entries()){
+  add(parent,'h3',names[side]);
+  const scroll=add(parent,'div',null,'box-scroll');
+  const table=add(scroll,'table'),head=add(table,'tr');
+  for(const h of headings)add(head,'th',h);
+  function line(label,c){
+   const row=add(table,'tr');
+   for(const v of [label,c.pts,c.fg+'/'+c.fga,c.three+'/'+c.threes,c.ft+'/'+c.fta,c.oreb,c.dreb,c.foul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose])
+    add(row,'td',v);
+  }
+  line('Team',t.total);
+  for(const [j,c] of [...t.players].sort(([a],[b])=>Number(a)-Number(b)))line('#'+j,c);
+  add(parent,'p','Team fouls '+(t.total.teamFoul+t.total.foul)+' · Rebounds '+(t.total.oreb+t.total.dreb)+' · By period '+Array.from({length:Math.max(state.period,...Object.keys(t.periods).map(Number))},(_,i)=>t.periods[i+1]||0).join(' / '));
+ }
+ add(parent,'small','DEF · Deflections    CHG · Charges taken    LB · Loose balls');
+}
+function chart(state,side){
+ const shots=[];
+ for(const e of state.log){
+  const spot=state.spots.get(e.id);
+  if(e.side===side&&e.kind==='fg'&&!e.void&&spot)shots.push({type:e.made?'made':'miss',spot:{x:Number(spot.x)*5,y:Number(spot.y)*4.2}});
+ }
+ return court(shots);
+}
+export function openShared(db,program,game,p,uid){
+ const panel=add(document.body,'dialog',null,'shared-board');
+ panel.setAttribute('aria-label','Shared stats');
+ const names=[game.team,game.opponent],crew=game.crew;
+ const can=key=>game.us==null&&crew[key]===uid&&contributor(p,uid);
+ const lead=()=>can('period')&&allowed(p,uid,'results');
+ const keys=Object.keys(categories).filter(can);
+ const top=add(panel,'div',null,'device-head');
+ const score=add(top,'div',null,'shared-score');
+ const sync=add(top,'strong','Connecting…','device-feed');
+ const warning=add(panel,'div',null,'stat-warning');
+ warning.setAttribute('role','status');
+ const content=add(panel,'div',null,'shared-content');
+ const nav=add(content,'div',null,'device-tools');
+ const entry=add(content,'div',null,'shared-entry');
+ const feed=add(content,'div',null,'shared-feed');
+ const info=add(content,'div');
+ const tabs=['Entry','Box score','Shot charts','Play log'];
+ let side=0,tab=keys.length||lead()?'Entry':'Box score',state,source,roster=[],locked=false;
+ let last='',when=0;
+ function note(text){warning.textContent=text;}
+ const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
+ panel.refreshMatch=(next,games)=>{
+  const updated=games.find(g=>g.id===game.id);
+  if(!next||!updated||updated.crew?.version!==crew.version||
+   JSON.stringify([next.staff,next.members])!==JSON.stringify([p.staff,p.members])){
+   panel.close();return;
+  }
+  if(updated.us!==game.us){game=updated;tab='Box score';render();}
+ };
+ tap(top,'Close',()=>{
+  if(!source?.pending.length||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
+ });
+ panel.onclose=()=>{store.close();panel.remove();};
+ panel.showModal();
+ const buttons=tabs.filter(t=>t!=='Entry'||keys.length||lead()).map(t=>tap(nav,t,()=>{tab=t;render();}));
+ const teamBar=add(entry,'div',null,'device-tools');
+ const teams=names.map((n,i)=>tap(teamBar,n,()=>{side=i;player.value='';if(out)out.value='';render();}));
+ const fields=add(entry,'div',null,'stat-fields');
+ const player=jersey(fields,'Jersey #');
+ const out=can('sub')?jersey(fields,'Sub out #'):null;
+ const picks=add(entry,'div',null,'stat-picks');
+ const actions=add(entry,'div',null,'stat-actions');
+ const locations=add(entry,'div');
+ const periodBar=add(entry,'div',null,'device-tools');
+ if(allowed(p,uid,'results')||allowed(p,uid,'practice')){
+  readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
+ }
+ function submit(kind,extra={}){
+  if(!state||!can(kind)||locked)return;
+  const number=['teamFoul','period','spot'].includes(kind)?'':player.value.trim();
+  if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
+  if(kind==='sub'){
+   const five=state.teams[side].five,off=out.value.trim();
+   if(!number||five.has(number)||off&&!five.has(off)||!off&&five.size>=5)
+    return note('Enter a new jersey and select an on-court player to come off. Leave Sub out blank to add a starter.');
+   extra.out=off;
+  }
+  const now=Date.now(),signature=JSON.stringify([kind,side,extra]);
+  if(last===signature&&now-when<450)return;
+  const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
+  try{store.submit(e);}catch{return note('Local storage unavailable. Entry was not saved.');}
+  last=signature;when=now;
+  if(kind!=='spot'){player.value='';if(out)out.value='';}
+  note(describe(e)+' · '+names[e.side]);
+ }
+ for(const k of keys){
+  if(k==='fg'||k==='ft'){
+   for(const value of k==='fg'?[2,3]:[1]){
+    for(const made of [true,false]){
+     const label=value===1?'FT':value+' PT';
+     tap(actions,(made?'Make ':'Miss ')+label,()=>submit(k,{value,made}),made?'stat-make':'');
+    }
+   }
+  }else if(k!=='spot')tap(actions,categories[k],()=>submit(k));
+ }
+ if(lead()){
+  tap(periodBar,'Next period',()=>{if(state.period<30&&confirm('Start period '+(state.period+1)+' on every station?'))submit('period',{period:state.period+1});});
+  tap(periodBar,'Post final',async()=>{
+   if(source.pending.length||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
+   const revision=source.data.revision;
+   if(!confirm('Confirm every station shows Synced. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
+   locked=true;entry.inert=true;
+   try{await store.finish(revision);note('Final posted.');}
+   catch{note('Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
+   finally{locked=false;entry.inert=false;}
+  });
+ }
+ function showLog(parent,list){
+  for(const e of list){
+   const row=add(parent,'div',null,'stat-line');
+   const author=e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff';
+   const text=add(row,'div');
+   add(text,'strong',(e.void?'Voided · ':'')+describe(e));
+   add(text,'div','P'+e.period+' · '+(e.kind==='period'?'':names[e.side]+' · ')+author);
+   if(!e.void&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
+    tap(row,'Undo',()=>{
+     if(!confirm('Undo '+describe(e)+' for every station?'))return;
+     try{store.submit(e,true);}catch{note('Undo could not be queued.');}
+    });
+  }
+ }
+ function render(){
+  if(!source?.data){
+   sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
+  }
+  const {pending,data,cached,failed}=source;
+  const events={...data.events};
+  for(const q of pending){
+   if(q.version!==crew.version||game.us!=null)continue;
+   if(q.undo&&events[q.entry.id])events[q.entry.id]={...events[q.entry.id],void:true};
+   if(!q.undo&&!events[q.entry.id])events[q.entry.id]=q.entry;
+  }
+  state=summarize(events);
+  const final=game.us!=null;
+  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  score.replaceChildren();
+  add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);
+  add(score,'div',names[0]+'  '+state.teams[0].total.pts+' – '+state.teams[1].total.pts+'  '+names[1]);
+  add(score,'small','Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
+  buttons.forEach(b=>{b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Entry'&&final;});
+  entry.hidden=tab!=='Entry'||final;
+  info.replaceChildren();feed.replaceChildren();
+  if(pending.length&&(failed||final||pending.some(q=>q.version!==crew.version))){
+   add(feed,'p','Review unsynced entries. Assignments may have changed. Confirm the play log before discarding.');
+   tap(feed,'Retry sync',store.retry);
+   for(const q of pending)tap(feed,'Discard local '+(q.undo?'undo · ':'')+describe(q.entry),()=>{
+    if(confirm('Discard this unsynced change from this browser?'))store.discard(q.id);
+   });
+  }
+  if(tab==='Box score')box(info,state,names);
+  if(tab==='Shot charts'){
+   const grid=add(info,'div',null,'device-grid');
+   names.forEach((n,i)=>{const card=add(grid,'div');add(card,'h3',n);add(card,'div').innerHTML=chart(state,i);});
+  }
+  if(tab==='Play log')showLog(info,state.log);
+  if(entry.hidden)return;
+  teams.forEach((b,i)=>b.className=i===side?'primary':'');
+  picks.replaceChildren();
+  const five=state.teams[side].five;
+  add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
+  const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
+  for(const n of numbers)tap(picks,'#'+n,()=>{if(out&&five.has(n)&&player.value&&player.value!==n)out.value=n;else player.value=n;});
+  locations.replaceChildren();
+  if(can('spot')){
+   const missing=state.log.filter(e=>!e.void&&e.kind==='fg'&&!state.spots.has(e.id));
+   add(locations,'h3',missing.length?'Tap a shot to mark its location':'Waiting for field goals');
+   for(const e of missing)tap(locations,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>{
+    const picker=add(panel,'dialog',null,'spot-picker');
+    add(picker,'h3',names[e.side]+' · '+describe(e));
+    const surface=add(picker,'div');surface.innerHTML=chart(state,e.side);
+    surface.onclick=ev=>{
+     const rect=surface.firstChild.getBoundingClientRect();
+     const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
+     if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void))
+      submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
+     picker.close();
+    };
+    tap(picker,'Cancel',()=>picker.close());picker.onclose=()=>picker.remove();picker.showModal();
+   });
+  }
+  add(feed,'h3','Latest plays');
+  showLog(feed,state.log.slice(0,6));
+ }
+ render();
+}

@@ -1,3 +1,4 @@
+import {shared,split,grantMap,categories,contributor} from './shared-data.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {duties,limit,presets,preset,station,decode,issue,available} from './device-data.js';
 import {allowed} from './pilot-data.js';
@@ -22,6 +23,8 @@ function remember(key,value){
 
 export function openDevices(db,program,game,p,uid,launch){
  const owner=uid===p.owner,ref=doc(db,'programs',program,'devicePlans',game.id);
+ const fixture=doc(db,'programs',program,'games',game.id);
+ const board=doc(db,'programs',program,'statBoards',game.id);
  const template='device-template:'+uid+':'+program;
  const last='device-station:'+uid+':'+program+':'+game.id;
  const panel=add(document.body,'dialog',null,'devices');
@@ -48,6 +51,7 @@ export function openDevices(db,program,game,p,uid,launch){
   draft=rows;dirty=false;base=version;draw();
  }
  function countLabel(rows){
+  if(shared(rows))return rows.filter(r=>r.stats.length||r.role==='scorer').length+' input stations · '+rows.flatMap(r=>r.stats).length+' stats assigned';
   return rows.length===1?'Solo · One scorer':'One scorer · '+(rows.length-1)+(rows.length===2?' viewer':' viewers');
  }
  function change(){
@@ -63,12 +67,19 @@ export function openDevices(db,program,game,p,uid,launch){
   const error=issue(rows,p);
   if(error){message.textContent=error;return;}
   if(saving)return;
+  if(shared(rows)&&!shared(published)&&!confirm('Use shared entry for this game? Start before recording any plays. This replaces the solo tracker for this matchup and cannot import an existing game.'))return;
   const expected=base,payload=JSON.stringify(rows);
   saving=true;body.inert=true;close.disabled=true;message.textContent='Publishing…';
   try{
    await runTransaction(db,async tx=>{
     const data=(await tx.get(ref)).data();
     if((data?.version??0)!==expected)throw Error('conflict');
+    const scheduled=(await tx.get(fixture)).data();
+    if(!scheduled||scheduled.us!=null||scheduled.crew&&!shared(rows))throw Error('conflict');
+    if(shared(rows)){
+     if(!scheduled.crew)tx.set(board,{events:{},version:expected+1,revision:0});
+     tx.update(fixture,{crew:grantMap(rows,expected+1)});
+    }
     tx.set(ref,{payload,version:expected+1,at:serverTimestamp()});
    });
    remember(template,payload);
@@ -76,7 +87,7 @@ export function openDevices(db,program,game,p,uid,launch){
    draft=null;dirty=false;draw();
   }catch(e){
    message.textContent=e.message==='conflict'?'Another iPad published a newer plan. Close and reopen Device setup.':
-    'Could not publish. Check your connection and program access, then retry.';
+    'Could not publish. Check your connection and access. Games with a tracker backup or live feed cannot switch to shared entry.';
   }finally{saving=false;body.inert=false;close.disabled=false;}
  }
  function select(card,label,options,value,apply){
@@ -88,23 +99,43 @@ export function openDevices(db,program,game,p,uid,launch){
   const field=add(card,'label','Device name'),name=add(field,'input');
   name.maxLength=32;name.value=r.name;
   name.oninput=()=>{r.name=name.value;change();};
-  select(card,'Responsibility',Object.entries(duties).map(([key,[label]])=>[key,label]),r.role,role=>{
+  const options=shared(draft)?[['scorer','Game lead'],['stats','Staff station']]:Object.entries(duties).map(([key,[label]])=>[key,label]);
+  select(card,'Responsibility',options,shared(draft)&&r.role!=='scorer'?'stats':r.role,role=>{
    const scorer=draft.find(d=>d.role==='scorer');
    if(role==='scorer'&&scorer)scorer.role=r.role;
    r.role=role;dirty=true;draw();
   });
   const people=p.members.map(id=>[id,person(id)+(uid===id?' · You':'')+
-   (r.role==='scorer'&&!allowed(p,id,'results')?' · No results access':'')]);
+   (r.role==='scorer'&&!allowed(p,id,'results')? ' · No results access':shared(draft)&&!contributor(p,id)?' · View only':'')]);
   if(r.user&&!p.members.includes(r.user))people.push([r.user,'Former staff']);
   select(card,'Assigned to',[['',r.role==='scorer'?'Select scorer':'Any viewer'],...people],r.user,id=>{r.user=id;change();});
-  add(card,'p',duties[r.role][1]);
+  if(shared(draft)){
+   add(card,'p',r.role==='scorer'?'Controls the period and posts the final.':'Uncheck all stats for a viewer.');
+   add(card,'strong',r.stats.length+' assigned');
+   const choices=add(card,'div',null,'stat-choices');
+   for(const [key,label] of Object.entries(categories)){
+    const field=add(choices,'label'),box=add(field,'input');
+    box.type='checkbox';box.checked=r.stats.includes(key);
+    field.append(label);
+    box.onchange=()=>{
+     for(const other of draft)other.stats=other.stats.filter(k=>k!==key);
+     if(box.checked)r.stats.push(key);
+     const scroll=body.scrollTop;dirty=true;draw();body.scrollTop=scroll;
+    };
+   }
+  }else add(card,'p',duties[r.role][1]);
   if(draft.length>1)button(card,'Remove '+(i+1),()=>{draft.splice(i,1);dirty=true;draw();},'device-remove');
  }
  function assigned(card,r,i){
   const mine=available(r,p,uid),scoring=r.role==='scorer';
   add(card,'h3',r.name);
-  add(card,'strong',duties[r.role][0]);
+  add(card,'strong',shared(published)?(scoring?'Game lead':r.stats.length?'Stat entry':'Viewer'):duties[r.role][0]);
   add(card,'p',person(r.user)+(r.user===uid?' · You':''));
+  if(shared(published)){
+   add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||(scoring?'Period and final':'Live box score'));
+   if(mine)button(card,r.stats.length||scoring?'Open stat entry':'View box score',()=>{panel.close();launch('shared');},'primary');
+   return;
+  }
   add(card,'p',duties[r.role][1]);
   if(mine&&!issue(published,p)){
    const key=JSON.stringify([version,i]);
@@ -129,17 +160,23 @@ export function openDevices(db,program,game,p,uid,launch){
   }
   const bar=add(body,'div',null,'device-tools');
   if(draft){
+   if(!shared(draft))button(bar,'Split stats',()=>{draft=split(draft);dirty=true;draw();},'primary');
+   else if(!shared(published))button(bar,'Single tracker',()=>{draft=draft.map(({stats,...r})=>r);dirty=true;draw();});
    for(const [label,count] of Object.entries(presets))
-    button(bar,label+' · '+count,()=>replace(preset(count,p,uid)));
+    button(bar,label+' · '+count,()=>replace(shared(draft)?split(preset(count,p,uid)):preset(count,p,uid)));
    const previous=decode(read(template));
-   if(previous)button(bar,'Reuse last setup',()=>replace(previous));
+   if(previous&&(!shared(published)||shared(previous)))button(bar,'Reuse last setup',()=>replace(previous));
   }else if(owner)button(bar,'Edit assignments',()=>begin(decode(JSON.stringify(published))));
-  add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
+  if(shared(rows)){
+   add(body,'p',draft?'Shared entry · Check a stat to move it to this iPad. Use separate staff accounts. The official scorer controls periods and the final. Personal fouls also count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
+   if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
+  }else add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
    'Open your station on the matching iPad. Only the scorer enters plays. Viewers need the scorer to tap Share live. Changing assignments does not transfer a game.');
   const grid=add(body,'div',null,'device-grid');
   rows.forEach((r,i)=>{
    const card=add(grid,'div',null,'device-card');
-   add(card,'small',String(i+1).padStart(2,'0')+'  /  '+(r.role==='scorer'?'Play entry':'Live viewer'));
+   add(card,'small',String(i+1).padStart(2,'0')+'  /  '+(r.role==='scorer'?'Game lead':r.stats?.length?'Stat entry':'Live viewer'));
    if(draft)editor(card,r,i);else assigned(card,r,i);
   });
   if(draft){
@@ -147,7 +184,7 @@ export function openDevices(db,program,game,p,uid,launch){
    if(rows.length<limit)button(actions,'+ Add iPad',()=>{
     let n=rows.length;
     while(rows.some(r=>r.name===station(n).name))n++;
-    draft.push(station(n));dirty=true;draw();
+    draft.push(shared(draft)?{...station(n),stats:[]}:station(n));dirty=true;draw();
     body.querySelector('.device-card:last-child input').focus();
    });
    if(version)button(actions,'Cancel',()=>{if(!warn())begin(null);});
@@ -178,6 +215,7 @@ export function openDevices(db,program,game,p,uid,launch){
  // A feed indicates who shared the game, not which physical tablet is online.
  let live=null,cached=true,failed=false;
  function refresh(){
+  if(shared(published)){feed.textContent=navigator.onLine?'Shared entry':'Offline';return;}
   const time=live?.at?.toMillis();
   const age=time?Math.max(0,Math.floor((Date.now()-time)/1000)):0;
   feed.textContent=failed?'Feed unavailable':!navigator.onLine?'Offline':cached?'Checking live feed…':

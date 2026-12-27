@@ -1,3 +1,4 @@
+import {openShared} from './shared.js';
 import {openDevices} from './devices.js';
 import {gameGroups,icon,coachHome,headToHead} from './dashboard.js';
 import {today} from './practice-data.js';
@@ -179,6 +180,7 @@ function workspace(user){
  }
  function clear(){
   document.querySelector('dialog.devices')?.close();
+  document.querySelector('dialog.shared-board')?.close();
   document.querySelector('dialog.live-view')?.close();
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
@@ -229,6 +231,8 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
+  const board=document.querySelector('dialog.shared-board[open]');
+  if(board)board.refreshMatch(p,games);
   const devices=document.querySelector('dialog.devices[open]');
   if(devices&&!devices.matchesContext(p,games))devices.close();
   if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
@@ -265,12 +269,12 @@ function workspace(user){
    <div class="match-actions">
    ${can('scout')?btn('Game plan','scout',g.id):''}
    ${g.us==null&&sportOf(p)==='basketball'?btn('Device setup','devices',g.id):''}
-   ${g.us==null?btn('Watch live','watch',g.id):''}
-   ${can('results')&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
+   ${g.crew?btn(g.us==null?'Shared stats':'Box score','shared',g.id,'primary'):(g.us==null?btn('Watch live','watch',g.id):'')}
+   ${can('results')&&!g.crew&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
    ${page==='History'?'':`
-   ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,g.us==null?'primary':''):''}
-   ${can('results')?btn('Cloud recovery','recover',g.id):''}
-   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div></div>`).join('')||'<p class="empty-match">No games here yet.</p>';
+   ${can('results')&&!g.crew?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,g.us==null?'primary':''):''}
+   ${can('results')&&!g.crew?btn('Cloud recovery','recover',g.id):''}
+   ${can('results')&&!g.crew?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div></div>`).join('')||'<p class="empty-match">No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <div class="workspace"><nav aria-label="Program">${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn((t==='Staff'&&requests.length?'Staff ('+requests.length+')':t),'nav',t,page===t?'primary':'')).join('')}</nav><div class="desk">`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
@@ -372,6 +376,11 @@ function workspace(user){
      report.addEventListener('close',e=>{if(report===e.target)report=null;},{once:true});
     }
    }
+   if(act==='shared'){
+    const game=games.find(g=>g.id===id);
+    if(game?.crew)openShared(db,active.id,game,p,uid);
+    return;
+   }
    if(act==='devices'){
     const game=games.find(g=>g.id===id);
     if(!game||game.us!=null||sportOf(p)!=='basketball')return;
@@ -380,6 +389,7 @@ function workspace(user){
      if(closed||active?.id!==program||auth.currentUser?.uid!==uid)return;
      const current=games.find(g=>g.id===id);
      if(!current||current.us!=null)return;
+     if(role==='shared'||current.crew)return perform({act:'shared',id});
      if(role==='scorer'){
       if(allowed(active.data(),uid,'results'))
        perform({act:'track',id});
@@ -492,6 +502,7 @@ function workspace(user){
     batch.delete(doc(ref,'live',id));
     batch.delete(doc(ref,'scouts',id));
     batch.delete(doc(ref,'devicePlans',id));
+    if(games.find(g=>g.id===id)?.crew)batch.delete(doc(ref,'statBoards',id));
     batch.delete(doc(ref,'games',id));
     batch.delete(doc(ref,'recovery',id));
     batch.delete(doc(ref,'playerLinks',id));
