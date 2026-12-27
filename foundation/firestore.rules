@@ -36,6 +36,56 @@ service cloud.firestore {
         return member() && (uid == parent().owner ||
           (info.get('role','Read only') != 'Read only' && info.get(key,false) == true));
       }
+      function practiceRecord() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['kind','version','data','by','at'])
+          && d.version is int && d.by == request.auth.uid && d.at == request.time
+          && d.data is map;
+      }
+      function planRecord() {
+        let d = request.resource.data;
+        let x = d.data;
+        return permits('practice') && practiceRecord()
+          && x.title is string && x.title.size() > 0 && x.title.size() <= 100
+          && ((d.kind == 'drill' && x.minutes is int && x.minutes > 0 && x.minutes <= 180)
+           || (x.blocks is list && x.blocks.size() > 0 && x.blocks.size() <= 30
+            && (d.kind == 'template' || (d.kind == 'plan' && x.team in parent().teams
+             && x.season is string && x.day is string && x.roll is list && x.roll.size() <= 60
+             && x.state in ['Scheduled','Completed','Cancelled']))));
+      }
+      match /practices/{item} {
+        allow read: if permits('practice');
+        allow create: if planRecord() && request.resource.data.version == 1;
+        allow update: if planRecord() && request.resource.data.kind == resource.data.kind
+          && request.resource.data.version == resource.data.version + 1
+          && (resource.data.kind != 'plan' ||
+           (request.resource.data.data.team == resource.data.data.team
+            && request.resource.data.data.season == resource.data.data.season));
+      }
+      function developmentAccess() {
+        return permits('practice') && permits('development');
+      }
+      function developmentRecord() {
+        let d = request.resource.data;
+        let x = d.data;
+        return developmentAccess() && practiceRecord()
+          && x.team in parent().teams && x.season is string && x.day is string
+          && x.playerId is string && x.playerId.size() == 36
+          && ((d.kind == 'evaluation' && x.rating is int && x.rating >= 1 && x.rating <= 5)
+           || (d.kind == 'goal' && x.log is list && x.log.size() <= 200));
+      }
+      match /development/{item} {
+        allow read: if developmentAccess();
+        allow create: if developmentRecord() && request.resource.data.version == 1
+          && (request.resource.data.kind != 'goal' || request.resource.data.data.log.size() == 0);
+        allow update: if developmentRecord() && resource.data.kind == 'goal'
+          && request.resource.data.kind == resource.data.kind
+          && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['log'])
+          && request.resource.data.data.log.size() == resource.data.data.log.size() + 1
+          && request.resource.data.data.log == resource.data.data.log.concat([request.resource.data.data.log[resource.data.data.log.size()]])
+          && request.resource.data.data.log[resource.data.data.log.size()].by == request.auth.uid;
+      }
       // Private program directory. Serialize edits to preserve jersey uniqueness.
       match /directory/players {
         function validDirectory() {
@@ -45,7 +95,7 @@ service cloud.firestore {
             && d.players is list && d.players.size() <= 500
             && d.version is int;
         }
-        allow get: if permits('results');
+        allow get: if permits('results') || permits('practice');
         allow create: if validDirectory() && request.resource.data.version == 1;
         allow update: if validDirectory() && request.resource.data.version == resource.data.version + 1;
       }

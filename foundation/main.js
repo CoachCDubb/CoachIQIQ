@@ -1,3 +1,4 @@
+import {openPractice} from './practice.js';
 import {openPlayers} from './roster-view.js';
 import {readDirectory,lineup} from './roster-data.js';
 import {openSeason} from './season-view.js';
@@ -132,14 +133,14 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
- let report,seasonPanel,playersPanel,search='';
+ let report,seasonPanel,playersPanel,practicePanel,search='';
  const status={};
  function track(key,snapshot){
   status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
-  playersPanel?.close();seasonPanel?.close();report?.close();search='';
+  practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';
   dialog.close();
@@ -173,6 +174,7 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  if(practicePanel?.open&&(!can('practice')||practicePanel.context!==JSON.stringify([p.season,p.teams,p.staff,p.members])))practicePanel.close();
   if(playersPanel?.open&&(!can('results')||!playersPanel.matchesSchedule(games)))playersPanel.close();
   if(seasonPanel?.open&&(!can('results')||!seasonPanel.matchesSchedule(games)))seasonPanel.close();
   if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
@@ -202,7 +204,7 @@ function workspace(user){
    ${can('results')?btn('Cloud recovery','recover',g.id):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
-   <nav>${['Home','Game Day','History','Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   <nav>${['Home','Game Day','History',...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
     html+=btn('Season analytics','season');
    if(page==='History'){
@@ -306,6 +308,11 @@ function workspace(user){
       if(!closed&&active?.id===match.program)openCourt(auth,db,match,players);
      },'Open tracker');
    }
+   if(act==='nav'&&id==='Practice'){
+    practicePanel=openPractice(db,active.id,p,uid,games,filter);
+    practicePanel.addEventListener('close',e=>{if(practicePanel===e.target)practicePanel=null;},{once:true});
+    return;
+   }
    if(act==='nav'&&id==='Players'){
     playersPanel=openPlayers(db,active.id,p,p.owner===uid,games);
     playersPanel.addEventListener('close',e=>{if(playersPanel===e.target)playersPanel=null;},{once:true});
@@ -371,22 +378,27 @@ function workspace(user){
     const request=requests.find(r=>r.id===id),info=p.staff?.[id]||{};
     edit(request?'Review '+request.email:'Staff permissions',
      field('Display name','name',info.name,60)+select('Role','role',roles,info.role)+
-     '<p>All staff can see all teams. Read only disables both permissions.</p>'+
+     '<p>All staff can see all teams. Read only disables all permissions. Practice grants roster access. Development also requires Practice.</p>'+
      `<label><input type="checkbox" name="schedule" ${info.schedule?'checked':''}> Schedule games</label>
-     <label><input type="checkbox" name="results" ${info.results?'checked':''}> Enter and edit final scores</label>`,
-     async({name,role,schedule,results})=>{
+     <label><input type="checkbox" name="results" ${info.results?'checked':''}> Enter and edit final scores</label>
+     <label><input type="checkbox" name="practice" ${info.practice?'checked':''}> Plan practices, view rosters and take attendance</label>
+     <label><input type="checkbox" name="development" ${info.development?'checked':''}> View and record private goals and evaluations</label>`,
+     async({name,role,schedule,results,practice,development})=>{
       if(!name)throw Error('Enter a staff name.');
       await runTransaction(db,async tx=>{
        const latest=(await tx.get(ref)).data(),r=doc(ref,'requests',id);
        if(request?(await tx.get(r)).data()?.email!==request.email:!latest.members.includes(id))throw Error('Staff list changed. Reopen Staff.');
        if(request&&latest.members.length>=25)throw Error('All 25 staff spots are filled.');
        const enabled=role!=='Read only';
-       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results}});
+       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results,practice:enabled&&!!practice,development:enabled&&!!practice&&!!development}});
        if(request)tx.delete(r);
       });
      },request?'Approve staff member':'Save permissions');
     const role=dialog.querySelector('select');
-    role.onchange=()=>dialog.querySelectorAll('[type=checkbox]').forEach(c=>c.disabled=role.value==='Read only');
+    const planning=dialog.querySelector('[name=practice]');
+    role.onchange=planning.onchange=()=>dialog.querySelectorAll('[type=checkbox]').forEach(c=>{
+     c.disabled=role.value==='Read only'||(c.name==='development'&&!planning.checked);
+    });
     role.onchange();
    }
   }catch(err){say(act==='join'?'Check your invite link. You may already have a pending request.':'Could not finish. Check connection and permissions.');}
