@@ -379,6 +379,28 @@ function alertBanner(state){
  return `<aside class="coach-banner" aria-live="polite">${h?coachingCard(h):''}
  ${button('Alerts'+(state.unread?' · '+state.unread+' new':''),'alerts',h?'primary':'quiet')}</aside>`;
 }
+function courtsideCards(g){
+ const {edges,players,swing,stretch,support=[]}=B.courtside(g);
+ const cards=[];
+ const card=(title,body,tone='')=>cards.push(`<div class="${tone}"><small>${esc(title)}</small><b>${esc(body)}</b></div>`);
+ const names=(side,js)=>js.slice(0,2).map(j=>C.playerLabel(g,side==='offense'?'us':'opponent',j)).join(' & ')+(js.length>2?' + '+(js.length-2)+' more':'');
+ for(const x of edges)card((x.diff>0?'Our edge':'Their edge')+' · '+signedMargin(x.diff)+' pts',x.label+' · Us '+x.us+' – '+x.them+' them',x.diff>0?'gain':'loss');
+ if(swing){
+  const {side,recent:r,prior:p,impact}=swing,off=side==='offense';
+  const metric=off?'losses':'empty';
+  card('What changed · previous 5 → last 5', (off?'Scored ':'Allowed ')+p.points+' → '+r.points+' pts · '+(off?'Turnovers ':'Stops ')+p[metric]+' → '+r[metric],impact>0?'gain':'loss');
+ }
+ for(const {side,top,unknown,n} of players){
+  const note=top.length===1&&n===5?' · '+top[0].last+' in last 5 trips':'';
+  card((side==='offense'?g.team:g.opponent)+' · credited scoring'+(unknown?' · '+unknown+' pts unassigned':''),names(side,top.map(r=>r.jersey))+' · '+top[0].points+' pts'+(top.length>1?' each':'')+note);
+ }
+ if(stretch){
+  const {unit,off,def,points,allowed,stops,losses}=stretch;
+  card('Last '+(off+def)+' trips · '+unit.map(j=>'#'+j).join(' '),'Us '+points+' – '+allowed+' them · '+stops+'/'+def+' stops · '+losses+' TO');
+ }
+ for(const {leaders,key,value} of support)card('Our credited '+({boards:'rebounds',assist:'assists',steal:'steals',block:'blocks'})[key],names('offense',leaders)+' · '+value+(leaders.length>1?' each':''));
+ return cards.length?'<div class="court-cards">'+cards.join('')+'</div>':'';
+}
 function benchDashboard(g,half=false,checkpointId=null){
  const {total,baseline,gap,games:count,periods,flow,shifts}=B.benchRead(g,games,half);
  const since=checkpointId?B.sinceTimeout(g,checkpointId):null;
@@ -398,23 +420,22 @@ function benchDashboard(g,half=false,checkpointId=null){
    <span>${r.n} trips · ${us?r.losses+' TO':r.empty+' stops'}</span></div>`;
  }).join('');
  const live=A.snapshot(g).live;
- const highlights=A.priorities(live).slice(0,2);
+ const highlights=A.priorities(live).filter(h=>!h.key.startsWith('swing:')).slice(0,2);
  const foul=live.find(h=>h.key.startsWith('foul:offense:'));
- if(foul&&!highlights.includes(foul))highlights[1]=foul;
+ if(foul&&!highlights.includes(foul))highlights.unshift(foul);
+ highlights.length=Math.min(2,highlights.length);
  const focus=highlights.filter(h=>!h.key.startsWith('swing:')).map(h=>`<div class="bench-note"><b>${alertTone(h)}</b> ${esc(h.title)}</div>`).join('');
- const edges=half&&!gap?B.scoringEdges(M.activeLog(g),g.technicalFreeThrows):[];
- const reasons=[edges.find(x=>x.diff>0),edges.find(x=>x.diff<0)].filter(Boolean)
-  .map(x=>`<div class="bench-note"><b>${x.diff>0?'Edge':'Deficit'}</b> ${esc(x.label)} · ${signedMargin(x.diff)} points</div>`).join('');
  const change=periods.map(t=>`<div class="bench-row"><b>${t.label}</b><strong>${t.points} – ${t.allowed}</strong><span>${t.losses} TO${t.def?' · '+t.stops+'/'+t.def+' stops':''}</span></div>`).join('');
  return `<section class="bench-read" aria-label="Courtside snapshot">
+  ${focus?'<h3>Watch for</h3>'+focus:''}
+  ${courtsideCards(g)}
   <div class="bench-metrics">${metrics}</div>
   ${baseline&&Math.max(total.off,total.def)>=5?`<small>Season · ${count} completed games · ${baseline.off} offensive and ${baseline.def} defensive trips</small>`:''}
   ${since&&!since.gap?`<p><b>Since last timeout report</b> · Us ${since.us} – ${since.them} them · ${since.losses} TO${since.theirs?' · '+since.stops+'/'+since.theirs+' stops':''}</p>`:''}
   ${gap?'<small>Tracking gap · season comparison paused. Recent trips start after the gap.</small>':''}
   ${change?'<h3>First half · us vs them</h3>'+change:''}
   ${rows?'<h3>'+(shifts.length?'Previous 5 → latest 5':'Latest trips')+(gap?' since gap':'')+'</h3>'+rows:''}
-  ${reasons}${focus}
-  <small>Rates use completed trips. Score corrections are excluded. Timeout scoring includes technical free throws.</small>
+  <small>Scoring categories can overlap. Rates use completed trips. Score corrections are excluded. Timeout scoring includes technical free throws.</small>
  </section>`;
 }
 function showAlerts(){
