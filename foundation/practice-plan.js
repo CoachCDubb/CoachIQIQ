@@ -3,7 +3,7 @@ import {block,blankPlan,templateOf,attendance,captureRoll,duration,states,timeli
 
 export function planEditor(ctx,old=null,source=null,day=today()){
  const {team,season,write,coaches}=ctx;
- const data=old?structuredClone(old.data):blankPlan(team,season,day,source);
+ const data=old?structuredClone(old.data):blankPlan(team,season,day,source??{});
  const form=ctx.screen(old?'Edit practice':'New practice');
  add(form,'small',team+' · '+season);
  field(form,'Practice title','title',data.title).required=true;

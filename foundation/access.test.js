@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
-import {serverTimestamp,doc,setDoc,getDoc,updateDoc,deleteDoc,getDocs,collection,query,where} from 'firebase/firestore';
+import {doc,setDoc,getDoc,updateDoc,deleteDoc,getDocs,collection,query,where} from 'firebase/firestore';
 
 test('verified staff, program isolation, restricted membership and revocation',async t=>{
  const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
