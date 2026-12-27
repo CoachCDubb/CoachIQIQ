@@ -102,3 +102,30 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .postgame td:first-child{text-align:left}
 .postgame .live-columns section{min-width:0;overflow:auto}
 #search{margin:0;min-width:0}
+
+.season .season-filters,.season .season-kpis,.season .season-charts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.season label{color:var(--muted);font-size:14px;font-weight:650;margin:0;min-width:0}
+.season select,.season input{display:block;width:100%;min-width:0;font-size:16px;margin:4px 0;color:inherit}
+.season [data-reset]{width:auto;margin-bottom:18px}
+.season .season-kpis{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+.season .season-kpis article{border:0;background:var(--secondary);padding:12px;margin:0;border-radius:12px}
+.season .season-kpis strong{display:block;font-size:26px}
+.season .season-kpis small{letter-spacing:0}
+.season .field-note,.season [role=status]{font-size:14px;color:var(--muted)}
+.season .stat-nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.season .stat-nav button{width:auto;flex:1;margin:0;padding:10px}
+.season .active{background:#13548c;color:white}
+.season .surface{padding:0;box-shadow:none}
+.season .scroll-table{overflow:auto;max-width:100%;margin:12px 0}
+.season table{margin:0}
+.season td,.season th{white-space:nowrap;padding:10px}
+.season tr>*:first-child{position:sticky;left:0;background:var(--surface);text-align:left;white-space:normal;min-width:90px;max-width:165px}
+.season .season-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.season figure{margin:0}
+.season svg{width:100%}
+.season .ppp-bars>div{display:grid;grid-template-columns:30% 1fr;gap:4px 8px;margin:12px 0;align-items:center}
+.season .ppp-bars span{grid-row:span 2;color:inherit}
+.season .ppp-bars div div{display:flex;align-items:center;gap:8px;background:var(--secondary);border-radius:4px}
+.season .ppp-bars i{height:14px;background:#1774b1;border-radius:4px}
+.season .ppp-bars div div:last-child i{background:#cf6538}
+.season .ppp-bars b{flex:none;font-size:14px;padding-right:6px}

@@ -5,11 +5,17 @@ import {decode} from './recovery.js';
 import {validateFinal} from './result.js';
 import {snapshot,renderStats} from './live.js';
 
-export function postgame(saved,match){
+export function lockedGame(saved,match){
  const game=decode(saved,match);
  if(game.transferLocked!==true||!Number.isSafeInteger(saved.revision)||saved.revision<1)
   throw Error('Missing locked final');
- const {us,them}=validateFinal(game,match);
+ validateFinal(game,match);
+ return game;
+}
+
+export function postgame(saved,match){
+ const game=lockedGame(saved,match);
+ const {our:us,opponent:them}=game.finalScore;
  const {objectiveGame,analytics,score,review,quality}=gameReport(game,{context:false});
  const log=objectiveGame.possessions;
  const stats=snapshot(game,'Final',score,analytics,log);

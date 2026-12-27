@@ -1,0 +1,151 @@
+import {doc,getDocFromServer} from 'firebase/firestore';
+import {dashboard,aggregate,scout,venues,leagues} from '../offline-app/dist/season.js';
+import {scheduleKey,candidates,selection,loadFinals,practiceNotes,playerWindow} from './season-data.js';
+
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const unique=values=>[...new Set(values)];
+function table(head,rows){
+ if(!rows.length)return '<p>No recorded data for this breakdown.</p>';
+ const cells=(row,tag)=>'<tr>'+row.map(x=>'<'+tag+'>'+esc(x)+'</'+tag+'>').join('')+'</tr>';
+ return '<div class="scroll-table" tabindex="0"><table><thead>'+cells(head,'th')+'</thead><tbody>'+
+  rows.map(r=>cells(r,'td')).join('')+'</tbody></table></div>';
+}
+function select(label,key,values,current,any){
+ const option=(v,name)=>'<option value="'+esc(v)+'"'+(current===v?' selected':'')+'>'+esc(name)+'</option>';
+ return '<label>'+esc(label)+'<select data-field="'+key+'">'+(any?option('',any):'')+
+  values.map(v=>option(v,v||'No season label')).join('')+'</select></label>';
+}
+
+function recentForm({recent,prior},player){
+ if(!recent.length)return '';
+ const windows=[['Latest',recent],['Previous',prior]].filter(([,list])=>list.length);
+ if(player){
+  return '<h3>'+esc(player)+' · Recent credits</h3>'+
+   table(['Team games','Pts','FG','3FG','FT','REB','TO','PF'],windows.map(([k,list])=>[k+' '+list.length,...playerWindow(list,player)]))+
+   '<p>Totals use credited plays in each group of team games. Missing credits do not establish playing time.</p>';
+ }
+ const rows=windows.map(([k,list])=>{
+  const a=aggregate(list);
+  const avg=side=>(list.reduce((n,g)=>n+g.finalScore[side],0)/list.length).toFixed(1);
+  return [k+' '+list.length,a.record,avg('our'),avg('opponent'),a.attack,a.defense,a.lossRate];
+ });
+ return '<h3>Last five vs. previous five</h3>'+table(['Games','Record','Scored / game','Allowed / game','Off PPP','Def PPP','TO%'],rows);
+}
+
+export function analysisHTML(all,state){
+ const chosen=selection(all,state);
+ const {games,previous,pool}=chosen;
+ const filters=select('Season','season',unique(all.map(g=>g.season)),state.season)+
+  select('Opponent','opponent',unique(pool.map(g=>g.opponent)).sort(),state.opponent,'All opponents')+
+  select('Window','limit',['3','5','10'],state.limit,'All loaded games')+
+  select('Location','venue',venues,state.venue,'All locations')+
+  select('Result','result',['Win','Loss','Tie'],state.result,'All results')+
+  select('League','league',leagues,state.league,'All leagues');
+ let extra='';
+ if(state.tab==='Trends'&&games.length){
+  const notes=practiceNotes(games);
+  extra='<aside><strong>Practice priorities</strong>'+(notes.length?notes.map(n=>
+   '<p><b>'+esc(n.label)+'</b> · '+(n.key==='ahead'?'Ahead':'Behind')+' in '+n.count+' of '+n.total+' comparable games. '+esc(n.action)+'</p>').join(''):
+   '<p>No recurring edge yet. A suggestion needs at least three gap-free games with points on both sides in a category and the same edge in at least two thirds.</p>')+'</aside>'+recentForm(chosen);
+ }
+ if(state.tab==='Players'&&state.player)extra=recentForm(chosen,state.player);
+ if(state.tab==='Matchups'&&games.length){
+  if(state.opponent){
+   const report=scout(games);
+   extra='<h3>'+esc(state.opponent)+' · Scouting report</h3>'+
+    table(['Scorer','Games credited','Pts','FG','3FG'],report.players)+
+    '<p>'+report.unassigned+' points without a shooter credit. Actions can overlap.</p>'+
+    table(['Action','Trips','Pts','PPP'],report.actions);
+  }else extra='<aside>Choose an opponent to see credited scorers and scoring actions.</aside>';
+ }
+ const html=dashboard(games,previous,state,{esc,select,table});
+ return '<div class="season-filters">'+filters+'</div><button data-reset>Clear filters</button>'+
+  html.replace('<section class="surface season-body">',()=>'<section class="surface season-body">'+extra);
+}
+
+function explore(target,{games,issues},team,preferred,total){
+ target.innerHTML='<h2>'+esc(team)+' · '+games.length+' of '+total+' finals with usable backups</h2>'+
+  (issues.length?'<details><summary>Review '+issues.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],issues)+'</details>':'');
+ if(!games.length){
+  target.insertAdjacentHTML('beforeend','<p>Check the date range and connection. Detailed stats require a backed-up final.</p>');
+  return;
+ }
+ const area=document.createElement('div');
+ target.append(area);
+ const state={team,tab:'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
+ function reset(){Object.assign(state,{opponent:'',venue:'',league:'',result:'',limit:'',player:''});}
+ function draw(focus){
+  area.innerHTML=analysisHTML(games,state);
+  if(focus)area.querySelector(focus)?.focus({preventScroll:true});
+ }
+ area.onchange=e=>{
+  const key=e.target.dataset.field;
+  if(!key)return;
+  if(key==='season')reset();
+  if(key!=='player')state.player='';
+  state[key]=e.target.value;
+  draw('[data-field="'+key+'"]');
+ };
+ area.onclick=e=>{
+  if(e.target.hasAttribute('data-reset')){reset();draw('[data-reset]');}
+  if(e.target.dataset.view){
+   state.tab=e.target.dataset.view;
+   draw('[data-view][aria-pressed=true]');
+  }
+ };
+ reset();draw();
+}
+
+export function openSeason(db,program,schedule,initial,preferred){
+ const panel=document.createElement('dialog');
+ panel.className='watch season';
+ panel.setAttribute('aria-label','Season analytics');
+ const key=scheduleKey(schedule);
+ panel.matchesSchedule=games=>scheduleKey(games)===key;
+ const teams=unique(schedule.filter(g=>g.us!=null).map(g=>g.team)).sort();
+ panel.innerHTML='<div class="bar"><button>Close</button><strong>Season analytics · Read only</strong></div>';
+ panel.querySelector('button').onclick=()=>panel.close();
+ let request=0;
+ panel.onclose=()=>{request++;panel.remove();};
+ document.body.append(panel);
+ panel.showModal();
+ if(!teams.length){
+  panel.insertAdjacentHTML('beforeend','<p>Finish a scheduled game with cloud backup enabled to start a season report.</p>');
+  return panel;
+ }
+ panel.insertAdjacentHTML('beforeend','<form><div class="season-filters">'+select('Team','team',teams,initial)+
+  '<label>From<input name="from" type="date"></label><label>Through<input name="until" type="date"></label></div>'+
+  '<button>Load finals</button></form><p role="status"></p><div data-analysis></div>');
+ const form=panel.querySelector('form'),status=panel.querySelector('[role=status]'),target=panel.querySelector('[data-analysis]');
+ const teamSelect=form.querySelector('select'),submit=form.querySelector('button');
+ function rows(){return candidates(schedule,teamSelect.value,form.elements.from.value,form.elements.until.value);}
+ form.oninput=()=>{
+  request++;
+  target.replaceChildren();
+  const count=rows().length;
+  submit.disabled=!count;
+  status.textContent=count?'Checks up to '+count+' cloud backups. Narrow the dates to limit reads.':'No finals for this team and date range.';
+ };
+ form.oninput();
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const id=++request,team=teamSelect.value,list=rows();
+  const active=()=>panel.open&&request===id;
+  submit.disabled=true;
+  target.replaceChildren();
+  const progress=n=>status.textContent='Checking finals · '+n+' / '+list.length;
+  progress(0);
+  try{
+   const result=await loadFinals(list,async m=>(await getDocFromServer(doc(db,'programs',program,'recovery',m.id))).data(),active,progress);
+   if(!active())return;
+   status.textContent='Posted scores determine results. Recorded possessions determine rates. Reload to refresh.';
+   explore(target,result,team,preferred,list.length);
+  }catch(err){
+   if(active()){
+    target.replaceChildren();
+    status.textContent=err.code==='permission-denied'?'Results access required.':'Could not load season data. Check your connection and retry.';
+   }
+  }finally{if(active())submit.disabled=false;}
+ };
+ return panel;
+}
