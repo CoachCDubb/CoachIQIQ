@@ -1,3 +1,4 @@
+import {allowed as permits} from './pilot-data.js';
 import {readDirectory} from './roster-data.js';
 import {practiceNotes,candidates,loadFinals} from './season-data.js';
 import {readFinal} from './continuity.js';
@@ -109,7 +110,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
  const panel=add(document.body,'dialog',null,'watch practice');
  panel.setAttribute('aria-label','Practice center');
  panel.context=JSON.stringify([p.season,p.teams,p.staff,p.members]);
- const allowed=(id,key)=>id===p.owner||!!(p.staff?.[id]?.role&&p.staff[id].role!=='Read only'&&p.staff[id][key]);
+ const allowed=(id,key)=>permits(p,id,key);
  const dev=allowed(uid,'development');
  const bar=group(panel,'bar');
  const close=button(bar,'Close',()=>panel.close());
@@ -159,7 +160,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
   }finally{busy=false;close.disabled=false;back.disabled=false;}
  }
  function home(next=tab){
-  if(!panel.open||failed||!ctx.players||collections.size<(dev?2:1))return;
+  if(!panel.open||failed||!ctx.players||!collections.has('practices'))return;
   editing=false;tab=next;message();updateRecords();
   root.replaceChildren();panel.scrollTop=0;
   if(draft){
@@ -183,6 +184,11 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
    b.setAttribute('aria-pressed',String(key===tab));
   }
   ctx.area=group(root,'p-area');
+  if(tab==='Development'&&!collections.has('development')){
+   add(ctx.area,'p','Loading private development records…');
+   if(!loadingDevelopment){loadingDevelopment=true;listen('development');}
+   return;
+  }
   views[tab](ctx);
  }
  panel.updateGames=rows=>{
@@ -196,12 +202,14 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
   status.textContent='Practice unavailable. Close and reopen after checking your connection and staff access.';
   subs.forEach(stop=>stop());
  }
- for(const key of dev?['practices','development']:['practices']){
+ let loadingDevelopment=false;
+ function listen(key){
   subs.push(subscribe(db,program,key,(rows,bad)=>{
    collections.set(key,rows);errors.set(key,bad);
    if(!editing)home();
   },fail));
  }
+ listen('practices');
  readDirectory(db,program,p.teams).then(({players})=>{ctx.players=players;home();}).catch(fail);
  return panel;
 }

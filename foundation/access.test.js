@@ -47,6 +47,8 @@ test('request identity, approvals, separate team permissions and revocation',asy
  await assertFails(setDoc(doc(assistant,req),{email:"a@example.org"}));
  const data={team:'JV',opponent:'East',site:'Home',day:'2026-12-01',us:null,them:null,by:'a',at:serverTimestamp()};
  await assertFails(setDoc(g,data));
+ await assertSucceeds(grant('Retired'));
+ await assertFails(setDoc(g,data));
  await assertSucceeds(grant('Read only'));
  await assertFails(setDoc(g,data));
  await assertSucceeds(grant('Manager'));

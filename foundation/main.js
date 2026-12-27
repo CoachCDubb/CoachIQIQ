@@ -1,3 +1,5 @@
+import {openPilot} from './pilot.js';
+import {roles,allowed,shortcutAllowed} from './pilot-data.js';
 import {openScout} from './scout.js';
 import {openPractice} from './practice.js';
 import {openPlayers} from './roster-view.js';
@@ -7,7 +9,7 @@ import {openReport} from './report.js';
 import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
-import {openCourt,remember,savedCourt} from './court.js';
+import {openCourt,remember,savedCourt,forgetCourt} from './court.js';
 import {browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
 import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
@@ -71,8 +73,7 @@ function login(create=false){
  });
 }
 function show(user){
- document.querySelector('dialog.court')?.close();
- document.querySelector('dialog.watch')?.close();
+ document.querySelectorAll('dialog[open]').forEach(panel=>panel.close());
  stop();
  say('');
  if(!user)return login();
@@ -97,9 +98,10 @@ const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;
 const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${safe(text)}</button>`;
 const field=(label,key,value='',max=80,type='text')=>`<label>${safe(label)}<input name="${key}" required type="${type}" maxlength="${max}" value="${safe(value)}"></label>`;
 const select=(label,key,values,current)=>`<label>${safe(label)}<select name="${key}">${values.map(x=>`<option ${x===current?'selected':''}>${safe(x)}</option>`).join('')}</select></label>`;
-const roles=['Assistant coach','Associate head coach','Manager','Statistician','Read only'];
+
 const dialog=el('editor');
 function edit(title,html,save,verb='Save'){
+ delete dialog.dataset.resultsProgram;delete dialog.dataset.game;
  dialog.innerHTML=`<h2>${safe(title)}</h2><form>${html}<p role="alert"></p><button>${verb}</button></form><button id="cancel">Cancel</button>`;
  const form=dialog.querySelector('form'),button=form.querySelector('button');
  el('cancel').onclick=()=>dialog.close();
@@ -134,6 +136,20 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
+ let confirmed=false,pilotPanel;
+ const grants=()=>all.map(d=>({id:d.id,results:allowed(d.data(),uid,'results')}));
+ const canResume=saved=>shortcutAllowed(saved,grants(),confirmed||navigator.onLine);
+ function enforceAccess(){
+  if(!confirmed)return;
+  const access=grants();
+  const saved=savedCourt(uid);
+  if(saved&&!shortcutAllowed(saved,access,true)){
+   try{forgetCourt(uid);}catch{}
+  }
+  for(const panel of document.querySelectorAll('dialog[open][data-results-program]')){
+   if(!access.some(g=>g.id===panel.dataset.resultsProgram&&g.results))panel.close();
+  }
+ }
  let report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
  const status={};
  function track(key,snapshot){
@@ -141,6 +157,8 @@ function workspace(user){
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
+  document.querySelector('dialog.live-view')?.close();
+  pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';
@@ -157,6 +175,17 @@ function workspace(user){
      subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
       if(closed||next.id!==active?.id)return;
       track(key,s);
+      if(key==='games'&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites){
+       const ids=new Set(s.docs.map(d=>d.id));
+       const saved=savedCourt(uid);
+       if(saved?.program===next.id&&!ids.has(saved.id)){
+        try{forgetCourt(uid);}catch{}
+        draw();
+       }
+       for(const panel of document.querySelectorAll('dialog[open][data-results-program]')){
+        if(panel.dataset.resultsProgram===next.id&&!ids.has(panel.dataset.game))panel.close();
+       }
+      }
       if(!s.docChanges().length)return;
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
       if(key==='games'){
@@ -177,7 +206,10 @@ function workspace(user){
  function draw(){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
-  const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  const can=key=>allowed(p,uid,key);
+  if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
+  if(pilotPanel?.open&&(!p||pilotPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))pilotPanel.close();
+  if(dialog.open&&dialog.dataset.resultsProgram&&!can('results'))dialog.close();
   if(scoutPanel?.open&&(!p||!can('scout')||scoutPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))scoutPanel.close();
   if(scoutPanel?.open)scoutPanel.updateSchedule(games);
   if(practicePanel?.open&&(!can('practice')||practicePanel.context!==JSON.stringify([p.season,p.teams,p.staff,p.members])))practicePanel.close();
@@ -190,7 +222,7 @@ function workspace(user){
   let bindHistory;
   let html=`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
   const saved=savedCourt(uid);
-  if(saved&&(status.programs||all.some(d=>d.id===saved.program))){
+  if(canResume(saved)){
    html+=btn('Reopen on this device · '+saved.team+' vs '+saved.opponent,'resume','','primary');
   }
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
@@ -251,6 +283,7 @@ function workspace(user){
     html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe(p.staff?.[id]?.role||'Assistant coach')}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
    }
   }
+  if(p)html+=btn('Pilot checks','pilot');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
   if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
   bindHistory?.();
@@ -268,9 +301,14 @@ function workspace(user){
     await setPersistence(auth,browserSessionPersistence);
     return await signOut(auth);
    }
+   if(act==='pilot'){
+    pilotPanel=openPilot(auth,db,active.id,p,games,draw);
+    return;
+   }
    if(act==='resume'){
     const saved=savedCourt(uid);
-    if(saved)openCourt(auth,db,saved);
+    if(canResume(saved))openCourt(auth,db,saved);
+    return;
    }
    if(act==='season'&&sportOf(p)==='basketball'){
     seasonPanel=openSeason(db,active.id,games,filter,p.season);
@@ -289,7 +327,7 @@ function workspace(user){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
     if(act==='recover')return await recover(db,{...match,us:g.us},uid,()=>{
-     if(!closed&&auth.currentUser?.uid===uid)openCourt(auth,db,match);
+     if(!closed&&auth.currentUser?.uid===uid&&canResume(match))openCourt(auth,db,match);
     });
     const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
@@ -312,18 +350,18 @@ function workspace(user){
       if(closed||active?.id!==match.program||!dialog.open)return;
       if(trusted)await remember(auth,match);
       if(cloud)enable(uid,match);
-      if(!closed&&active?.id===match.program)openCourt(auth,db,match,players);
+      if(!closed&&active?.id===match.program&&dialog.open&&canResume(match))openCourt(auth,db,match,players);
      },'Open tracker');
+    dialog.dataset.resultsProgram=match.program;dialog.dataset.game=match.id;
    }
    function startPractice(team,draft){
     practicePanel=openPractice(db,active.id,p,uid,games,team,draft);
     practicePanel.addEventListener('close',e=>{if(practicePanel===e.target)practicePanel=null;},{once:true});
    }
    if(act==='scout'||(act==='nav'&&id==='Scouting')){
-    const info=p.staff?.[uid]||{},head=p.owner===uid;
-    if(!head&&(!info.scout||info.role==='Read only'))return;
-    scoutPanel=openScout(db,active.id,p,uid,games,act==='scout'?id:'',head||!!info.results,
-     head||info.practice?startPractice:null);
+    if(!allowed(p,uid,'scout'))return;
+    scoutPanel=openScout(db,active.id,p,uid,games,act==='scout'?id:'',allowed(p,uid,'results'),
+     allowed(p,uid,'practice')?startPractice:null);
     scoutPanel.addEventListener('close',e=>{if(scoutPanel===e.target)scoutPanel=null;},{once:true});
     return;
    }
@@ -423,23 +461,30 @@ function workspace(user){
    }
   }catch(err){say(act==='join'?'Check your invite link. You may already have a pending request.':'Could not finish. Check connection and permissions.');}
  };
+ window.addEventListener('offline',draw);
+ window.addEventListener('online',draw);
  say('Connecting…');
  status.programs='Connecting…';draw();
  const unsubscribe=onSnapshot(query(programs,where('members','array-contains',uid)),{includeMetadataChanges:true},s=>{
   if(closed)return;
   track('programs',s);
-  if(!s.docChanges().length&&all.length&&subs.length)return;
+  const initialServer=!confirmed&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
+  if(!initialServer&&!s.docChanges().length&&all.length&&subs.length)return;
   all=s.docs;
+  if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites){confirmed=true;enforceAccess();}
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
   choose(all.find(d=>d.id===active?.id)||all[0]);
  },()=>{clear();view.innerHTML=btn('Sign out','out');say('Cannot load programs. Check published rules and sign in again.');});
- return ()=>{closed=true;unsubscribe();clear();view.onclick=null;};
+ return ()=>{
+  closed=true;unsubscribe();clear();view.onclick=null;
+  window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
+ };
 }
 import {setDoc,deleteField} from 'firebase/firestore';
 el('theme').onclick=()=>{
  const dark=document.body.classList.toggle('dark');
- localStorage.setItem('theme',dark?'dark':'light');
+ try{localStorage.setItem('theme',dark?'dark':'light');}catch{}
  el('theme').textContent=dark?'Light mode':'Dark mode';
 };
-if(localStorage.getItem('theme')==='dark')el('theme').click();
+try{if(localStorage.getItem('theme')==='dark')el('theme').click();}catch{}
 onAuthStateChanged(auth,show);

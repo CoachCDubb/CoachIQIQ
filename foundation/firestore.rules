@@ -34,7 +34,7 @@ service cloud.firestore {
         let uid = request.auth.uid;
         let info = parent().get('staff',{}).get(uid,{});
         return member() && (uid == parent().owner ||
-          (info.get('role','Read only') != 'Read only' && info.get(key,false) == true));
+          (info.get('role','') in ['Assistant coach','Associate head coach','Manager','Statistician'] && info.get(key,false) == true));
       }
       function practiceRecord() {
         let d = request.resource.data;
