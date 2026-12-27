@@ -149,7 +149,54 @@ def check_bonus(browser, url):
     page.context.close()
 
 
+def check_player_choices(browser, url):
+    page = browser.new_page(viewport={"width": 768, "height": 1024}, has_touch=True)
+    page.set_default_timeout(6000)
+    page.goto(url)
+    page.evaluate("""async () => {
+        const M=await import('./model.js'), B=await import('./basketball.js'), D=await import('./db.js');
+        const g=M.createGame({team:'Blue',opponent:'East',gameDate:'2026-12-26'});
+        B.apply(g,{...B.preset('Standard'),assist:true,lineups:true});
+        g.ourRoster=['44','12','21','3','2','11','0','15','7','1','17','18'].map(jersey=>({jersey,name:'Player '+jersey}));
+        g.opponentRoster=[{jersey:'22',name:'East'},{jersey:'4',name:'West'}];
+        B.saveUnit(g,['21','3','0','44','12']);
+        const canvas=document.createElement('canvas');
+        await D.putGame({id:B.photoKey(g,'3'),image:canvas.toDataURL('image/jpeg')},0);
+        await D.putGame(g,0);
+    }""")
+    page.reload()
+    page.locator("[data-action=open]").first.tap()
+    cards=page.locator(".shot-cards [data-player]:visible b")
+    five=["#0","#3","#12","#21","#44"]
+    page.tap('[data-action=points][data-points="0"]')
+    expect(cards).to_have_text(five)
+    page.tap('.floor-toggle')
+    expect(cards).to_have_count(12)
+    page.tap('.floor-toggle')
+    expect(cards).to_have_text(five)
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width":1024,"height":768})
+    page.tap('[data-action=make]')
+    expect(cards).to_have_text(five)
+    expect(page.locator('[data-player="3"] img')).to_be_visible()
+    page.tap('[data-player="3"]')
+    page.tap('[data-action=skip-two]')
+    bar=page.locator('.extra-live')
+    expect(bar).to_contain_text("Assist")
+    assert bar.locator('[data-number]').evaluate_all("els=>els.map(e=>e.dataset.number)") == ['0','12','21','44','none']
+    for width,height in [(768,1024),(1024,768)]:
+        page.set_viewport_size({"width":width,"height":height})
+        assert bar.evaluate("el=>el.querySelector('.extra-row>div').scrollWidth<=el.clientWidth")
+        expect(bar.locator('button').last).to_be_in_viewport(ratio=1)
+    page.tap('.extra-live [data-number="12"]')
+    expect(bar).to_have_count(0)
+    page.tap('[data-action=make]')
+    expect(cards).to_have_text(['#4','#22'])
+    page.close()
+
+
 def exercise(browser, url):
+    check_player_choices(browser, url)
     check_desk(browser, url)
     check_desk(browser, url, restart=True)
     check_bonus(browser, url)
