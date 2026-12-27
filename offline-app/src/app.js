@@ -35,7 +35,20 @@ function error(e){
 }
 function modal(title,html,kicker='CoachIQ GameDay'){ $('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
 function close(){if($('modal').open)$('modal').close();editor=null;}
-function status(){ $('connectionStatus').textContent=busy?'Saving on this iPad…':!navigator.onLine?'Offline · device saved':'Online · device saved';}
+function status(){
+ if(desk){
+  let notice=$('deskNotice');
+  if(!notice){
+   notice=document.createElement('aside');
+   notice.id='deskNotice';
+   notice.className='note-box';
+   notice.setAttribute('role','status');
+   $('main').before(notice);
+  }
+  notice.hidden=navigator.onLine;
+  notice.innerHTML=notice.hidden?'':'Offline · Keep CoachIQ open. Plays save in this browser. Reconnect to reopen or send the final. '+(current?button('Save backup','backup'):'');
+ }
+ $('connectionStatus').textContent=busy?'Saving on this iPad…':!navigator.onLine?'Offline · device saved':'Online · device saved';}
 async function refresh(){games=await listGames();render();}
 let pendingBoard=null;
 // Keep the original touch target attached until the browser delivers its click.
@@ -156,8 +169,8 @@ function seasonFields(g){
  return field('Season','seasonName',g.season||'','text','maxlength="60" placeholder="2026–27"')+options('Location','gameVenue',S.venues,g.venue,'Unspecified')+options('Competition','gameLeague',S.leagues,g.league,'Unspecified');
 }
 async function readLogo(file){
- if(!file)return $('removeLogo')?.checked?'':preferences.logo||'';
- if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>4000000)throw Error('Choose a PNG, WebP or JPEG under 4 MB.');
+ if(file.size>15000000)throw Error('Choose an image under 15 MB.');
+ if(!/^image\/(png|jpeg|webp|heic|heif|avif)$/i.test(file.type))throw Error('Choose a PNG or JPEG. An iPad screenshot works too.');
  const url=URL.createObjectURL(file);
  try{
   const img=new Image();img.src=url;await img.decode();
@@ -165,8 +178,11 @@ async function readLogo(file){
   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-  return canvas.toDataURL('image/png');
- }finally{URL.revokeObjectURL(url);}
+  const png=canvas.toDataURL('image/png');
+  if(!png.startsWith('data:image/png;base64,'))throw Error();
+  return png;
+ }catch{throw Error('Could not open this image. Try a PNG, JPEG or iPad screenshot.');}
+ finally{URL.revokeObjectURL(url);}
 }
 function reportBrand(team,season){
  const name=preferences.school||teamLink?.schoolName||team;
@@ -265,16 +281,52 @@ function applyLook(){
  document.documentElement.dataset.theme=preferences.theme==='Dark'?'dark':'light';
  document.documentElement.style.setProperty('--accent',accents[preferences.accent]||accents.Ocean);
  document.querySelector('.brand-mark').textContent=name?name.trim().split(/\s+/).map(x=>x[0]).join('').slice(0,3).toUpperCase():'CQ';
+ if(preferences.logo){
+  const img=new Image();img.alt='School logo';img.src=preferences.logo;
+  document.querySelector('.brand-mark').replaceChildren(img);
+ }
  document.querySelector('.brand small').textContent=name||'YOUR GAME. YOUR EDGE.';
 }
 function appearance(){
- modal('Workspace style','<form id="lookForm"><p>School branding and display preferences for this device</p>'+field('School or program','brandName',preferences.school||teamLink?.schoolName||'','text','maxlength="42"')+field('Default season for new games','brandSeason',preferences.season||'','text','maxlength="60"')+options('School color','accent',Object.keys(accents),preferences.accent)+options('Appearance','theme',['Light','Dark'],preferences.theme)+'<label>School logo · PNG, WebP or JPEG<input type="file" id="reportLogo" accept="image/png,image/jpeg,image/webp"></label><label class="keep-shot"><input type="checkbox" id="removeLogo">Remove saved logo</label><div class="form-footer"><button class="primary">Save appearance</button></div></form>');
- $('lookForm').onsubmit=async e=>{
-  e.preventDefault();
+ modal('Workspace style','<form id="lookForm"><p>School branding and display preferences for this device</p>'+field('School or program','brandName',preferences.school||teamLink?.schoolName||'','text','maxlength="42"')+field('Default season for new games','brandSeason',preferences.season||'','text','maxlength="60"')+options('School color','accent',Object.keys(accents),preferences.accent)+options('Appearance','theme',['Light','Dark'],preferences.theme)+'<label>School logo · up to 15 MB<input type="file" id="reportLogo" accept="image/*"></label><img id="logoPreview" alt="School logo preview" hidden><p role="status" id="logoStatus"></p><label class="keep-shot"><input type="checkbox" id="removeLogo">Remove logo</label><div class="form-footer"><button class="primary">Save appearance</button></div></form>');
+ const form=$('lookForm'),input=$('reportLogo'),preview=$('logoPreview'),status=$('logoStatus'),remove=$('removeLogo'),save=form.querySelector('.primary');
+ let logo=preferences.logo||'';
+ function showLogo(message){
+  preview.hidden=!logo;
+  if(logo)preview.src=logo;
+  status.textContent=message;
+ }
+ showLogo('Your logo appears in the header and on reports on this device.');
+ input.onchange=async()=>{
+  const file=input.files[0];
+  if(!file)return;
+  input.disabled=remove.disabled=save.disabled=true;
+  status.textContent='Preparing logo…';
   try{
-   preferences=await putGame({id:'WORKSPACE-STYLE',logo:await readLogo($('reportLogo').files[0]),school:$('brandName').value.trim(),season:$('brandSeason').value.trim(),theme:$('theme').value,accent:$('accent').value},preferences.revision||0);
-   applyLook();close();render();
-  }catch(err){error(err);}
+   logo=await readLogo(file);
+   remove.checked=false;
+   showLogo('Preview ready. Tap Save appearance to use this logo.');
+  }catch(err){input.value='';showLogo(err.message);}
+  finally{input.disabled=remove.disabled=save.disabled=false;}
+ };
+ remove.onchange=()=>{
+  input.value='';
+  logo=remove.checked?'':preferences.logo||'';
+  showLogo(remove.checked?'Tap Save appearance to remove the logo.':'Saved appearance restored.');
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(save.disabled)return;
+  input.disabled=remove.disabled=save.disabled=true;
+  status.textContent='Saving…';
+  try{
+   preferences=await putGame({id:'WORKSPACE-STYLE',logo,school:$('brandName').value.trim(),season:$('brandSeason').value.trim(),theme:$('theme').value,accent:$('accent').value},preferences.revision||0);
+   applyLook();
+   if($('lookForm')===form){close();render();}
+  }catch(err){
+   input.disabled=remove.disabled=save.disabled=false;
+   status.textContent='Appearance was not saved. '+err.message;
+  }
  };
 }
 function tour(step=0){
@@ -1443,10 +1495,16 @@ async function prepare(){if(desk)return toast('Use the standalone iPad app for o
 
 async function sendFinal(){
  if(!desk||!current?.transferLocked||current.status!=='completed'||current.practice)return;
+ if(!navigator.onLine){
+  modal('Final saved on this device','<p>Offline. Keep this window open and reconnect to send your locked result.</p>'+button('Save backup','backup')+button('Retry','send-final','primary'));
+  return;
+ }
  const result=JSON.parse(JSON.stringify(current));
  modal('Sending final','<p>Keep this window open until CoachIQ confirms the result.</p>');
  try{
-  const msg=await desk.send(result);
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Confirmation timed out.')),30000);});
+  const msg=await Promise.race([desk.send(result),timeout]).finally(()=>clearTimeout(timer));
   modal('Saved to CoachIQ','<p>'+esc(msg)+'</p>'+button('Done','close','primary'));
  }catch(err){
   modal('Final saved locally','<p>'+esc(err.message)+' Reconnect and retry the same locked result.</p>'+button('Retry','send-final','primary')+button('Download backup','backup'));

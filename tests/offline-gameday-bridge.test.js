@@ -61,11 +61,17 @@ test('integrated workspace scopes local libraries to staff and team access and c
  let access={configured:true,email:'coach@school.edu',role:'Coach',positions:[]};
  ctx.requireStaffCapability_=c=>{assert.equal(c,'run_sessions');return access;};
  ctx.SpreadsheetApp.getActive=()=>({getId:()=>'school',getOwner:()=>({getEmail:()=>'owner@school.edu'})});
- ctx.HtmlService={createHtmlOutputFromFile:name=>({getContent:()=>name})};
+ // The failing deployment has no GameDayBundle HTML file.
+ const zlib=require('node:zlib');
+ Object.assign(ctx.Utilities,{
+  base64Decode:s=>Buffer.from(s,'base64'),newBlob:b=>({bytes:b,getDataAsString:()=>b.toString()}),
+  ungzip:b=>({getBytes:()=>zlib.gunzipSync(b.bytes)}),base64Encode:b=>b.toString('base64')
+ });
  ctx.exportCoachIQOfflineTeams=rosters=>({teams:['Blue'],rosters});
  ctx.exportCoachIQOfflinePreparation=team=>({team});
+ assert.match(ctx.checkGameDayInstall(),/^GameDay ready/);
  const packet=ctx.openCoachIQGameDay('Blue',true);
- assert.equal(packet.bundle,'GameDayBundle');
+ assert.equal(packet.bundle,fs.readFileSync('GameDayBundle.html','utf8').trim());
  assert.equal(packet.link.rosters,true);
  assert.throws(()=>ctx.openCoachIQGameDay('Other',false),/no longer available/);
  access.positions=['Guard'];
