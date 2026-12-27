@@ -2298,6 +2298,69 @@ function runCoachIQBackupAction_(method,busyText,successText){
   google.script.run.withSuccessHandler(function(){buttons.forEach(function(button){button.disabled=false;});showToast(successText);google.script.run.withSuccessHandler(renderCoachIQBackupStatus).withFailureHandler(renderCoachIQBackupError).getCoachIQBackupStatusForUI();}).withFailureHandler(function(error){buttons.forEach(function(button){button.disabled=false;});renderCoachIQBackupError(error);showToast(error.message||"Backup failed.","error");})[method]();
 }
 
+function staffScopeText(p){
+  if(p.role==="Head Coach" || (p.capabilities||[]).includes("manage_settings"))return "Program-wide access";
+  return [(p.teams||[]).join(", ")||"All teams",(p.positions||[]).join(", ")||"All positions"].join(" · ");
+}
+
+function showStaffInvitation(invite){
+  document.getElementById("app").hidden=true;
+  document.getElementById("onboardingOverlay").hidden=true;
+  const dialog=document.createElement("dialog");
+  dialog.style.cssText="max-width:min(90vw,440px);padding:24px;border:0;border-radius:14px;color:#143250";
+  dialog.setAttribute("aria-label","Join a program");
+  const line=(tag,text)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    el.style.marginBottom="14px";
+    dialog.appendChild(el);
+    return el;
+  };
+  line("h2","Join "+invite.school);
+  line("p","Signed in as "+invite.email);
+  line("strong",invite.role);
+  line("p",staffScopeText(invite));
+  const note=line("p","If this is the wrong school or account, close this tab and contact your head coach.");
+  note.setAttribute("role","status");
+  const join=line("button","Accept and open CoachIQ");
+  join.className="btn btn-primary";
+  join.onclick=()=>{
+    join.disabled=true;
+    google.script.run.withSuccessHandler(()=>{
+      dialog.close();dialog.remove();initializeCoachIQ();
+    }).withFailureHandler(err=>{
+      note.textContent=err.message||"Reopen your invitation and try again.";
+      join.disabled=false;
+    }).acceptStaffInvitation(invite.id);
+  };
+  dialog.oncancel=e=>e.preventDefault();
+  document.body.appendChild(dialog);
+  if(window.CoachIQStartup)window.CoachIQStartup.complete();
+  dialog.showModal();
+}
+
+function staffInvitationCopy(profile,copy){
+  const text="Join "+CoachIQ.staffSchool+" in CoachIQ as "+profile.role+". Open this link with "+profile.email+" and choose Accept and open CoachIQ. "+CoachIQ.staffUrl;
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="btn";
+  button.textContent="Copy invitation";
+  button.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(text);
+      button.textContent="Copied · share privately";
+    }catch{
+      const box=document.createElement("textarea");
+      box.readOnly=true;
+      box.value=text;
+      box.setAttribute("aria-label","Copy and share privately");
+      copy.appendChild(box);
+      box.focus();box.select();
+    }
+  };
+  copy.appendChild(button);
+}
+
 function loadStaff(requestId){
   google.script.run
     .withSuccessHandler(function(settings){
@@ -2307,13 +2370,25 @@ function loadStaff(requestId){
     .withFailureHandler(function(error){
       if(!isCurrentPage("Staff", requestId)){ return; }
       console.error(error);
-      showToast("Unable to load staff.");
+      document.getElementById("staffDirectory").textContent=error.message||"Unable to load staff.";
+      showToast(error.message||"Unable to load staff.");
     })
     .getStaffDirectoryData();
 }
 
 function renderStaffDirectory(data){
+  if(!document.getElementById("staffIdentity"))return;
   const staff = data.profiles || [];
+  CoachIQ.staffRevision=data.revision;
+  CoachIQ.staffUrl=data.url;
+  CoachIQ.staffSchool=data.school;
+  CoachIQ.staffAccount=data.account;
+  document.getElementById("staffIdentity").textContent=data.school+" · "+data.account;
+  document.getElementById("staffInviteTip").textContent=data.url?
+    "Save new Google emails, then copy each invitation and share it privately. Invitations expire after 14 days. Save again to renew expired invitations.":
+    "Deploy this project as a web app to get an invitation link.";
+  document.getElementById("useHeadEmail").hidden=staff.some(p=>p.email);
+  document.getElementById("saveStaffButton").disabled=false;
   CoachIQ.staffTeams = data.teams || [];
   CoachIQ.staffPositions = data.positions || [];
   const directory = document.getElementById("staffDirectory");
@@ -2359,13 +2434,22 @@ function createStaffCard(profile){
   const heading = document.createElement("h4");
   heading.textContent = profile.name;
   const label = document.createElement("p");
-  label.textContent = profile.role + (profile.teams && profile.teams.length ? " • " + profile.teams.join(", ") : " • All teams") + (profile.positions && profile.positions.length ? " • " + profile.positions.join(", ") : "");
+  label.textContent=profile.role+" · "+staffScopeText(profile);
   copy.appendChild(heading);
   copy.appendChild(label);
 
   const status = document.createElement("span");
   status.className = "staff-active-badge";
-  status.textContent = "Active";
+  const expired=profile.inviteId && profile.expires<=Date.now();
+  if(profile.paused||expired)status.style.cssText="background:#fee2e2;color:#872727";
+  else if(!profile.email||profile.inviteId)status.style.cssText="background:#e2e8f0;color:#334155";
+  status.textContent=!profile.email?"Directory only":profile.paused?"Paused":expired?"Expired":profile.inviteId?"Invited":"Active";
+  if(profile.email){
+    const account=document.createElement("p");
+    account.textContent=profile.email;
+    copy.appendChild(account);
+  }
+  if(profile.inviteId&&!expired&&CoachIQ.staffUrl)staffInvitationCopy(profile,copy);
 
   card.appendChild(avatar);
   card.appendChild(copy);
@@ -2408,8 +2492,41 @@ function createStaffEditorRow(profile){
   access.addEventListener("change",markStaffUnsaved);
   row.dataset.staffId = profile.id || "";
   row.appendChild(input); row.appendChild(role); row.appendChild(email); row.appendChild(access);
+  const pause=document.createElement("input");
+  pause.type="checkbox";pause.className="staff-pause";pause.checked=!!profile.paused;
+  const label=document.createElement("label");
+  label.append(pause,"Pause access");
+  access.appendChild(label);
+  const preview=document.createElement("strong");
+  access.appendChild(preview);
+  function update(){
+    const values=selector=>Array.from(access.querySelectorAll(selector+":checked"),x=>x.value);
+    const account=email.value.trim().toLowerCase();
+    pause.disabled=!account||account===CoachIQ.staffAccount;
+    if(pause.disabled)pause.checked=false;
+    preview.textContent=!account?"Directory only · no sign-in":pause.checked?"Access paused":staffScopeText({
+      role:role.value,teams:values(".staff-team-input"),positions:values(".staff-position-input"),capabilities:values(".staff-capability-input")
+    });
+  }
+  row.addEventListener("input",update);
   row.appendChild(remove);
+  update();
   return row;
+}
+
+function setupHeadCoach(){
+  const editor=document.getElementById("staffEditorList");
+  if(!editor||!CoachIQ.staffAccount)return;
+  const rows=Array.from(editor.querySelectorAll(".staff-editor-row"));
+  const match=rows.find(row=>row.querySelector(".staff-email-input").value.trim().toLowerCase()===CoachIQ.staffAccount);
+  const row=match||rows.find(row=>row.querySelector(".staff-role-input").value==="Head Coach"&&!row.querySelector(".staff-email-input").value.trim())||createStaffEditorRow({});
+  if(!row.parentNode)editor.prepend(row);
+  const email=row.querySelector(".staff-email-input");
+  row.querySelector(".staff-role-input").value="Head Coach";
+  email.value=CoachIQ.staffAccount;
+  email.dispatchEvent(new Event("input",{bubbles:true}));
+  markStaffUnsaved();
+  row.querySelector(".staff-name-input").focus();
 }
 
 function addStaffMember(){
@@ -2431,8 +2548,19 @@ function markStaffUnsaved(){
 
 function saveStaffDirectory(){
   const button = document.getElementById("saveStaffButton");
+  if(!button||button.disabled)return;
+  for(const row of document.querySelectorAll("#staffEditorList .staff-editor-row")){
+    const name=row.querySelector(".staff-name-input");
+    if(!name.value.trim()){
+      name.focus();
+      showToast("Enter a staff name or remove the blank entry.");
+      return;
+    }
+  }
+  const invalid=Array.from(document.querySelectorAll("#staffEditorList input[type=email]")).find(e=>!e.checkValidity());
+  if(invalid){invalid.reportValidity();return;}
   const profiles = Array.from(document.querySelectorAll("#staffEditorList .staff-editor-row")).map(function(row){
-    return {id:row.dataset.staffId,name:row.querySelector(".staff-name-input").value.trim(),email:row.querySelector(".staff-email-input").value.trim(),role:row.querySelector(".staff-role-input").value,
+    return {id:row.dataset.staffId,paused:row.querySelector(".staff-pause").checked,name:row.querySelector(".staff-name-input").value.trim(),email:row.querySelector(".staff-email-input").value.trim(),role:row.querySelector(".staff-role-input").value,
       teams:Array.from(row.querySelectorAll(".staff-team-input:checked")).map(function(input){return input.value;}),positions:Array.from(row.querySelectorAll(".staff-position-input:checked")).map(function(input){return input.value;}),capabilities:Array.from(row.querySelectorAll(".staff-capability-input:checked")).map(function(input){return input.value;})};
   }).filter(function(profile){return profile.name;});
 
@@ -2461,9 +2589,11 @@ function saveStaffDirectory(){
         button.textContent = "Save staff";
       }
       console.error(error);
-      showToast("Unable to save staff.");
+      const state=document.getElementById("staffSaveState");
+      if(state)state.textContent=error.message||"Unable to save staff.";
+      showToast(error.message||"Unable to save staff.");
     })
-    .saveStaffProfiles(profiles);
+    .saveStaffProfiles(profiles,CoachIQ.staffRevision);
 }
 
 function escapeHtmlValue(value){ return String(value || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -2643,6 +2773,7 @@ function initializeCoachIQ(){
   google.script.run
     .withSuccessHandler(function(bootstrap){
       try {
+      if(bootstrap && bootstrap.invitation)return showStaffInvitation(bootstrap.invitation);
       if(!bootstrap || !bootstrap.settings){throw new Error("Program settings were not returned. Confirm OnboardingService.gs and SettingsService.gs are fully saved.");}
       CoachIQ.settings = bootstrap.settings || {};
       applyCoachIQTheme(bootstrap.settings || {});
