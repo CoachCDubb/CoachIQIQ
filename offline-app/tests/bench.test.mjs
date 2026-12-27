@@ -97,3 +97,26 @@ test('current five uses only consecutive tracked trips and credits assists',()=>
  g.lineup[0]='5';
  assert.equal(B.courtside(g).stretch,undefined);
 });
+
+test('rotation runs survive empty trips and reordered jerseys but stop on a change',()=>{
+ const g=game();
+ B.saveUnit(g,['0','1','2','3','4']);
+ pair(g,3,0);g.lineup.reverse();pair(g,0,0);pair(g,2,0);
+ B.saveUnit(g,['0','1','2','3','5']);
+ pair(g,0,2);pair(g,0,3);
+ const story=B.rotationStory(g.possessions);
+ assert.equal(story.stretches.length,2);
+ assert.deepEqual(story.leaders.map(l=>l.value),[5,3,5]);
+ assert.equal(story.stretches[0].losses,1);
+ assert.equal(story.leaders[2].row.players.at(-1),'5');
+});
+test('rotation story breaks on gaps, unknown units and periods and ignores voids',()=>{
+ const g=game();B.saveUnit(g,['1','2','3','4','5']);
+ pair(g,3,2);pair(g,3,0);
+ const log=g.possessions;
+ log[1].voided=true;
+ assert.equal(B.rotationStory(log).leaders[0].value,6);
+ for(const change of [{period:2},{gapBefore:true},{lineup:[]}]){
+  assert.equal(B.rotationStory(log.map((p,i)=>i===2?{...p,...change}:p)).leaders.length,0);
+ }
+});
