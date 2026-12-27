@@ -105,7 +105,7 @@ function gameView(ctx,db,program){
  load.disabled=!matches.length;
 }
 
-export function openPractice(db,program,p,uid,games,initial){
+export function openPractice(db,program,p,uid,games,initial,draft=null){
  const panel=add(document.body,'dialog',null,'watch practice');
  panel.setAttribute('aria-label','Practice center');
  panel.context=JSON.stringify([p.season,p.teams,p.staff,p.members]);
@@ -162,6 +162,12 @@ export function openPractice(db,program,p,uid,games,initial){
   if(!panel.open||failed||!ctx.players||collections.size<(dev?2:1))return;
   editing=false;tab=next;message();updateRecords();
   root.replaceChildren();panel.scrollTop=0;
+  if(draft){
+   const source=draft;
+   draft=null;
+   planEditor(ctx,null,source,ctx.day);
+   return;
+  }
   const grid=group(root);
   const team=field(grid,'Practice team','team',ctx.team,p.teams);
   team.onchange=()=>{ctx.team=team.value;ctx.player=null;home();};
