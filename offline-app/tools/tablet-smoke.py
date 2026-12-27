@@ -26,6 +26,58 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
+def check_courtside(browser, url):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.set_default_timeout(8000)
+    page.goto(url)
+    page.tap('[data-action=prepare]')
+    expect(page.locator('.readiness.ready')).to_be_visible(timeout=20000)
+    page.tap('[data-action=new]')
+    page.fill('#newTeam', 'Blue')
+    page.fill('#newOpponent', 'East')
+    page.select_option('#newTracking', 'Basic')
+    page.locator('#newGameForm').evaluate('form => form.requestSubmit()')
+    pad = page.locator('[data-action=points][data-points="2"]')
+    pad.wait_for()
+    print("Phone opening layout", pad.evaluate("""btn => ({
+        top: btn.getBoundingClientRect().top, height: innerHeight, scroll: scrollY,
+        sections: [...document.querySelectorAll('.app-header,.courtside,.scoreboard,.tracker-heading')].map(el=>el.offsetHeight)
+    })"""))
+    expect(pad).to_be_in_viewport(ratio=1)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.tap('[data-action=quick-entry]')
+    page.tap('[data-action=enable-keys]')
+    page.keyboard.press('2')
+    scores = page.locator('.scoreboard strong')
+    expect(scores).to_have_text(['2', '0'])
+    page.tap('[data-action=pulse]')
+    expect(page.locator('.pulse-plot')).to_be_visible()
+    page.keyboard.press('3')
+    page.tap('[data-window=period]')
+    page.tap('[data-shooting=defense]')
+    expect(page.locator('.pulse-play')).to_have_count(1)
+    page.tap('.pulse [data-close]')
+    page.keyboard.press('3')
+    expect(scores).to_have_text(['2', '3'])
+    page.tap('[data-action=undo-quick]')
+    expect(scores).to_have_text(['2', '0'])
+    page.tap('[data-action=enable-keys]')
+    page.keyboard.press('3')
+    # Use the same origin outage as the tablet case. WebKit aborts navigation
+    # before the service worker can answer when set_offline is used.
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    Static.unavailable.set()
+    try:
+        page.reload()
+        expect(page.locator('[data-action=open]').first).to_be_visible()
+        page.locator('[data-action=open]').first.tap()
+        expect(scores).to_have_text(['2', '0'])
+        expect(page.locator('[data-action=enable-keys]')).to_have_count(0)
+    finally:
+        Static.unavailable.clear()
+    page.close()
+
+
 def check_desk(browser, url, restart=False):
     page = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
     page.set_default_timeout(6000)
@@ -309,8 +361,14 @@ def exercise(browser, url):
     expect(profile.locator(".tracking-tags")).not_to_contain_text("Horns")
     expect(profile.locator(".extra-live")).to_contain_text("Assist")
     expect(profile.locator("#modal")).not_to_be_visible()
-    profile.tap("[data-result=miss2]")
+    profile.tap("[data-action=enable-keys]")
+    profile.keyboard.press("j")
     expect(profile.locator("#boardBar")).to_be_visible()
+    profile.keyboard.press("2")
+    profile.tap("[data-action=pulse]")
+    expect(profile.locator(".pulse-play")).to_have_count(1)
+    expect(profile.locator(".pulse")).to_contain_text("Rebound pending")
+    profile.tap(".pulse [data-close]")
     profile.reload()
     profile.locator("[data-action=open]").first.tap()
     expect(profile.locator("#boardBar")).to_be_visible()
@@ -659,6 +717,7 @@ if __name__ == "__main__":
         engine = getattr(pw, os.environ.get("BROWSER", "chromium"))
         browser = engine.launch(executable_path=os.environ.get("BROWSER_PATH"))
         try:
+            check_courtside(browser, f"http://127.0.0.1:{server.server_port}/")
             exercise(browser, f"http://127.0.0.1:{server.server_port}/")
         except Exception as exc:
             # Surface the failing synthetic step in the PR check summary.

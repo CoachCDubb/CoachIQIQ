@@ -18,15 +18,17 @@ export function court(shots=[],line){
   ?`<circle cx="${x}" cy="${y}" r="8" fill="#007652" stroke="white" stroke-width="2"/>`
   :`<path transform="translate(${x} ${y})" d="M-7 -7L7 7M-7 7L7 -7" stroke="#b32136" stroke-width="5" stroke-linecap="round"/>`).join('');
  return `<svg class="shot-court" viewBox="0 0 500 420" role="img" aria-label="Half court, basket at top">
- <rect width="500" height="420" fill="#f9e7c9"/>
- <g fill="none" stroke="#775e44" stroke-width="2.5">
+ <rect width="500" height="420" fill="#ebc38c"/>
+ <g fill="none" stroke="#534736" stroke-width="2.5">
  <rect x="2" y="2" width="496" height="416"/>
- <path d="M${250-c} 0V${y0}a${r} ${r} 0 0 0 ${2*c} 0V0" fill="#fff3dc"/>
- <rect x="190" width="120" height="190" fill="#cddfec"/>
+ <path d="M${250-c} 0V${y0}a${r} ${r} 0 0 0 ${2*c} 0V0" fill="#f9e4c0"/>
+ <rect x="190" width="120" height="190" fill="#b0dcd0"/>
+ <path stroke="#875417" opacity=".11" stroke-width="1" d="${Array.from({length:24},(_,i)=>'M'+(i+1)*20+' 2v416').join('')}"/>
+ <path d="M150 0H350M190 72h-9m9 23h-9m9 23h-9m129-46h9m-9 23h9m-9 23h9M210 52.5a40 40 0 0 0 80 0"/>
  <path d="M190 190a60 60 0 0 0 120 0M190 420a60 60 0 0 1 120 0"/>
  <path d="M190 190a60 60 0 0 1 120 0" stroke-dasharray="6 6"/>
  <path d="M220 40h60M250 40v5" stroke-width="4"/>
- <circle cx="250" cy="52.5" r="7.5" stroke="#c35017" stroke-width="4"/>
+ <circle cx="250" cy="52.5" r="7.5" stroke="#cb4b15" stroke-width="4"/>
  </g>${marks}</svg>`;
 }
 export function shootingAttempts(log,side,technical=[],jersey='all'){

@@ -531,3 +531,117 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .extra-live .player-photo{width:28px;height:28px}
 .huddle-return{flex-wrap:wrap}.copy-status{flex:1 0 100%;grid-column:1/-1;line-height:1.4}
 .staff-score{width:100%;table-layout:fixed;overflow-wrap:anywhere}.staff-score td,.staff-score th{text-align:center;padding:10px 4px}.staff-score th:first-child{text-align:left;width:40%}.staff-score tbody tr:first-child td{font-size:2rem;font-weight:800;color:inherit}
+
+/* Courtside scoring and Game pulse */
+@media screen{
+ :root{--court-dark:#0c2035;--court-green:#87efc3;--court-teal:#0e6657;--court-orange:#ffb67d}
+ body{font-family:Inter,system-ui,-apple-system,sans-serif}
+ .app-header{background:var(--court-dark);border:0}
+ .brand .brand-mark{background:var(--mint);border-radius:50%;width:36px;height:36px}
+ .brand{letter-spacing:-.8px;font-weight:800}
+ .brand b{color:var(--court-green)}
+ .surface,dialog{border-radius:18px;box-shadow:0 5px 22px #0b283909}
+ button{touch-action:manipulation;border-radius:11px}
+ button:active:not(:disabled){filter:brightness(.91)}
+ body:has(.courtside) #preparationStatus[data-state=success]{display:none}
+ body:has(.courtside) main{padding-top:10px}
+ .live-heading.courtside{flex-direction:row;flex-wrap:wrap;align-items:center}
+ .courtside .save-status{font-size:12px}
+ .courtside .actions{gap:6px}
+ .courtside .actions button{min-height:44px;padding:8px 12px;font-size:14px}
+ .courtside .actions .pulse-button{background:var(--court-dark);color:var(--court-green);border-color:transparent}
+ .courtside .actions .primary{background:var(--court-teal);color:white;border-color:transparent}
+ main .scoreboard{
+  background:radial-gradient(circle at 8% 125%,#155858 0,transparent 42%),radial-gradient(circle at 98% 145%,#294767,transparent 42%),#0b1c30;
+  color:white;position:relative;overflow:hidden;isolation:isolate;border-radius:18px;
+  box-shadow:0 6px 18px #0a1e3414;font-variant-numeric:tabular-nums
+ }
+ .scoreboard:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.16;background:radial-gradient(circle at center,transparent 72px,#a8c4dd 73px,transparent 75px),linear-gradient(to right,transparent calc(50% - 1px),#7994b0 50%,transparent calc(50% + 1px))}
+ .courtside~.scoreboard{padding:13px 24px;gap:20px}
+ .courtside~.scoreboard .score-team{column-gap:9px}
+ .courtside~.scoreboard .score-team strong{font-size:clamp(40px,5.6vw,66px);letter-spacing:-.06em;font-weight:800}
+ .score-team small{line-height:1.15;font-weight:750}
+ .score-team.on-ball small:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--court-orange);vertical-align:middle;margin:0 7px 3px 0}
+ .courtside~.scoreboard .score-team p{font-size:12px}
+ .courtside~.scoreboard .period{font-size:12px;color:var(--court-green)}
+ .scoreboard .table-status{border-color:#ffffff49;background:#152e45;min-height:36px}
+ .tracker-heading{gap:8px}
+ .tracker-heading h3{font-size:17px;letter-spacing:-.45px}
+ .tracker-heading h3:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#12a176;margin-right:8px}
+ .tracker[data-ball=defense] h3:before{background:#ee8b41}
+ .tracker .side-switch button{font-size:14px;min-height:44px;padding:6px 12px}
+ .tracker .side-switch button.active,.key-control button.active{background:var(--court-dark);color:var(--court-green);border-color:var(--court-dark)}
+ .tracker[data-ball=defense] button[data-side=defense].active{background:#ffdab7;color:#692d0b;border-color:#f6b97e}
+ .tracker .outcomes{grid-template-columns:repeat(4,minmax(0,1fr)) 1.2fr;gap:8px}
+ .tracker .outcomes.auto-value{grid-template-columns:1.4fr 1.1fr .8fr 1.2fr}
+ .tracker .outcomes.fast-entry{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tracker .outcomes button{font-size:clamp(17px,2.1vw,23px);padding:8px;letter-spacing:-.4px;min-height:72px;line-height:1.18;grid-column:auto}
+ .tracker .outcomes button[data-action=make],.tracker .outcomes button[data-result^=made],
+ html .tracker .outcomes button[data-action=points]:is([data-points="2"],[data-points="3"]){
+  background:#106653;color:white;border:1px solid #095746;box-shadow:inset 0 -4px #0002}
+ html .tracker .outcomes button[data-action=points]:is([data-points="2"],[data-points="3"]){font-size:32px}
+ .tracker .outcomes button[data-result^=miss],html .tracker .outcomes button[data-action=points][data-points="0"]{background:#213e5a;color:white;border-color:#213e5a}
+ .tracker .outcomes button.danger{color:#9e302b;background:#ffebe6;border:1px solid #ffcdc2;font-size:15px}
+ .tracker .outcomes button:active{box-shadow:inset 0 0 0 3px #86f4c6!important}
+ .tracker .unit-bar{border-radius:12px}
+ .tracker .free-throw-entry button{font-size:13px}
+ .tracker .tracking-tags button{padding:8px;min-height:44px;font-size:15px}
+ .tracker button.trip-grid{background:#102740;border:0}
+ .key-control{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-bottom:8px}
+ .key-control button{font-size:13px;flex-shrink:0;min-height:44px;padding:6px 10px}
+ .pulse-options{display:flex;gap:6px}
+ .pulse-options button{flex:1;min-width:0;font-size:14px;padding:8px;overflow-wrap:anywhere}
+ .pulse-options button[aria-pressed=true]{background:var(--court-dark);color:var(--court-green)}
+ .pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:12px 0}
+ .pulse-chart{padding:16px;background:#102940;border-radius:15px;color:#fff}
+ .pulse-chart small{font-weight:700;letter-spacing:.1em;color:#b2d7e2}
+ .pulse-chart b{font-size:24px;float:right;line-height:1}
+ .pulse-plot{display:block;width:100%;margin-top:10px}
+ .pulse-comparison,.pulse-splits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+ .pulse-comparison article,.pulse-splits>div{font-size:14px;background:var(--bg);border-radius:10px;padding:11px;overflow-wrap:anywhere}
+ .pulse-comparison small,.pulse-play small{color:var(--muted)}
+ .pulse-splits{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .pulse-splits>div{text-align:center;font-size:12px;padding:9px 1px}
+ .pulse-splits b{display:block;font-size:17px;margin:5px auto}
+ .pulse-play{display:flex;align-items:center;gap:8px;font-size:14px;border-top:1px solid var(--line);padding:9px 0}
+ .pulse-play span{min-width:0;overflow-wrap:anywhere}
+ .pulse-play b{white-space:nowrap;margin-left:auto}
+ .pulse>.primary{width:100%}
+ .pulse .shot-court{border-radius:13px}
+}
+@media screen and (max-width:760px){
+ .live-heading.courtside{display:grid;grid-template-columns:100%;gap:4px}
+ .courtside .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .courtside .actions button{font-size:12px;padding:4px;line-height:1.25}
+ .courtside .actions button:first-child:nth-last-child(5){grid-column:1/-1}
+ body:has(.courtside) main{padding:7px 9px 32px}
+ .courtside~.scoreboard{gap:5px;padding:10px 7px;grid-template-columns:1fr minmax(80px,27%) 1fr}
+ .courtside~.scoreboard>div.score-team:not(.period){display:flex;flex-direction:column;text-align:center;gap:3px}
+ .courtside~.scoreboard .score-team small{font-size:14px}
+ .courtside~.scoreboard .score-team p{font-size:10px;line-height:1.2}
+ .courtside~.scoreboard .period,.courtside~.scoreboard .period small,.courtside~.scoreboard .period button{font-size:11px}
+ .courtside~.tracker{padding:9px}
+ .tracker-heading{flex-direction:column;align-items:stretch;gap:6px}
+ .tracker .side-switch{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .tracker .side-switch button{font-size:13px;padding:5px 3px}
+ .tracker .side-switch button[data-action=auto]{grid-column:span 2}
+ .tracker .outcomes{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .tracker .outcomes.auto-value{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tracker .outcomes.fast-entry{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tracker .outcomes button{font-size:16px;min-height:58px;padding:5px}
+ .tracker .outcomes button.danger{grid-column:1/-1;min-height:44px}
+ .tracker .free-throw-entry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .tracker .free-throw-entry button{font-size:12px;padding:5px}
+ .pulse-grid{grid-template-columns:minmax(0,1fr)}
+ .pulse-options button{font-size:13px}
+ .brand .brand-mark{width:30px;height:30px;font-size:12px;flex-shrink:0}
+ .brand{gap:6px;font-size:16px}
+}
+.brand-mark svg{width:100%;height:100%}.brand small:empty{display:none}
+.key-control{flex-wrap:wrap}
+.key-control span{flex:1 1 125px}
+.key-control button.mint{margin-left:auto}
+@media screen and (max-width:760px){
+ .tracker .side-switch [data-action=quick-entry]{grid-column:span 2}
+ .tracker .side-switch button[data-action=auto]{grid-column:span 1}
+}
