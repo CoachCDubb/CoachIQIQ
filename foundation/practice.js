@@ -22,6 +22,7 @@ function calendar(ctx){
  for(const [index,date] of week(day).entries()){
   const count=plans.filter(x=>x.day===date&&x.state!=='Cancelled').length;
   const b=button(strip,'',()=>move(date),date===day);
+  b.setAttribute('aria-pressed',String(date===day));
   b.setAttribute('aria-label',date+' · '+count+' practices');
   add(b,'div',['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][index]);
   add(b,'b',date.slice(-2));
@@ -85,6 +86,11 @@ function gameView(ctx,db,program){
    if(!active())return;
    const games=result.games.filter(g=>g.season===season);
    box.textContent=games.length+' backed-up finals in this season.';
+   if(result.issues.length){
+    const detail=add(box,'details');
+    add(detail,'summary','Backup and score notes ('+result.issues.length+')');
+    table(detail,['Date','Opponent','Review'],result.issues);
+   }
    const notes=practiceNotes(games);
    if(!notes.length)add(box,'p','No recurring edge yet. Use the drill library to plan a focus.');
    for(const n of notes){
@@ -173,6 +179,11 @@ export function openPractice(db,program,p,uid,games,initial){
   ctx.area=group(root,'p-area');
   views[tab](ctx);
  }
+ panel.updateGames=rows=>{
+  if(ctx.games===rows)return;
+  ctx.games=rows;
+  if(!editing&&['Game insights','Calendar'].includes(tab))home();
+ };
  function fail(){
   if(!panel.open)return;
   failed=true;root.replaceChildren();

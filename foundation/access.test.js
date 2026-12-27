@@ -173,7 +173,7 @@ test('practice, directory and development grants are separate and revocable',asy
  const path='programs/practice-test';
  const p=doc(head,path);
  await setDoc(p,{owner:'head',name:'Test',teams:['Varsity','JV'],members:['head']});
- const role='Assistant';
+ const role='Assistant coach';
  const staff={planner:{role,practice:true},coach:{role,practice:true,development:true},
   viewer:{role:'Read only',practice:true,development:true},results:{role,results:true},partial:{role,development:true}};
  await updateDoc(p,{members:['head',...Object.keys(staff)],staff});
@@ -209,6 +209,7 @@ test('practice, directory and development grants are separate and revocable',asy
  await assertFails(setDoc(goal,goals([entry],1)));
  await assertSucceeds(setDoc(goal,goals([],1)));
  await assertFails(setDoc(goal,goals([{...entry,by:'head'}],2)));
+ await assertFails(setDoc(goal,goals([{...entry,value:'seven'}],2)));
  await assertSucceeds(setDoc(goal,goals([entry],2)));
  await assertFails(setDoc(goal,goals([{...entry,value:0},entry],3)));
  await assertSucceeds(setDoc(goal,goals([entry,{...entry,value:4}],3)));

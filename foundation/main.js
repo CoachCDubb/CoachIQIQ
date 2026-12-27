@@ -158,7 +158,10 @@ function workspace(user){
       track(key,s);
       if(!s.docChanges().length)return;
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
-      if(key==='games')games=rows;else requests=rows;
+      if(key==='games'){
+       games=rows;
+       practicePanel?.updateGames?.(games);
+      }else requests=rows;
       draw();
      },err=>{
       if(closed||next.id!==active?.id)return;

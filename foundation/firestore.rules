@@ -71,8 +71,23 @@ service cloud.firestore {
         return developmentAccess() && practiceRecord()
           && x.team in parent().teams && x.season is string && x.day is string
           && x.playerId is string && x.playerId.size() == 36
-          && ((d.kind == 'evaluation' && x.rating is int && x.rating >= 1 && x.rating <= 5)
-           || (d.kind == 'goal' && x.log is list && x.log.size() <= 200));
+          && x.skill is string && x.action is string && x.action.size() > 0 && x.action.size() <= 1000
+          && ((d.kind == 'evaluation' && x.rating is int && x.rating >= 1 && x.rating <= 5
+             && x.strength is string && x.priority is string)
+           || (d.kind == 'goal' && x.title is string && x.unit is string
+             && x.baseline is number && x.target is number && x.baseline != x.target
+             && x.log is list && x.log.size() <= 200));
+      }
+      function addsReading() {
+        let before = resource.data.data.log;
+        let after = request.resource.data.data.log;
+        let reading = after[before.size()];
+        return after == before.concat([reading])
+          && reading.keys().hasOnly(['by','day','value','note'])
+          && reading.by == request.auth.uid
+          && reading.day is string && reading.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && reading.value is number && reading.value >= -1000000 && reading.value <= 1000000
+          && reading.note is string && reading.note.size() <= 600;
       }
       match /development/{item} {
         allow read: if developmentAccess();
@@ -83,8 +98,7 @@ service cloud.firestore {
           && request.resource.data.version == resource.data.version + 1
           && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['log'])
           && request.resource.data.data.log.size() == resource.data.data.log.size() + 1
-          && request.resource.data.data.log == resource.data.data.log.concat([request.resource.data.data.log[resource.data.data.log.size()]])
-          && request.resource.data.data.log[resource.data.data.log.size()].by == request.auth.uid;
+          && addsReading();
       }
       // Private program directory. Serialize edits to preserve jersey uniqueness.
       match /directory/players {

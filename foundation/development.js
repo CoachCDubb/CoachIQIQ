@@ -6,6 +6,7 @@ export function development(ctx){
  const {area,team,season,players,records,write,screen,coach,uid}=ctx;
  const members=players.filter(p=>assignments(p).some(a=>a.team===team)||records.some(r=>r.data.team===team&&r.data.playerId===p.id));
  if(!members.length){add(area,'p','Add players in the program directory first.');return;}
+ members.sort((a,b)=>Number(b.status==='Active')-Number(a.status==='Active')||a.name.localeCompare(b.name));
  const options=members.map(p=>[p.id,p.name+' · '+(assignments(p).find(a=>a.team===team)?.jersey?'#'+assignments(p).find(a=>a.team===team).jersey:'Former team')+' · '+p.status]);
  const player=field(area,'Player','player',members.some(p=>p.id===ctx.player)?ctx.player:members[0].id,options);
  ctx.player=player.value;
