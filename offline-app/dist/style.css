@@ -530,3 +530,4 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .tracker .extra-live button{display:flex;align-items:center;justify-content:center;gap:4px;padding:5px;max-width:none;min-width:0;overflow-wrap:anywhere;font-size:14px}
 .extra-live .player-photo{width:28px;height:28px}
 .huddle-return{flex-wrap:wrap}.copy-status{flex:1 0 100%;grid-column:1/-1;line-height:1.4}
+.staff-score{width:100%;table-layout:fixed;overflow-wrap:anywhere}.staff-score td,.staff-score th{text-align:center;padding:10px 4px}.staff-score th:first-child{text-align:left;width:40%}.staff-score tbody tr:first-child td{font-size:2rem;font-weight:800;color:inherit}

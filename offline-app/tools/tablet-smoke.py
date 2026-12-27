@@ -38,7 +38,12 @@ def check_desk(browser, url, restart=False):
         const link={format:'coachiq-team-link',schema:1,schoolName:'Test',season:'2026',teams:['Blue']};
         const prep={team:'Blue',opponent:'East',gameDate:'2026-11-01',season:'2026',objectives:[]};
         window.google={script:{run:{withSuccessHandler(ok){this.ok=ok;return this},withFailureHandler(f){this.fail=f;return this},
-          openCoachIQGameDay(){this.ok({link,prep,bundle,scope:'test'})},
+          coachIQStaffBoard(r){
+            if(r.action==='watch')return this.ok({...window.lastBoard,age:0});
+            window.lastBoard=r;
+            this.ok({code:'AABBCCDDEE',token:'example'});
+          },
+          openCoachIQGameDay(){this.ok({link,prep:window.watching?null:prep,bundle,scope:'test'})},
           importCoachIQOfflineResult(g){window.sends=(window.sends||0)+1;window.result=g;this.ok({message:'Final saved'})},
           getLiveGameSetupData(){this.ok({})}
         }}};
@@ -48,11 +53,23 @@ def check_desk(browser, url, restart=False):
     expect(desk.locator("#newOpponent")).to_have_value("East")
     desk.locator("#newTracking").select_option("Basic")
     desk.locator("#newGameForm").evaluate("(form)=>form.requestSubmit()")
+    desk.locator("#feedLabel").tap()
+    desk.locator("[data-action=toggle-feed]").tap()
+    expect(desk.locator("#feedLabel")).to_contain_text("AABBCCDDEE")
     page.context.set_offline(True)
     expect(desk.locator("#deskNotice")).to_contain_text("Keep CoachIQ open")
     desk.locator('[data-action=points][data-points="2"]').tap()
     expect(desk.locator(".scoreboard strong").first).to_have_text("2")
     page.context.set_offline(False)
+    page.wait_for_function("window.lastBoard.stats.values[0]===2")
+    page.tap("#coachDesk > div button")
+    page.wait_for_selector("#coachDesk", state="detached")
+    page.evaluate("window.watching=true;openGameDayDesk_()")
+    desk.locator("[data-action=watch-feed]").tap()
+    desk.locator("#feedCode").fill("aabbccddee")
+    desk.locator("#watchForm button").tap()
+    expect(desk.locator(".staff-score tbody tr").first.locator("td")).to_have_text(["2","0"])
+    page.evaluate("window.watching=false")
     page.tap("#coachDesk > div button")
     page.wait_for_selector("#coachDesk", state="detached")
     page.evaluate("openGameDayDesk_('test')")

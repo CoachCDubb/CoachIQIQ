@@ -386,6 +386,7 @@ function openGameDayDesk_(gameId,quickTeam){
       }
       frame.coachDesk={
         scope:packet.scope,link:packet.link,prep:packet.prep,
+        board:data=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).coachIQStaffBoard(JSON.parse(JSON.stringify(data)))),
         send:data=>new Promise((resolve,reject)=>{
           google.script.run.withFailureHandler(e=>reject(new Error(e.message||'Reconnect and retry.')))
             .withSuccessHandler(result=>{
