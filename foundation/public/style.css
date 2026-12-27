@@ -53,3 +53,20 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .court small{color:white;letter-spacing:0}
 .court button{margin:0;width:auto;flex-shrink:0}
 .court iframe{display:block;width:100%;min-height:0;flex:1;border:none;background:white}
+.court>div{flex-wrap:wrap;gap:5px}
+.court small{flex:1;min-width:100px}
+.court button:last-child{background:#96efc3;color:#082f2a}
+.watch{width:min(100%,950px);max-height:95dvh;padding:0 18px 24px}
+.watch .bar{position:sticky;top:0;background:var(--surface);margin:0;padding:10px 0}
+.watch .delay{color:#c85d21}
+.watch table{border-collapse:collapse;width:100%;font-size:16px;margin-bottom:16px}
+.watch th,.watch td{padding:8px 3px;border-bottom:1px solid var(--line);text-align:center}
+.watch th:first-child{text-align:left}
+.watch>div>table{table-layout:fixed}
+.watch>div>table tr:nth-child(2) td{font-size:32px;font-weight:bold}
+.watch aside{background:var(--secondary);padding:12px;border-left:4px solid #11ad88}
+.live-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.live-columns section{border:1px solid var(--line);padding:10px;box-shadow:none}
+.live-columns h3{background:#164d86;color:white;padding:12px;margin:0 0 8px;border-radius:10px}
+.live-columns section+section h3{background:#963b20}
+@media(max-width:650px){.live-columns{grid-template-columns:100%}.court button{font-size:14px;padding:8px}.court small{font-size:11px}}

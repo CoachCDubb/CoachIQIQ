@@ -1,3 +1,4 @@
+import {publisher} from './live.js';
 import {browserLocalPersistence,setPersistence} from 'firebase/auth';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 
@@ -30,7 +31,9 @@ export function openCourt(auth,db,match){
   const prepared=saved?.program===match.program&&saved?.id===match.id;
   label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Offline shortcut saved':'Keep this tab open')+' · Finish game, then Send final';
  }
+ const feed=publisher(db,match,uid,panel);
  frame.coachDesk={
+  observe:feed.observe,
   scope:JSON.stringify([uid,match.program,match.id]),
   link:{format:'coachiq-team-link',schema:1,teams:[match.team],season:match.season},
   prep:{team:match.team,opponent:match.opponent,gameDate:match.day,season:match.season,objectives:[]},
@@ -40,6 +43,8 @@ export function openCourt(auth,db,match){
    await runTransaction(db,async tx=>{
     if(auth.currentUser?.uid!==uid)throw Error('Sign in to the tracking account.');
     const change=resultChange((await tx.get(ref)).data(),match,score);
+    const board=doc(db,'programs',match.program,'live',match.id);
+    if((await tx.get(board)).exists())tx.delete(board);
     if(change)tx.update(ref,{...change,by:uid,at:serverTimestamp()});
    });
    return 'Final score saved to your program. Detailed stats stay on this device.';
@@ -47,6 +52,7 @@ export function openCourt(auth,db,match){
  };
  panel.querySelector('button').onclick=()=>panel.close();
  panel.onclose=()=>{
+  feed.close();
   window.removeEventListener('online',status);
   window.removeEventListener('offline',status);
   panel.remove();

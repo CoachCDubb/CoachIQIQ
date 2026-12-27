@@ -41,6 +41,28 @@ service cloud.firestore {
           && request.resource.data.email == request.auth.token.email;
         allow read, delete: if coach() && parent().owner == request.auth.uid;
       }
+      match /live/{game} {
+        function schedule() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        function publish() {
+          let d = request.resource.data;
+          return permits('results') && get(schedule()).data.us == null
+            && d.keys().hasOnly(['writer','source','revision','at','payload'])
+            && d.writer == request.auth.uid && d.at == request.time
+            && d.source is string && d.source.size() <= 80
+            && d.revision is int && d.revision >= 1
+            && d.payload is string && d.payload.size() <= 120000;
+        }
+        allow get: if member() && exists(schedule());
+        allow create: if publish();
+        allow update: if publish() && resource.data.writer == request.auth.uid
+          && request.resource.data.source == resource.data.source
+          && request.resource.data.revision >= resource.data.revision;
+        allow delete: if member() && (request.auth.uid == parent().owner
+          || (permits('results') && getAfter(schedule()).data.us != null)
+          || resource.data.writer == request.auth.uid);
+      }
       match /games/{game} {
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
