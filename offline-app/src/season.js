@@ -175,7 +175,8 @@ export function dashboard(games,previous,state,{esc,table,select}){
    '<h3>Program standards</h3>'+(a.goals.length?table(['Goal','Met','Missed','Pending'],a.goals.map(x=>[x.name,x.met,x.missed,x.pending])):'<p>Set targets in Program setup for future games.</p>')+
    '<h3>Game log</h3>'+table(['Date','Opponent','Final','Off PPP','Def PPP','TO%','DREB%'],perGame.map(({g,data})=>[g.gameDate,g.opponent,g.finalScore.our+'–'+g.finalScore.opponent,data.attack,data.defense,data.lossRate,data.boards]));
  }
- return hero+note+nav+'<section class="surface season-body">'+body()+'<p class="field-note">Players match by jersey and roster name. Without a name, the jersey alone identifies a player.</p></section>';
+ const intel=tabs.includes(state.tab)&&state.tab!=='Shooting'?'<div class="si" data-intelligence="'+state.tab+'"></div>':'';
+ return hero+note+nav+intel+'<section class="surface season-body">'+body()+'<p class="field-note">Players match by jersey and roster name. Without a name, the jersey alone identifies a player.</p></section>';
 }
 
 // Scout only the selected program, team and season. Never combine unidentified

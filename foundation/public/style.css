@@ -381,3 +381,31 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  .court>div button{flex:1 1 0;min-width:0;font-size:12px;padding:5px;overflow-wrap:anywhere}
  .court>div small{order:1;flex:1 1 100%;text-align:center}
 }
+
+/* Coaching dashboard */
+.coach-home,.next-match{margin:14px 0 22px}
+.coach-top,.rematch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.coach-top small{font-size:11px;color:var(--muted)}
+#formWindow{width:auto;margin:0;min-height:44px;font-size:14px;font-weight:700}
+.coach-panels{margin-top:9px;display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.score-history{border-radius:18px;background:radial-gradient(ellipse at 4% 106%,#145d59,transparent 66%),linear-gradient(118deg,#0b2037,#173955);padding:17px 20px;color:white;display:flex;flex-direction:column;justify-content:space-between;font-size:13px;box-shadow:var(--edge)}
+.score-history strong{font-size:19px;letter-spacing:-.5px}
+.score-history span{font-weight:650;color:#86f4c6}
+.score-history span+span{color:#ffb480}
+.score-history svg{width:100%;display:block;margin:10px 0}
+.score-history small{letter-spacing:0;color:#d7e6f1;font-size:12px}
+.coach-stats{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.coach-stats div{background:var(--surface);border-radius:13px;box-shadow:var(--edge);display:grid;align-content:center;padding:8px 12px}
+.coach-stats small{font-size:12px;letter-spacing:0;color:var(--muted)}
+.coach-stats b{font-size:clamp(20px,2.1vw,30px);font-variant-numeric:tabular-nums;letter-spacing:-.8px}
+.next-match{background:var(--surface);border-radius:18px;box-shadow:var(--edge);overflow:hidden}
+.next-match>.coach-top{padding:9px 18px;background:#0d3547;color:white;font-size:14px}
+.next-match>.coach-top small{color:#93f5ca}
+#view .next-match .fixture{margin:0;box-shadow:none;border:0}
+.next-match .rematch{background:var(--secondary);padding:14px 18px;font-size:14px}
+.rematch button{width:auto;margin:0}
+@media(max-width:1050px){.coach-panels{grid-template-columns:minmax(0,1fr)}.coach-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:720px){.coach-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.score-history{padding:12px}.coach-stats div{padding:8px}.coach-stats small{font-size:11px}.score-history .coach-top{gap:4px}.coach-stats b{font-size:19px}}
+.score-pick{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid #ffffff30;padding-top:9px}
+.score-pick b{font-size:14px;flex:1 1 130px}
+#scorePick{margin:0;background:#102940;color:white;border-color:#ffffff45;min-height:44px;flex:1 1 170px;min-width:0;padding:6px;font-size:13px}

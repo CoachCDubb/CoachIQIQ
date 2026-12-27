@@ -20,7 +20,7 @@ export function seasonGame(saved,m){
  if(typeof g.season!=='string'&&g.season!=null)throw Error('Invalid season label');
  if(g.possessions.some(p=>p.lineup!=null&&!Array.isArray(p.lineup)))throw Error('Invalid lineup');
  const game={
-  matchId:m.id,revision:saved.revision,linkVersion:saved.links?.version??0,changes:saved.links?.changes??{},
+  period:g.period,gameFormat:g.gameFormat,matchId:m.id,revision:saved.revision,linkVersion:saved.links?.version??0,changes:saved.links?.changes??{},
   rosterProgram:g.rosterProgram,id:g.id,team:m.team,opponent:m.opponent,gameDate:m.day,createdAt:String(g.createdAt||''),
   season:(g.season||'').trim(),venue:m.site,league:g.league,status:'completed',
   finalScore:{our:m.us,opponent:m.them},corrected:m.us!==g.finalScore.our||m.them!==g.finalScore.opponent,

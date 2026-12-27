@@ -27,3 +27,49 @@ export function formStrip(finals){
  const marks=form.map(g=>g.us===g.them?'T':g.us>g.them?'W':'L');
  return {record,marks,scored:avg('us'),allowed:avg('them')};
 }
+
+// Schedule rows have posted results but no reliable historical season label.
+export function scoreWindow(finals,limit='all'){
+ const list=limit==='all'?finals:finals.slice(0,Number(limit));
+ const average=rows=>rows.length?rows.reduce((n,g)=>n+g.us-g.them,0)/rows.length:null;
+ const close=list.filter(g=>Math.abs(g.us-g.them)<=5);
+ const sign=g=>Math.sign(g.us-g.them);
+ let streak=0;
+ for(const g of list){
+  if(sign(g)!==sign(list[0]))break;
+  streak++;
+ }
+ return {...formStrip(list),count:list.length,margin:average(list),close:close.length?formStrip(close).record:'—',
+  streak:streak?['L','T','W'][sign(list[0])+1]+streak:'—',chart:list.slice(0,10).reverse()};
+}
+export function headToHead(finals,game){
+ const list=finals.filter(g=>g.team===game.team&&g.opponent===game.opponent&&g.day<=game.day);
+ return {count:list.length,last:list[0],record:formStrip(list).record};
+}
+
+function chart(list,safe){
+ if(!list.length)return '';
+ const values=list.flatMap(g=>[g.us,g.them]);
+ const min=Math.min(...values),span=Math.max(1,Math.max(...values)-min);
+ const x=i=>list.length===1?270:12+i*516/(list.length-1);
+ const y=v=>104-(v-min)*90/span;
+ const trace=(key,color)=>`<polyline points="${list.map((g,i)=>x(i)+','+y(g[key])).join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`+
+  list.map((g,i)=>`<circle cx="${x(i)}" cy="${y(g[key])}" r="4" stroke="#13293f" stroke-width="2" fill="${color}"/>`).join('');
+ return `<svg viewBox="0 0 540 120" role="img" aria-label="Scores in order. ${list.map(g=>safe(g.team)+' vs '+safe(g.opponent)+' '+g.us+' to '+g.them).join(', ')}">
+ <path d="M10 14H530M10 59H530M10 104H530" stroke="#ffffff22" stroke-dasharray="5 6"/>
+ ${trace('them','#ffb480')}${trace('us','#86f4c6')}</svg>`;
+}
+export function coachHome(finals,limit,safe){
+ if(!finals.length)return '';
+ const r=scoreWindow(finals,limit);
+ const latest=r.chart.at(-1);
+ const stat=(label,v)=>'<div><small>'+label+'</small><b>'+v+'</b></div>';
+ return `<div class="coach-home"><div class="coach-top"><small>POSTED FINALS · ALL SEASONS</small>
+ <select id="formWindow" aria-label="Dashboard games">${[['all','All games'],['5','Last 5'],['10','Last 10']].map(([key,label])=>'<option value="'+key+'" '+(key===limit?'selected':'')+'>'+label+'</option>').join('')}</select></div>
+ <div class="coach-panels"><div class="score-history"><div class="coach-top"><strong>Scoring trend</strong><div><span>● For</span> &nbsp; <span>● Against</span></div></div>
+ ${chart(r.chart,safe)}
+ <div class="coach-top"><small>Latest ${r.chart.length} · oldest first</small><div class="form-dots" aria-label="Last five results">${r.marks.map(m=>'<i class="mark-'+m+'">'+m+'</i>').join('')}</div></div>
+ <div class="score-pick"><select id="scorePick" aria-label="Review recent score">${r.chart.map(g=>'<option value="'+safe(g.id)+'" '+(g===latest?'selected':'')+'>'+safe(g.day)+' · '+safe(g.opponent)+'</option>').join('')}</select>
+ <b id="scoreRead" aria-live="polite">${safe(latest.team)} ${latest.us} – ${latest.them} ${safe(latest.opponent)}</b></div></div>
+ <div class="coach-stats">${stat('Record',r.record)}${stat('Streak',r.streak)}${stat('For / game',r.scored)}${stat('Against / game',r.allowed)}${stat('Avg margin',(r.margin>0?'+':'')+r.margin.toFixed(1))}${stat('Within 5 pts',r.close)}</div></div></div>`;
+}
