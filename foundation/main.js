@@ -469,12 +469,21 @@ function workspace(user){
   if(closed)return;
   track('programs',s);
   const initialServer=!confirmed&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
-  if(!initialServer&&!s.docChanges().length&&all.length&&subs.length)return;
+  if(!initialServer&&!s.docChanges().length&&all.length&&subs.length){
+   if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)enforceAccess();
+   return;
+  }
   all=s.docs;
   if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites){confirmed=true;enforceAccess();}
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
   choose(all.find(d=>d.id===active?.id)||all[0]);
- },()=>{clear();view.innerHTML=btn('Sign out','out');say('Cannot load programs. Check published rules and sign in again.');});
+ },()=>{
+  if(closed)return;
+  all=[];active=undefined;confirmed=true;
+  document.querySelectorAll('dialog[open][data-results-program]').forEach(panel=>panel.close());
+  clear();view.innerHTML=btn('Sign out','out');
+  say('Cannot load programs. Check published rules and sign in again.');
+ });
  return ()=>{
   closed=true;unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);

@@ -48,12 +48,14 @@ export function openPilot(auth,db,id,p,games,refresh){
  panel.context=JSON.stringify([p.staff,p.members,p.teams,p.season]);
  const bar=group(panel,'bar');
  button(bar,'Close',()=>panel.close());
- add(bar,'strong','Pilot checks · '+release);
+ add(bar,'strong','Pilot checks · '+release.replace('PILOT · ',''));
  panel.onclose=()=>panel.remove();
  panel.showModal();
  const banner=group(panel,'pilot-banner');
  const headline=add(banner,'h2','Checking…');
  headline.setAttribute('role','status');
+ const manualProgress=add(banner,'strong');
+ manualProgress.setAttribute('aria-live','polite');
  add(banner,'p','For this browser and program. Keep using fictional data until school approval. A passing check cannot guarantee offline recovery.');
  const checkArea=group(panel,'pilot-list');
  const row=actions(panel);
@@ -74,6 +76,8 @@ export function openPilot(auth,db,id,p,games,refresh){
  const list=group(panel,'pilot-list');
  function update(){
   headline.textContent=rerun.disabled?'Checking…':summary(checks,marks);
+  const remaining=marks.filter(x=>!x).length;
+  manualProgress.textContent=remaining?remaining+' manual '+(remaining===1?'step':'steps')+' remaining below':'All manual steps recorded';
  }
  function manual(){
   list.replaceChildren();
@@ -98,13 +102,14 @@ export function openPilot(auth,db,id,p,games,refresh){
   const saved=savedCourt(uid);
   add(shortcut,'p',!saved?'No offline shortcut.':saved.program===id?'Offline shortcut · '+saved.team+' vs '+saved.opponent:'Shortcut saved for another program.');
   add(shortcut,'p','On shared devices sign out and follow school procedures to clear site data after verifying all finals and backups. Signing out alone leaves local games and downloads.');
-  if(saved)button(shortcut,'Forget shortcut and end persistent sign-in',async e=>{
+  button(shortcut,saved?'Forget shortcut and end persistent sign-in':'Switch to tab-only sign-in',async e=>{
    if(!confirm('Remove your offline shortcut and switch to tab-only sign-in? Finish syncing first. Local games and backup keys will stay on this device.'))return;
    e.target.disabled=true;
    try{
     await setPersistence(auth,browserSessionPersistence);
     if(auth.currentUser?.uid!==uid)return;
     forgetCourt(uid);personal();refresh();
+    add(shortcut,'strong','Sign-in is limited to this tab.');
    }catch{add(shortcut,'p','Could not change device settings. Sign out before leaving.');}
   });
  }
