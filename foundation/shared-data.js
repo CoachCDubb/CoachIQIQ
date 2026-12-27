@@ -3,11 +3,11 @@ import {isManager} from './manager-data.js';
 export const categories={
  fg:'Field goals',ft:'Free throws',sub:'Substitutions',oreb:'Offensive rebounds',dreb:'Defensive rebounds',
  foul:'Personal fouls',teamFoul:'Team-only fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks',
- deflection:'Deflections',charge:'Charges taken',loose:'Loose balls',spot:'Shot locations'
+ deflection:'Deflections',charge:'Charges taken',loose:'Loose balls',paint:'Paint touches',spot:'Shot locations'
 };
 export const shared=rows=>Array.isArray(rows?.[0]?.stats);
 export function split(rows){
- const assignments=[['fg','ft','sub'],['oreb','dreb','foul','teamFoul'],['ast','to','stl','blk'],['spot'],['deflection','charge','loose']];
+ const assignments=[['fg','ft','sub'],['oreb','dreb','foul','teamFoul'],['ast','to','stl','blk'],['spot'],['deflection','charge','loose','paint']];
  return rows.map((r,i)=>({...r,stats:assignments.slice(i,i===rows.length-1?undefined:i+1).flat()}));
 }
 export function grantMap(rows,version){
@@ -47,7 +47,7 @@ export function describe(e){
  return who+categories[e.kind];
 }
 function counters(){
- return {pts:0,fg:0,fga:0,three:0,threes:0,ft:0,fta:0,oreb:0,dreb:0,foul:0,teamFoul:0,ast:0,to:0,stl:0,blk:0,deflection:0,charge:0,loose:0};
+ return {pts:0,fg:0,fga:0,three:0,threes:0,ft:0,fta:0,oreb:0,dreb:0,foul:0,teamFoul:0,ast:0,to:0,stl:0,blk:0,deflection:0,charge:0,loose:0,paint:0};
 }
 export function summarize(events){
  const teams=[0,1].map(()=>({total:counters(),players:new Map(),five:new Set(),fouls:{},periods:{}}));

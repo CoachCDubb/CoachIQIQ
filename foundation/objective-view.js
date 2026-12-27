@@ -12,6 +12,7 @@ export function cards(parent,grades,record,final=false){
  const grid=add(parent,'div',null,'objective-grid');
  for(const g of grades){
   const card=add(grid,'div',null,'objective-card');
+  card.dataset.mark=g.met==null?'missing':g.met?'met':'miss';
   add(card,'strong',g.label);
   add(card,'div',g.metric+' · '+target(g));
   const status=g.met==null?'No grade':final?(g.met?'Met':'Missed'):(g.met?'At target':'Off target');
@@ -23,9 +24,9 @@ export function cards(parent,grades,record,final=false){
   }
  }
 }
-export function huddle(parent,grades,final){
+export function huddle(parent,grades,final,half=false){
  const known=grades.filter(g=>g.met!=null),met=known.filter(g=>g.met);
- add(parent,'h2',(final?'Final execution':'Timeout · Game plan')+' · '+met.length+' of '+known.length+' graded targets '+(final?'met':'on target'));
+ add(parent,'h2',(final?'Final execution':half?'Halftime':'Timeout · Game plan')+(known.length?' · '+met.length+' of '+known.length+' graded targets '+(final?'met':'on target'):' · Waiting for data'));
  if(!final)add(parent,'p','Compared with full-game targets. A running count can change before the final.');
  for(const [value,label] of [[false,final?'Review':'Needs attention'],[true,final?'Met':'Keep doing'],[null,'Waiting for data']]){
   const list=grades.filter(g=>g.met===value);

@@ -766,6 +766,8 @@ with sync_playwright() as pw:
     expect(primary.locator('.shared-score')).to_contain_text('Period fouls 1 – 0')
     primary.get_by_role('button',name='Game plan',exact=True).tap()
     expect(primary).to_contain_text('1 of 1 graded targets')
+    primary.get_by_text('Halftime · 2 quarters',exact=True).tap()
+    expect(primary).to_contain_text('Recorded plays through period 2')
     primary.get_by_text('Entry',exact=True).tap()
     page.once('dialog',lambda d:d.accept())
     primary.get_by_text('Post final',exact=True).tap()

@@ -506,3 +506,8 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .shared-entry [hidden]{display:none}
 .objective-trends select{margin:6px 0}
 .shortcuts{flex-wrap:wrap}
+.objective-card[data-mark=miss]{border-left:5px solid #dc852d}
+.objective-card[data-mark=miss] b{color:#914213}
+.dark .objective-card[data-mark=miss] b{color:#ffc189}
+.objective-card[data-mark=met]{border-left:5px solid #08977b}
+.objective-card[data-mark=missing] b{color:var(--muted)}

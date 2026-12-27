@@ -24,7 +24,7 @@ function jersey(parent,title){
  return input;
 }
 function box(parent,state,names){
- const headings=['Player','PTS','FG','3PT','FT','OR','DR','PF','AST','TO','STL','BLK','DEF','CHG','LB'];
+ const headings=['Player','PTS','FG','3PT','FT','OR','DR','PF','AST','TO','STL','BLK','DEF','CHG','LB','Paint'];
  for(const [side,t] of state.teams.entries()){
   add(parent,'h3',names[side]);
   const scroll=add(parent,'div',null,'box-scroll');
@@ -32,7 +32,7 @@ function box(parent,state,names){
   for(const h of headings)add(head,'th',h);
   function line(label,c){
    const row=add(table,'tr');
-   for(const v of [label,c.pts,c.fg+'/'+c.fga,c.three+'/'+c.threes,c.ft+'/'+c.fta,c.oreb,c.dreb,c.foul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose])
+   for(const v of [label,c.pts,c.fg+'/'+c.fga,c.three+'/'+c.threes,c.ft+'/'+c.fta,c.oreb,c.dreb,c.foul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint])
     add(row,'td',v);
   }
   line('Team',t.total);
@@ -71,7 +71,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const info=add(content,'div');
  const tabs=['Entry',...(goals.length?['Game plan']:[]),'Box score','Shot charts','Play log'];
  let side=initialSide,tab=operator?'Entry':'Box score',state,source,roster=[],locked=false;
- let last='',when=0;
+ let last='',when=0,half=0;
  function note(text){warning.textContent=text;}
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
  panel.refreshMatch=(next,games)=>{
@@ -198,15 +198,25 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const grades=evaluate(crew,state);
   assigned.replaceChildren();
   if(mine.length&&!final)cards(assigned,grades.filter(g=>can(g.key)),(kind,answer)=>submit(kind,{answer}));
-  if(tab==='Game plan')huddle(info,grades,final);
+  if(tab==='Game plan'){
+   const controls=add(info,'div',null,'device-tools');
+   for(const [label,n] of [[final?'Final':'Timeout',0],['Halftime · 2 quarters',2],['Halftime · 1 half',1]]){
+    tap(controls,label,()=>{half=n;render();},half===n?'primary':'');
+   }
+   if(half){
+    const first=summarize(state.log.filter(e=>e.period<=half));
+    add(info,'p','First half · '+first.teams.map(t=>t.total.pts).join(' – ')+' · Recorded plays through period '+half);
+    huddle(info,evaluate(crew,first),false,true);
+   }else huddle(info,grades,final);
+  }
   if(tab==='Box score'){
    if(final&&grades.length)huddle(info,grades,true);
    box(info,state,names);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
-    const rows=[['Team','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','ORB','DRB','PF','Team only','AST','TO','STL','BLK','DEF','CHG','LB']];
+    const rows=[['Team','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','ORB','DRB','PF','Team only','AST','TO','STL','BLK','DEF','CHG','LB','Paint']];
     for(const [side,t] of state.teams.entries()){
      for(const [j,c] of [['Total',t.total],...t.players]){
-      rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose]);
+      rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint]);
      }
     }
     const quote=v=>'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
@@ -259,7 +269,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const review=tap(feed,'Review all objectives',()=>{tab='Game plan';render();content.scrollTop=0;});
    const focus=grades.filter(g=>g.met===false);
    review.textContent=focus.length?focus.length+' off target · Review plan':'Review all objectives';
-   cards(feed,(focus.length?focus:grades).slice(0,2));
+   cards(feed,(focus.length?focus:grades).filter(g=>!can(g.key)).slice(0,2));
   }
   add(feed,'h3','Latest plays');
   showLog(feed,state.log.slice(0,6));

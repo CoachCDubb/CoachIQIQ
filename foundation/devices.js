@@ -64,7 +64,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   showGoals=goals.length>0;draw();
  }
  function countLabel(rows){
-  if(shared(rows))return rows.filter(r=>r.stats.length||r.role==='scorer').length+' input stations · '+rows.flatMap(r=>r.stats).length+' stats assigned';
+  if(shared(rows))return rows.length+' stations · '+rows.flatMap(r=>r.stats).length+' stats · '+(rows===draft?goals.length:crew.goals?.length||0)+' objectives';
   return rows.length===1?'Solo · One scorer':'One scorer · '+(rows.length-1)+(rows.length===2?' viewer':' viewers');
  }
  function operator(r){
@@ -82,6 +82,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  }
  function replace(rows){
   if(warn())return;
+  dutiesByGoal=dutiesByGoal.map(r=>rows.find(x=>r?.user&&x.user===r.user)||rows.find(x=>x.role==='scorer'));
   draft=rows;dirty=true;draw();
  }
  async function publish(){
@@ -169,7 +170,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    const comparison=add(add(edit,'label','Comparison'),'select');
    for(const d of ['At least','At most'])comparison.add(new Option(d,d));
    const target=add(add(edit,'label','Target'),'input');target.type='number';target.value=80;
-   add(edit,'p','Execution % uses Yes ÷ (Yes + No). Coach tracked counts Yes answers. N/A is skipped.');
+   add(edit,'p','Execution % uses Yes ÷ (Yes + No). Coach tracked counts Yes answers. Best streak counts consecutive Yes answers. N/A is skipped.');
    const alert=add(edit,'div');alert.setAttribute('role','alert');
    button(edit,'Add to game',()=>{
     const value=target.valueAsNumber;
@@ -213,7 +214,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  }
  function setManager(r){
   r.user='manager-'+crypto.randomUUID();r.manager='';dirty=true;draw();
-  body.querySelectorAll('.device-card')[draft.indexOf(r)].querySelector('input[maxlength="50"]').focus();
+  const field=body.querySelectorAll('.device-card')[draft.indexOf(r)].querySelector('input[maxlength="50"]');
+  field.focus();field.scrollIntoView({block:'center'});
  }
  function editor(card,r,i){
   const field=add(card,'label','Device name'),name=add(field,'input');
@@ -276,7 +278,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  function assigned(card,r,i){
   const mine=available(r,p,uid),scoring=r.role==='scorer';
   add(card,'h3',r.name);
-  add(card,'strong',shared(published)?(scoring?'Game lead':r.stats.length?'Stat entry':'Viewer'):duties[r.role][0]);
+  const assignedGoals=(crew.goals||[]).filter((g,i)=>r.user&&crew['goal'+i]===r.user);
+  add(card,'strong',shared(published)?(scoring?'Game lead':r.stats.length?'Stat entry':assignedGoals.length?'Objectives':'Viewer'):duties[r.role][0]);
   add(card,'p',isManager(r.user)?r.manager+' · Game manager':person(r.user)+(r.user===uid?' · You':''));
   if(owner&&isManager(r.user)&&!emails[r.user]){
    const paired=Object.values(devices).some(d=>d.operator===r.user);
@@ -306,7 +309,6 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    catch{prompt('Copy the private game link for '+r.manager,url);}
   });
   if(shared(published)){
-   const assignedGoals=(crew.goals||[]).filter((g,i)=>r.user&&crew['goal'+i]===r.user);
    for(const g of assignedGoals)add(card,'strong','Track · '+g.label);
    add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||(scoring?'Period and final':'Live box score'));
    if(owner)button(card,'Change stats',()=>{
@@ -366,7 +368,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const choices=add(body,'div',null,'assignment-list');
     draft.forEach(r=>button(choices,operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
    }
-   add(body,'p',draft?'Shared entry · Check a stat to move it to this iPad. Use separate staff accounts. Tap a person to pick their stats. Personal fouls count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   add(body,'p',draft?'Shared entry · Tap a person to pick their stats. Managers can pair without an account. Personal fouls count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
    if(draft)goalEditor();
    const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
@@ -375,7 +377,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   const grid=add(body,'div',null,'device-grid');
   rows.forEach((r,i)=>{
    const card=add(grid,'div',null,'device-card');
-   add(card,'small',String(i+1).padStart(2,'0')+'  /  '+(r.role==='scorer'?'Game lead':r.stats?.length?'Stat entry':'Live viewer'));
+   add(card,'small',String(i+1).padStart(2,'0')+'  /  '+(r.role==='scorer'?'Game lead':r.stats?.length?'Stat entry':shared(rows)?'Staff station':'Live viewer'));
    if(draft)editor(card,r,i);else assigned(card,r,i);
   });
   if(draft){

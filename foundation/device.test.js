@@ -108,3 +108,26 @@ test('game manager names are assignable without putting private emails in the sh
  assert.equal(managerRoute('#manager=short/id/'+id),undefined);
  assert.equal(managerRoute('#manager='+'a'.repeat(20)+'/'+'b'.repeat(20)+'/'+id)[2],id);
 });
+
+import {evaluate,publicGoals,seasonRows} from './objectives.js';
+test('execution skips N/A and voids, automatic measures use the same score and rebounds',()=>{
+ const goal=(metric,target)=>({metric,label:metric,direction:'At least',target,actual:9,notes:'staff only'});
+ const crew={fg:'a',ft:'a',oreb:'b',dreb:'b',goals:publicGoals([
+  goal('Execution %',80),goal('Points scored',3),goal('Offensive rebound %',50),
+  goal('Coach tracked',1),goal('Steals',1)
+ ])};
+ assert.ok(crew.goals.every(g=>!('notes' in g)&&!('actual' in g)));
+ const events=[
+  {kind:'goal0',answer:'Yes'},{kind:'goal0',answer:'No',void:true},{kind:'goal0',answer:'N/A'},
+  {kind:'fg',value:3,made:true},{kind:'oreb'},{kind:'dreb',side:1},{kind:'goal3',answer:'N/A'}
+ ].map((e,i)=>({time:i,id:String(i),period:1,side:0,...e}));
+ const grades=evaluate(crew,summarize(events));
+ assert.deepEqual(grades.map(g=>g.value),[100,3,50,null,null]);
+ assert.deepEqual(grades.map(g=>g.met),[true,true,true,null,null]);
+ events[1].void=false;
+ assert.equal(evaluate(crew,summarize(events))[0].met,false);
+ const game={us:3,them:0,crew:{...crew,season:'26'},grades,team:'A',day:'2026-11-04'};
+ const rows=seasonRows([game,{...game,team:'B'},{...game,day:'2026-10-27'}],'A','26');
+ assert.equal(rows.length,3);assert.equal(rows[0].results.length,2);
+ assert.equal(rows[0].results[0].day,game.day);
+});

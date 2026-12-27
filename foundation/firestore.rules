@@ -328,7 +328,7 @@ service cloud.firestore {
             && e.time is int && e.time > 0
             && e.period is int && e.period >= 1 && e.period <= 30
             && e.side in [0,1] && e.player.matches('[0-9]{0,3}') && e.void == false
-            && (e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','spot']
+            && (e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','paint','spot']
               || (e.kind.matches('goal([0-9]|1[01])') && e.answer in ['Yes','No','N/A']))
             && (e.kind != 'sub' || (e.player != '' && e.out.matches('[0-9]{0,3}') && e.out != e.player))
             && (e.kind != 'spot' || (e.shot.matches('[a-zA-Z0-9-]{36}') && e.x is int && e.x >= 0 && e.x <= 100 && e.y is int && e.y >= 0 && e.y <= 100))

@@ -14,10 +14,10 @@ const measures={
  'Team fouls':['foul teamFoul',a=>a.foul+a.teamFoul],
  Assists:['ast',a=>a.ast],Steals:['stl',a=>a.stl],Blocks:['blk',a=>a.blk],
  Deflections:['deflection',a=>a.deflection],'Charges taken':['charge',a=>a.charge],
- 'Loose balls':['loose',a=>a.loose]
+ 'Loose balls':['loose',a=>a.loose],'Paint touches':['paint',a=>a.paint]
 };
-export const manual=g=>['Coach tracked','Execution %'].includes(g.metric);
-export const metrics=[...Object.keys(measures),'Coach tracked','Execution %'];
+export const manual=g=>['Coach tracked','Execution %','Best streak'].includes(g.metric);
+export const metrics=[...Object.keys(measures),'Coach tracked','Execution %','Best streak'];
 const percent=(n,d)=>d?100*n/d:null;
 export function publicGoals(goals){
  if(!Array.isArray(goals)||goals.length>12)return [];
@@ -36,7 +36,14 @@ export function evaluate(crew,state){
    const yes=answers.filter(e=>e.answer==='Yes').length;
    const no=answers.filter(e=>e.answer==='No').length;
    detail=yes+' yes · '+no+' no · '+(answers.length-yes-no)+' N/A';
-   if(yes+no)value=goal.metric==='Execution %'?percent(yes,yes+no):yes;
+   if(yes+no){
+    let run=0,best=0;
+    for(const e of answers){
+     if(e.answer==='No')run=0;
+     if(e.answer==='Yes')best=Math.max(best,++run);
+    }
+    value=goal.metric==='Execution %'?percent(yes,yes+no):goal.metric==='Best streak'?best:yes;
+   }
   }else{
    const [needs,calculate]=measures[goal.metric];
    if(needs.split(' ').every(k=>crew[k]))value=calculate(a,b);
