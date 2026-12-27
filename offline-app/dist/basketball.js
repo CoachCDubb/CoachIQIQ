@@ -601,3 +601,43 @@ export function courtside(g){
  }
  return {edges,players,swing,support,stretch};
 }
+
+// Keep streaks within one tracked group and period. An untracked possession
+// interrupts a stretch even when the same five come back on the floor.
+export function rotationStory(log){
+ const stretches=[];
+ let row,run=0,stops=0;
+ for(const p of log){
+  if(p.voided)continue;
+  const five=orderedFive(p.lineup);
+  if(!five){row=null;continue;}
+  const key=five.join('/');
+  if(!row||p.gapBefore||row.key!==key||row.period!==p.period){
+   row={key,players:five,period:p.period,scored:0,allowed:0,off:0,def:0,losses:0,stops:0,best:0,worst:0,straight:0};
+   stretches.push(row);
+   stops=run=0;
+  }
+  if(p.teamSide==='offense'){
+   row.off++;
+   row.scored+=p.points;
+   if(isTO(p))row.losses++;
+   if(p.points)run=Math.max(0,run)+p.points;
+  }else{
+   row.def++;
+   row.allowed+=p.points;
+   if(p.points){stops=0;run=Math.min(0,run)-p.points;}
+   else{row.stops++;stops++;}
+  }
+  row.best=Math.max(row.best,run);
+  row.worst=Math.max(row.worst,-run);
+  row.straight=Math.max(row.straight,stops);
+ }
+ const leaders=[];
+ for(const [key,min] of [['best',5],['straight',3],['worst',5]]){
+  const value=Math.max(0,...stretches.map(r=>r[key]));
+  if(value<min)continue;
+  const rows=stretches.filter(r=>r[key]===value);
+  leaders.push({key,value,row:rows.at(-1),count:rows.length});
+ }
+ return {stretches,leaders};
+}

@@ -26,7 +26,7 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
-def check_desk(browser, url):
+def check_desk(browser, url, restart=False):
     page = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
     page.set_default_timeout(6000)
     page.route("**/coach-host", lambda route: route.fulfill(content_type="text/html", body="<body></body>"))
@@ -39,7 +39,7 @@ def check_desk(browser, url):
         const prep={team:'Blue',opponent:'East',gameDate:'2026-11-01',season:'2026',objectives:[]};
         window.google={script:{run:{withSuccessHandler(ok){this.ok=ok;return this},withFailureHandler(f){this.fail=f;return this},
           openCoachIQGameDay(){this.ok({link,prep,bundle,scope:'test'})},
-          importCoachIQOfflineResult(g){window.result=g;this.ok({message:'Final saved'})},
+          importCoachIQOfflineResult(g){window.sends=(window.sends||0)+1;window.result=g;this.ok({message:'Final saved'})},
           getLiveGameSetupData(){this.ok({})}
         }}};
         openGameDayDesk_('test');
@@ -73,11 +73,24 @@ def check_desk(browser, url):
     desk.locator("[data-action=confirm-send]").tap()
     expect(desk.locator("#modalTitle")).to_contain_text("Final saved on this device")
     assert page.evaluate("!window.result")
-    page.context.set_offline(False)
-    expect(desk.locator("#deskNotice")).to_be_hidden()
-    desk.locator("#modalBody [data-action=send-final]").tap()
-    expect(desk.locator("#modalBody")).to_contain_text("Final saved")
-    assert page.evaluate("result.transferLocked && result.finalScore.our === 2")
+    expect(desk.locator("#finalControl")).to_contain_text("Queued")
+    if restart:
+        page.tap("#coachDesk > div button")
+        page.wait_for_selector("#coachDesk", state="detached")
+        page.context.set_offline(False)
+        page.evaluate("openGameDayDesk_('test')")
+        expect(desk.locator("#modalBody [data-action=open]")).to_contain_text("Saved to CoachIQ")
+    else:
+        page.context.set_offline(False)
+        expect(desk.locator("#deskNotice")).to_be_hidden()
+        expect(desk.locator("#modalTitle")).to_contain_text("Saved to CoachIQ")
+        expect(desk.locator("#modalBody")).to_contain_text("Final saved")
+    assert page.evaluate("sends === 1 && result.transferLocked && result.finalScore.our === 2")
+    page.tap("#coachDesk > div button")
+    page.wait_for_selector("#coachDesk", state="detached")
+    page.evaluate("openGameDayDesk_('test')")
+    expect(desk.locator("#modalBody [data-action=open]")).to_contain_text("Saved to CoachIQ")
+    assert page.evaluate("sends === 1")
     page.close()
 
 
@@ -132,6 +145,7 @@ def check_bonus(browser, url):
 
 def exercise(browser, url):
     check_desk(browser, url)
+    check_desk(browser, url, restart=True)
     check_bonus(browser, url)
     profile = browser.new_page(viewport={"width": 1024, "height": 768}, has_touch=True)
     profile.set_default_timeout(6000)
@@ -469,8 +483,12 @@ def exercise(browser, url):
     expect(read.locator(".floor-list li")).to_have_count(5)
     expect(read.locator(".floor-list li").filter(has_text="Morgan")).to_contain_text("IN")
     expect(read.locator(".unit-change")).to_contain_text("#3 · B")
+    history = read.locator(".rotation-history .five-shift")
+    expect(history).to_have_count(2)
+    expect(history.first).to_contain_text("Morgan")
+    expect(history.last).to_contain_text("Us 3 – 0")
     expect(read.locator(".unit-score b")).to_have_text("-2")
-    expect(read.locator(".five-shift")).to_contain_text("Early sample")
+    expect(read.locator(":scope > .five-shift")).to_contain_text("Early sample")
     for width, height in [(768, 1024), (1024, 768)]:
         restored.set_viewport_size({"width": width, "height": height})
         expect(read.locator(".floor-list li").last).to_be_in_viewport(ratio=1)

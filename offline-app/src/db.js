@@ -15,10 +15,14 @@ export function sameMatch(a,b){
  return a.format==='coachiq-offline-game'&&a.gameDate===b.gameDate&&
   normalize(a.team)===normalize(b.team)&&normalize(a.opponent)===normalize(b.opponent);
 }
-export async function putGame(game,expectedRevision,board=false,knownMatches=null){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),req=store.get(game.id),value={...game,revision:expectedRevision+1,updatedAt:new Date().toISOString()};let reason;req.onsuccess=()=>{const current=req.result;if((current?current.revision:0)!==expectedRevision){reason=Error('This game changed in another tab. Reload before recording more plays.');tx.abort();return;}try{
+export async function putGame(game,expectedRevision,board=false,knownMatches=null,queue=false){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),req=store.get(game.id),value={...game,revision:expectedRevision+1,updatedAt:new Date().toISOString()};let reason;req.onsuccess=()=>{const current=req.result;if((current?current.revision:0)!==expectedRevision){reason=Error('This game changed in another tab. Reload before recording more plays.');tx.abort();return;}try{
  // Save the previous revision in the same transaction. A lock is final.
  if(current?.format==='coachiq-offline-game'){
-  if(value.transferLocked)clearHistory(store,game.id);
+  if(value.transferLocked){
+   clearHistory(store,game.id);
+   if(queue&&desk&&!current.transferLocked&&value.status==='completed'&&!value.practice)
+    store.put({id:'DELIVERY-'+game.id,lock:value.exportedAt,state:'queued',revision:1});
+  }
   else{
    if(current.transferLocked)throw Error('Locked results cannot be reopened for editing.');
    store.put({id:slot(game.id,current.revision),previous:current,board});
@@ -47,7 +51,7 @@ export async function deleteGame(id,expectedRevision){
   const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),req=store.get(id);let reason,deleted=false;
     req.onsuccess=()=>{const current=req.result;if(!current)return;if(current.format!=='coachiq-offline-game'){reason=Error('Only saved games can be deleted here.');tx.abort();return;}if(current.revision!==expectedRevision){reason=Error('This game changed in another tab. Reload the game list before deleting it.');tx.abort();return;}store.delete(id);
     clearHistory(store,id);
-    for(const prefix of ['HUDDLE-','PRACTICE-'])store.delete(prefix+id);
+    for(const prefix of ['HUDDLE-','PRACTICE-','DELIVERY-'])store.delete(prefix+id);
     deleted=true;};
     tx.oncomplete=()=>resolve(deleted);tx.onabort=()=>reject(reason||tx.error||Error('The game could not be deleted.'));tx.onerror=()=>{};
   });
