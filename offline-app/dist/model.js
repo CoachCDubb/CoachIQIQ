@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.53';
+export const VERSION='2026.10.30.54';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -180,13 +180,17 @@ export function toggleSituation(g,label){
 
 // A miss is already saved as a completed trip. Only its immediate follow-up
 // can reopen that trip, before any other edit, substitution or checkpoint.
+export function reboundPlayers(g,unit){
+ if(unit?.length===5)return unit;
+ return [...new Set([...(g.ourRoster||[]).map(p=>String(p.jersey)),...(g.subNumbers||[])])].filter(j=>/^\d{1,3}$/.test(j));
+}
 export function resolveBoard(g,before,result,jersey=''){
  live(g);
  const p=g.possessions.at(-1),miss=p?.playEvents.at(-1);
  if(g.id!==before.id||g.revision!==before.revision+1||g.possessions.length!==before.possessions.length+1||
     p.voided||p.teamSide!==before.draft.teamSide||!/^miss[23]$/.test(miss?.type)||miss.rebound||
     !['offensive','defensive','retain','change'].includes(result))throw Error('This rebound is no longer available.');
- if(jersey&&(!p.lineup?.includes(jersey)||result!==(p.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose a player on the floor for this rebound.');
+ if(jersey&&(!reboundPlayers(g,p.lineup).includes(jersey)||result!==(p.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose a player on the floor for this rebound.');
  if(result==='offensive'||result==='retain'){
   g.possessions.pop();
   g.draft=clone(before.draft);
@@ -210,7 +214,7 @@ export function resolveFreeThrowBoard(g,result,jersey='',revision=g.revision){
  const d=g.draft,miss=d.playEvents.at(-1);
  if(g.revision!==revision||miss?.type!=='ftMiss'||miss.rebound||
     !['offensive','defensive','retain','change'].includes(result))throw Error('This rebound is no longer available.');
- if(jersey&&(!g.lineup?.includes(jersey)||result!==(d.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose our rebounder on the floor.');
+ if(jersey&&(!reboundPlayers(g,g.lineup).includes(jersey)||result!==(d.teamSide==='offense'?'offensive':'defensive')))throw Error('Choose our rebounder on the floor.');
  if(result==='offensive'&&(d.offensiveRebounds>=10||d.playEvents.length>=99))throw Error('Check rebound count and possession length.');
  rememberPlay(g);
  miss.rebound=['retain','change'].includes(result)?'dead':result;

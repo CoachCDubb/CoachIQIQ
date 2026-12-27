@@ -1973,14 +1973,14 @@ function ftBoard(g){
 function boardBar(g,ft=false){
  if(!ft&&!liveBoard(g))return '';
  const p=ft?g.draft:g.possessions.at(-1),unit=ft?g.lineup:p.lineup;
- const players=B.reboundMode(g)==='individual'&&unit?.length===5?unit:[];
+ const players=B.reboundMode(g)==='individual'?M.reboundPlayers(g,unit):[];
  const {us,them,ourBall,theirBall}=B.boardChoices(p.teamSide);
  const choice=(kind,label,description,j='')=>button(label,ft?'ft-board':'live-board','','data-revision="'+g.revision+'" data-kind="'+kind+'" data-j="'+esc(j)+'" aria-label="'+esc(description)+'"');
  const pair=(label,home,away)=>`<div class="board-pair"><strong>${label}</strong>
   ${choice(home,'Us',label+' · '+g.team)}${choice(away,'Them',label+' · '+g.opponent)}</div>`;
  return `<section id="boardBar" aria-label="Rebound after a miss">
   <div class="board-actions ${ft?'ft-board-actions':''}">${pair('Rebound',us,them)}${pair('Dead ball',ourBall,theirBall)}${ft?'':choice('skip','×','Skip rebound')}</div>
-  ${players.length?`<div class="board-five" role="group" aria-label="Our rebounder">${players.map(j=>{
+  ${players.length?`<div class="board-five ${players.length>5?'board-scroll':''}" role="group" aria-label="Our rebounder">${players.map(j=>{
    const name=g.ourRoster.find(p=>String(p.jersey)===j)?.name||'';
    return choice(us,portrait(j)+'<span><b>#'+esc(j)+'</b><small>'+esc(name)+'</small></span>','Rebound · '+C.playerLabel(g,'us',j),j);
   }).join('')}</div>`:''}</section>`;
@@ -2035,8 +2035,9 @@ function unitBar(g){
 function five(out=''){
  const selected=new Set(current.lineup||[]),players=knownShooters('offense');
  const starting=selected.size!==5;
- let busy=false,drag,incoming='';
+ let busy=false,drag,incoming='',addedNumber=false;
  modal(starting?'Choose our five':'Substitutions',`
+ ${starting?'':'<label class="keep-shot"><input type="checkbox" id="multiSub">Keep open for multiple subs</label><small id="subSaved" role="status"></small>'}
  <div id="subs"></div>
  <div class="actions"><input inputmode="numeric" maxlength="3" id="subNumber" placeholder="Jersey #" aria-label="Jersey number"><button id="addSub">Add number</button>
  <button class="primary" id="saveFive"></button></div>
@@ -2061,9 +2062,20 @@ function five(out=''){
  async function save(unit){
   if(busy)return;
   busy=true;
-  if(await mutate(g=>B.saveUnit(g,unit,players.map(p=>p.jersey)))){
-   close();
-   if(out)toast(C.playerLabel(current,'us',out)+' out → '+C.playerLabel(current,'us',unit.find(j=>!selected.has(j)))+' in');
+  const panel=$('subs'),stay=out&&$('multiSub')?.checked;
+  const change=out?C.playerLabel(current,'us',out)+' out → '+C.playerLabel(current,'us',unit.find(j=>!selected.has(j)))+' in':'';
+  if(await mutate(g=>B.saveUnit(g,unit,players.map(p=>p.jersey)))&&panel===$('subs')&&$('modal').open){
+   if(stay){
+    addedNumber=false;
+    selected.clear();
+    unit.forEach(j=>selected.add(j));
+    incoming=out='';
+    $('subSaved').textContent='Saved · '+change;
+    draw();
+   }else{
+    close();
+    if(change)toast(change);
+   }
   }
   busy=false;
  }
@@ -2100,11 +2112,12 @@ function five(out=''){
  $('addSub').onclick=()=>{
   const j=$('subNumber').value.trim();
   if(!/^\d{1,3}$/.test(j))return toast('Enter a jersey number.');
-  if(!players.some(p=>p.jersey===j))players.push({jersey:j,name:''});
+  if(busy)return;
+  if(!players.some(p=>p.jersey===j)){players.push({jersey:j,name:''});addedNumber=true;}
   $('subNumber').value='';
   if(!selected.has(j))choose(j);else draw();
  };
- $('saveFive').onclick=()=>{out='';save([...selected]);};
+ $('saveFive').onclick=()=>{if(busy)return;if(!starting&&!addedNumber)return close();out='';save([...selected]);};
  async function update(file){
   const j=$('photoPlayer').value,status=$('photoStatus');
   if(!j)return status.textContent='Add a player first.';
