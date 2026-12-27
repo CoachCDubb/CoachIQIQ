@@ -272,7 +272,7 @@ service cloud.firestore {
       function invited(game,g) {
         return coach() && g.us == null && 'crew' in g && 'managers' in g.crew
           && exists(managerPath(game)) && get(managerPath(game)).data.version == g.crew.version
-          && managerId(game) in g.crew.managers;
+          && managerId(game).matches('manager-[a-f0-9-]{36}') && managerId(game) in g.crew.managers;
       }
       match /managerAccess/{game} {
         function fixture() {
@@ -284,7 +284,9 @@ service cloud.firestore {
           && request.resource.data.contacts is map && request.resource.data.contacts.size() <= 10
           && getAfter(fixture()).data.us == null
           && request.resource.data.version == getAfter(fixture()).data.crew.version;
-        allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(fixture());
+        allow delete: if coach() && ((request.auth.uid == parent().owner && !existsAfter(fixture()))
+          || (get(fixture()).data.crew.period == request.auth.uid && get(fixture()).data.us == null
+              && getAfter(fixture()).data.us != null));
       }
       function statsPath(game) {
         return /databases/$(database)/documents/programs/$(program)/statBoards/$(game);

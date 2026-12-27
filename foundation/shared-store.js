@@ -73,6 +73,7 @@ export function connectBoard(db,program,game,uid,changed){
      throw Error('Game changed');
     const [us,them]=summarize(board.events).teams.map(t=>t.total.pts);
     tx.update(fixture,{us,them,revision,by:uid,at:serverTimestamp()});
+    if(g.crew.managers)tx.delete(doc(db,'programs',program,'managerAccess',game.id));
    });
   },
   close(){disposed=true;off();window.removeEventListener('online',retry);window.removeEventListener('offline',notify);}
