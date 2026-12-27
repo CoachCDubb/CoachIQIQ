@@ -61,38 +61,6 @@ function login(create=false){
   return 'If an account exists, check your email.';
  });
 }
-function programCard(snapshot,user){
- const {name,owner,members}=snapshot.data(),head=owner===user.uid;
- const card=document.createElement('article');
- card.innerHTML='<span></span><h2></h2><p></p>';
- card.querySelector('span').textContent=head?'Head coach':'Assistant';
- card.querySelector('h2').textContent=name;
- card.querySelector('p').textContent=members.length+' of 25 staff spots filled';
- if(!head)return card;
- const details=document.createElement('details');
- details.innerHTML='<summary>Manage assistants</summary><p>Confirm the coach ID directly with your assistant before granting access.</p><form><label>Assistant coach ID<input required pattern="[A-Za-z0-9_]{20,128}"></label><button>Add assistant</button></form>';
- const form=details.querySelector('form');
- form.onsubmit=action(form.querySelector('button'),async()=>{
-  const id=form.querySelector('input').value;
-  if(members.includes(id))return 'Already on staff.';
-  if(members.length>=25)return 'All staff spots are filled.';
-  await updateDoc(snapshot.ref,{members:arrayUnion(id)});
-  return 'Assistant added.';
- });
- for(const id of members.filter(id=>id!==owner)){
-  const code=document.createElement('code'),remove=document.createElement('button');
-  code.textContent=id;
-  remove.textContent='Remove assistant';
-  remove.onclick=action(remove,async()=>{
-   if(!confirm('Remove access for '+id+'?'))return 'No changes.';
-   await updateDoc(snapshot.ref,{members:arrayRemove(id)});
-   return 'Assistant removed.';
-  });
-  details.append(code,remove);
- }
- card.append(details);
- return card;
-}
 function show(user){
  stop();
  say('');
@@ -111,28 +79,218 @@ function show(user){
   });
   return;
  }
- el('content').innerHTML=`<p>Joining a staff? Give your coach ID to the head coach. Your program will appear here.</p>
- <code id="uid"></code><button id="copy">Copy coach ID</button>
- <div id="list"></div><details><summary>Head coach · Create a program</summary>
- <form id="new"><label>School and team<input id="name" required maxlength="80" placeholder="West High · Varsity"></label><button>Create program</button></form></details>`;
- el('uid').textContent=user.uid;
- click('copy',async()=>{await navigator.clipboard.writeText(user.uid);return 'Coach ID copied.';});
- const programs=collection(db,'programs');
- submit('new',async()=>{
-  const name=el('name').value.trim();
-  if(!name)return 'Enter your school and team.';
-  const form=el('new');
-  await addDoc(programs,{name,owner:user.uid,members:[user.uid]});
-  form.reset();
-  form.parentElement.open=false;
-  return 'Program created.';
- });
- const list=el('list');
- say('Connecting…');
- stop=onSnapshot(query(programs,where('members','array-contains',user.uid)),{includeMetadataChanges:true},snapshot=>{
-  if(!list.isConnected)return;
-  list.replaceChildren(...snapshot.docs.map(doc=>programCard(doc,user)));
-  say(snapshot.metadata.hasPendingWrites?'Waiting for server confirmation…':snapshot.metadata.fromCache?'Waiting for connection…':'Staff list connected');
- },()=>{if(list.isConnected){list.replaceChildren();say('Cannot load programs. Check the published Firestore rules and sign in again.');}});
+ stop=workspace(user);
 }
+import {doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
+const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${safe(text)}</button>`;
+const field=(label,key,value='',max=80,type='text')=>`<label>${safe(label)}<input name="${key}" required type="${type}" maxlength="${max}" value="${safe(value)}"></label>`;
+const select=(label,key,values,current)=>`<label>${safe(label)}<select name="${key}">${values.map(x=>`<option ${x===current?'selected':''}>${safe(x)}</option>`).join('')}</select></label>`;
+const roles=['Assistant coach','Associate head coach','Manager','Statistician','Read only'];
+const dialog=el('editor');
+function edit(title,html,save,verb='Save'){
+ dialog.innerHTML=`<h2>${safe(title)}</h2><form>${html}<p role="alert"></p><button>${verb}</button></form><button id="cancel">Cancel</button>`;
+ const form=dialog.querySelector('form'),button=form.querySelector('button');
+ el('cancel').onclick=()=>dialog.close();
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   const values=Object.fromEntries(new FormData(form));
+   for(const k in values)if(typeof values[k]==='string')values[k]=values[k].trim();
+   await save(values);
+   if(form.isConnected)dialog.close();
+  }catch(err){
+   form.querySelector('p').textContent=err.code?'Could not save. Check your connection and permissions.':err.message;
+  }finally{button.disabled=false;}
+ };
+ dialog.showModal();
+}
+async function logo(file){
+ if(!file.size)return '';
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5000000)throw Error('Choose a PNG, JPEG or WebP under 5 MB.');
+ const img=await createImageBitmap(file),canvas=document.createElement('canvas');
+ canvas.width=canvas.height=128;
+ const scale=128/Math.max(img.width,img.height),w=img.width*scale,h=img.height*scale;
+ canvas.getContext('2d').drawImage(img,(128-w)/2,(128-h)/2,w,h);
+ img.close();
+ const url=canvas.toDataURL();
+ if(url.length>65000)throw Error('Use a smaller, simpler logo.');
+ return url;
+}
+function workspace(user){
+ const uid=user.uid,programs=collection(db,'programs');
+ let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
+ const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
+ const status={};
+ function track(key,snapshot){
+  status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
+  say(Object.values(status).find(Boolean)||'Connected · Changes saved');
+ }
+ function clear(){
+  subs.forEach(fn=>fn());
+  subs=[];games=[];requests=[];filter='';page='Home';
+  dialog.close();
+  delete status.games;delete status.requests;
+ }
+ function choose(next){
+  if(active?.id!==next?.id){
+   clear();
+   active=next;
+   if(next){
+    for(const key of next.data().owner===uid?['games','requests']:['games']){
+     subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
+      if(closed||next.id!==active?.id)return;
+      track(key,s);
+      const rows=s.docs.map(d=>({...d.data(),id:d.id}));
+      if(key==='games')games=rows;else requests=rows;
+      draw();
+     },()=>{status[key]='Could not load '+key;say(status[key]);}));
+    }
+   }
+  }
+  active=next;
+  draw();
+ }
+ function draw(){
+  const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
+  const teams=(p?.teams||[]).filter(t=>typeof t==='string');
+  const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
+  const role=head?'Head coach':info.role||'Assistant coach';
+  const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)}</option>`).join('');
+  let html=`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
+  if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
+  if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your program will appear after approval.</p>';
+  if(!p&&(!join||joined))html+='<h2>Get your staff together</h2><p>Head coaches can create a program. Joining a staff? Open the link from your head coach.</p>';
+  else if(p){
+   const badge=/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(p.logo)?`<img alt="" src="${p.logo}">`:`<b>${safe(p.name.slice(0,2).toUpperCase())}</b>`;
+   const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
+   const finals=shown.filter(g=>g.us!=null).reverse(),upcoming=shown.filter(g=>g.us==null);
+   const record=fn=>finals.filter(g=>fn(g.us,g.them)).length;
+   const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
+   ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
+   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
+   html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
+   <nav>${['Home','Game Day','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   if(page==='Home'||page==='Game Day'){
+    if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
+    else html+=`<div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>${can('schedule')?btn('+ Game','game','','primary'):''}</div>`;
+    if(page==='Home')html+=`<div class="counts"><div>Record<b>${record((a,b)=>a>b)}–${record((a,b)=>a<b)}${record((a,b)=>a===b)?'–'+record((a,b)=>a===b):''}</b></div><div>Teams<b>${teams.length}</b></div><div>Staff<b>${p.members.length}</b></div></div>`;
+    html+=`<a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">Open GameDay tracker ↗</a><p>GameDay opens separately. Teams and scores do not sync yet. Return here to enter the final score.</p>
+    <h2>Scheduled games</h2>${cards(upcoming.slice(0,page==='Home'?3:undefined))}
+    <h2>Results</h2>${cards(finals.slice(0,page==='Home'?3:undefined))}`;
+    if(page==='Home'){
+     const recent=[...shown].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0))[0];
+     if(recent)html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
+    }
+   }
+   if(page==='Teams')html+=`<h2>Teams</h2>${teams.map(t=>btn(t,'open',t)).join('')}${head?btn('+ Add team','team','','primary'):''}`;
+   if(page==='Settings'&&head)html+=`<h2>Program settings</h2><p>Changing the season label keeps existing games and records.</p>${btn('Edit name, season and branding','settings','','primary')}`;
+   if(page==='Staff'){
+    if(head)html+=`<h2>Invite staff</h2><p>Send the link privately. Approve only verified emails you recognize.</p>${btn('Copy invitation link','invite','','primary')}
+    ${requests.map(r=>`<div class="row">${safe(r.email)}${btn('Review','review',r.id)}${btn('Decline','decline',r.id)}</div>`).join('')}`;
+    html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe(p.staff?.[id]?.role||'Assistant coach')}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
+   }
+  }
+  view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
+  if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
+  if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;draw();};
+ }
+
+ view.onclick=async e=>{
+  const button=e.target.closest('[data-act]');
+  if(!button)return;
+  const {act,id}=button.dataset;
+  const ref=active?.ref,p=active?.data();
+  const invite=location.origin+location.pathname+'#join='+active?.id;
+  try{
+   if(act==='out')return await signOut(auth);
+   if(act==='nav'){page=id;draw();}
+   if(act==='open'){page='Game Day';filter=id;draw();}
+   if(act==='invite'){
+    try{await navigator.clipboard.writeText(invite);say('Invitation copied. Send it privately to your staff.');}
+    catch{prompt('Copy this invitation link',invite);}
+   }
+   if(act==='join'){
+    await setDoc(doc(db,'programs',join,'requests',uid),{email:user.email});
+    requested=true;history.replaceState(null,'',location.pathname);
+    if(!closed)draw();
+   }
+   if(act==='new'||act==='settings')edit(act==='new'?'Create program':'Program settings',
+    field('Program name','name',act==='new'?'':p.name)+
+    field('Season','season',act==='new'?'':p.season,30)+
+    field('School color','color',act==='new'?'#48ce99':p.color||'#48ce99',7,'color')+
+    '<label>School logo (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>'+
+    (act==='settings'?'<label><input type="checkbox" name="remove"> Remove logo</label>':''),
+    async({file,name,color,season,remove})=>{
+     if(!name||!season)throw Error('Enter a name and season.');
+     const data={name,season,color};
+     if(file.size||remove)data.logo=remove?'':await logo(file);
+     if(act==='new'){
+      const created=await addDoc(programs,{...data,owner:uid,members:[uid],teams:[]});
+      if(!closed)choose(all.find(d=>d.id===created.id)||active);
+     }else await updateDoc(ref,data);
+    });
+   if(act==='team')edit('Add team',field('Team name, e.g. Varsity Boys','team','',50),async({team})=>{
+    if(!team||p.teams?.some(t=>t.toLowerCase()===team.toLowerCase()))throw Error('Enter a unique team name.');
+    await updateDoc(ref,{teams:arrayUnion(team)});
+   });
+   if(act==='game')edit('Schedule game',select('Team','team',p.teams,filter)+field('Opponent','opponent')+field('Game date','day','',10,'date')+select('Location','site',['Home','Away','Neutral']),async data=>{
+    if(!data.opponent)throw Error('Enter your opponent.');
+    await addDoc(collection(ref,'games'),{...data,us:null,them:null,at:serverTimestamp(),by:uid});
+   });
+   if(act==='score'){
+    const g=games.find(g=>g.id===id);
+    edit('Final score',field(g.team,'us',g.us,3,'number')+field(g.opponent,'them',g.them,3,'number'),async data=>{
+     const us=Number(data.us),them=Number(data.them);
+     if(![us,them].every(n=>Number.isInteger(n)&&n>=0&&n<=999))throw Error('Use whole scores from 0 to 999.');
+     await updateDoc(doc(ref,'games',id),{us,them,at:serverTimestamp(),by:uid});
+    });
+   }
+   if(act==='delete'&&confirm('Remove this game and any score?'))await deleteDoc(doc(ref,'games',id));
+   if(act==='decline')await deleteDoc(doc(ref,'requests',id));
+   if(act==='remove'&&confirm('Remove this person from all program teams?'))await updateDoc(ref,{members:arrayRemove(id),['staff.'+id]:deleteField()});
+   if(act==='review'){
+    const request=requests.find(r=>r.id===id),info=p.staff?.[id]||{};
+    edit(request?'Review '+request.email:'Staff permissions',
+     field('Display name','name',info.name,60)+select('Role','role',roles,info.role)+
+     '<p>All staff can see all teams. Read only disables both permissions.</p>'+
+     `<label><input type="checkbox" name="schedule" ${info.schedule?'checked':''}> Schedule games</label>
+     <label><input type="checkbox" name="results" ${info.results?'checked':''}> Enter and edit final scores</label>`,
+     async({name,role,schedule,results})=>{
+      if(!name)throw Error('Enter a staff name.');
+      await runTransaction(db,async tx=>{
+       const latest=(await tx.get(ref)).data(),r=doc(ref,'requests',id);
+       if(request?(await tx.get(r)).data()?.email!==request.email:!latest.members.includes(id))throw Error('Staff list changed. Reopen Staff.');
+       if(request&&latest.members.length>=25)throw Error('All 25 staff spots are filled.');
+       const enabled=role!=='Read only';
+       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results}});
+       if(request)tx.delete(r);
+      });
+     },request?'Approve staff member':'Save permissions');
+    const role=dialog.querySelector('select');
+    role.onchange=()=>dialog.querySelectorAll('[type=checkbox]').forEach(c=>c.disabled=role.value==='Read only');
+    role.onchange();
+   }
+  }catch(err){say(act==='join'?'Check your invite link. You may already have a pending request.':'Could not finish. Check connection and permissions.');}
+ };
+ say('Connecting…');
+ const unsubscribe=onSnapshot(query(programs,where('members','array-contains',uid)),{includeMetadataChanges:true},s=>{
+  if(closed)return;
+  track('programs',s);
+  all=s.docs;
+  if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
+  choose(all.find(d=>d.id===active?.id)||all[0]);
+ },()=>{clear();view.innerHTML=btn('Sign out','out');say('Cannot load programs. Check published rules and sign in again.');});
+ return ()=>{closed=true;unsubscribe();clear();view.onclick=null;};
+}
+import {setDoc,deleteField} from 'firebase/firestore';
+el('theme').onclick=()=>{
+ const dark=document.body.classList.toggle('dark');
+ localStorage.setItem('theme',dark?'dark':'light');
+ el('theme').textContent=dark?'Light mode':'Dark mode';
+};
+if(localStorage.getItem('theme')==='dark')el('theme').click();
 onAuthStateChanged(auth,show);
