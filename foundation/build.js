@@ -2,7 +2,8 @@ import {build} from 'esbuild';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
-const tracker=readFileSync('../GameDayBundle.html','utf8').trim();
+import {trackerBundle} from './tracker.js';
+const tracker=await trackerBundle();
 if(!Buffer.from(tracker,'base64').toString().includes('coachDesk'))throw Error('Missing GameDay bundle');
 await build({entryPoints:['main.js'],bundle:true,minify:true,outfile:'public/app.js',define:{GAME_DAY_HTML:JSON.stringify(tracker)}});
 const hash=createHash('sha256');

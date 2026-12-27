@@ -1,0 +1,194 @@
+import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {court,shootingAttempts,shootingSplits,plottedShots,courtFouls,teamJerseys} from '../offline-app/dist/court.js';
+
+const board=(db,match)=>doc(db,'programs',match.program,'live',match.id);
+const jersey=x=>/^\d{1,3}$/.test(String(x))?String(x):'';
+export function snapshot(g,period,score,analytics,log){
+ const teams=['offense','defense'].map((side,i)=>{
+  const a=analytics[side];
+  const shots=shootingAttempts(log,side,g.technicalFreeThrows).map(({type,spot,jersey:j})=>{
+   const event={type,jersey:jersey(j)};
+   if(Number.isFinite(spot?.x)&&Number.isFinite(spot?.y))event.spot={x:spot.x,y:spot.y};
+   return event;
+  });
+  const fouls=courtFouls(log,side).rows.map(([j,n])=>[jersey(j),n]);
+  const numbers=teamJerseys((i?g.opponentRoster:g.ourRoster)||[],log,side,g.technicalFreeThrows);
+  return {score:i?score.opponent:score.our,poss:a.possessions,points:a.points,to:a.turnovers,
+   boards:a.offensiveRebounds,paint:a.paintTouches,shots,fouls,numbers};
+ });
+ const {currentStops:stops,total:kills}=analytics.intelligence.kills;
+ let run=0,leader=null;
+ for(const p of log.slice().reverse()){
+  if(p.gapAfter)break;
+  if(p.points>0){
+   const side=p.teamSide==='offense'?0:1;
+   if(leader!==null&&leader!==side)break;
+   leader=side;run+=p.points;
+  }
+  if(p.gapBefore)break;
+ }
+ return {period,teams,stops,kills,run,leader};
+}
+
+export function publisher(db,match,uid,panel){
+ const ref=board(db,match);
+ const button=document.createElement('button');
+ const bar=panel.querySelector('div');
+ bar.append(button);
+ let enabled=false,latest=null,busy=false,dirty=false,closed=false,timer,heartbeat,source;
+ function label(text){button.textContent=text;}
+ function schedule(){
+  dirty=true;
+  if(!enabled||closed||busy||timer)return;
+  if(!navigator.onLine){label('Offline · pause feed');return;}
+  timer=setTimeout(publish,160);
+ }
+ async function publish(){
+  timer=null;
+  if(!enabled||!latest||closed||busy)return;
+  busy=true;dirty=false;
+  const data=latest;
+  label('Syncing · stop');
+  try{
+   await runTransaction(db,async tx=>{
+    const old=(await tx.get(ref)).data();
+    if(old&&(old.writer!==uid||old.source!==data.source||old.revision>data.revision))
+     throw Error('conflict');
+    if(enabled&&!closed)tx.set(ref,{...data,at:serverTimestamp()});
+   });
+   if(enabled)label('Live · stop');
+  }catch(err){
+   if(enabled){
+    if(err.message==='conflict'||err.code==='permission-denied'){
+     enabled=false;label('Blocked · details');
+    }else label('Delayed · stop');
+   }
+  }finally{busy=false;if(dirty)schedule();}
+ }
+ function stop(){
+  enabled=false;
+  label('Share live');
+  if(!source||!navigator.onLine)return;
+  const original=source;
+  runTransaction(db,async tx=>{
+   const old=(await tx.get(ref)).data();
+   if(!enabled&&old?.writer===uid&&old.source===original)tx.delete(ref);
+  }).catch(()=>{});
+ }
+ button.onclick=()=>{
+  if(enabled){stop();return;}
+  if(!latest)return;
+  if(button.textContent.startsWith('Blocked'))alert('Another tracker owns this feed, the game ended, or your permissions changed. Check with your head coach.');
+  if(!confirm('Share live team stats, jersey numbers and shot locations with all program staff? Use one tracker. If disconnected, the last snapshot can remain in Firebase.'))return;
+  enabled=true;source=latest.source;label('Connecting · stop');schedule();
+ };
+ const reconnect=()=>{if(enabled)schedule();};
+ const offline=()=>{if(enabled)label('Offline · stop');};
+ window.addEventListener('online',reconnect);
+ window.addEventListener('offline',offline);
+ heartbeat=setInterval(reconnect,20000);
+ button.hidden=true;label('Share live');
+ return {
+  observe(g,...args){
+   if(!g||g.team!==match.team||g.gameDate!==match.day||g.opponent!==match.opponent){
+    if(enabled)stop();
+    latest=null;button.hidden=true;return;
+   }
+   if(enabled&&source!==g.id)stop();
+   button.hidden=false;
+   if(latest?.source===g.id&&latest.revision===g.revision)return;
+   latest={writer:uid,source:g.id,revision:g.revision,payload:JSON.stringify(snapshot(g,...args))};
+   schedule();
+  },
+  close(){
+   closed=true;if(enabled)stop();
+   clearInterval(heartbeat);clearTimeout(timer);
+   window.removeEventListener('online',reconnect);
+   window.removeEventListener('offline',offline);
+  }
+ };
+}
+
+function node(parent,tag,text){
+ const el=document.createElement(tag);
+ if(text!=null)el.textContent=text;
+ parent.append(el);
+ return el;
+}
+function render(body,data,names){
+ body.replaceChildren();
+ const {teams,period,stops,kills,run,leader}=data;
+ node(body,'h2',period+' · Read only');
+ const stats=node(body,'table');
+ function row(title,...values){
+  const tr=node(stats,'tr');node(tr,'th',title);
+  for(const value of values)node(tr,'td',value);
+ }
+ row('Team',...names);
+ const compare=(label,read)=>row(label,...teams.map(read));
+ compare('Score',t=>t.score);
+ compare('Possessions',t=>t.poss);
+ compare('Points / possession',t=>t.poss?(t.points/t.poss).toFixed(2):'—');
+ compare('Turnovers',t=>t.to);
+ compare('Offensive rebounds',t=>t.boards);
+ compare('Paint touches',t=>t.paint);
+ const alerts=node(body,'aside');
+ node(alerts,'strong',stops+' straight stops · '+kills+' kills');
+ if(run>=6)node(alerts,'div',names[leader]+' · '+run+' unanswered possession points');
+ for(const [i,t] of teams.entries()){
+  for(const [j,n] of t.fouls)if(j&&n>=3)node(alerts,'div',names[i]+' #'+jersey(j)+' · '+n+' fouls');
+ }
+ node(body,'p','Score uses completed possessions. Shooting and fouls include pending plays. Only recorded events count.');
+ const columns=node(body,'div');columns.className='live-columns';
+ teams.forEach((t,i)=>{
+  const section=node(columns,'section');
+  node(section,'h3',names[i]+(i?' · Opponent':' · Us'));
+  const shots=plottedShots(t.shots);
+  const chart=node(section,'div');
+  chart.innerHTML=court(shots);
+  node(section,'small','● Made · × Missed · '+shots.length+' located');
+  const splits=node(section,'table');
+  for(const s of shootingSplits(t.shots)){
+   const tr=node(splits,'tr');
+   node(tr,'th',s.label);node(tr,'td',s.made+'/'+s.total);node(tr,'td',s.pct);
+  }
+  const table=node(section,'table'),head=node(table,'tr');
+  for(const title of ['Player','Pts','FG','FT','PF'])node(head,'th',title);
+  const ids=new Set([...t.numbers,...t.shots.map(e=>e.jersey),...t.fouls.map(([j])=>j)]);
+  const fouls=new Map(t.fouls);
+  for(const j of [...ids].sort((a,b)=>(a===''?Infinity:+a)-(b===''?Infinity:+b))){
+   const [fg,two,three,ft]=shootingSplits(t.shots.filter(e=>e.jersey===j));
+   const tr=node(table,'tr');
+   for(const value of [j?'#'+jersey(j):'—',2*two.made+3*three.made+ft.made,fg.made+'/'+fg.total,ft.made+'/'+ft.total,fouls.get(j)||0])node(tr,'td',value);
+  }
+  if(ids.has(''))node(section,'small','— Unassigned');
+ });
+}
+export function watch(db,match){
+ const panel=node(document.body,'dialog');panel.className='watch';
+ const top=node(panel,'div');top.className='bar';
+ node(top,'button','Close').onclick=()=>panel.close();
+ const status=node(top,'strong'),body=node(panel,'div');
+ let stamp=0,cached=true;
+ function tick(){
+  const age=Math.max(0,Math.floor((Date.now()-stamp)/1000));
+  if(!stamp||age>=120){
+   body.replaceChildren();
+   status.textContent=!navigator.onLine?'Offline':'Waiting for tracker · tap Share live on the scoring device';
+   return;
+  }
+  const state=!navigator.onLine?'Offline':cached||age>35?'Updates delayed':'Live';
+  status.textContent=state+' · '+age+'s since update';
+  status.className=state==='Live'?'':'delay';
+ }
+ const interval=setInterval(tick,1000);
+ const off=onSnapshot(board(db,match),{includeMetadataChanges:true},snap=>{
+  cached=snap.metadata.fromCache;
+  stamp=snap.data()?.at?.toMillis()||0;
+  if(stamp)try{render(body,JSON.parse(snap.data().payload),[match.team,match.opponent]);}
+  catch{stamp=0;}
+  tick();
+ },()=>{clearInterval(interval);body.replaceChildren();status.textContent='Feed unavailable. Check program access.';});
+ panel.onclose=()=>{off();clearInterval(interval);panel.remove();};
+ tick();panel.showModal();
+}

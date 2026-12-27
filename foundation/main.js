@@ -1,3 +1,4 @@
+import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
 import {openCourt,remember,savedCourt} from './court.js';
 import {browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
@@ -64,6 +65,7 @@ function login(create=false){
 }
 function show(user){
  document.querySelector('dialog.court')?.close();
+ document.querySelector('dialog.watch')?.close();
  stop();
  say('');
  if(!user)return login();
@@ -178,6 +180,7 @@ function workspace(user){
    const record=fn=>finals.filter(g=>fn(g.us,g.them)).length;
    const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
    ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
+   ${g.us==null?btn('Watch live','watch',g.id):''}
    ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,'primary'):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
@@ -222,6 +225,7 @@ function workspace(user){
     const saved=savedCourt(uid);
     if(saved)openCourt(auth,db,saved);
    }
+   if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id});
    if(act==='track'){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
