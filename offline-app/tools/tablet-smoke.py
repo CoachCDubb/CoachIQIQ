@@ -52,6 +52,19 @@ def check_desk(browser, url):
     expect(desk.locator("#deskNotice")).to_contain_text("Keep CoachIQ open")
     desk.locator('[data-action=points][data-points="2"]').tap()
     expect(desk.locator(".scoreboard strong").first).to_have_text("2")
+    page.context.set_offline(False)
+    page.tap("#coachDesk > div button")
+    page.wait_for_selector("#coachDesk", state="detached")
+    page.evaluate("openGameDayDesk_('test')")
+    expect(desk.locator("#modalBody [data-action=open]")).to_contain_text("2–0")
+    desk.locator("#modalBody [data-action=open]").tap()
+    expect(desk.locator(".scoreboard strong").first).to_have_text("2")
+    desk.locator("[data-action=quick-entry]").tap()
+    desk.locator("[data-result=made3]").tap()
+    expect(desk.locator(".scoreboard strong").nth(1)).to_have_text("3")
+    desk.locator("[data-action=undo-quick]").tap()
+    expect(desk.locator(".scoreboard strong").nth(1)).to_have_text("0")
+    page.context.set_offline(True)
     desk.locator("[data-action=game-more]").tap()
     desk.locator("[data-action=finish]").tap()
     desk.locator("#finishForm button[type=submit]").tap()
@@ -81,7 +94,13 @@ def check_bonus(browser, url):
             M.finishPossession(game,2);
             M.finishPossession(game,0);
         }
-        await D.putGame(game,0);
+        const duplicate=M.clone(game);
+        duplicate.id='OFFGAME-'+crypto.randomUUID();
+        duplicate.opponent=' WEST ';
+        const results=await Promise.allSettled([game,duplicate].map(g=>D.putGame(g,0,false,[])));
+        if(results.filter(r=>r.status==='fulfilled').length!==1 ||
+           !results.some(r=>r.reason?.matches?.length===1) || (await D.listGames()).length!==1)
+            throw Error('Concurrent game starts should save only one matchup');
         await D.putGame({id:'WORKSPACE-STYLE',theme:'Dark'},0);
     }""")
     page.reload()

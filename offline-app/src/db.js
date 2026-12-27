@@ -10,7 +10,12 @@ let connection;
 export function openDB(){if(connection)return connection;connection=new Promise((resolve,reject)=>{const req=indexedDB.open(NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore('games',{keyPath:'id'});req.onsuccess=()=>{const db=req.result;db.onclose=()=>{connection=null;};db.onversionchange=()=>{db.close();connection=null;};resolve(db);};req.onerror=()=>{connection=null;reject(req.error);};req.onblocked=()=>{connection=null;reject(Error('Close the other CoachIQ GameDay tab and reload.'));};});return connection;}
 export async function listGames(){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readonly'),req=tx.objectStore('games').getAll(IDBKeyRange.bound('OFFGAME-','OFFGAME-\uffff'));req.onsuccess=()=>resolve(req.result.filter(g=>g.format==='coachiq-offline-game').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)));req.onerror=()=>reject(req.error);});}
 export async function getGame(id){const db=await openDB();return new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-export async function putGame(game,expectedRevision,board=false){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),req=store.get(game.id),value={...game,revision:expectedRevision+1,updatedAt:new Date().toISOString()};let reason;req.onsuccess=()=>{const current=req.result;if((current?current.revision:0)!==expectedRevision){reason=Error('This game changed in another tab. Reload before recording more plays.');tx.abort();return;}try{
+export function sameMatch(a,b){
+ const normalize=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+ return a.format==='coachiq-offline-game'&&a.gameDate===b.gameDate&&
+  normalize(a.team)===normalize(b.team)&&normalize(a.opponent)===normalize(b.opponent);
+}
+export async function putGame(game,expectedRevision,board=false,knownMatches=null){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),req=store.get(game.id),value={...game,revision:expectedRevision+1,updatedAt:new Date().toISOString()};let reason;req.onsuccess=()=>{const current=req.result;if((current?current.revision:0)!==expectedRevision){reason=Error('This game changed in another tab. Reload before recording more plays.');tx.abort();return;}try{
  // Save the previous revision in the same transaction. A lock is final.
  if(current?.format==='coachiq-offline-game'){
   if(value.transferLocked)clearHistory(store,game.id);
@@ -20,7 +25,18 @@ export async function putGame(game,expectedRevision,board=false){const db=await 
    store.delete('PREVIOUS-'+game.id);
   }
  }
- store.put(value);
+ // Serialize matchup checks with creation, including starts from a second tab.
+ if(knownMatches && expectedRevision===0){
+  const scan=store.getAll(IDBKeyRange.bound('OFFGAME-','OFFGAME-\uffff'));
+  scan.onsuccess=()=>{
+   const matches=scan.result.filter(row=>sameMatch(row,game));
+   if(matches.some(row=>!knownMatches.includes(row.id))){
+    reason=Object.assign(Error('Game already saved'),{matches});
+    tx.abort();return;
+   }
+   store.add(value);
+  };
+ }else store.put(value);
 }catch(error){reason=error;tx.abort();}};tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(reason||tx.error||Error('The iPad could not save this change. Your previous saved game is intact.'));tx.onerror=()=>{};});}
 
 export async function getTeamLink(){return (await getGame('TEAM-LINK'))||null;}
