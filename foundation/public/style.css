@@ -161,3 +161,10 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
  .directory .print-note{display:block;min-height:40px;white-space:pre-wrap;border-bottom:1px solid #aaa}
  .directory label,.directory figure,.directory tr{break-inside:avoid}
 }
+
+.directory [role=status]{overflow-wrap:anywhere}
+.directory article .roster-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+.directory article label,.directory details label{font-size:15px;font-weight:650}
+.directory summary{padding:10px 0;color:var(--link)}
+.directory .row button{min-height:44px}
+.directory select{max-width:100%;text-overflow:ellipsis}

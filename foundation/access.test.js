@@ -114,6 +114,16 @@ test('a handoff fences old uploads, live stats and finals including a second dev
  await assertSucceeds(updateDoc(doc(a,game),{...final,device:incoming.device,by:'a'}));
  await assertFails(setDoc(doc(a,path),{...incoming,revision:3}));
  await assertFails(deleteDoc(ref));
+ const associations=root+'/playerLinks/one';
+ const link={source:'game1',revision:2,version:1,changes:{'12':'p1'},at:serverTimestamp()};
+ await assertFails(setDoc(doc(a,associations),link));
+ await assertFails(setDoc(doc(h,associations),{...link,revision:1}));
+ await assertSucceeds(setDoc(doc(h,associations),link));
+ await assertSucceeds(getDoc(doc(a,associations)));
+ await assertFails(getDoc(doc(v,associations)));
+ await assertFails(setDoc(doc(h,associations),link));
+ await assertSucceeds(setDoc(doc(h,associations),{...link,version:2,changes:{}}));
+ await assertFails(deleteDoc(doc(h,associations)));
 });
 
 test('program roster is owner-managed and private to current results staff',async t=>{
@@ -138,6 +148,19 @@ test('program roster is owner-managed and private to current results staff',asyn
  await assertFails(updateDoc(directory(owner),{version:3}));
  await assertSucceeds(updateDoc(directory(owner),{version:2}));
  await assertFails(deleteDoc(directory(owner)));
+ const archive=base+'/rosterArchives/3';
+ const record={players:[],at:serverTimestamp(),season:'',next:'2027'};
+ await assertFails(setDoc(doc(owner,archive),record));
+ await assertFails(setDoc(doc(assistant,archive),record));
+ const batch=writeBatch(owner);
+ batch.update(parent,{season:'2027'});
+ batch.update(directory(owner),{version:3});
+ batch.set(doc(owner,archive),record);
+ await assertSucceeds(batch.commit());
+ await assertSucceeds(getDoc(doc(owner,archive)));
+ await assertFails(getDoc(doc(assistant,archive)));
+ await assertFails(updateDoc(doc(owner,archive),{next:'2030'}));
+ await assertFails(deleteDoc(doc(owner,archive)));
  await updateDoc(parent,{'staff.coach.results':false});
  await assertFails(getDoc(directory(assistant)));
 });
