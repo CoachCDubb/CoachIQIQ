@@ -28,3 +28,10 @@ jobs:
             exit 1
           }
         shell: bash
+      - run: pip install playwright
+      - run: |
+          npx firebase emulators:exec --project demo-coachiq --only auth,firestore "python offline-smoke.py" 2>&1 | tee "$RUNNER_TEMP/offline.log" || {
+            grep -E "offline-smoke.py|waiting for locator|Error|Expected|Actual|waiting for frame|Browser error" "$RUNNER_TEMP/offline.log" | tail -9 | cut -c1-260 | while read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+        shell: bash

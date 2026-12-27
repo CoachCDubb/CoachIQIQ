@@ -1,5 +1,6 @@
 import {initializeApp} from 'firebase/app';
-import {initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
+import {openCourt,remember,savedCourt} from './court.js';
+import {browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
 const local=location.hostname==='127.0.0.1';
@@ -11,7 +12,7 @@ const app=initializeApp({
  messagingSenderId:'365699223725',
  appId:'1:365699223725:web:6c661352dd49ddf77db624'
 });
-const auth=initializeAuth(app,{persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver});
+const auth=initializeAuth(app,{persistence:[browserSessionPersistence,browserLocalPersistence],popupRedirectResolver:browserPopupRedirectResolver});
 const db=getFirestore(app);
 if(local){
  connectAuthEmulator(auth,'http://127.0.0.1:9099');
@@ -62,6 +63,7 @@ function login(create=false){
  });
 }
 function show(user){
+ document.querySelector('dialog.court')?.close();
  stop();
  say('');
  if(!user)return login();
@@ -143,6 +145,7 @@ function workspace(user){
      subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
       if(closed||next.id!==active?.id)return;
       track(key,s);
+      if(!s.docChanges().length)return;
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
       if(key==='games')games=rows;else requests=rows;
       draw();
@@ -161,9 +164,13 @@ function workspace(user){
   const role=head?'Head coach':info.role||'Assistant coach';
   const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)}</option>`).join('');
   let html=`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
+  const saved=savedCourt(uid);
+  if(saved&&(status.programs||all.some(d=>d.id===saved.program))){
+   html+=btn('Reopen on this device · '+saved.team+' vs '+saved.opponent,'resume','','primary');
+  }
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
   if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your program will appear after approval.</p>';
-  if(!p&&(!join||joined))html+='<h2>Get your staff together</h2><p>Head coaches can create a program. Joining a staff? Open the link from your head coach.</p>';
+  if(!p&&!status.programs&&(!join||joined))html+='<h2>Get your staff together</h2><p>Head coaches can create a program. Joining a staff? Open the link from your head coach.</p>';
   else if(p){
    const badge=/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(p.logo)?`<img alt="" src="${p.logo}">`:`<b>${safe(p.name.slice(0,2).toUpperCase())}</b>`;
    const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
@@ -171,6 +178,7 @@ function workspace(user){
    const record=fn=>finals.filter(g=>fn(g.us,g.them)).length;
    const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
    ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
+   ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,'primary'):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <nav>${['Home','Game Day','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
@@ -178,7 +186,7 @@ function workspace(user){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     else html+=`<div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>${can('schedule')?btn('+ Game','game','','primary'):''}</div>`;
     if(page==='Home')html+=`<div class="counts"><div>Record<b>${record((a,b)=>a>b)}–${record((a,b)=>a<b)}${record((a,b)=>a===b)?'–'+record((a,b)=>a===b):''}</b></div><div>Teams<b>${teams.length}</b></div><div>Staff<b>${p.members.length}</b></div></div>`;
-    html+=`<a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">Open GameDay tracker ↗</a><p>GameDay opens separately. Teams and scores do not sync yet. Return here to enter the final score.</p>
+    html+=`<a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">Standalone tracker ↗</a><p>Use Start / resume on a scheduled game to send its final score here. The standalone tracker stays separate.</p>
     <h2>Scheduled games</h2>${cards(upcoming.slice(0,page==='Home'?3:undefined))}
     <h2>Results</h2>${cards(finals.slice(0,page==='Home'?3:undefined))}`;
     if(page==='Home'){
@@ -206,7 +214,27 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
-   if(act==='out')return await signOut(auth);
+   if(act==='out'){
+    await setPersistence(auth,browserSessionPersistence);
+    return await signOut(auth);
+   }
+   if(act==='resume'){
+    const saved=savedCourt(uid);
+    if(saved)openCourt(auth,db,saved);
+   }
+   if(act==='track'){
+    const g=games.find(x=>x.id===id);
+    const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
+    edit(g.team+' vs '+g.opponent,
+     (g.us!=null?'<p>Final already posted. Reopen on the original device for your detailed report. Do not start another game.</p>':'')+
+     '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
+     '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+
+     '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline. Detailed stats stay on this device.</p>',
+     async({trusted})=>{
+      if(trusted)await remember(auth,match);
+      if(!closed&&active?.id===match.program)openCourt(auth,db,match);
+     },'Open tracker');
+   }
    if(act==='nav'){page=id;draw();}
    if(act==='open'){page='Game Day';filter=id;draw();}
    if(act==='invite'){
@@ -277,9 +305,11 @@ function workspace(user){
   }catch(err){say(act==='join'?'Check your invite link. You may already have a pending request.':'Could not finish. Check connection and permissions.');}
  };
  say('Connecting…');
+ status.programs='Connecting…';draw();
  const unsubscribe=onSnapshot(query(programs,where('members','array-contains',uid)),{includeMetadataChanges:true},s=>{
   if(closed)return;
   track('programs',s);
+  if(!s.docChanges().length&&all.length)return;
   all=s.docs;
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
   choose(all.find(d=>d.id===active?.id)||all[0]);
