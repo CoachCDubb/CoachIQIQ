@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGame,finishPossession,finishGame} from '../offline-app/dist/model.js';
+import {aggregate} from '../offline-app/dist/season.js';
+import {analysisHTML} from './season-view.js';
+import {candidates,seasonGame,selection,loadFinals,practiceNotes,playerWindow} from './season-data.js';
+
+function fixture(day,jersey='00',name='Sam'){
+ const m={id:String(day),day:'2026-12-'+String(day).padStart(2,'0'),team:'Varsity',opponent:'East',site:'Away',us:3,them:2};
+ const g=createGame({...m,gameDate:m.day,ourRoster:[{jersey,name}]},{season:'Winter'});
+ g.draft.jersey=jersey;
+ finishPossession(g,3,false,null,{x:20,y:280});
+ finishPossession(g,2);
+ finishGame(g,3,2);
+ const saved={source:g.id,sport:'basketball',revision:5,payload:JSON.stringify({...g,revision:5,transferLocked:true})};
+ return {m,saved,game:seasonGame(saved,m)};
+}
+const state={team:'Varsity',season:'Winter',tab:'Trends',limit:'5'};
+test('only selected team finals in the inclusive range are fetched, newest first',()=>{
+ const {m}=fixture(2);
+ const rows=[m,{...m,team:'JV'},{...m,us:null},fixture(1).m,fixture(3).m,fixture(4).m];
+ assert.deepEqual(candidates(rows,'Varsity',m.day,'2026-12-03').map(x=>x.id),['3','2']);
+});
+test('season, team and venue stay separate and last five comparisons do not overlap',()=>{
+ const list=Array.from({length:11},(_,i)=>fixture(11-i).game);
+ const sample=[{...list[0],season:'Fall'},{...list[0],team:'JV'},...list];
+ const {games,previous,recent,prior}=selection(sample,state);
+ assert.deepEqual(games,list.slice(0,5));
+ assert.deepEqual(previous,list.slice(5,10));
+ assert.deepEqual(recent,games);
+ assert.deepEqual(prior,previous);
+ assert.equal(selection(sample,{...state,venue:'Home'}).games.length,0);
+ const data=aggregate(games);
+ assert.deepEqual([data.attack,data.defense,data.record],['3.00','2.00','5–0']);
+ assert.equal(playerWindow(games,'#00 · Sam')[0],15);
+});
+test('player credits preserve jersey zeros, separate reassigned numbers and escape labels',()=>{
+ const games=[fixture(3).game,fixture(2,'0').game,fixture(1,'00','<img src=x>').game];
+ assert.equal(aggregate(games).players.size,3);
+ const html=analysisHTML(games,{...state,tab:'Players',player:'#00 · Sam'});
+ assert.match(html,/&lt;img src=x&gt;/);
+ assert.doesNotMatch(html,/<img src=x>/);
+ assert.match(html,/Recent credits/);
+ assert.match(html,/<svg/);
+});
+test('partial reads, duplicate source and score edits are explicit',async()=>{
+ const {m,saved}=fixture(1);
+ const rows=[{...m,us:1},m,m,m,m];
+ const responses=[saved,saved,undefined,{...saved,source:'bad'},null];
+ const result=await loadFinals(rows,async()=>{
+  const next=responses.shift();
+  if(next===null)throw Error('offline');
+  return next;
+ },()=>true,()=>{});
+ assert.equal(result.games.length,1);
+ assert.equal(result.issues.length,5);
+ const totals=aggregate(result.games);
+ assert.equal(totals.record,'0–1');
+ assert.equal(totals.attack,'3.00');
+});
+test('access denial aborts the report and cancellation stops the next batch',async()=>{
+ const {m,saved}=fixture(1);
+ await assert.rejects(loadFinals([m],async()=>{throw {code:'permission-denied'};},()=>true,()=>{}),{code:'permission-denied'});
+ let calls=0;
+ const result=await loadFinals(Array(10).fill(m),async()=>{calls++;return saved;},()=>calls<4,()=>{});
+ assert.equal(calls,4);
+ assert.equal(result,undefined);
+});
+test('coaching suggestions need repeated comparable evidence without tracking gaps',()=>{
+ const games=[1,2,3].map(day=>fixture(day).game);
+ assert.deepEqual(practiceNotes(games),[]);
+ for(const game of games)game.possessions.forEach(p=>p.transition=true);
+ assert.deepEqual(practiceNotes(games.slice(0,2)),[]);
+ assert.equal(practiceNotes(games)[0].count,3);
+ games[0].trackingGaps=[{resolved:false}];
+ assert.deepEqual(practiceNotes(games),[]);
+});

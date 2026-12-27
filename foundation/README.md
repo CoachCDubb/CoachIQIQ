@@ -1,4 +1,4 @@
-# Phase 8C.4 · Game history and postgame reports
+# Phase 8C.5 · Season analytics and player development
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -35,7 +35,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8C.4. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 8C.5. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -81,3 +81,16 @@ On another device sign in as the owner or as staff with results access. Open Gam
 - Possessions filters completed trips by period, team and outcome. Technical free throws and manual adjustments affect the score separately.
 
 Score-only games have no detailed cloud report. Read-only staff can see the posted results but cannot read private backups. Test with fictional rosters, and close the report and sign out before sharing a device.
+
+## 8C.5 · Season analytics
+
+On Home, Game Day or History, the owner or staff with results access can choose Season analytics. Select one team and optional inclusive dates, then Load finals while online. The app checks one private backup per matching final, four at a time. Filter changes inside a loaded report reuse those reads. Close the report when finished. A schedule change affecting the results or loss of access closes the report.
+
+The coverage count is for the selected team and dates before filtering by saved season label. Games with no label have a separate group. Score-only games, invalid copies, duplicate sources and unavailable reads are listed and omitted. Reload to retry. History remains the complete posted record. Corrections update the season record and scores but leave play-based statistics unchanged.
+
+- Trends compares the latest five matching games with up to five earlier games, even when the dashboard window is shorter. The other comparisons use the selected window and the preceding group. PPP is recorded points per possession. Tracking gaps, unassigned plays and missing rebound outcomes limit the analysis.
+- Practice suggestions require at least three gap-free games with possessions and points in that category from both sides. The same edge must appear in at least two thirds of comparable games.
+- Shooting separates teams and three-point arcs. Players shows credited totals, individual game logs and cumulative charts. Names and jersey numbers must match. An unnamed jersey groups by number only. Narrow the dates when numbers change hands. Credits do not measure minutes played.
+- Lineups uses recorded groups of five. Matchups compares opponents and venues. Choose an opponent for a scouting breakdown of scorers and actions.
+
+Rehearse with fictional data. Compare a selected player's shot counts with Game report. On another device remove the assistant's results access and verify the open season report closes. This release uses existing recovery permissions and does not write analytics to Firestore.

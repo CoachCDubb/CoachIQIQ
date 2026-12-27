@@ -1,3 +1,4 @@
+import {openSeason} from './season-view.js';
 import {openReport} from './report.js';
 import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
@@ -129,14 +130,14 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
- let report,search='';
+ let report,seasonPanel,search='';
  const status={};
  function track(key,snapshot){
   status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
-  report?.close();search='';
+  seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';
   dialog.close();
@@ -170,6 +171,7 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  if(seasonPanel?.open&&(!can('results')||!seasonPanel.matchesSchedule(games)))seasonPanel.close();
   if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
   const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
   const role=head?'Head coach':info.role||'Assistant coach';
@@ -198,6 +200,8 @@ function workspace(user){
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <nav>${['Home','Game Day','History','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
+    html+=btn('Season analytics','season');
    if(page==='History'){
     html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
      teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')+
@@ -255,6 +259,10 @@ function workspace(user){
    if(act==='resume'){
     const saved=savedCourt(uid);
     if(saved)openCourt(auth,db,saved);
+   }
+   if(act==='season'&&sportOf(p)==='basketball'){
+    seasonPanel=openSeason(db,active.id,games,filter,p.season);
+    seasonPanel.addEventListener('close',e=>{if(seasonPanel===e.target)seasonPanel=null;},{once:true});
    }
    if(act==='report'){
     const g=games.find(x=>x.id===id);
