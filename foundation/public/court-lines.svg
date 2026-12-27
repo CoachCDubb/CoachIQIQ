@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 180" fill="none" stroke="#8af6ce" stroke-width="2">
+<path d="M30 4H510V176H30zM270 4v172M30 55h114v70H30m480-70H396v70h114M30 18h93a95 95 0 0 1 0 144H30m480 0H397a95 95 0 0 1 0-144H510"/>
+<circle cx="270" cy="90" r="34"/><circle cx="144" cy="90" r="35"/><circle cx="396" cy="90" r="35"/>
+<path d="M52 74v32m416-32v32"/><circle cx="62" cy="90" r="7"/><circle cx="458" cy="90" r="7"/>
+</svg>

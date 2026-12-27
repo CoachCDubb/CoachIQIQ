@@ -1,3 +1,5 @@
+import {gameGroups,formStrip,icon} from './dashboard.js';
+import {today} from './practice-data.js';
 import {openPilot} from './pilot.js';
 import {roles,allowed,shortcutAllowed} from './pilot-data.js';
 import {openScout} from './scout.js';
@@ -56,13 +58,29 @@ function action(button,task){
 function click(id,task){el(id).onclick=action(el(id),task);}
 function submit(id,task){el(id).onsubmit=action(el(id).querySelector('button'),task);}
 function login(create=false){
- view.innerHTML=`<h1>${create?'Create a coach account':'Coach sign-in'}</h1>
+ view.innerHTML=`<div class="welcome">
+ <div class="playbook">
+ <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
+ <h2>Program<br>headquarters</h2>
+ <p>Plan practice, prepare for opponents and track games with your staff.</p>
+ <svg viewBox="0 0 400 310" fill="none" aria-hidden="true">
+ <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
+ <path d="M6 304V6h388v298M40 6v100a163 163 0 0 0 320 0V6M148 6v144h104V6"/>
+ <circle cx="200" cy="150" r="52"/><path d="M173 31h54M168 40a32 32 0 0 0 64 0M141 75h7m-7 25h7m104-25h7m-7 25h7"/><circle cx="200" cy="42" r="8"/>
+ </g>
+ <g stroke="#9dffda" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M76 201Q123 133 174 71m-18 5 18-5-2 18M317 161Q277 107 255 80m1 16-1-16 16 3"/>
+ <path d="M217 277 310 196" stroke-dasharray="6 8"/><path d="m296 196 14 0-2 14"/>
+ <circle cx="64" cy="219" r="13"/><circle cx="332" cy="176" r="13"/><circle cx="195" cy="289" r="13" fill="#9dffda"/>
+ <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
+ </g></svg></div>
+ <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
  <button id="google">Continue with Google</button>
- <form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
+ <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
  <button>${create?'Create account':'Sign in'}</button></form>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
- ${create?'':'<button id="reset">Send password reset email</button>'}`;
+ ${create?'':'<button id="reset">Send password reset email</button>'}</div></div>`;
  el('switch').onclick=()=>{say('');login(!create);};
  click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
  submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
@@ -75,6 +93,7 @@ function login(create=false){
 function show(user){
  document.querySelectorAll('dialog[open]').forEach(panel=>panel.close());
  stop();
+ view.classList.remove('signed');
  say('');
  if(!user)return login();
  view.innerHTML='<h1>My programs</h1><p id="account"></p><div id="content"></div><button id="out">Sign out</button>';
@@ -95,7 +114,7 @@ function show(user){
 }
 import {doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${safe(text)}</button>`;
+const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${act==='nav'?icon(id):''}${safe(text)}</button>`;
 const field=(label,key,value='',max=80,type='text')=>`<label>${safe(label)}<input name="${key}" required type="${type}" maxlength="${max}" value="${safe(value)}"></label>`;
 const select=(label,key,values,current)=>`<label>${safe(label)}<select name="${key}">${values.map(x=>`<option ${x===current?'selected':''}>${safe(x)}</option>`).join('')}</select></label>`;
 
@@ -220,6 +239,8 @@ function workspace(user){
   const role=head?'Head coach':info.role||'Assistant coach';
   const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)}</option>`).join('');
   let bindHistory;
+  const date=today();
+  view.classList.toggle('signed',!!p);
   let html=`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
   const saved=savedCourt(uid);
   if(canResume(saved)){
@@ -231,21 +252,23 @@ function workspace(user){
   else if(p){
    const badge=/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(p.logo)?`<img alt="" src="${p.logo}">`:`<b>${safe(p.name.slice(0,2).toUpperCase())}</b>`;
    const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
-   const finals=shown.filter(g=>g.us!=null).reverse(),upcoming=shown.filter(g=>g.us==null);
-   const record=fn=>finals.filter(g=>fn(g.us,g.them)).length;
-   const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
-   ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
+   const {finals,future,past}=gameGroups(shown,date);
+   const cards=rows=>rows.map(g=>`<div class="row fixture">
+   <div class="match-line"><time datetime="${safe(g.day)}">${safe(g.day.slice(5).replace('-','/'))}</time>
+   <div><small>${g.day===date?'TODAY · ':''}${safe(g.team)} · ${safe(g.site)} · ${safe(g.day)}</small><strong>${safe(g.opponent)}</strong></div>
+   ${g.us==null?'':`<strong class="final-score">${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}</div>
+   <div class="match-actions">
    ${can('scout')?btn('Game plan','scout',g.id):''}
    ${g.us==null?btn('Watch live','watch',g.id):''}
    ${can('results')&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
    ${page==='History'?'':`
    ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,g.us==null?'primary':''):''}
    ${can('results')?btn('Cloud recovery','recover',g.id):''}
-   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div>`).join('')||'<p>No games here yet.</p>';
+   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div></div>`).join('')||'<p class="empty-match">No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
-   <nav>${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   <div class="workspace"><nav aria-label="Program">${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn((t==='Staff'&&requests.length?'Staff ('+requests.length+')':t),'nav',t,page===t?'primary':'')).join('')}</nav><div class="desk">`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
-    html+=btn('Season analytics','season');
+    html+='<div class="shortcuts">'+btn('Season analytics','season')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>';
    if(page==='History'){
     html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
      teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')+
@@ -266,10 +289,18 @@ function workspace(user){
    if(page==='Home'||page==='Game Day'){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     else html+=`<div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>${can('schedule')?btn('+ Game','game','','primary'):''}</div>`;
-    if(page==='Home')html+=`<div class="counts"><div>Record<b>${record((a,b)=>a>b)}–${record((a,b)=>a<b)}${record((a,b)=>a===b)?'–'+record((a,b)=>a===b):''}</b></div><div>Teams<b>${teams.length}</b></div><div>Staff<b>${p.members.length}</b></div></div>`;
-    html+=`<a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">Standalone tracker ↗</a><p>Use Start / resume on a scheduled game to send its final score here. The standalone tracker stays separate.</p>
-    <h2>Scheduled games</h2>${cards(upcoming.slice(0,page==='Home'?3:undefined))}
-    <h2>Results</h2>${cards(finals.slice(0,page==='Home'?3:undefined))}`;
+    const home=page==='Home';
+    if(home){
+     const {record,marks,scored,allowed}=formStrip(finals);
+     html+=`<div class="form-strip"><div>Record<b>${record}</b></div><div>Scored / game<b>${scored}</b></div><div>Allowed / game<b>${allowed}</b></div>
+      <div>Last five<div class="form-dots">${marks.map(m=>'<i class="mark-'+m+'">'+m+'</i>').join('')||'—'}</div></div></div>`;
+    }
+    if(future.length||!past.length)html+=`<h2>${home?'Up next':'Scheduled games'}</h2>${cards(home?future.slice(0,3):future)}`;
+    if(past.length)html+=`<h2>Awaiting a final · ${past.length}</h2>${cards(home?past.slice(0,2):past)}`;
+    if(home&&(future.length>3||past.length>2))html+=btn('View full schedule','schedule-list');
+    if(finals.length||!home)html+=`<h2>Results</h2>${cards(home?finals.slice(0,3):finals)}`;
+    if(home&&finals.length>3)html+=btn('All results','all-finals');
+    html+=`<p class="fallback">Use Start / resume for scheduled games. The <a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">standalone tracker ↗</a> saves separately.</p>`;
     if(page==='Home'){
      const recent=[...shown].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0))[0];
      if(recent)html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
@@ -283,9 +314,10 @@ function workspace(user){
     html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe(p.staff?.[id]?.role||'Assistant coach')}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
    }
   }
-  if(p)html+=btn('Pilot checks','pilot');
+  if(p)html+=btn('Pilot checks','pilot')+'</div></div>';
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
   if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
+  view.querySelector('nav button.primary')?.setAttribute('aria-current','page');
   bindHistory?.();
   if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;draw();};
  }
@@ -369,12 +401,15 @@ function workspace(user){
     startPractice(filter);
     return;
    }
-   if(act==='nav'&&id==='Players'){
-    playersPanel=openPlayers(db,active.id,p,p.owner===uid,games);
+   if(act==='schedule-list'||act==='all-finals'){
+    page=act==='schedule-list'?'Game Day':'History';search='';draw();return;
+   }
+   if((act==='nav'&&id==='Players')||(act==='upload'&&p.owner===uid)){
+    playersPanel=openPlayers(db,active.id,p,p.owner===uid,games,act==='upload',filter);
     playersPanel.addEventListener('close',e=>{if(playersPanel===e.target)playersPanel=null;},{once:true});
     return;
    }
-   if(act==='nav'){page=id;draw();}
+   if(act==='nav'){page=id;draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});}
    if(act==='open'){page='Game Day';filter=id;draw();}
    if(act==='invite'){
     try{await navigator.clipboard.writeText(invite);say('Invitation copied. Send it privately to your staff.');}
