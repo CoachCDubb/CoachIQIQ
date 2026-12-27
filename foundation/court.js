@@ -1,3 +1,4 @@
+import {linkPlayers} from './roster-data.js';
 import {backupSession,deviceFor,scopeFor} from './recovery.js';
 import {publisher} from './live.js';
 import {browserLocalPersistence,setPersistence} from 'firebase/auth';
@@ -19,7 +20,7 @@ export async function remember(auth,match){
  if(auth.currentUser?.uid!==uid)throw Error('Sign in again.');
  localStorage.setItem(key(uid),JSON.stringify(match));
 }
-export function openCourt(auth,db,match){
+export function openCourt(auth,db,match,players=[]){
  const uid=auth.currentUser.uid;
  const panel=document.createElement('dialog');
  panel.className='court';
@@ -36,11 +37,12 @@ export function openCourt(auth,db,match){
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
  frame.coachDesk={
+  linkPlayers:game=>linkPlayers(game,match,players),
   observe:feed.observe,
   backup:backup.observe,
   scope:scopeFor(uid,match,token),
   link:{format:'coachiq-team-link',schema:1,teams:[match.team],season:match.season},
-  prep:{team:match.team,opponent:match.opponent,gameDate:match.day,season:match.season,objectives:[]},
+  prep:{team:match.team,opponent:match.opponent,gameDate:match.day,season:match.season,ourRoster:players,objectives:[]},
   async send(game){
    const score=validateFinal(game,match);
    const ref=doc(db,'programs',match.program,'games',match.id);

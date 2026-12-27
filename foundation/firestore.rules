@@ -36,6 +36,19 @@ service cloud.firestore {
         return member() && (uid == parent().owner ||
           (info.get('role','Read only') != 'Read only' && info.get(key,false) == true));
       }
+      // Private program directory. Serialize edits to preserve jersey uniqueness.
+      match /directory/players {
+        function validDirectory() {
+          let d = request.resource.data;
+          return coach() && request.auth.uid == parent().owner
+            && d.keys().hasOnly(['players','version'])
+            && d.players is list && d.players.size() <= 500
+            && d.version is int;
+        }
+        allow get: if permits('results');
+        allow create: if validDirectory() && request.resource.data.version == 1;
+        allow update: if validDirectory() && request.resource.data.version == resource.data.version + 1;
+      }
       match /requests/{uid} {
         allow create: if coach() && uid == request.auth.uid && !member()
           && request.resource.data.keys().hasOnly(['email'])

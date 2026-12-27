@@ -8,6 +8,11 @@ export async function trackerBundle(){
  const dir=resolve('../offline-app/dist');
  const read=file=>readFileSync(resolve(dir,file),'utf8');
  const hook=`
+ const configureGame=loadTracking;
+ loadTracking=async function(game,level){
+  await configureGame(game,level);
+  desk.linkPlayers(game);
+ };
  const drawGame=renderLive;
  renderLive=function(){
   drawGame();
