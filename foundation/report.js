@@ -1,3 +1,4 @@
+import {mountAnalytics} from '../offline-app/dist/analytics.js';
 import {doc,getDocFromServer} from 'firebase/firestore';
 import {coverage} from '../offline-app/dist/basketball.js';
 import {gameReport,TAGS} from '../offline-app/dist/model.js';
@@ -120,6 +121,7 @@ function render(body,match,data){
     add(content,'small',adjustment.note);
    }
   },
+  Analytics(){mountAnalytics(add(content,'div'),game);},
   'Box score & shots'(){
    renderStats(content,stats,[game.team,game.opponent],[game.ourRoster,game.opponentRoster]);
    add(content,'p','A dash marks untracked or unavailable data. Player points come from recorded shots. Score adjustments and unassigned shots can cause differences.');
