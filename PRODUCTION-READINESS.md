@@ -1,4 +1,4 @@
-# CoachIQ release review · GameDay 2026.10.30.57
+# CoachIQ release review · GameDay 2026.10.30.58
 
 **Recommendation — supervised pilot after deployment checks. Hold public sales.** This is a repository and browser review. Live Google tenant behavior, device retention, privacy compliance and sustained multi-school load remain unverified.
 
@@ -12,13 +12,15 @@
 
 ## Phase 6.5 pilot update
 
+For the subsequent Phase 7 staff and shot picker changes, see [the pilot guide](PHASE-7-PILOT.md).
+
 For a project already running 2026.10.30.56, use the eleven changed Apps Script files in this release. Compare them with an exported copy of the live project first, especially where the live project has changes absent from GitHub. Preserve those changes. Test on an isolated copy with synthetic data and confirm its workbook binding before writing.
 
 - Access and setup — SettingsService.gs, OnboardingService.gs
 - Tracking and reports — OfflineGameService.gs, GameService.gs, GameReviewService.gs, AnalyticsService.gs, ScoutingService.gs
 - Other workbook access — BackupService.gs, InsightService.gs, CoachTrainingService.gs, PracticeSessionService.gs
 
-Run checkGameDayInstall in the Apps Script editor. Expect GameDay ready · 2026.10.30.57. Deploy a new test version. Before rolling out, verify that Google supplies the signed-in email, the owner can configure staff and a registered Head Coach can reopen settings. Ownerless workbooks with no configured staff will fail setup. Invalid staff JSON must be restored from a trusted backup. Preserve the prior deployment for rollback.
+Run checkGameDayInstall in the Apps Script editor. Expect GameDay ready · 2026.10.30.58. Deploy a new test version. Before rolling out, verify that Google supplies the signed-in email, the owner can configure staff and a registered Head Coach can reopen settings. Ownerless workbooks with no configured staff will fail setup. Invalid staff JSON must be restored from a trusted backup. Preserve the prior deployment for rollback.
 
 ### Coach rehearsal
 

@@ -3,6 +3,8 @@
  */
 function getCoachIQBootstrap() {
   const settings = getSettingsMap_();
+  const access = getCurrentStaffAccess_(settings, true);
+  if (access.invitation) return {invitation:access.invitation};
   const hasSetupMarker = Object.prototype.hasOwnProperty.call(settings, "Setup Complete");
   // A missing marker must behave like a new installation. This keeps a copied
   // template from inheriting the source program's completed configuration.
@@ -12,7 +14,7 @@ function getCoachIQBootstrap() {
   return {
     setupRequired: !configured,
     settings: getCoachIQSettings(settings),
-    access: getCurrentStaffAccess_(settings),
+    access: access,
     dashboardHtml: configured ? HtmlService.createHtmlOutputFromFile("Dashboard").getContent() : ""
   };
 }

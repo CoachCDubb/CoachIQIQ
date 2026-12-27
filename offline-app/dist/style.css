@@ -515,3 +515,17 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .game-card[hidden]{display:none}
 .check-score{margin-bottom:14px}
 .check-score .actions{margin-top:10px}
+.player-choices{min-width:0}
+.player-choices [data-bench][hidden]{display:none}
+.player-choices.floor-only .shot-cards{max-height:none;padding-right:0;overflow:visible}
+.floor-toggle{width:100%;margin-top:5px;min-height:44px}
+.player-choices .credit-player-grid button{min-width:0;overflow-wrap:anywhere}
+.shot-picker .shooter-card[data-player]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 5px;text-align:center}
+.shot-picker .shooter-card[data-player] .player-photo{grid-row:1/3;width:30px;height:30px}
+.shot-picker .shooter-card[data-player] b,.shot-picker .shooter-card[data-player] span{grid-column:2}
+.shot-picker .shooter-card[data-player] span{font-size:12px;line-height:1.15}
+.tracker .extra-live{background:#e7f3ff;color:#112f4d;border:2px solid #3885cc;padding:9px;margin:0 0 10px}
+.tracker .extra-live small{float:right;color:#24537e}
+.tracker .extra-live .extra-row>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr));overflow:visible;clear:both}
+.tracker .extra-live button{display:flex;align-items:center;justify-content:center;gap:4px;padding:5px;max-width:none;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.extra-live .player-photo{width:28px;height:28px}

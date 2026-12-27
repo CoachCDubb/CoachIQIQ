@@ -303,33 +303,65 @@ function uploadCoachIQLogo(file) {
   return {url: url, name: driveFile.getName()};
 }
 
+function directoryRevision_(profiles) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(profiles), Utilities.Charset.UTF_8));
+}
+
+function staffWrite_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try { return fn(); }
+  finally { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+}
+
+function acceptStaffInvitation(inviteId) {
+  return staffWrite_(function(){
+    const settings = getSettingsMap_();
+    const access = getCurrentStaffAccess_(settings, true);
+    if (!access.invitation || access.invitation.id !== inviteId)
+      throw new Error("This invitation has changed. Reopen CoachIQ with your invited account.");
+    const profiles = JSON.parse(settings["Staff Profiles"]);
+    const person = profiles.find(p => String(p.email || "").trim().toLowerCase() === access.invitation.email);
+    delete person.inviteId;
+    delete person.expires;
+    person.acceptedAt = new Date().toISOString();
+    setSettingValues_({"Staff Profiles": JSON.stringify(profiles)});
+    return true;
+  });
+}
+
 function getStaffDirectoryData() {
-  requireStaffCapability_("manage_settings");
-  const settings = getCoachIQSettings();
-  let profiles = [];
-  try { profiles = JSON.parse(getSetting("Staff Profiles") || "[]"); } catch (error) { profiles = []; }
+  const map = getSettingsMap_();
+  const access = getCurrentStaffAccess_(map);
+  if (access.configured && access.role !== "Head Coach") throw new Error("Only head coaches can manage staff access.");
+  const settings = getCoachIQSettings(map);
+  let profiles = JSON.parse(map["Staff Profiles"] || "[]");
+  const revision = directoryRevision_(profiles);
   if (!Array.isArray(profiles) || !profiles.length) {
     profiles = settings.staff.map(function(name, index) {
       return {id: "staff-" + (index + 1), name: name, email: "", role: index ? "Assistant Coach" : "Head Coach", teams: [], positions: [], capabilities: index ? ["run_sessions", "evaluate_players", "view_intelligence"] : ["manage_roster", "run_sessions", "evaluate_players", "view_intelligence", "manage_settings"]};
     });
   }
-  return {profiles: profiles, teams: settings.teams || [], positions: settings.positions || []};
+  return {profiles, revision, teams: settings.teams || [], positions: settings.positions || [],
+    school: settings.schoolName || settings.programName || "Your program", account: access.email,
+    url: ScriptApp.getService().getUrl() || ""};
 }
 
-function saveStaffProfiles(profiles) {
+function saveStaffProfiles(profiles, revision) {
   requireStaffCapability_("manage_settings");
+  return staffWrite_(() => saveStaffProfilesLocked_(profiles, revision));
+}
+
+function saveStaffProfilesLocked_(profiles, revision) {
+  const directory = getStaffDirectoryData();
+  if (revision !== directory.revision) throw new Error("Staff changed. Reopen Staff to review the latest permissions before saving.");
+  const schoolId = getCoachIQSpreadsheet_().getId();
   if (!Array.isArray(profiles) || profiles.length > 100) throw new Error("Invalid staff directory.");
-  let previousProfiles = [];
-  try {
-    previousProfiles = JSON.parse(getSetting("Staff Profiles") || "[]");
-  } catch (error) {
-    previousProfiles = [];
-  }
-  if (!Array.isArray(previousProfiles)) previousProfiles = [];
+  const previousProfiles = directory.profiles;
   const allowedRoles = ["Head Coach", "Assistant Coach", "Position Coach", "Analyst", "Support Staff"];
   const allowedCapabilities = ["manage_roster", "run_sessions", "evaluate_players", "view_intelligence", "manage_settings"];
-  const validTeams = getCoachIQSettings().teams || [];
-  const validPositions = getCoachIQSettings().positions || [];
+  const validTeams = directory.teams;
+  const validPositions = directory.positions;
   const cleaned = profiles.map(function(profile, index) {
     const name = String(profile.name || "").trim();
     if (!name) throw new Error("Every staff member needs a name.");
@@ -353,6 +385,22 @@ function saveStaffProfiles(profiles) {
     const owner = cleaned.some(function(profile) { return profile.role === "Head Coach" && profile.email === activeEmail; });
     if (!owner) throw new Error("Before saving staff access, assign your Google account email to a Head Coach profile.");
   }
+  cleaned.forEach(function(p,i){
+    p.schoolId = schoolId;
+    if (!p.email) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) throw new Error("Check the email for " + p.name + ".");
+    const prior = previousProfiles.find(old => String(old.email || "").trim().toLowerCase() === p.email);
+    if (profiles[i].paused === true) {
+      if (p.email === activeEmail) throw new Error("You cannot pause your own access.");
+      p.paused = true;
+    } else if (p.email !== activeEmail && (!prior || prior.paused || prior.inviteId)) {
+      const unchanged = prior && prior.inviteId && prior.expires > Date.now() &&
+        ["role","teams","positions","capabilities"].every(k=>JSON.stringify(prior[k])===JSON.stringify(p[k]));
+      p.inviteId = unchanged ? prior.inviteId : Utilities.getUuid();
+      p.expires = unchanged ? prior.expires : Date.now()+14*86400000;
+    } else if (prior && prior.acceptedAt) p.acceptedAt = prior.acceptedAt;
+  });
+  if (JSON.stringify(cleaned).length > 49000) throw new Error("Staff directory too large. Reduce entries before saving.");
   setSettingValues_({"Staff": cleaned.map(function(p) { return p.name; }).join(", "), "Staff Profiles": JSON.stringify(cleaned)});
 
   try {
@@ -370,7 +418,7 @@ function saveStaffProfiles(profiles) {
     console.error("Staff directory saved, but audit logging failed: " + auditError.message);
   }
 
-  return {profiles: cleaned, teams: validTeams, positions: validPositions};
+  return {...directory, profiles: cleaned, revision: directoryRevision_(cleaned)};
 }
 /**
  * Saves the Teams setting.
@@ -438,7 +486,7 @@ function saveSettingList(settingName, items) {
   return settings;
 }
 
-function getCurrentStaffAccess_(settingsMap) {
+function getCurrentStaffAccess_(settingsMap, allowInvitation=false) {
   const raw = settingsMap ? settingsMap["Staff Profiles"] : readSetting_("Staff Profiles");
   const invalid = "Staff access settings are invalid. Ask the spreadsheet owner to restore Staff Profiles from backup.";
   let profiles;
@@ -446,8 +494,15 @@ function getCurrentStaffAccess_(settingsMap) {
   catch (error) { throw new Error(invalid); }
   if (!Array.isArray(profiles)) throw new Error(invalid);
   const verified = new Map();
+  let schoolId;
   for (const p of profiles) {
     if (!p || typeof p !== "object" || Array.isArray(p) || (p.email != null && typeof p.email !== "string")) throw new Error(invalid);
+    if (p.schoolId !== undefined) {
+      schoolId = schoolId || getCoachIQSpreadsheet_().getId();
+      if (p.schoolId !== schoolId) throw new Error("This staff directory belongs to another workbook. Contact the program owner.");
+    }
+    if ((p.paused !== undefined && typeof p.paused !== "boolean") ||
+        (p.inviteId !== undefined && (!p.inviteId || typeof p.inviteId !== "string" || !Number.isFinite(p.expires)))) throw new Error(invalid);
     const key = String(p.email || "").trim().toLowerCase();
     if (!key) continue;
     if (verified.has(key) || !["teams","positions","capabilities"].every(k =>
@@ -465,6 +520,14 @@ function getCurrentStaffAccess_(settingsMap) {
   }
   const profile = verified.get(email);
   if (!profile) throw new Error("Ask your head coach to add your Google email to the staff directory.");
+  if (profile.paused) throw new Error("Your CoachIQ access is paused. Contact your head coach.");
+  if (profile.inviteId) {
+    if (profile.expires <= Date.now()) throw new Error("Invitation expired. Ask your head coach to save Staff again.");
+    if (!allowInvitation) throw new Error("Open CoachIQ and accept your invitation first.");
+    return {invitation:{id:profile.inviteId,email,role:profile.role,teams:profile.teams || [],
+      positions:profile.positions || [],capabilities:profile.capabilities || [],
+      school:settingsMap["School Name"] || settingsMap["Program Name"] || "CoachIQ"}};
+  }
   const capabilities = profile.role === "Head Coach" ? allCapabilities : (profile.capabilities || []);
   return {configured: true, email: email, name: profile.name, role: profile.role, teams: profile.teams || [], positions: profile.positions || [], capabilities: capabilities};
 }
