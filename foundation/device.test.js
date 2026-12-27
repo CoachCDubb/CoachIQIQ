@@ -89,3 +89,22 @@ test('combined entries, corrections, jerseys, lineups and shot attribution',()=>
  events['3'].void=true;
  assert.equal(summarize(events).teams[0].total.pts,0);
 });
+
+import {managerContacts,managerRoute} from './manager-data.js';
+test('game manager names are assignable without putting private emails in the shared plan',()=>{
+ const rows=split(preset(2,p,'head'));
+ const id='manager-'+crypto.randomUUID();
+ rows[0].user='head';rows[1].user=id;rows[1].manager='Riley';
+ assert.equal(issue(rows,p),'');
+ assert.deepEqual(decode(JSON.stringify(rows)),rows);
+ const contacts=managerContacts(rows,{[id]:' Riley@School.org '});
+ assert.equal(contacts['riley@school.org'],id);
+ assert.equal(grantMap(rows,1).foul,id);
+ assert.equal(grantMap(rows,1).managers[id],'Riley');
+ assert.throws(()=>managerContacts(rows,{}));
+ assert.throws(()=>managerContacts([...rows,rows[1]],{[id]:'riley@school.org'}));
+ rows[0].user=id;
+ assert.ok(issue(rows,p));
+ assert.equal(managerRoute('#manager=short/id/'+id),undefined);
+ assert.equal(managerRoute('#manager='+'a'.repeat(20)+'/'+'b'.repeat(20)+'/'+id)[2],id);
+});

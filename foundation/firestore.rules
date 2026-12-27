@@ -263,6 +263,29 @@ service cloud.firestore {
           && validPlan() && request.resource.data.version == resource.data.version + 1;
         allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(scheduledGame());
       }
+      function managerPath(game) {
+        return /databases/$(database)/documents/programs/$(program)/managerAccess/$(game);
+      }
+      function managerId(game) {
+        return get(managerPath(game)).data.contacts.get(request.auth.token.get('email','').lower(),'');
+      }
+      function invited(game,g) {
+        return coach() && g.us == null && 'crew' in g && 'managers' in g.crew
+          && exists(managerPath(game)) && get(managerPath(game)).data.version == g.crew.version
+          && managerId(game) in g.crew.managers;
+      }
+      match /managerAccess/{game} {
+        function fixture() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        allow get: if coach() && request.auth.uid == parent().owner;
+        allow create, update: if coach() && request.auth.uid == parent().owner
+          && request.resource.data.keys().hasOnly(['contacts','version'])
+          && request.resource.data.contacts is map && request.resource.data.contacts.size() <= 10
+          && getAfter(fixture()).data.us == null
+          && request.resource.data.version == getAfter(fixture()).data.crew.version;
+        allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(fixture());
+      }
       function statsPath(game) {
         return /databases/$(database)/documents/programs/$(program)/statBoards/$(game);
       }
@@ -277,7 +300,7 @@ service cloud.firestore {
         }
         function validEntry(e) {
           return e.keys().hasOnly(['id','by','time','kind','side','period','player','out','made','value','shot','x','y','void'])
-            && e.by == request.auth.uid && e.time is int && e.time > 0
+            && e.time is int && e.time > 0
             && e.period is int && e.period >= 1 && e.period <= 30
             && e.side in [0,1] && e.player.matches('[0-9]{0,3}') && e.void == false
             && e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','spot']
@@ -286,6 +309,13 @@ service cloud.firestore {
             && (e.kind in ['fg','ft']
               ? (e.made is bool && (e.kind == 'fg' ? e.value in [2,3] : e.value == 1))
               : (!('made' in e) && !('value' in e)));
+        }
+        function authorized(g,e,undo) {
+          let assigned=g.crew.get(e.kind,'');
+          return (activeStaff() && (assigned == request.auth.uid || (undo && g.crew.period == request.auth.uid))
+            && (undo || e.by == request.auth.uid))
+            || (invited(game,g) && e.kind != 'period' && assigned == managerId(game)
+              && (undo || e.by == assigned));
         }
         function change() {
           let g=getAfter(fixture()).data;
@@ -299,16 +329,16 @@ service cloud.firestore {
             && k.matches('[a-zA-Z0-9-]{36}') && e.id == k
             && d.events.diff(old).affectedKeys().hasOnly([k])
             && (k in old
-              ? ((g.crew.get(e.kind,'') == request.auth.uid || g.crew.period == request.auth.uid)
+              ? (authorized(g,e,true)
                 && !old[k].void && e.void == true && e.diff(old[k]).affectedKeys().hasOnly(['void']))
-              : (g.crew.get(e.kind,'') == request.auth.uid && validEntry(e)));
+              : (authorized(g,e,false) && validEntry(e)));
         }
-        allow get: if member() && exists(fixture());
+        allow get: if exists(fixture()) && (member() || invited(game,get(fixture()).data));
         allow create: if coach() && parent().owner == request.auth.uid
           && getAfter(fixture()).data.crew.version == request.resource.data.version
           && request.resource.data.keys().hasOnly(['version','events','revision'])
           && request.resource.data.events == {} && request.resource.data.revision == 0;
-        allow update: if activeStaff() && change();
+        allow update: if coach() && change();
         allow delete: if coach() && parent().owner == request.auth.uid && !existsAfter(fixture());
       }
       match /games/{game} {
@@ -344,6 +374,7 @@ service cloud.firestore {
             && g.by == request.auth.uid && g.at == request.time;
         }
         allow read: if member();
+        allow get: if invited(game,resource.data);
         allow create: if permits('schedule') && validGame() && request.resource.data.us == null;
         allow update: if permits('results') && ('crew' in resource.data ? sharedFinal() : (validGame()
           && (resource.data.us != null || currentDevice(game,request.resource.data))

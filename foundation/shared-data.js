@@ -1,3 +1,4 @@
+import {isManager} from './manager-data.js';
 // The assignment key is also the write capability checked by Firestore.
 export const categories={
  fg:'Field goals',ft:'Free throws',sub:'Substitutions',oreb:'Offensive rebounds',dreb:'Defensive rebounds',
@@ -13,6 +14,7 @@ export function grantMap(rows,version){
  const crew={version};
  for(const r of rows){
   if(r.role==='scorer')crew.period=r.user;
+  if(isManager(r.user))(crew.managers??={})[r.user]=r.manager;
   for(const key of r.stats)crew[key]=r.user;
  }
  return crew;
@@ -25,7 +27,7 @@ export function splitIssue(rows,p){
  for(const r of rows){
   if(!Array.isArray(r.stats))return 'Choose shared entry for all stations.';
   if(!r.stats.length&&r.role!=='scorer')continue;
-  if(!contributor(p,r.user))return 'Assign '+r.name+' to a staff account with an active role.';
+  if(!isManager(r.user)&&!contributor(p,r.user))return 'Assign '+r.name+' to a staff account with an active role.';
   if(users.has(r.user))return 'Use a separate staff account for each input device.';
   users.add(r.user);
   for(const key of r.stats){
