@@ -115,3 +115,29 @@ test('a handoff fences old uploads, live stats and finals including a second dev
  await assertFails(setDoc(doc(a,path),{...incoming,revision:3}));
  await assertFails(deleteDoc(ref));
 });
+
+test('program roster is owner-managed and private to current results staff',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const user=id=>env.authenticatedContext(id,{email_verified:true}).firestore();
+ const owner=user('head'),assistant=user('coach'),viewer=user('reader');
+ const base='programs/directory-test';
+ const parent=doc(owner,base);
+ await setDoc(parent,{name:'Test',owner:'head',members:['head'],teams:['JV']});
+ await updateDoc(parent,{members:['head','coach','reader'],staff:{coach:{role:'Assistant coach',results:true},reader:{role:'Read only',results:true}}});
+ const directory=db=>doc(db,base+'/directory/players');
+ const data={version:1,players:[]};
+ await assertFails(setDoc(directory(assistant),data));
+ await assertFails(setDoc(directory(owner),{version:1,players:'bad'}));
+ await assertSucceeds(setDoc(directory(owner),data));
+ await assertSucceeds(getDoc(directory(assistant)));
+ await assertFails(getDoc(directory(viewer)));
+ await assertFails(getDoc(directory(user('visitor'))));
+ await assertFails(getDocs(collection(assistant,base+'/directory')));
+ await assertFails(updateDoc(directory(assistant),{version:2}));
+ await assertFails(updateDoc(directory(owner),{version:3}));
+ await assertSucceeds(updateDoc(directory(owner),{version:2}));
+ await assertFails(deleteDoc(directory(owner)));
+ await updateDoc(parent,{'staff.coach.results':false});
+ await assertFails(getDoc(directory(assistant)));
+});

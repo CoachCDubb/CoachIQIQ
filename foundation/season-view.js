@@ -1,3 +1,4 @@
+import {linkedPlayers,summary} from './roster-data.js';
 import {doc,getDocFromServer} from 'firebase/firestore';
 import {dashboard,aggregate,scout,venues,leagues} from '../offline-app/dist/season.js';
 import {scheduleKey,candidates,selection,loadFinals,practiceNotes,playerWindow} from './season-data.js';
@@ -50,7 +51,16 @@ export function analysisHTML(all,state){
    '<p><b>'+esc(n.label)+'</b> · '+(n.key==='ahead'?'Ahead':'Behind')+' in '+n.count+' of '+n.total+' comparable games. '+esc(n.action)+'</p>').join(''):
    '<p>No recurring edge yet. A suggestion needs at least three gap-free games with points on both sides in a category and the same edge in at least two thirds.</p>')+'</aside>'+recentForm(chosen);
  }
- if(state.tab==='Players'&&state.player)extra=recentForm(chosen,state.player);
+ if(state.tab==='Players'){
+  const players=linkedPlayers(games,state.program);
+  if(players.size){
+   extra='<h2>Program players</h2><p>Linked totals follow a player through number changes. Listed counts roster entries. Credited counts games with recorded stats.</p>'+
+    table(['Player','Jerseys','Listed','Credited','Pts','FG','2FG','3FG','FT','OREB','DREB','TO','PF'],
+     [...players].map(([id,rows])=>[rows[0].name+' · '+id.slice(0,8),unique(rows.map(r=>'#'+r.jersey)).join(', '),...summary(rows)]))+
+    '<aside>Open Players in the program for a full career report. The breakdown below groups all credits by game-day jersey and name, including unlinked games.</aside>';
+  }
+  if(state.player)extra+=recentForm(chosen,state.player);
+ }
  if(state.tab==='Matchups'&&games.length){
   if(state.opponent){
    const report=scout(games);
@@ -67,7 +77,7 @@ export function analysisHTML(all,state){
   html.replace('<section class="surface season-body">',()=>'<section class="surface season-body">'+extra);
 }
 
-function explore(target,{games,issues},team,preferred,total){
+function explore(target,{games,issues},team,preferred,total,program){
  target.innerHTML='<p class="coverage">'+games.length+' of '+total+' finals with usable backups</p>'+
   (issues.length?'<details><summary>Review '+issues.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],issues)+'</details>':'');
  if(!games.length){
@@ -76,7 +86,7 @@ function explore(target,{games,issues},team,preferred,total){
  }
  const area=document.createElement('div');
  target.append(area);
- const state={team,tab:'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
+ const state={team,program,tab:'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
  function reset(){Object.assign(state,{opponent:'',venue:'',league:'',result:'',limit:'',player:''});}
  function draw(focus){
   const expanded=area.querySelector('[data-filters]')?.open;
@@ -150,7 +160,7 @@ export function openSeason(db,program,schedule,initial,preferred){
    const range=from&&until?from+' to '+until:from?'From '+from:until?'Through '+until:'All dates';
    form.previousElementSibling.textContent='Reload · '+team+' · '+range;
    if(result.games.length)form.parentElement.open=false;
-   explore(target,result,team,preferred,list.length);
+   explore(target,result,team,preferred,list.length,program);
   }catch(err){
    if(active()){
     form.parentElement.open=true;

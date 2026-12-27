@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
-    "test": "firebase emulators:exec --project demo-coachiq --only firestore \"node --test access.test.js result.test.js season.test.js\""
+    "test": "firebase emulators:exec --project demo-coachiq --only firestore \"node --test access.test.js result.test.js season.test.js roster.test.js\""
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

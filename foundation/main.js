@@ -1,3 +1,5 @@
+import {openPlayers} from './roster-view.js';
+import {readDirectory,lineup} from './roster-data.js';
 import {openSeason} from './season-view.js';
 import {openReport} from './report.js';
 import {deviceFor,enable,recover,sportOf} from './recovery.js';
@@ -109,7 +111,7 @@ function edit(title,html,save,verb='Save'){
    await save(values);
    if(form.isConnected)dialog.close();
   }catch(err){
-   form.querySelector('p').textContent=err.code?'Could not save. Check your connection and permissions.':err.message;
+   form.querySelector('[role=alert]').textContent=err.code?'Could not save. Check your connection and permissions.':err.message;
   }finally{button.disabled=false;}
  };
  dialog.showModal();
@@ -130,14 +132,14 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
- let report,seasonPanel,search='';
+ let report,seasonPanel,playersPanel,search='';
  const status={};
  function track(key,snapshot){
   status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
-  seasonPanel?.close();report?.close();search='';
+  playersPanel?.close();seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';
   dialog.close();
@@ -171,6 +173,7 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  if(playersPanel?.open&&(!can('results')||!playersPanel.matchesSchedule(games)))playersPanel.close();
   if(seasonPanel?.open&&(!can('results')||!seasonPanel.matchesSchedule(games)))seasonPanel.close();
   if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
   const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
@@ -199,7 +202,7 @@ function workspace(user){
    ${can('results')?btn('Cloud recovery','recover',g.id):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
-   <nav>${['Home','Game Day','History','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   <nav>${['Home','Game Day','History','Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
     html+=btn('Season analytics','season');
    if(page==='History'){
@@ -284,13 +287,29 @@ function workspace(user){
      (g.us!=null?'<p>Final already posted. Use Game report for a backed-up final or reopen on the original device. Do not start another game.</p>':'')+
      '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
      (g.us!=null?'':enabled?'<p>Automatic cloud backup enabled for this game.</p>':'<label><input type="checkbox" name="cloud"> Automatically back up this game</label><p>Includes player names, game details and notes. Only enable with school approval. Staff with results access can recover the game.</p>')+
+     (g.us!=null?'':'<p>Active players load automatically. Confirm names and numbers before starting. Changed rows stay unlinked.</p><label><input type="checkbox" name="manual"> Skip program roster for manual entry or offline use</label>')+
      '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+
      '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline.</p>',
-     async({trusted,cloud})=>{
+     async({trusted,cloud,manual})=>{
+      let players=[];
+      if(!manual&&g.us==null){
+       try{
+        const data=await readDirectory(db,match.program,p.teams);
+        players=lineup(data.players,g.team);
+       }catch{
+        throw Error('Roster unavailable. Retry online or select Skip program roster to continue.');
+       }
+      }
+      if(closed||active?.id!==match.program||!dialog.open)return;
       if(trusted)await remember(auth,match);
       if(cloud)enable(uid,match);
-      if(!closed&&active?.id===match.program)openCourt(auth,db,match);
+      if(!closed&&active?.id===match.program)openCourt(auth,db,match,players);
      },'Open tracker');
+   }
+   if(act==='nav'&&id==='Players'){
+    playersPanel=openPlayers(db,active.id,p,p.owner===uid,games);
+    playersPanel.addEventListener('close',e=>{if(playersPanel===e.target)playersPanel=null;},{once:true});
+    return;
    }
    if(act==='nav'){page=id;draw();}
    if(act==='open'){page='Game Day';filter=id;draw();}
