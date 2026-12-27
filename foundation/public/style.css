@@ -371,3 +371,13 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  .sign-card h1{font-size:23px;margin-bottom:10px}
  .sign-card{padding:20px}
 }
+
+/* Keep the program controls together above the live scoring surface. */
+.court>div{padding:5px 10px;background:#0c2035;border-bottom:1px solid #ffffff24}
+.court>div button{min-height:44px;font-size:14px;padding:6px 12px;white-space:normal;max-width:100%}
+.court>div small{line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:650px){
+ .court>div{padding:4px 6px;gap:4px}
+ .court>div button{flex:1 1 0;min-width:0;font-size:12px;padding:5px;overflow-wrap:anywhere}
+ .court>div small{order:1;flex:1 1 100%;text-align:center}
+}

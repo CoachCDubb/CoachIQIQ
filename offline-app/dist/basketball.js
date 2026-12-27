@@ -641,3 +641,25 @@ export function rotationStory(log){
  }
  return {stretches,leaders};
 }
+
+// A possession-only window. Never bridge an unresolved tracking gap or
+// count the tentative end of a miss that may still be an offensive rebound.
+export function pulseWindow(game,scope,pending=false){
+ const boundary=Math.max(-1,...(game.trackingGaps||[]).filter(x=>!x.resolved).map(x=>x.boundarySequence));
+ const saved=pending?game.possessions.slice(0,-1):game.possessions;
+ let trips=saved.filter(p=>!p.voided&&(boundary<0||p.sequence>boundary));
+ if(scope==='period')trips=trips.filter(p=>p.period===game.period);
+ if(scope==='recent')trips=trips.slice(-10);
+ const teams=['offense','defense'].map(side=>{
+  const log=trips.filter(p=>p.teamSide===side);
+  return {n:log.length,points:sum(log),turnovers:log.filter(isTO).length,empty:log.filter(p=>!p.points).length};
+ });
+ const margins=[0];
+ for(const p of trips)margins.push(margins.at(-1)+(p.teamSide==='offense'?p.points:-p.points));
+ return {trips,teams,margins,afterGap:boundary>=0};
+}
+
+export function quickKey(event){
+ if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing||event.defaultPrevented)return;
+ return ({'2':'made2','3':'made3',j:'miss2',k:'miss3',t:'turnover'})[event.key];
+}
