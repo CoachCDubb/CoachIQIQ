@@ -1,4 +1,4 @@
-# Phase 8C.26 · Live staff view
+# Phase 8C.3 · Game backup and device handoff
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -16,7 +16,7 @@ npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,h
 2. Add Varsity and JV under Teams. Schedule two test games, enter one final and confirm the Home record changes when you filter by team. Scheduled includes games awaiting a score. The standalone link remains separate. Use Start / resume to connect a scheduled game.
 3. In Staff copy the invitation link. Open it on another device under a different verified account. Tap Request access. The owner checks the verified email and assigns a display name, role and permissions. The link alone grants no access. It can be reused. No automatic email is sent.
 4. Try Read only, then enable schedule or results for an assistant. Roles are labels except Read only, which blocks both. Permissions apply to all teams. Only the owner manages settings, teams, staff and game removal. Remove access and check that the other screen loses the program. Staff see member IDs and display names. Only the owner can read pending request emails.
-5. Keep this pilot limited to test data. School ownership checks, abuse prevention, player data, live game sync, scouting and practice remain outside this site.
+5. Keep this pilot limited to test data. Use fictional players and notes. Cloud backups include the full game.
 
 ## Local development
 
@@ -28,14 +28,14 @@ Use a normal browser on one personal iPad with a device passcode. Open the site 
 
 Open tracker, keep the scheduled team names and date, and start the game. Turn on airplane mode, record a basket, close the tab and reopen the same site. Choose Reopen on this device and resume the saved game. Verify the score. If this fails on your iPad, keep the tab open and use the existing standalone offline tracker as your fallback. Without trusted mode keep the tab open. Storage clearing, private browsing and browser eviction can prevent recovery. Save manual backups at breaks.
 
-Finish game, close the postgame report and confirm Send final. A queued final retries when connected with that tracker open or when reopened. If interrupted, reopen the same matchup and check delivery or tap Retry. Confirm the record in Home. A conflicting posted score requires review. Editing the score on the dashboard is a separate manual correction. Only final scores transfer. No live play sync, cloud recovery of plays or simultaneous input. The original standalone and Apps Script trackers have separate storage.
+Finish game, close the postgame report and confirm Send final. A queued final retries when connected with that tracker open or when reopened. If interrupted, reopen the same matchup and check delivery or tap Retry. Confirm the record in Home. A conflicting posted score requires review. Editing the score on the dashboard is a separate manual correction. With backup and live sharing off, only final scores transfer. Use one tracker at a time. The original standalone and Apps Script trackers have separate storage.
 
 To receive future updates, open the site online, close all its tabs and reopen it. The worker caches public assets only. The integrated engine is compiled from offline-app/dist by npm run build.
 
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8C.2. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 8C.3. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -55,3 +55,17 @@ Update both devices. From the scheduled game, the assistant starts tracking and 
 - Alerts describe recorded plays. Missing tags or uncredited players can affect them. Treat delayed feeds as last known information. When offline, the tablet cannot hear about new plays. This is an in-app feature, with no background notifications.
 
 On the viewing device use Test alert to check the pinned banner without adding plays. It tests the display only. The progress line shows the live unanswered point count and the configured threshold. A limited feed warning means the tracking device must update to send all counters. Test the default threshold with three made twos for one team separated by two scoreless trips for the other team. Tap an ended banner to open History. Restore defaults then Save alerts to reset custom thresholds.
+
+
+## 8C.3 · Device handoff rehearsal
+
+1. On device A, create a program and wait for Connected. Schedule a game, choose Start / resume and enable automatic backup only with school approval. Staff with results permission can read and download the full game, including player names and notes. Trusted sign-in and Share live are separate options.
+2. Record a 6–2 score. Stop entering plays and wait for Synced. On device B, sign in online, select Cloud recovery on the same scheduled game and check the score, period, revision and save time. Download a copy if needed.
+3. Choose Take over on this device and open the recovered game. Check the score before continuing. Restart Share live if needed. Unsent changes on A stay there. If A reconnects with additional plays, stop and reconcile them manually. Never run both trackers for a real game.
+4. On B, go offline, score to 8–2 and send the final. Reconnect and verify the posted score and the final cloud copy. Previous cloud copies can contain up to three older revisions. A posted game no longer offers takeover. Removing a game deletes its cloud copies.
+
+Run the automated rehearsal from this directory after building with Playwright and Chromium installed.
+
+```sh
+npx firebase emulators:exec --project demo-coachiq --only auth,firestore "python offline-smoke.py"
+```

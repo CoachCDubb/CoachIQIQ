@@ -32,7 +32,7 @@ export function snapshot(g,period,score,analytics,log){
  return {period,teams,stops,kills,run,leader,metrics:measures(g)};
 }
 
-export function publisher(db,match,uid,panel){
+export function publisher(db,match,uid,panel,token){
  const ref=board(db,match);
  const button=document.createElement('button');
  const bar=panel.querySelector('div');
@@ -74,7 +74,7 @@ export function publisher(db,match,uid,panel){
   const original=source;
   runTransaction(db,async tx=>{
    const old=(await tx.get(ref)).data();
-   if(!enabled&&old?.writer===uid&&old.source===original)tx.delete(ref);
+   if(!enabled&&old?.writer===uid&&old.source===original&&old.device===token?.id)tx.delete(ref);
   }).catch(()=>{});
  }
  button.onclick=()=>{
@@ -99,7 +99,7 @@ export function publisher(db,match,uid,panel){
    if(enabled&&source!==g.id)stop();
    button.hidden=false;
    if(latest?.source===g.id&&latest.revision===g.revision)return;
-   latest={writer:uid,source:g.id,revision:g.revision,payload:JSON.stringify(snapshot(g,...args))};
+   latest={...(token?{device:token.id}:{}),writer:uid,source:g.id,revision:g.revision,payload:JSON.stringify(snapshot(g,...args))};
    schedule();
   },
   close(){

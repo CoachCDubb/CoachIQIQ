@@ -7,7 +7,8 @@ service cloud.firestore {
     match /programs/{program} {
       function valid() {
         let p = request.resource.data;
-        return p.keys().hasOnly(['owner','members','name','season','color','logo','teams','staff'])
+        return p.keys().hasOnly(['owner','members','name','season','color','logo','teams','staff','sport'])
+          && p.get('sport','basketball') == 'basketball'
           && p.name is string && p.name.size() <= 80 && p.name.matches('.*[^ ].*')
           && p.members is list && p.members.size() <= 25
           && p.members.toSet().size() == p.members.size()
@@ -41,6 +42,49 @@ service cloud.firestore {
           && request.resource.data.email == request.auth.token.email;
         allow read, delete: if coach() && parent().owner == request.auth.uid;
       }
+      function backup(game) {
+        return /databases/$(database)/documents/programs/$(program)/recovery/$(game);
+      }
+      function currentDevice(game,d) {
+        return !exists(backup(game)) || (get(backup(game)).data.writer == request.auth.uid
+          && d.get('device','') == get(backup(game)).data.device);
+      }
+      match /recovery/{game} {
+        function scheduled() {
+          return /databases/$(database)/documents/programs/$(program)/games/$(game);
+        }
+        function validBackup() {
+          let d=request.resource.data;
+          return permits('results') && get(scheduled()).data.us == null
+            && d.keys().hasOnly(['writer','device','source','revision','epoch','at','payload','sport'])
+            && d.writer == request.auth.uid && d.at == request.time
+            && d.sport == 'basketball'
+            && d.device is string && d.device.size() == 36
+            && d.source is string && d.source.size() <= 80
+            && d.revision is int && d.revision > 0 && d.epoch is int
+            && d.payload is string && d.payload.size() <= 850000;
+        }
+        function nextSave() {
+          let d=request.resource.data;
+          let old=resource.data;
+          return d.source == old.source && (
+            (d.writer == old.writer && d.device == old.device && d.epoch == old.epoch && d.revision > old.revision)
+            || (d.device != old.device && d.epoch == old.epoch+1
+              && d.payload == old.payload && d.revision == old.revision));
+        }
+        allow get: if permits('results') && exists(scheduled());
+        allow create: if validBackup() && request.resource.data.epoch == 1;
+        allow update: if validBackup() && nextSave();
+        allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(scheduled());
+        match /history/{slot} {
+          allow get: if permits('results') && exists(scheduled());
+          allow create, update: if permits('results') && slot in ['0','1','2']
+            && request.resource.data == get(backup(game)).data
+            && getAfter(backup(game)).data.writer == request.auth.uid
+            && getAfter(backup(game)).data.revision > request.resource.data.revision;
+          allow delete: if coach() && request.auth.uid == parent().owner && !existsAfter(scheduled());
+        }
+      }
       match /live/{game} {
         function schedule() {
           return /databases/$(database)/documents/programs/$(program)/games/$(game);
@@ -48,7 +92,7 @@ service cloud.firestore {
         function publish() {
           let d = request.resource.data;
           return permits('results') && get(schedule()).data.us == null
-            && d.keys().hasOnly(['writer','source','revision','at','payload'])
+            && currentDevice(game,d) && d.keys().hasOnly(['writer','source','revision','at','payload','device'])
             && d.writer == request.auth.uid && d.at == request.time
             && d.source is string && d.source.size() <= 80
             && d.revision is int && d.revision >= 1
@@ -61,13 +105,15 @@ service cloud.firestore {
           && request.resource.data.revision >= resource.data.revision;
         allow delete: if member() && (request.auth.uid == parent().owner
           || (permits('results') && getAfter(schedule()).data.us != null)
-          || resource.data.writer == request.auth.uid);
+          || resource.data.writer == request.auth.uid
+          || (permits('results') && getAfter(backup(game)).data.writer == request.auth.uid
+            && getAfter(backup(game)).data.device != get(backup(game)).data.device));
       }
       match /games/{game} {
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
           let g = request.resource.data;
-          return g.keys().hasOnly(['team','day','opponent','site','us','them','by','at'])
+          return g.keys().hasOnly(['team','day','opponent','site','us','them','by','at','device'])
             && g.team in parent().teams && g.team is string
             && g.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
             && g.opponent is string && g.opponent.size() > 0 && g.opponent.size() <= 80
@@ -78,7 +124,8 @@ service cloud.firestore {
         allow read: if member();
         allow create: if permits('schedule') && validGame() && request.resource.data.us == null;
         allow update: if permits('results') && validGame()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at']);
+          && (resource.data.us != null || currentDevice(game,request.resource.data))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at','device']);
         allow delete: if coach() && request.auth.uid == parent().owner;
       }
     }
