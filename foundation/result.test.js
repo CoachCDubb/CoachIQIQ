@@ -69,7 +69,7 @@ test('a scoring change breaks a run and a new five starts a new stretch',()=>{
  assert.ok(signals(data).some(a=>a.key==='swing1'));
 });
 
-import {postgame} from './report.js';
+import {postgame,isTurnover} from './report.js';
 import {createGame,finishPossession,advancePeriod,recordTechnicalFreeThrow,finishGame} from '../offline-app/dist/model.js';
 
 function finalCopy(){
@@ -99,4 +99,16 @@ test('postgame rejects unlocked, live, foreign, unsupported or damaged copies',(
  for(const change of [{revision:8},{source:'another'},{sport:'soccer'},{payload:'broken'}]){
   assert.throws(()=>postgame({...backup(g),...change},match));
  }
+});
+
+test('both committed and forced turnovers appear on the correct side',()=>{
+ const g=createGame({...match,gameDate:match.day});
+ finishPossession(g,0,true);
+ finishPossession(g,0,true);
+ finishPossession(g,2);
+ finishGame(g,2,0);
+ const data=postgame(backup({...g,transferLocked:true,revision:5}),{...match,us:2,them:0});
+ assert.equal(data.changed,false);
+ assert.deepEqual(data.stats.teams.map(t=>t.to),[1,1]);
+ assert.deepEqual(data.log.filter(isTurnover).map(p=>p.teamSide),['offense','defense']);
 });

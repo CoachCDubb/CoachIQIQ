@@ -15,7 +15,7 @@ export function snapshot(g,period,score,analytics,log){
   });
   const fouls=courtFouls(log,side).rows.map(([j,n])=>[jersey(j),n]);
   const numbers=teamJerseys((i?g.opponentRoster:g.ourRoster)||[],log,side,g.technicalFreeThrows);
-  return {score:i?score.opponent:score.our,poss:a.possessions,points:a.points,to:a.turnovers,
+  return {score:i?score.opponent:score.our,poss:a.possessions,points:a.points,to:i?a.forcedTurnovers??a.turnovers:a.turnovers,
    boards:a.offensiveRebounds,paint:a.paintTouches,shots,fouls,numbers};
  });
  const {currentStops:stops,total:kills}=analytics.intelligence.kills;

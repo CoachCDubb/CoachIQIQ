@@ -1,4 +1,5 @@
 import {doc,getDocFromServer} from 'firebase/firestore';
+import {coverage} from '../offline-app/dist/basketball.js';
 import {gameReport,TAGS} from '../offline-app/dist/model.js';
 import {decode} from './recovery.js';
 import {validateFinal} from './result.js';
@@ -12,6 +13,11 @@ export function postgame(saved,match){
  const {objectiveGame,analytics,score,review,quality}=gameReport(game,{context:false});
  const log=objectiveGame.possessions;
  const stats=snapshot(game,'Final',score,analytics,log);
+ const {boards,tag}=coverage(game);
+ stats.teams.forEach((team,i)=>{
+  if(!boards)team.boards='—';
+  if(!tag('paintTouch',i?'defense':'offense'))team.paint='—';
+ });
  const regulation=game.gameFormat==='Halves'?2:4;
  const periods=Array.from({length:game.period},(_,i)=>({
   label:i>=regulation?'OT '+(i+1-regulation):(regulation===2?'H':'Q')+(i+1),
@@ -32,6 +38,8 @@ function add(parent,tag,text){
  parent.append(el);
  return el;
 }
+
+export const isTurnover=p=>p.turnover||p.forcedTurnover;
 
 function possessions(parent,{game,log,periods}){
  const filters=add(parent,'div');
@@ -56,13 +64,13 @@ function possessions(parent,{game,log,periods}){
   if(event)limit=40;
   const rows=log.filter(p=>(!+period.value||p.period===+period.value)&&
    (!+side.value||p.teamSide===(+side.value===1?'offense':'defense'))&&
-   [true,p.points>0,p.turnover,p.points===0][+outcome.value]);
+   [true,p.points>0,isTurnover(p),p.points===0][+outcome.value]);
   count.textContent=rows.length+' of '+log.length+' possessions · Technical shots and score adjustments are separate.';
   list.replaceChildren();
   for(const p of rows.slice(0,limit)){
    const row=add(list,'article');
    add(row,'small','#'+p.sequence+' · '+periods[p.period-1]?.label+' · '+(p.teamSide==='offense'?game.team:game.opponent));
-   add(row,'strong',p.turnover?'Turnover':p.points+' pts');
+   add(row,'strong',isTurnover(p)?'Turnover':p.points+' pts');
    const events=(p.playEvents||[]).map(e=>(e.jersey!=null&&e.jersey!==''?'#'+e.jersey+' ':'')+
     (tags.get(e.type)||String(e.type).replace(/([A-Z0-9])/g,' $1').toLowerCase()));
    add(row,'div',events.join(' · ')||'No event detail recorded');
@@ -108,7 +116,7 @@ function render(body,match,data){
   },
   'Box score & shots'(){
    renderStats(content,stats,[game.team,game.opponent],[game.ourRoster,game.opponentRoster]);
-   add(content,'p','Player points come from recorded shots. Score adjustments and unassigned shots can cause differences.');
+   add(content,'p','A dash marks untracked or unavailable data. Player points come from recorded shots. Score adjustments and unassigned shots can cause differences.');
   },
   Possessions(){possessions(content,data);}
  };
