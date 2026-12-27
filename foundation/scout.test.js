@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blank,previous,series,validate,outcome,rematch} from './scout-data.js';
+import {rehearsal,blank,previous,series,validate,outcome,rematch} from './scout-data.js';
 
 const game={id:'x',team:'JV',day:'2027-01-03',opponent:'East High',us:0,them:2};
 test('prior meetings isolate team and opponent and exclude ambiguous same-day results',()=>{
@@ -35,4 +35,11 @@ test('reject malformed rows and excessive inputs',()=>{
  for(const patch of [{focus:' '},{tasks:Array(13).fill({})},{goals:[{...goal,target:1.5}]},
   {matchups:[{player:'',defender:'a',coverage:'b'}]},{notes:'x'.repeat(801)}])
   assert.throws(()=>validate({...blank(),focus:'Press',...patch}));
+});
+
+test('practice draft includes on-court strategy only',()=>{
+ const draft=rehearsal(game,{...blank(),focus:'Press',defense:'Switch',
+  tasks:[{task:'private'}],matchups:[{player:'private'}],notes:'private',review:'private'});
+ assert.deepEqual(draft.blocks.map(b=>b.cue).slice(1),['Switch','Press']);
+ assert.ok(!JSON.stringify(draft).includes('private'));
 });

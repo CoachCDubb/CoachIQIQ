@@ -38,3 +38,13 @@ export function validate(data){
    !score(g.target)||(g.actual!==null&&!score(g.actual)))throw Error('Check each objective and enter whole numbers from −999 to 999.');
  return data;
 }
+
+// Copy only team-facing strategy, never personnel, staff notes or evaluations.
+export function rehearsal(game,data){
+ const blocks=[{title:'Warm-up',minutes:8,cue:'Dynamic movement, controlled stops and partner passing.'}];
+ for(const key of ['offense','defense','transition','special']){
+  if(data[key])blocks.push({title:sections[key],minutes:key==='special'?8:12,cue:data[key]});
+ }
+ blocks.push({title:'Live rehearsal',minutes:15,cue:data.focus});
+ return {title:'Game prep · '+game.opponent,focus:'Prepare for '+game.opponent+' · '+game.day,blocks};
+}

@@ -178,7 +178,8 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
-  if(scoutPanel?.open&&(!p||!can('scout')||scoutPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])||!scoutPanel.matches(games)))scoutPanel.close();
+  if(scoutPanel?.open&&(!p||!can('scout')||scoutPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))scoutPanel.close();
+  if(scoutPanel?.open)scoutPanel.updateSchedule(games);
   if(practicePanel?.open&&(!can('practice')||practicePanel.context!==JSON.stringify([p.season,p.teams,p.staff,p.members])))practicePanel.close();
   if(playersPanel?.open&&(!can('results')||!playersPanel.matchesSchedule(games)))playersPanel.close();
   if(seasonPanel?.open&&(!can('results')||!seasonPanel.matchesSchedule(games)))seasonPanel.close();
@@ -314,16 +315,20 @@ function workspace(user){
       if(!closed&&active?.id===match.program)openCourt(auth,db,match,players);
      },'Open tracker');
    }
+   function startPractice(team,draft){
+    practicePanel=openPractice(db,active.id,p,uid,games,team,draft);
+    practicePanel.addEventListener('close',e=>{if(practicePanel===e.target)practicePanel=null;},{once:true});
+   }
    if(act==='scout'||(act==='nav'&&id==='Scouting')){
     const info=p.staff?.[uid]||{},head=p.owner===uid;
     if(!head&&(!info.scout||info.role==='Read only'))return;
-    scoutPanel=openScout(db,active.id,p,uid,games,act==='scout'?id:'',head||!!info.results);
+    scoutPanel=openScout(db,active.id,p,uid,games,act==='scout'?id:'',head||!!info.results,
+     head||info.practice?startPractice:null);
     scoutPanel.addEventListener('close',e=>{if(scoutPanel===e.target)scoutPanel=null;},{once:true});
     return;
    }
    if(act==='nav'&&id==='Practice'){
-    practicePanel=openPractice(db,active.id,p,uid,games,filter);
-    practicePanel.addEventListener('close',e=>{if(practicePanel===e.target)practicePanel=null;},{once:true});
+    startPractice(filter);
     return;
    }
    if(act==='nav'&&id==='Players'){

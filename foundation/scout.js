@@ -1,6 +1,6 @@
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {add,group,button,field,table,actions,submit} from './practice-ui.js';
-import {previous,series,sections,metrics,blank,rematch,outcome,validate} from './scout-data.js';
+import {rehearsal,previous,series,sections,metrics,blank,rematch,outcome,validate} from './scout-data.js';
 import {readFinal} from './continuity.js';
 import {loadFinals,practiceNotes} from './season-data.js';
 import {scout} from '../offline-app/dist/season.js';
@@ -18,7 +18,7 @@ function editor(ctx,data,version){
  add(form,'p','All scouting staff can edit. The first five sections, matchups and objectives appear on the team printout.','p-muted');
  for(const [key,title] of Object.entries(sections))
   field(form,title,key,data[key],'textarea',800).required=key==='focus';
- // Keep row controls alive when a teammate adds another assignment or goal.
+ // Preserve unsaved field values while adding or removing a row.
  function rows(key,title,singular,initial,build){
   add(form,'h3',title);
   const list=group(form,'scout-rows');
@@ -113,7 +113,7 @@ function evidence(ctx,rows,area){
  add(area,'p','Uses up to ten recent meetings. Player numbers are shown separately for each game.','p-muted');
 }
 
-function brief(ctx,record,rows){
+function brief(ctx,record){
  const {game,root,coach,uid,save}=ctx;
  const {data,version,by}=record;
  const sheet=group(root,'p-sheet');
@@ -143,6 +143,13 @@ function brief(ctx,record,rows){
  const ops=actions(root);
  button(ops,'Edit game plan',()=>ctx.edit(data,version),true);
  button(ops,'Print team brief',()=>window.print());
+ if(ctx.startPractice&&game.us==null){
+  add(root,'p','Draft practice copies the five strategy sections into an editable agenda. Check the date and wording before sharing with all practice staff.','p-muted');
+  button(ops,'Draft practice',()=>{
+   ctx.panel.close();
+   ctx.startPractice(game.team,rehearsal(game,data));
+  });
+ }
  const staff=group(root,'p-private');
  add(staff,'h3','Scouting staff only');
  add(staff,'p',data.tasks.filter(t=>t.done).length+' of '+data.tasks.length+' assignments complete');
@@ -161,7 +168,7 @@ function brief(ctx,record,rows){
  if(data.review){add(staff,'h3','Postgame review');add(staff,'p',data.review);}
 }
 
-export function openScout(db,program,p,uid,games,initial,results){
+export function openScout(db,program,p,uid,games,initial,results,startPractice){
  const panel=add(document.body,'dialog',null,'watch practice scout');
  panel.setAttribute('aria-label','Scouting');
  const bar=group(panel,'bar');
@@ -172,13 +179,24 @@ export function openScout(db,program,p,uid,games,initial,results){
  const root=group(panel,'p-root');
  const coach=id=>!id?'Unassigned':id===p.owner?'Head coach':p.staff?.[id]?.name||'Former staff';
  const staff=p.members.filter(id=>id===p.owner||(p.staff?.[id]?.scout&&p.staff[id].role!=='Read only')).map(id=>[id,coach(id)]);
- const ordered=games.slice().sort((a,b)=>a.us==null&&b.us==null?a.day.localeCompare(b.day):
+ const order=list=>list.slice().sort((a,b)=>a.us==null&&b.us==null?a.day.localeCompare(b.day):
   a.us==null?-1:b.us==null?1:b.day.localeCompare(a.day));
+ let ordered=order(games);
  const path=id=>doc(db,'programs',program,'scouts',id);
  let stop,editing=false,busy=false,latest=null,game,rows;
- const ctx={root,panel,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
+ const ctx={root,panel,startPractice,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
  panel.context=JSON.stringify([p.staff,p.members,p.teams,p.season]);
- panel.matches=list=>JSON.stringify(list.map(g=>[g.id,label(g)]))===JSON.stringify(games.map(g=>[g.id,label(g)]));
+ // A score arriving on a different device should not discard a draft.
+ panel.updateSchedule=list=>{
+  if(list===games)return;
+  games=list;ordered=order(list);
+  if(!game){if(ordered.length)select(ordered[0]);return;}
+  const current=list.find(g=>g.id===game.id);
+  if(!current){panel.close();return;}
+  ctx.game=game=current;
+  rows=previous(games,game);
+  if(!editing&&!busy&&root.childElementCount)show();
+ };
  panel.onclose=()=>{stop?.();panel.remove();};
  panel.oncancel=e=>{if(busy)e.preventDefault();};
  panel.showModal();
@@ -190,7 +208,7 @@ export function openScout(db,program,p,uid,games,initial,results){
   root.replaceChildren();
   status.textContent='Loading game plan…';
   stop=onSnapshot(path(g.id),{includeMetadataChanges:true},snap=>{
-   if(game!==g||!panel.open||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+   if(game.id!==g.id||!panel.open||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
    const current=snap.data();
    try{if(current)validate(current.data);}
    catch{root.replaceChildren();status.textContent='Invalid game plan. Contact the program owner.';return;}
@@ -198,7 +216,7 @@ export function openScout(db,program,p,uid,games,initial,results){
    latest=current;
    if(editing||busy)status.textContent='A coach updated this plan. Save your notes separately before discarding edits.';
    else show();
-  },()=>{if(game===g){root.replaceChildren();status.textContent='Cannot load this plan. Check scouting access and reopen online.';}});
+  },()=>{if(game.id===g.id){root.replaceChildren();status.textContent='Cannot load this plan. Check scouting access and reopen online.';}});
  }
  function edit(data,version){
   editing=true;panel.scrollTop=0;
@@ -227,7 +245,7 @@ export function openScout(db,program,p,uid,games,initial,results){
   const picker=field(root,'Matchup','game',game.id,ordered.map(g=>[g.id,label(g)]));
   picker.onchange=()=>select(ordered.find(g=>g.id===picker.value));
   const view=group(root,'p-view');
-  if(latest)brief({...ctx,root:view},latest,rows);
+  if(latest)brief({...ctx,root:view},latest);
   else{
    add(view,'h2',game.team+' vs '+game.opponent);
    button(view,'Create game plan',()=>edit(blank(),0),true);
