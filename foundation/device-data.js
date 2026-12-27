@@ -1,3 +1,4 @@
+import {splitIssue,shared} from './shared-data.js';
 import {allowed} from './pilot-data.js';
 
 export const duties={
@@ -24,8 +25,9 @@ export function decode(payload){
   const rows=JSON.parse(payload);
   if(Array.isArray(rows)&&rows.length>0&&rows.length<=limit&&
    rows.every(r=>r&&Object.hasOwn(duties,r.role)&&typeof r.role==='string'&&
+    (r.stats===undefined||Array.isArray(r.stats)&&r.stats.every(k=>typeof k==='string'))&&
     typeof r.name==='string'&&r.name.length<=32&&typeof r.user==='string'&&r.user.length<=128))
-   return rows.map(({name,role,user})=>({name,role,user}));
+   return rows.map(({name,role,user,stats})=>stats?{name,role,user,stats}:{name,role,user});
  }catch{}
  return null;
 }
@@ -40,7 +42,7 @@ export function issue(rows,p){
   if(r.user&&!p.members.includes(r.user))return 'Replace the former staff member before publishing.';
   if(r.role==='scorer'&&!allowed(p,r.user,'results'))return 'Assign the scorer to a staff member with results access.';
  }
- return '';
+ return shared(rows)?splitIssue(rows,p):'';
 }
 export function available(r,p,uid){
  return p.members.includes(uid)&&(!r.user||r.user===uid)&&

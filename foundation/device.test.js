@@ -43,3 +43,49 @@ test('malformed plans and ambiguous labels cannot be published',()=>{
  rows[0].user='head';rows[1].name=' IPAD 1 ';
  assert.match(issue(rows,p),/different/);
 });
+
+import {grantMap,split,summarize,categories} from './shared-data.js';
+test('split entry is exclusive, requires an eligible operator and covers scoring',()=>{
+ const rows=split(preset(2,p,'head'));
+ rows[0].user='stat';
+ assert.equal(issue(rows,p),'');
+ assert.deepEqual(decode(JSON.stringify(rows)),rows);
+ const map=grantMap(rows,8);
+ assert.equal(map.fg,'stat');assert.equal(map.sub,'stat');
+ assert.equal(map.foul,'head');assert.equal(map.oreb,'head');
+ assert.ok(Object.keys(categories).every(k=>map[k]));
+ rows[1].stats.push('fg');
+ assert.match(issue(rows,p),/only one/);
+ rows[1].stats.pop();rows[1].user='viewer';
+ assert.match(issue(rows,p),/active role/);
+ rows[1].user='stat';
+ assert.match(issue(rows,p),/separate/);
+ rows[1].user='head';rows[0].stats=['sub'];
+ assert.match(issue(rows,p),/free throws/);
+});
+test('combined entries, corrections, jerseys, lineups and shot attribution',()=>{
+ let i=0;
+ const events={};
+ function record(kind,extra={}){
+  const id=String(++i);
+  return events[id]={id,kind,time:i,side:0,period:1,player:'00',...extra};
+ }
+ record('sub',{out:''});
+ record('sub',{out:'00',player:'4'});
+ record('fg',{made:true,value:3});
+ record('spot',{shot:'3',x:25,y:46});
+ record('ft',{value:1,made:false});
+ record('ast',{player:'4'});record('oreb');
+ record('foul');record('teamFoul',{player:''});
+ record('period',{period:2});
+ record('fg',{side:1,made:true,value:2,period:2});
+ const state=summarize(events);
+ assert.equal(state.period,2);assert.equal(state.spots.get('3').x,25);
+ assert.deepEqual(state.teams.map(t=>t.total.pts),[3,2]);
+ assert.equal(state.teams[0].fouls[1],2);
+ assert.equal(state.teams[0].players.get('00').foul,1);
+ assert.equal(state.teams[0].players.get('00').fta,1);
+ assert.deepEqual([...state.teams[0].five],['4']);
+ events['3'].void=true;
+ assert.equal(summarize(events).teams[0].total.pts,0);
+});
