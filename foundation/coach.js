@@ -68,7 +68,7 @@ export function coach(panel,scope){
    for(const [key,[,value]] of Object.entries(categories))form.elements[key].value=value;
    suggestions.checked=false;
   });
-  make(form,'button','Save alerts');
+  make(form,'button','Save alerts').type='submit';
   button(dialog,'Cancel',()=>dialog.close());
   dialog.onclose=()=>dialog.remove();
   form.onsubmit=async e=>{
@@ -149,12 +149,13 @@ export function coach(panel,scope){
   const rows=signals(next,config);
   const key=JSON.stringify([next.period,rows]);
   if(last===key&&fresh===isFresh&&!silent)return;
+  const reconnected=!fresh&&isFresh;
   last=key;fresh=isFresh;
   const prior=new Map(current.map(a=>[a.key,a]));
   let added=null;
   current=rows.map(a=>{
    const prev=prior.get(a.key);
-   if(prev)return Object.assign(prev,a);
+   if(prev)return Object.assign(prev,a,{period:next.period,score:next.teams.map(t=>t.score).join('–')});
    const entry={...a,period:next.period,score:next.teams.map(t=>t.score).join('–')};
    history.unshift(entry);history.length=Math.min(history.length,50);
    added??=entry;

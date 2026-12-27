@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     banner.tap()
     coach.get_by_text('Settings',exact=True).tap()
     viewer.fill('.coach-options input[name=run]', '2')
-    viewer.tap('.coach-options form button')
+    viewer.tap('.coach-options form button[type=submit]')
     expect(coach.locator('.signal')).to_contain_text('6 unanswered')
     expect(coach.locator('.signal p')).to_have_count(0)
     coach.get_by_text('Acknowledge',exact=True).tap()
