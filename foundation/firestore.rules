@@ -7,17 +7,58 @@ service cloud.firestore {
     match /programs/{program} {
       function valid() {
         let p = request.resource.data;
-        return p.keys().hasOnly(['owner','members','name'])
+        return p.keys().hasOnly(['owner','members','name','season','color','logo','teams','staff'])
           && p.name is string && p.name.size() <= 80 && p.name.matches('.*[^ ].*')
           && p.members is list && p.members.size() <= 25
           && p.members.toSet().size() == p.members.size()
-          && p.owner in p.members;
+          && p.owner in p.members
+          && p.get('season','') is string && p.get('season','').size() <= 30
+          && p.get('color','#16785a').matches('#[a-fA-F0-9]{6}')
+          && p.get('teams',[]) is list && p.get('teams',[]).size() <= 40
+          && p.get('staff',{}) is map && p.get('staff',{}).size() <= 25
+          && p.get('logo','') is string && p.get('logo','').size() <= 65000;
       }
       allow read: if coach() && request.auth.uid in resource.data.members;
       allow create: if coach() && valid() && request.resource.data.owner == request.auth.uid
           && request.resource.data.members == [request.auth.uid];
       allow update: if coach() && resource.data.owner == request.auth.uid && valid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','name','season','color','teams','logo','staff']);
+      function parent() {
+        return get(/databases/$(database)/documents/programs/$(program)).data;
+      }
+      function member() {
+        return coach() && request.auth.uid in parent().members;
+      }
+      function permits(key) {
+        let uid = request.auth.uid;
+        let info = parent().get('staff',{}).get(uid,{});
+        return member() && (uid == parent().owner ||
+          (info.get('role','Read only') != 'Read only' && info.get(key,false) == true));
+      }
+      match /requests/{uid} {
+        allow create: if coach() && uid == request.auth.uid && !member()
+          && request.resource.data.keys().hasOnly(['email'])
+          && request.resource.data.email == request.auth.token.email;
+        allow read, delete: if coach() && parent().owner == request.auth.uid;
+      }
+      match /games/{game} {
+        function score(n) { return n is int && n >= 0 && n <= 999; }
+        function validGame() {
+          let g = request.resource.data;
+          return g.keys().hasOnly(['team','day','opponent','site','us','them','by','at'])
+            && g.team in parent().teams && g.team is string
+            && g.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && g.opponent is string && g.opponent.size() > 0 && g.opponent.size() <= 80
+            && g.site in ['Home','Away','Neutral']
+            && ((g.us == null && g.them == null) || (score(g.us) && score(g.them)))
+            && g.by == request.auth.uid && g.at == request.time;
+        }
+        allow read: if member();
+        allow create: if permits('schedule') && validGame() && request.resource.data.us == null;
+        allow update: if permits('results') && validGame()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at']);
+        allow delete: if coach() && request.auth.uid == parent().owner;
+      }
     }
   }
 }

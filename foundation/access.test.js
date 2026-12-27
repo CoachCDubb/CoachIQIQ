@@ -26,3 +26,36 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertSucceeds(updateDoc(p,{members:['head']}));
  await assertFails(getDoc(program(assistant)));
 });
+
+import {serverTimestamp} from 'firebase/firestore';
+test('request identity, approvals, separate team permissions and revocation',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const user=id=>env.authenticatedContext(id,{email_verified:true,email:id+'@example.org'}).firestore();
+ const head=user('h'),assistant=user('a'),other=user('o');
+ const root='programs/two',p=doc(head,root),req=root+'/requests/a',game=root+'/games/one';
+ const g=doc(assistant,game);
+ await assertSucceeds(setDoc(p,{owner:'h',name:'West',members:['h']}));
+ await assertFails(setDoc(doc(other,req),{email:'a@example.org'}));
+ await assertFails(setDoc(doc(assistant,req),{email:'h@example.org'}));
+ await assertSucceeds(setDoc(doc(assistant,req),{email:'a@example.org'}));
+ await assertFails(getDoc(doc(other,req)));
+ await assertSucceeds(getDoc(doc(head,req)));
+ const grant=role=>updateDoc(p,{staff:{a:{role,schedule:true,results:role==='Statistician'}}});
+ await assertSucceeds(updateDoc(p,{teams:['JV'],members:['h','a'],season:'2026',color:'#112233'}));
+ const data={team:'JV',opponent:'East',site:'Home',day:'2026-12-01',us:null,them:null,by:'a',at:serverTimestamp()};
+ await assertFails(setDoc(g,data));
+ await assertSucceeds(grant('Read only'));
+ await assertFails(setDoc(g,data));
+ await assertSucceeds(grant('Manager'));
+ await assertSucceeds(setDoc(g,data));
+ await assertFails(updateDoc(g,{us:1,them:2,at:serverTimestamp()}));
+ await assertFails(getDoc(doc(other,game)));
+ await assertSucceeds(grant('Statistician'));
+ await assertSucceeds(updateDoc(g,{us:55,them:44,at:serverTimestamp()}));
+ await assertFails(updateDoc(g,{team:'Varsity',at:serverTimestamp()}));
+ await assertFails(deleteDoc(g));
+ await assertSucceeds(updateDoc(p,{members:['h']}));
+ await assertFails(getDoc(g));
+ await assertFails(updateDoc(g,{us:56,at:serverTimestamp()}));
+});
