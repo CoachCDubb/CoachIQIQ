@@ -176,7 +176,7 @@ export function renderStats(body,data,names,rosters){
  });
 }
 export function watch(db,match,owner){
- const panel=node(document.body,'dialog');panel.className='watch';
+ const panel=node(document.body,'dialog');panel.className='watch live-view';
  const top=node(panel,'div');top.className='bar';
  node(top,'button','Close').onclick=()=>panel.close();
  const status=node(top,'strong'),alerts=coach(panel,match.scope),body=node(panel,'div');

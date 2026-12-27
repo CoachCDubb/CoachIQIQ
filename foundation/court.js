@@ -4,12 +4,17 @@ import {publisher} from './live.js';
 import {browserLocalPersistence,setPersistence} from 'firebase/auth';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 
+import {validShortcut} from './pilot-data.js';
+export function forgetCourt(uid){localStorage.removeItem(key(uid));}
 const key=uid=>'hq-court-1:'+uid;
 import {validateFinal,resultChange} from './result.js';
 const ready='serviceWorker' in navigator?
  navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
 export function savedCourt(uid){
- try{return JSON.parse(localStorage.getItem(key(uid)));}catch{return null;}
+ try{
+  const saved=JSON.parse(localStorage.getItem(key(uid)));
+  return validShortcut(saved)?saved:null;
+ }catch{return null;}
 }
 export async function remember(auth,match){
  if(!navigator.onLine)throw Error('Prepare this device online first.');
@@ -24,6 +29,8 @@ export function openCourt(auth,db,match,players=[]){
  const uid=auth.currentUser.uid;
  const panel=document.createElement('dialog');
  panel.className='court';
+ panel.dataset.resultsProgram=match.program;
+ panel.dataset.game=match.id;
  panel.innerHTML='<div><button>Back to program</button><small role="status"></small></div>';
  const frame=document.createElement('iframe');
  frame.title='CoachIQ GameDay';

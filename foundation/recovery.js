@@ -155,6 +155,8 @@ async function stage(scope,game){
 export async function recover(db,m,uid,open){
  const ref=refFor(db,m);
  const dlg=document.createElement('dialog');
+ dlg.dataset.resultsProgram=m.program;
+ dlg.dataset.game=m.id;
  document.body.append(dlg);
  dlg.onclose=()=>dlg.remove();
  dlg.innerHTML='<h2>Cloud recovery</h2><p role="status">Checking latest save…</p><div></div><button>Close</button>';
@@ -200,6 +202,7 @@ export async function recover(db,m,uid,open){
       tx.set(ref,{...now,epoch:token.epoch,device:token.id,writer:uid,at:serverTimestamp()});
      });
      localStorage.setItem(key(uid,m),JSON.stringify(token));
+     if(!dlg.open)return;
      dlg.close();
      open();
     }catch{note.textContent='Could not open that revision. Check storage and connection, then reopen Cloud recovery for the latest save.';}

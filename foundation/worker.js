@@ -14,3 +14,11 @@ self.addEventListener('fetch',event=>{
  const path=url.pathname==='/index.html'?'/':url.pathname;
  if(files.includes(path))event.respondWith(caches.open(name).then(async cache=>(await cache.match(path))||fetch(event.request)));
 });
+self.addEventListener('message',event=>{
+ if(event.data!=='check-shell'||!event.ports[0])return;
+ event.waitUntil((async()=>{
+  const cache=await caches.open(name);
+  const responses=await Promise.all(files.map(path=>cache.match(path)));
+  event.ports[0].postMessage({ready:responses.every(r=>r?.ok)});
+ })());
+});

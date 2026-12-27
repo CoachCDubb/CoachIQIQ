@@ -223,3 +223,18 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
  .scout .p-sheet{border:0}
  .scout .p-sheet h3{break-after:avoid}
 }
+
+.pilot-banner{background:linear-gradient(115deg,#102942,#155972);color:white;border-radius:14px;padding:14px 20px;border-left:6px solid #76dfb2;margin-top:14px}
+.pilot-banner p,.pilot-list p{font-size:15px;margin:6px 0}
+.pilot-list article,.pilot-list label{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;background:var(--secondary);border-radius:10px;border:0;margin:8px 0}
+.pilot-list label{cursor:pointer}
+.pilot-list input[type=checkbox]{flex:none;width:24px;height:24px;margin:0}
+.pilot-list label div,.pilot-list strong{flex:1}
+.pilot-list label small{display:block}
+.pilot-list p{flex-basis:100%}
+.pilot-list b{font-size:14px;padding:4px 9px;border-radius:8px}
+.pilot-list .pass{background:#cbf7e1;color:#135739}
+.pilot-list .review{background:#ffebc0;color:#694200}
+.pilot h3{margin-top:24px}
+.pilot .p-scroll td{overflow-wrap:anywhere}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--link);outline-offset:2px}

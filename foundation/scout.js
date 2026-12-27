@@ -1,3 +1,4 @@
+import {allowed} from './pilot-data.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {add,group,button,field,table,actions,submit} from './practice-ui.js';
 import {rehearsal,previous,series,sections,metrics,blank,rematch,outcome,validate} from './scout-data.js';
@@ -178,7 +179,7 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice){
  status.setAttribute('role','status');
  const root=group(panel,'p-root');
  const coach=id=>!id?'Unassigned':id===p.owner?'Head coach':p.staff?.[id]?.name||'Former staff';
- const staff=p.members.filter(id=>id===p.owner||(p.staff?.[id]?.scout&&p.staff[id].role!=='Read only')).map(id=>[id,coach(id)]);
+ const staff=p.members.filter(id=>allowed(p,id,'scout')).map(id=>[id,coach(id)]);
  const order=list=>list.slice().sort((a,b)=>a.us==null&&b.us==null?a.day.localeCompare(b.day):
   a.us==null?-1:b.us==null?1:b.day.localeCompare(a.day));
  let ordered=order(games);
