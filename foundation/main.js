@@ -1,3 +1,4 @@
+import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
 import {managerScreen} from './game-manager.js';
@@ -249,6 +250,7 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
+  document.querySelector('.objective-trends[open]')?.close();
   const board=document.querySelector('dialog.shared-board[open]');
   if(board)board.refreshMatch(p,games);
   const devices=document.querySelector('dialog.devices[open]');
@@ -297,7 +299,7 @@ function workspace(user){
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <div class="workspace"><nav aria-label="Program">${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn((t==='Staff'&&requests.length?'Staff ('+requests.length+')':t),'nav',t,page===t?'primary':'')).join('')}</nav><div class="desk">`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
-    html+='<div class="shortcuts">'+btn('Season analytics','season')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>';
+    html+='<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>';
    if(page==='History'){
     html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
      teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')+
@@ -395,6 +397,7 @@ function workspace(user){
      report.addEventListener('close',e=>{if(report===e.target)report=null;},{once:true});
     }
    }
+   if(act==='trends'&&allowed(p,uid,'results'))return trends(games,p,filter);
    if(act==='shared'){
     const game=games.find(g=>g.id===id);
     if(game?.crew)openShared(db,active.id,game,p,uid,()=>perform({act:'assign',id,live:true}));

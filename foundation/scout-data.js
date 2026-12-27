@@ -1,3 +1,4 @@
+import {metrics,sameGoal} from './objectives.js';
 const key=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
 export function previous(games,game){
  return games.filter(g=>g.id!==game.id&&g.us!=null&&g.day<game.day&&g.team===game.team&&
@@ -9,7 +10,7 @@ export function series(rows){
  return {record:[wins,losses,rows.length-wins-losses].join('–'),us:rows.length?avg('us'):'—',them:rows.length?avg('them'):'—'};
 }
 export const sections={focus:'Keys to the game',offense:'How we attack',defense:'How we defend',transition:'Transition and rebounding',special:'Press breaks, inbounds and late clock'};
-export const metrics=['Points scored','Points allowed','Margin','Coach tracked'];
+export {metrics};
 export const blank=()=>({focus:'',offense:'',defense:'',transition:'',special:'',matchups:[],tasks:[],goals:[],notes:'',review:''});
 export function rematch(data){
  const copy=blank();
@@ -20,7 +21,10 @@ export function rematch(data){
 }
 export function outcome(game,goal){
  if(game.us==null)return 'Pending';
- const value=[game.us,game.them,game.us-game.them,goal.actual][metrics.indexOf(goal.metric)];
+ const index=game.crew?.goals?.findIndex(g=>sameGoal(g,goal));
+ const grade=game.grades?.[index];
+ if(grade?.met!=null)return grade.value+' · '+(grade.met?'Met':'Missed');
+ const value=[game.us,game.them,game.us-game.them,goal.actual][['Points scored','Points allowed','Margin','Coach tracked'].indexOf(goal.metric)];
  if(value==null)return 'Needs review';
  return value+' · '+((goal.direction==='At least'?value>=goal.target:value<=goal.target)?'Met':'Missed');
 }
@@ -35,7 +39,7 @@ export function validate(data){
  for(const t of data.tasks)if(!required(t.task,160)||!str(t.lead,128)||typeof t.done!=='boolean')
   throw Error('Describe each staff assignment.');
  for(const g of data.goals)if(!required(g.label,100)||!metrics.includes(g.metric)||!['At least','At most'].includes(g.direction)||
-   !score(g.target)||(g.actual!==null&&!score(g.actual)))throw Error('Check each objective and enter whole numbers from −999 to 999.');
+   !score(g.target)||(g.metric.endsWith('%')&&(g.target<0||g.target>100))||(g.actual!==null&&!score(g.actual)))throw Error('Check each objective and enter whole numbers from −999 to 999.');
  return data;
 }
 

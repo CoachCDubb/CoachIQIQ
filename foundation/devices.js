@@ -1,3 +1,4 @@
+import {metrics,manual,publicGoals} from './objectives.js';
 import {bindDevice} from './pairing.js';
 import {managerContacts,isManager} from './manager-data.js';
 import {shared,split,grantMap,categories,contributor} from './shared-data.js';
@@ -32,7 +33,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  let devices={};
  const directory='operator-names:'+uid+':'+program;
  const savedNames=()=>{try{return JSON.parse(read(directory))||[];}catch{return [];}};
- let direct=editing;
+ let direct=editing,crew=game.crew||{},goals=[],dutiesByGoal=[],planGoals=[],showGoals=false;
+ const source=doc(db,'programs',program,'scouts',game.id);
  const template='device-template:'+uid+':'+program;
  const last='device-station:'+uid+':'+program+':'+game.id;
  const panel=add(document.body,'dialog',null,'devices');
@@ -56,7 +58,10 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
 
  panel.oncancel=e=>{if(saving||warn())e.preventDefault();};
  function begin(rows){
-  draft=rows;dirty=false;base=version;draw();
+  draft=rows;dirty=false;base=version;
+  goals=publicGoals(crew.goals?.length?crew.goals:planGoals);
+  dutiesByGoal=goals.map((_,i)=>rows?.find(r=>r.user===crew['goal'+i])||rows?.find(r=>r.role==='scorer'));
+  showGoals=goals.length>0;draw();
  }
  function countLabel(rows){
   if(shared(rows))return rows.filter(r=>r.stats.length||r.role==='scorer').length+' input stations · '+rows.flatMap(r=>r.stats).length+' stats assigned';
@@ -68,6 +73,9 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  function change(){
   body.querySelectorAll('.assignment-list button').forEach((b,i)=>{
    b.textContent=operator(draft[i])+' · '+draft[i].stats.length+' stats';
+  });
+  body.querySelectorAll('.goal-owner').forEach(menu=>{
+   draft.forEach((r,i)=>menu.options[i+1].textContent=operator(r)+' · '+r.name);
   });
   dirty=true;
   message.textContent=issue(draft,p)||'Ready to publish · '+countLabel(draft);
@@ -83,6 +91,18 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   const error=issue(rows,p);
   if(error){message.textContent=error;return;}
   if(saving)return;
+  const next=shared(rows)?grantMap(rows,base+1):null;
+  if(next){
+   next.season=crew.season??p.season??'';
+   next.goals=goals;
+   for(const [i,g] of goals.entries())if(manual(g)){
+    const r=dutiesByGoal[i];
+    if(!draft.includes(r)||!r.user||(!isManager(r.user)&&!contributor(p,r.user))){
+     message.textContent='Assign an operator for '+g.label;return;
+    }
+    next['goal'+i]=r.user;
+   }
+  }
   if(shared(published)&&!confirm('Change assignments for all stations? Check that every iPad is synced first. Connected stations will refresh automatically.'))return;
   if(shared(rows)&&!shared(published)&&!confirm('Use shared entry for this game? Start before recording any plays. This replaces the solo tracker for this matchup and cannot import an existing game.'))return;
   const expected=base,payload=JSON.stringify(rows);
@@ -97,12 +117,13 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
      const old=scheduled.crew?.managers?(await tx.get(access)).data()?.devices:{};
      devices=Object.fromEntries(Object.entries(old||{}).filter(([,d])=>rows.some(r=>r.user===d.operator&&!emails[r.user]&&published?.find(x=>x.user===r.user)?.manager===r.manager)));
      if(!scheduled.crew)tx.set(board,{events:{},version:expected+1,revision:0});
-     tx.update(fixture,{crew:grantMap(rows,expected+1)});
+     tx.update(fixture,{crew:next});
      if(rows.some(r=>isManager(r.user))||scheduled.crew?.managers)
       tx.set(access,{contacts,devices,version:expected+1});
     }
     tx.set(ref,{payload,version:expected+1,at:serverTimestamp()});
    });
+   if(next)crew=next;
    remember(directory,JSON.stringify([...new Set([...rows.filter(r=>isManager(r.user)).map(r=>r.manager),...savedNames()])].slice(0,40)));
    // A game-only invitation must never transfer to another matchup.
    remember(template,JSON.stringify(rows.map(r=>isManager(r.user)?{...r,user:'',manager:undefined}:r)));
@@ -117,6 +138,50 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   const field=add(card,'label',label),menu=add(field,'select');
   for(const [key,text] of options)menu.add(new Option(text,key));
   menu.value=value;menu.onchange=()=>apply(menu.value);
+ }
+ function goalEditor(){
+  const group=add(body,'details',null,'goal-setup');
+  group.open=showGoals;
+  add(group,'summary','Game plan objectives · '+goals.length);
+  group.ontoggle=()=>{if(group.isConnected)showGoals=group.open;};
+  add(group,'p','Only these objectives are shared with operators. The plan’s private notes stay with scouting staff. Published measures stay fixed so earlier plays keep their meaning.');
+  goals.forEach((g,i)=>{
+   const row=add(group,'div',null,'goal-row');
+   add(row,'strong',g.label);
+   add(row,'div',g.metric+' · '+g.direction+' '+g.target);
+   if(manual(g)){
+    const menu=add(add(row,'label','Track '+g.label),'select',null,'goal-owner');
+    menu.add(new Option('Choose station',''));
+    draft.forEach((r,n)=>menu.add(new Option(operator(r)+' · '+r.name,String(n))));
+    menu.value=draft.includes(dutiesByGoal[i])?String(draft.indexOf(dutiesByGoal[i])):'';
+    menu.onchange=()=>{dutiesByGoal[i]=draft[menu.value];change();};
+   }else add(row,'small','Automatic · from recorded stats');
+   if(!crew.goals?.[i])button(row,'Remove objective',()=>{goals.splice(i,1);dutiesByGoal.splice(i,1);dirty=true;draw();});
+  });
+  if(goals.length>=12)return;
+  button(group,'+ Add objective',()=>{
+   const edit=add(panel,'dialog',null,'objective-editor');
+   add(edit,'h2','Game objective');
+   const label=add(add(edit,'label','Objective name'),'input');label.maxLength=100;
+   const measure=add(add(edit,'label','Measure'),'select');
+   for(const key of metrics)measure.add(new Option(key,key));
+   measure.value='Execution %';
+   const comparison=add(add(edit,'label','Comparison'),'select');
+   for(const d of ['At least','At most'])comparison.add(new Option(d,d));
+   const target=add(add(edit,'label','Target'),'input');target.type='number';target.value=80;
+   add(edit,'p','Execution % uses Yes ÷ (Yes + No). Coach tracked counts Yes answers. N/A is skipped.');
+   const alert=add(edit,'div');alert.setAttribute('role','alert');
+   button(edit,'Add to game',()=>{
+    const value=target.valueAsNumber;
+    if(!label.value.trim()||!Number.isInteger(value)||Math.abs(value)>999||
+     (measure.value.endsWith('%')&&(value<0||value>100))){
+     alert.textContent='Enter an objective and a whole target. Percentages must be 0–100.';return;
+    }
+    goals.push({label:label.value.trim(),metric:measure.value,direction:comparison.value,target:value});
+    dutiesByGoal.push(draft.find(r=>r.role==='scorer'));edit.close();showGoals=true;dirty=true;draw();
+   },'primary');
+   button(edit,'Cancel',()=>edit.close());edit.onclose=()=>edit.remove();edit.showModal();
+  });
  }
  function pickStats(r){
   const picker=add(panel,'dialog',null,'individual-stats');
@@ -241,12 +306,14 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    catch{prompt('Copy the private game link for '+r.manager,url);}
   });
   if(shared(published)){
+   const assignedGoals=(crew.goals||[]).filter((g,i)=>r.user&&crew['goal'+i]===r.user);
+   for(const g of assignedGoals)add(card,'strong','Track · '+g.label);
    add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||(scoring?'Period and final':'Live box score'));
    if(owner)button(card,'Change stats',()=>{
     begin(decode(JSON.stringify(published)));
     pickStats(draft[i]);
    });
-   if(mine)button(card,r.stats.length||scoring?'Open stat entry':'View box score',()=>{panel.close();launch('shared');},'primary');
+   if(mine)button(card,r.stats.length||scoring||assignedGoals.length?'Open stat entry':'View box score',()=>{panel.close();launch('shared');},'primary');
    return;
   }
   add(card,'p',duties[r.role][1]);
@@ -300,6 +367,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     draft.forEach(r=>button(choices,operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
    }
    add(body,'p',draft?'Shared entry · Check a stat to move it to this iPad. Use separate staff accounts. Tap a person to pick their stats. Personal fouls count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   if(draft)goalEditor();
    const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
   }else add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
@@ -338,6 +406,19 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   if(draft&&dirty){
    message.textContent=base!==version?'Newer plan available. Close and reopen before editing.':issue(draft,p)||'Unpublished changes';
    return;
+  }
+  if(owner){
+   body.inert=true;const expected=version;
+   try{
+    const current=(await getDocFromServer(fixture)).data();
+    if(!panel.open||version!==expected)return;
+    crew=current?.crew||{};
+    if(!crew.goals?.length){
+     planGoals=publicGoals((await getDocFromServer(source)).data()?.data?.goals);
+     if(!panel.open||version!==expected)return;
+    }
+    body.inert=false;
+   }catch{message.textContent='Could not verify the game plan. Reopen online.';return;}
   }
   if(owner&&published?.some(r=>isManager(r.user))){
    body.inert=true;const expected=version;

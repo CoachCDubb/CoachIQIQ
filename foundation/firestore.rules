@@ -324,11 +324,12 @@ service cloud.firestore {
               ['Assistant coach','Associate head coach','Manager','Statistician']);
         }
         function validEntry(e) {
-          return e.keys().hasOnly(['id','by','time','kind','side','period','player','out','made','value','shot','x','y','void'])
+          return e.keys().hasOnly(['id','by','time','kind','side','period','player','out','made','value','shot','x','y','void','answer'])
             && e.time is int && e.time > 0
             && e.period is int && e.period >= 1 && e.period <= 30
             && e.side in [0,1] && e.player.matches('[0-9]{0,3}') && e.void == false
-            && e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','spot']
+            && (e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','spot']
+              || (e.kind.matches('goal([0-9]|1[01])') && e.answer in ['Yes','No','N/A']))
             && (e.kind != 'sub' || (e.player != '' && e.out.matches('[0-9]{0,3}') && e.out != e.player))
             && (e.kind != 'spot' || (e.shot.matches('[a-zA-Z0-9-]{36}') && e.x is int && e.x >= 0 && e.x <= 100 && e.y is int && e.y >= 0 && e.y <= 100))
             && (e.kind in ['fg','ft']
@@ -384,9 +385,13 @@ service cloud.firestore {
           return resource.data.us == null && request.auth.uid == resource.data.crew.period
             && score(d.us) && score(d.them) && d.by == request.auth.uid && d.at == request.time
             && d.revision == getAfter(statsPath(game)).data.revision
-            && d.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at','revision']);
+            && d.get('grades',[]) is list && d.get('grades',[]).size() <= 12
+            && d.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at','revision','grades']);
         }
-        allow update: if assign();
+        allow update: if assign() || (coach() && parent().owner == request.auth.uid
+          && 'crew' in resource.data && resource.data.us == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pairChanged'])
+          && request.resource.data.pairChanged == request.time);
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
           let g = request.resource.data;

@@ -59,6 +59,8 @@ export function bindDevice(db,program,game,operator,version,code){
    tx.update(link,{program,game,operator});
   }
   tx.update(access,{devices});
+  // Wake matchup listeners so revoked operators close even before another play.
+  tx.update(doc(db,'programs',program,'games',game),{pairChanged:serverTimestamp()});
   return devices;
  });
 }

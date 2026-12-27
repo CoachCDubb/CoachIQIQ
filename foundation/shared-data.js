@@ -40,6 +40,7 @@ export function splitIssue(rows,p){
 }
 export function describe(e){
  const who=e.player?'#'+e.player+' · ':'';
+ if(e.kind.startsWith('goal'))return 'Objective '+(Number(e.kind.slice(4))+1)+' · '+e.answer;
  if(e.kind==='period')return 'Period '+e.period;
  if(e.kind==='sub')return (e.out?'#'+e.out+' off · ':'')+who+'on';
  if(e.kind==='fg'||e.kind==='ft')return who+(e.made?'Made ':'Missed ')+e.value+' PT';
@@ -54,7 +55,7 @@ export function summarize(events){
  const spots=new Map();
  let period=1;
  for(const e of log){
-  if(e.void)continue;
+  if(e.void||e.kind.startsWith('goal'))continue;
   if(e.kind==='period'){period=e.period;continue;}
   if(e.kind==='spot'){spots.set(e.shot,e);continue;}
   const t=teams[e.side];
