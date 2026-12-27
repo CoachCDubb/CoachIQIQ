@@ -17,3 +17,34 @@ button:disabled{opacity:.6}
 button:hover{filter:brightness(.94)}
 footer,#status{color:#496177;font-size:15px;margin-top:18px}
 code{display:block;background:#eff5fa;padding:12px;user-select:all}
+body{--surface:white;--line:#cedbe5;--secondary:#eef5fa;--muted:#456077;--link:#11619d}
+body.dark{color-scheme:dark;background:#09192a;color:#f2f8ff;--surface:#122a42;--secondary:#203d57;--line:#3a546a;--muted:#b9cfe0;--link:#96d4ff}
+main{width:min(94%,850px);margin:24px auto}
+section,dialog,input,select{background:var(--surface);color:inherit;border-color:var(--line)}
+dialog{width:min(95%,490px);border-radius:16px;border:0;padding:26px;overflow-wrap:anywhere}
+dialog::backdrop{background:#07192db0}
+dialog p[role=alert]{color:#e35436}
+button{background:var(--secondary);color:inherit;border-color:var(--line)}
+select{width:100%;font:inherit;min-width:0;padding:12px;border-radius:9px}
+input[type=color]{height:54px;padding:4px}
+input[type=checkbox]{width:22px;height:22px;vertical-align:middle}
+label{display:block;margin:10px 0}
+nav,.bar,.row,.hero,.counts{display:flex;align-items:center;gap:10px;margin:16px 0}
+nav,.row{flex-wrap:wrap}
+nav button,.bar button,.row button,#theme{width:auto;margin:0;flex-shrink:0;min-height:46px}
+nav button{flex:1 0 auto}
+#theme{background:#254967;border:0}
+.hero{background:linear-gradient(120deg,#0b2138,#194568);color:white;padding:24px 18px;border-left:8px solid var(--school);border-radius:14px;gap:18px}
+.hero b,.hero img{width:68px;height:68px;object-fit:contain;border-radius:14px;background:white;color:#123552;display:grid;place-items:center;font-size:24px;flex-shrink:0}
+.hero h1{margin:4px 0;font-size:clamp(22px,4vw,34px)}
+.counts div{padding:16px;background:var(--secondary);border-radius:12px;flex:1;color:var(--muted)}
+.counts b{display:block;font-size:24px}
+.row{padding:14px 0;border-top:1px solid var(--line)}
+.row div{flex:1;min-width:138px}
+.account{margin:24px 0 0;border-top:1px solid var(--line);padding-top:16px;justify-content:space-between}
+footer,#status,small,.account{color:var(--muted)}
+.hero small,header small{color:#d2e9ff}
+a{color:var(--link);font-weight:700}
+.dark .tag{color:#8df1bd}
+h2{font-size:21px;margin:24px 0 12px}
+@media(max-width:550px){.counts div{padding:9px;font-size:14px}.counts b{font-size:18px}.hero img,.hero b{width:40px;height:40px}.hero{padding:16px 10px;gap:10px}header{padding:12px}.account{font-size:13px}header small{display:none}}

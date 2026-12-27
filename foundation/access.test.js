@@ -43,6 +43,8 @@ test('request identity, approvals, separate team permissions and revocation',asy
  await assertSucceeds(getDoc(doc(head,req)));
  const grant=role=>updateDoc(p,{staff:{a:{role,schedule:true,results:role==='Statistician'}}});
  await assertSucceeds(updateDoc(p,{teams:['JV'],members:['h','a'],season:'2026',color:'#112233'}));
+ await assertSucceeds(deleteDoc(doc(head,req)));
+ await assertFails(setDoc(doc(assistant,req),{email:"a@example.org"}));
  const data={team:'JV',opponent:'East',site:'Home',day:'2026-12-01',us:null,them:null,by:'a',at:serverTimestamp()};
  await assertFails(setDoc(g,data));
  await assertSucceeds(grant('Read only'));
