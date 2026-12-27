@@ -59,3 +59,41 @@ test('swing needs two complete windows, respects settings, voids and gaps',()=>{
  assert.equal(B.shifts(g).length,0);
  assert.equal(A.evaluate(g).length,0);
 });
+
+test('courtside separates ties, missing credit, technical points and team scoring',()=>{
+ const g=game();
+ pair(g,3,2);pair(g,3,2);pair(g,2,0);
+ g.possessions[0].playEvents.at(-1).jersey='0';
+ g.possessions[2].playEvents.at(-1).jersey='10';
+ g.technicalFreeThrows=[{side:'opponent',jersey:'7',made:true}];
+ const {players,edges}=B.courtside(g);
+ assert.deepEqual(players[0].top.map(r=>r.jersey),['0','10']);
+ assert.equal(players[0].unknown,2);
+ assert.equal(players[1].top[0].last,0);
+ assert.equal(players[1].unknown,4);
+ assert.equal(edges[0].diff,6);
+ g.possessions[0].voided=true;
+ assert.equal(B.courtside(g).players[0].top.length,1);
+});
+test('courtside compares equal windows and pauses summaries across missing play',()=>{
+ const g=game();
+ for(let i=0;i<10;i++)pair(g,2,i<5?3:0);
+ assert.equal(B.courtside(g).swing.impact,15);
+ g.trackingGaps=[{boundarySequence:10}];
+ assert.deepEqual(B.courtside(g),{edges:[],players:[],swing:undefined});
+});
+test('current five uses only consecutive tracked trips and credits assists',()=>{
+ const g=game();
+ pair(g,2,3);
+ B.saveUnit(g,['0','1','2','3','4']);
+ for(let i=0;i<2;i++){
+  pair(g,2,0);
+  g.possessions.at(-2).extraCredits={'assist-0':'0'};
+ }
+ const {stretch,support}=B.courtside(g);
+ assert.equal(stretch.points,4);
+ assert.equal(stretch.stops,2);
+ assert.deepEqual(support[0],{key:'assist',value:2,leaders:['0']});
+ g.lineup[0]='5';
+ assert.equal(B.courtside(g).stretch,undefined);
+});

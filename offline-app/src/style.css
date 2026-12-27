@@ -503,3 +503,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .brand-mark img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;background:white;border-radius:8px}
 #logoPreview{width:96px;height:96px;object-fit:contain;background:white;border-radius:10px}
 .board-five.board-scroll{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:max(88px,21%);overflow-x:auto;padding-bottom:4px}
+.court-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;margin:8px 0}
+.court-cards>div{padding:9px 12px;border:1px solid var(--line);border-left:5px solid #518ed0;border-radius:10px;overflow-wrap:anywhere;break-inside:avoid}
+.court-cards .gain{border-left-color:#179863}
+.court-cards .loss{border-left-color:#db7933}
+.court-cards b{display:block;font-size:16px;line-height:1.35}
+@media screen{.huddle-return{position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0;margin:8px 0}}

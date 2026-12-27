@@ -542,3 +542,62 @@ export function seasonFive(g,games,players){
  if(count<2||Math.min(combined.off,combined.def)<10)return null;
  return {...rates(combined),games:count};
 }
+
+// Keep scoreboard corrections separate from credited plays and recent possessions.
+export function courtside(g){
+ const log=g.possessions.filter(p=>!p.voided);
+ const shiftsNow=shifts(g).filter(s=>s.change);
+ const swing=shiftsNow[0];
+ if(incomplete(g))return {swing,edges:[],players:[]};
+ const all=scoringEdges(log,g.technicalFreeThrows);
+ const edges=[all.find(x=>x.diff>0),all.find(x=>x.diff<0)].filter(Boolean);
+ const players=[];
+ for(const side of ['offense','defense']){
+  const trips=log.filter(p=>p.teamSide===side),recent=trips.slice(-5);
+  const scores=new Map();
+  let unknown=0;
+  function add(j,n,latest){
+   if(!n)return;
+   if(!/^\d{1,3}$/.test(j??'')){unknown+=n;return;}
+   const row=scores.get(j)||{jersey:j,points:0,last:0};
+   row.points+=n;
+   if(latest)row.last+=n;
+   scores.set(j,row);
+  }
+  for(const p of trips){
+   let accounted=0;
+   for(const e of p.playEvents||[]){
+    const points=e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0;
+    add(e.jersey,points,recent.includes(p));
+    accounted+=points;
+   }
+   unknown+=Math.max(0,p.points-accounted);
+  }
+  for(const t of g.technicalFreeThrows||[])if(!t.voided&&t.made&&t.side===(side==='offense'?'our':'opponent'))add(t.jersey,1,false);
+  const ranked=[...scores.values()].sort((a,b)=>b.points-a.points);
+  const top=ranked.filter(r=>r.points===ranked[0].points);
+  if(top.length)players.push({side,top,unknown,n:recent.length});
+ }
+ const boards=reboundRows(log);
+ const impact=playerImpact(log,'offense').map(r=>{
+  const b=boards.find(x=>x.jersey===r.jersey);
+  return {...r,boards:b?b.oreb+b.dreb:0};
+ });
+ for(const b of boards)if(!impact.some(r=>r.jersey===b.jersey))impact.push({jersey:b.jersey,boards:b.oreb+b.dreb});
+ const support=['boards','assist','steal','block'].flatMap(key=>{
+  const value=Math.max(0,...impact.map(r=>r[key]||0));
+  return value>=2?[{key,value,leaders:impact.filter(r=>r[key]===value).map(r=>r.jersey)}]:[];
+ });
+ const unit=orderedFive(g.lineup);
+ let stretch;
+ if(unit){
+  const tail=[];
+  for(let i=log.length-1;i>=0;i--){
+   if(orderedFive(log[i].lineup)?.join(',')!==unit.join(','))break;
+   tail.push(log[i]);
+  }
+  const stats=benchTotals(tail);
+  if(stats.off&&stats.def)stretch={...stats,unit};
+ }
+ return {edges,players,swing,support,stretch};
+}
