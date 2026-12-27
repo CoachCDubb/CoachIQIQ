@@ -1,3 +1,4 @@
+import {isManager} from './manager-data.js';
 import {splitIssue,shared} from './shared-data.js';
 import {allowed} from './pilot-data.js';
 
@@ -27,7 +28,12 @@ export function decode(payload){
    rows.every(r=>r&&Object.hasOwn(duties,r.role)&&typeof r.role==='string'&&
     (r.stats===undefined||Array.isArray(r.stats)&&r.stats.every(k=>typeof k==='string'))&&
     typeof r.name==='string'&&r.name.length<=32&&typeof r.user==='string'&&r.user.length<=128))
-   return rows.map(({name,role,user,stats})=>stats?{name,role,user,stats}:{name,role,user});
+   return rows.map(({name,role,user,stats,manager})=>{
+    if(!stats)return {name,role,user};
+    const row={name,role,user,stats};
+    if(isManager(user)&&typeof manager==='string')row.manager=manager.slice(0,50);
+    return row;
+   });
  }catch{}
  return null;
 }
@@ -39,7 +45,10 @@ export function issue(rows,p){
   const name=r.name.trim().toLowerCase();
   if(!name||names.has(name))return 'Give each iPad a different name.';
   names.add(name);
-  if(r.user&&!p.members.includes(r.user))return 'Replace the former staff member before publishing.';
+  if(isManager(r.user)&&shared(rows)){
+   if(!r.manager?.trim())return 'Enter a manager name for '+r.name+'.';
+   if(r.role==='scorer')return 'Choose a staff account with results access as game lead.';
+  }else if(r.user&&!p.members.includes(r.user))return 'Replace the former staff member before publishing.';
   if(r.role==='scorer'&&!allowed(p,r.user,'results'))return 'Assign the scorer to a staff member with results access.';
  }
  return shared(rows)?splitIssue(rows,p):'';

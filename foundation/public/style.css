@@ -482,3 +482,13 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .stat-choices label{min-height:46px}
 .shared-board .stat-picks button.on-floor{box-shadow:inset 0 -4px #00a482}
 .shared-board .stat-picks button.selected{background:#13548c;color:white}
+.assignment-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.assignment-list button{margin:0;border:1px solid #129f87;width:auto;min-height:46px;padding:8px 12px}
+.my-stats{margin:0 0 10px;font-size:15px;font-weight:650;color:var(--muted)}
+.individual-stats{width:min(96%,800px);max-height:93dvh;padding:20px}
+.individual-stats h2{margin:4px 0}
+.individual-stats .stat-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.individual-stats .stat-choices label{font-weight:650;min-height:66px}
+.individual-stats small{display:block;color:var(--muted);letter-spacing:.3px}
+.individual-stats .device-tools{position:sticky;bottom:-20px;background:var(--surface);padding:12px 0;justify-content:flex-end}
+.stat-tools button.primary{background:#12548c;color:white}

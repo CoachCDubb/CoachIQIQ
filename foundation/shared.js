@@ -47,7 +47,7 @@ function chart(state,side){
  }
  return court(shots);
 }
-export function openShared(db,program,game,p,uid){
+export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const panel=add(document.body,'dialog',null,'shared-board');
  panel.setAttribute('aria-label','Shared stats');
  const names=[game.team,game.opponent],crew=game.crew;
@@ -65,24 +65,35 @@ export function openShared(db,program,game,p,uid){
  const feed=add(content,'div',null,'shared-feed');
  const info=add(content,'div');
  const tabs=['Entry','Box score','Shot charts','Play log'];
- let side=0,tab=keys.length||lead()?'Entry':'Box score',state,source,roster=[],locked=false;
+ let side=initialSide,tab=keys.length||lead()?'Entry':'Box score',state,source,roster=[],locked=false;
  let last='',when=0;
  function note(text){warning.textContent=text;}
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
  panel.refreshMatch=(next,games)=>{
   const updated=games.find(g=>g.id===game.id);
-  if(!next||!updated||updated.crew?.version!==crew.version||
+  if(!next||!updated||!updated.crew||
    JSON.stringify([next.staff,next.members])!==JSON.stringify([p.staff,p.members])){
    panel.close();return;
   }
-  if(updated.us!==game.us){game=updated;tab='Box score';render();}
+  if(updated.crew.version!==crew.version){
+   panel.close();
+   return openShared(db,program,updated,next,uid,assign,side);
+  }
+  if(updated.us!==game.us){game=updated;tab='Box score';nav.querySelector('[data-assign]')?.remove();render();}
  };
  tap(top,'Close',()=>{
   if(!source?.pending.length||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
  });
  panel.onclose=()=>{store.close();panel.remove();};
  panel.showModal();
+ if(assign&&p.owner===uid&&game.us==null)tap(nav,'Assign stats',()=>{
+  if(source?.pending.length){note('Wait for pending entries to sync before reassigning stats.');return;}
+  panel.close();assign();
+ }).dataset.assign='yes';
+
  const buttons=tabs.filter(t=>t!=='Entry'||keys.length||lead()).map(t=>tap(nav,t,()=>{tab=t;render();}));
+ const summary=add(entry,'div',null,'my-stats');
+ summary.textContent='My assignments · '+[...(lead()?['Period and final']:[]),...keys.map(k=>categories[k])].join(' · ');
  const teamBar=add(entry,'div',null,'device-tools');
  const teams=names.map((n,i)=>tap(teamBar,n,()=>{side=i;player.value='';if(out)out.value='';render();}));
  const fields=add(entry,'div',null,'stat-fields');
@@ -138,7 +149,7 @@ export function openShared(db,program,game,p,uid){
  function showLog(parent,list){
   for(const e of list){
    const row=add(parent,'div',null,'stat-line');
-   const author=e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff';
+   const author=crew.managers?.[e.by]||(e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff');
    const text=add(row,'div');
    add(text,'strong',(e.void?'Voided · ':'')+describe(e));
    add(text,'div','P'+e.period+' · '+(e.kind==='period'?'':names[e.side]+' · ')+author);
@@ -235,4 +246,5 @@ export function openShared(db,program,game,p,uid){
   showLog(feed,state.log.slice(0,6));
  }
  render();
+ return panel;
 }

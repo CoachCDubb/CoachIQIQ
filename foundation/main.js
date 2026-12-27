@@ -1,3 +1,5 @@
+import {managerRoute} from './manager-data.js';
+import {managerScreen} from './game-manager.js';
 import {openShared} from './shared.js';
 import {openDevices} from './devices.js';
 import {gameGroups,icon,coachHome,headToHead} from './dashboard.js';
@@ -111,6 +113,11 @@ function show(user){
    if(auth.currentUser===user)show(user);
   });
   return;
+ }
+ const route=managerRoute(location.hash);
+ if(route){
+  view.querySelector('h1').textContent='GameDay · Single game';
+  stop=managerScreen(db,route,el('content'));return;
  }
  stop=workspace(user);
 }
@@ -268,6 +275,7 @@ function workspace(user){
    ${g.us==null?'':`<strong class="final-score">${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}</div>
    <div class="match-actions">
    ${can('scout')?btn('Game plan','scout',g.id):''}
+   ${head&&g.us==null&&sportOf(p)==='basketball'?btn('Assign stats','assign',g.id):''}
    ${g.us==null&&sportOf(p)==='basketball'?btn('Device setup','devices',g.id):''}
    ${g.crew?btn(g.us==null?'Shared stats':'Box score','shared',g.id,'primary'):(g.us==null?btn('Watch live','watch',g.id):'')}
    ${can('results')&&!g.crew&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
@@ -347,7 +355,7 @@ function workspace(user){
   if(!button)return;
   return perform(button.dataset);
  };
- async function perform({act,id}){
+ async function perform({act,id,live=false}){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
@@ -378,14 +386,14 @@ function workspace(user){
    }
    if(act==='shared'){
     const game=games.find(g=>g.id===id);
-    if(game?.crew)openShared(db,active.id,game,p,uid);
+    if(game?.crew)openShared(db,active.id,game,p,uid,()=>perform({act:'assign',id,live:true}));
     return;
    }
-   if(act==='devices'){
+   if(act==='devices'||act==='assign'&&p.owner===uid){
     const game=games.find(g=>g.id===id);
     if(!game||game.us!=null||sportOf(p)!=='basketball')return;
     const program=active.id;
-    return openDevices(db,program,game,p,uid,role=>{
+    const setup=openDevices(db,program,game,p,uid,role=>{
      if(closed||active?.id!==program||auth.currentUser?.uid!==uid)return;
      const current=games.find(g=>g.id===id);
      if(!current||current.us!=null)return;
@@ -394,7 +402,13 @@ function workspace(user){
       if(allowed(active.data(),uid,'results'))
        perform({act:'track',id});
      }else watch(db,{...current,program,scope:uid+":"+program},p.owner===uid,role);
-    });
+    },act==='assign');
+    if(live)setup.addEventListener('close',()=>{
+     if(!closed&&program===active?.id&&auth.currentUser?.uid===uid&&
+       !document.querySelector('dialog.shared-board[open]')&&games.some(g=>g.id===id&&g.us==null))
+      perform({act:'shared',id});
+    },{once:true});
+    return;
    }
    if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
    if(act==='track'||act==='recover'){
@@ -502,6 +516,7 @@ function workspace(user){
     batch.delete(doc(ref,'live',id));
     batch.delete(doc(ref,'scouts',id));
     batch.delete(doc(ref,'devicePlans',id));
+    if(games.find(g=>g.id===id)?.crew)batch.delete(doc(ref,'managerAccess',id));
     if(games.find(g=>g.id===id)?.crew)batch.delete(doc(ref,'statBoards',id));
     batch.delete(doc(ref,'games',id));
     batch.delete(doc(ref,'recovery',id));
@@ -577,3 +592,6 @@ el('theme').onclick=()=>{
 };
 try{if(localStorage.getItem('theme')==='dark')el('theme').click();}catch{}
 onAuthStateChanged(auth,show);
+window.addEventListener('hashchange',event=>{
+ if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
+});

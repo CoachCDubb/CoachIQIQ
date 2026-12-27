@@ -1,5 +1,6 @@
+import {managerContacts,isManager} from './manager-data.js';
 import {shared,split,grantMap,categories,contributor} from './shared-data.js';
-import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {duties,limit,presets,preset,station,decode,issue,available} from './device-data.js';
 import {allowed} from './pilot-data.js';
 
@@ -21,10 +22,13 @@ function remember(key,value){
  try{localStorage.setItem(key,value);}catch{}
 }
 
-export function openDevices(db,program,game,p,uid,launch){
+export function openDevices(db,program,game,p,uid,launch,editing=false){
  const owner=uid===p.owner,ref=doc(db,'programs',program,'devicePlans',game.id);
  const fixture=doc(db,'programs',program,'games',game.id);
  const board=doc(db,'programs',program,'statBoards',game.id);
+ const access=doc(db,'programs',program,'managerAccess',game.id);
+ const emails={};
+ let direct=editing;
  const template='device-template:'+uid+':'+program;
  const last='device-station:'+uid+':'+program+':'+game.id;
  const panel=add(document.body,'dialog',null,'devices');
@@ -35,7 +39,7 @@ export function openDevices(db,program,game,p,uid,launch){
  const header=add(panel,'div',null,'device-head');
  const title=add(header,'div');
  add(title,'small',game.team+' vs '+game.opponent+' · '+game.day);
- add(title,'h2','GameDay Device Setup');
+ add(title,'h2',editing?'Assign game stats':'GameDay Device Setup');
  const feed=add(header,'div','Checking live feed…','device-feed');
  const close=button(header,'Close',()=>{if(!warn())panel.close();});
  const body=add(panel,'div',null,'device-body');
@@ -54,7 +58,13 @@ export function openDevices(db,program,game,p,uid,launch){
   if(shared(rows))return rows.filter(r=>r.stats.length||r.role==='scorer').length+' input stations · '+rows.flatMap(r=>r.stats).length+' stats assigned';
   return rows.length===1?'Solo · One scorer':'One scorer · '+(rows.length-1)+(rows.length===2?' viewer':' viewers');
  }
+ function operator(r){
+  return isManager(r.user)?r.manager||'New manager':r.user?person(r.user):r.name;
+ }
  function change(){
+  body.querySelectorAll('.assignment-list button').forEach((b,i)=>{
+   b.textContent=operator(draft[i])+' · '+draft[i].stats.length+' stats';
+  });
   dirty=true;
   message.textContent=issue(draft,p)||'Ready to publish · '+countLabel(draft);
  }
@@ -64,10 +74,12 @@ export function openDevices(db,program,game,p,uid,launch){
  }
  async function publish(){
   const rows=draft.map(r=>({...r,name:r.name.trim()}));
+  let contacts;
+  try{contacts=managerContacts(rows,emails);}catch(e){message.textContent=e.message;return;}
   const error=issue(rows,p);
   if(error){message.textContent=error;return;}
   if(saving)return;
-  if(shared(published)&&!confirm('Change assignments for all stations? Check that every iPad is synced first. Staff will need to reopen Shared stats.'))return;
+  if(shared(published)&&!confirm('Change assignments for all stations? Check that every iPad is synced first. Connected stations will refresh automatically.'))return;
   if(shared(rows)&&!shared(published)&&!confirm('Use shared entry for this game? Start before recording any plays. This replaces the solo tracker for this matchup and cannot import an existing game.'))return;
   const expected=base,payload=JSON.stringify(rows);
   saving=true;body.inert=true;close.disabled=true;message.textContent='Publishing…';
@@ -80,10 +92,13 @@ export function openDevices(db,program,game,p,uid,launch){
     if(shared(rows)){
      if(!scheduled.crew)tx.set(board,{events:{},version:expected+1,revision:0});
      tx.update(fixture,{crew:grantMap(rows,expected+1)});
+     if(Object.keys(contacts).length||scheduled.crew?.managers)
+      tx.set(access,{contacts,version:expected+1});
     }
     tx.set(ref,{payload,version:expected+1,at:serverTimestamp()});
    });
-   remember(template,payload);
+   // A game-only invitation must never transfer to another matchup.
+   remember(template,JSON.stringify(rows.map(r=>isManager(r.user)?{...r,user:'',manager:undefined}:r)));
    if(version<=expected){version=expected+1;published=rows;}
    draft=null;dirty=false;draw();
   }catch(e){
@@ -95,6 +110,38 @@ export function openDevices(db,program,game,p,uid,launch){
   const field=add(card,'label',label),menu=add(field,'select');
   for(const [key,text] of options)menu.add(new Option(text,key));
   menu.value=value;menu.onchange=()=>apply(menu.value);
+ }
+ function pickStats(r){
+  const picker=add(panel,'dialog',null,'individual-stats');
+  picker.setAttribute('aria-label','Individual assignments');
+  add(picker,'small',r.name+' · THIS GAME');
+  add(picker,'h2',operator(r));
+  add(picker,'p','Check a stat to move it here. Uncheck it to stop tracking it. Publish setup to update all iPads.');
+  const selection=new Set(r.stats);
+  const area=add(picker,'div',null,'stat-choices');
+  for(const [key,label] of Object.entries(categories)){
+   const other=draft.find(row=>row!==r&&row.stats.includes(key));
+   const field=add(area,'label'),input=add(field,'input');
+   input.type='checkbox';input.checked=selection.has(key);
+   const title=add(field,'div',label);
+   if(other)add(title,'small','From '+operator(other));
+   input.onchange=()=>input.checked?selection.add(key):selection.delete(key);
+  }
+  const buttons=add(picker,'div',null,'device-tools');
+  button(buttons,'Cancel',()=>picker.close());
+  button(buttons,'Apply assignments',()=>{
+   if(!draft?.includes(r)){picker.close();return;}
+   for(const row of draft)row.stats=row.stats.filter(k=>!selection.has(k));
+   r.stats=[...selection];
+   const scroll=body.scrollTop;
+   picker.close();dirty=true;draw();body.scrollTop=scroll;
+  },'primary');
+  picker.onclose=()=>picker.remove();
+  picker.showModal();
+ }
+ function setManager(r){
+  r.user='manager-'+crypto.randomUUID();r.manager='';dirty=true;draw();
+  body.querySelectorAll('.device-card')[draft.indexOf(r)].querySelector('input[maxlength="50"]').focus();
  }
  function editor(card,r,i){
   const field=add(card,'label','Device name'),name=add(field,'input');
@@ -108,12 +155,27 @@ export function openDevices(db,program,game,p,uid,launch){
   });
   const people=p.members.map(id=>[id,person(id)+(uid===id?' · You':'')+
    (r.role==='scorer'&&!allowed(p,id,'results')? ' · No results access':shared(draft)&&!contributor(p,id)?' · View only':'')]);
-  if(r.user&&!p.members.includes(r.user))people.push([r.user,'Former staff']);
-  select(card,'Assigned to',[['',r.role==='scorer'?'Select scorer':'Any viewer'],...people],r.user,id=>{r.user=id;change();});
+  if(shared(draft)&&r.role!=='scorer')people.push(['manual','+ Enter game manager']);
+  if(r.user&&!isManager(r.user)&&!p.members.includes(r.user))people.push([r.user,'Former staff']);
+  const manual=isManager(r.user);
+  select(card,'Assigned to',[['',r.role==='scorer'?'Select scorer':'Any viewer'],...people],manual?'manual':r.user,id=>{
+   if(id==='manual'){setManager(r);return;}
+   r.user=id;delete r.manager;change();
+   if(manual)draw();
+  });
+  if(manual){
+   const label=add(card,'label','Manager name'),input=add(label,'input');
+   input.maxLength=50;input.value=r.manager||'';
+   input.oninput=()=>{r.manager=input.value;change();};
+   const mail=add(add(card,'label','Verified sign-in email'),'input');
+   mail.type='email';mail.maxLength=254;mail.value=emails[r.user]||'';
+   mail.oninput=()=>{emails[r.user]=mail.value;change();};
+   add(card,'p','Game only. Copy their private link after publishing. No email is sent automatically.');
+  }
   if(shared(draft)){
    add(card,'p',r.role==='scorer'?'Controls the period and posts the final.':'Uncheck all stats for a viewer.');
    const tools=add(card,'div',null,'stat-tools');
-   add(tools,'strong',r.stats.length+' assigned');
+   button(tools,'Pick stats · '+r.stats.length,()=>pickStats(r),'primary');
    if(r.stats.length)button(tools,'Clear stats',()=>{
     const scroll=body.scrollTop;r.stats=[];dirty=true;draw();body.scrollTop=scroll;
    });
@@ -135,9 +197,18 @@ export function openDevices(db,program,game,p,uid,launch){
   const mine=available(r,p,uid),scoring=r.role==='scorer';
   add(card,'h3',r.name);
   add(card,'strong',shared(published)?(scoring?'Game lead':r.stats.length?'Stat entry':'Viewer'):duties[r.role][0]);
-  add(card,'p',person(r.user)+(r.user===uid?' · You':''));
+  add(card,'p',isManager(r.user)?r.manager+' · Game manager':person(r.user)+(r.user===uid?' · You':''));
+  if(owner&&isManager(r.user))button(card,'Copy manager link',async()=>{
+   const url=location.origin+location.pathname+'#manager='+program+'/'+game.id+'/'+r.user;
+   try{await navigator.clipboard.writeText(url);message.textContent='Link copied for '+r.manager+'. Share it privately.';}
+   catch{prompt('Copy the private game link for '+r.manager,url);}
+  });
   if(shared(published)){
    add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||(scoring?'Period and final':'Live box score'));
+   if(owner)button(card,'Change stats',()=>{
+    begin(decode(JSON.stringify(published)));
+    pickStats(draft[i]);
+   });
    if(mine)button(card,r.stats.length||scoring?'Open stat entry':'View box score',()=>{panel.close();launch('shared');},'primary');
    return;
   }
@@ -166,18 +237,32 @@ export function openDevices(db,program,game,p,uid,launch){
   }
   const bar=add(body,'div',null,'device-tools');
   if(draft){
+   if(shared(draft)&&draft.length<=limit)button(bar,'+ Add manager',()=>{
+    let r=draft.find(x=>x.role!=='scorer'&&!x.user);
+    if(!r){
+     if(draft.length>=limit){message.textContent='Choose an existing station to replace its operator.';return;}
+     let n=draft.length;
+     while(draft.some(x=>x.name===station(n).name))n++;
+     r={...station(n),stats:[]};draft.push(r);
+    }
+    setManager(r);
+   },'primary');
    if(!shared(draft))button(bar,'Split stats',()=>{
     if(draft.length===1)draft.push(station(1));
     draft=split(draft);dirty=true;draw();
    },'primary');
-   else if(!shared(published))button(bar,'Single tracker',()=>{draft=draft.map(({stats,...r})=>r);dirty=true;draw();});
+   else if(!shared(published))button(bar,'Single tracker',()=>replace(draft.map(({stats,manager,...r})=>isManager(r.user)?{...r,user:''}:r)));
    for(const [label,count] of Object.entries(presets))
     button(bar,label+' · '+count,()=>replace(shared(draft)?split(preset(count,p,uid)):preset(count,p,uid)));
    const previous=decode(read(template));
    if(previous&&(!shared(published)||shared(previous)))button(bar,'Reuse last setup',()=>replace(previous));
   }else if(owner)button(bar,'Edit assignments',()=>begin(decode(JSON.stringify(published))));
   if(shared(rows)){
-   add(body,'p',draft?'Shared entry · Check a stat to move it to this iPad. Use separate staff accounts. The official scorer controls periods and the final. Personal fouls also count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   if(draft){
+    const choices=add(body,'div',null,'assignment-list');
+    draft.forEach(r=>button(choices,operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
+   }
+   add(body,'p',draft?'Shared entry · Check a stat to move it to this iPad. Use separate staff accounts. Tap a person to pick their stats. Personal fouls count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
    const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
   }else add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
@@ -202,7 +287,7 @@ export function openDevices(db,program,game,p,uid,launch){
   }else message.textContent=issue(rows,p)||'Published · '+countLabel(rows)+' · Plan '+version;
  }
  panel.showModal();
- const stop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+ const stop=onSnapshot(ref,{includeMetadataChanges:true},async snap=>{
   if(!panel.open||snap.metadata.hasPendingWrites)return;
   if(snap.metadata.fromCache){
    message.textContent='Waiting for a connection to verify assignments.';
@@ -217,7 +302,23 @@ export function openDevices(db,program,game,p,uid,launch){
    message.textContent=base!==version?'Newer plan available. Close and reopen before editing.':issue(draft,p)||'Unpublished changes';
    return;
   }
-  begin(!published&&owner?preset(p.members.length===1?1:2,p,uid):null);
+  if(owner&&published?.some(r=>isManager(r.user))){
+   body.inert=true;const expected=version;
+   try{
+    const saved=(await getDocFromServer(access)).data();
+    if(!panel.open||version!==expected)return;
+    if(saved?.version!==expected)throw Error();
+    for(const [email,id] of Object.entries(saved.contacts))emails[id]=email;
+    body.inert=false;
+   }catch{message.textContent='Could not verify manager contacts. Reopen online.';return;}
+  }
+  if(direct&&owner){
+   direct=false;
+   const rows=published?decode(JSON.stringify(published)):preset(2,p,uid);
+   if(!published){rows[0].user=uid;rows[1].user='';}
+   if(rows.length===1&&!shared(rows))rows.push(station(1));
+   begin(shared(rows)?rows:split(rows));
+  }else begin(!published&&owner?preset(p.members.length===1?1:2,p,uid):null);
  },()=>{
   body.replaceChildren();message.textContent='Assignments unavailable. Check your connection and program access.';
  });

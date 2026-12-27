@@ -323,3 +323,52 @@ test('shared stat grants, concurrent writes, duplicate protection, revocation an
  clean.delete(g);clean.delete(board(h));clean.delete(plan);
  await assertSucceeds(clean.commit());
 });
+
+test('verified game manager has scoped entry, with immediate revocation on reassignment',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const user=(id,email,verified=true)=>env.authenticatedContext(id,{email_verified:verified,email}).firestore();
+ const h=user('h','h@example.org'),guest=user('r','Riley@example.org'),other=user('o','o@example.org'),unverified=user('r','riley@example.org',false);
+ const path='programs/guests',p=doc(h,path),seat='manager-'+crypto.randomUUID();
+ const game=db=>doc(db,path,'games','match'),board=db=>doc(db,path,'statBoards','match');
+ const contacts=doc(p,'managerAccess','match'),plan=doc(p,'devicePlans','match');
+ await setDoc(p,{owner:'h',members:['h'],name:'School',teams:['West']});
+ await updateDoc(p,{members:['h','s']});
+ const data={team:'West',opponent:'East',site:'Home',day:'2027-01-01',us:null,them:null,by:'h',at:serverTimestamp()};
+ await setDoc(game(h),data);
+ await setDoc(doc(p,'games','other'),data);
+ const assign=version=>{
+  const batch=writeBatch(h);
+  batch.set(plan,{version,at:serverTimestamp(),payload:'[]'});
+  batch.set(contacts,{version,contacts:version===3?{}:{'riley@example.org':seat}});
+  batch.update(game(h),{crew:{version,period:'h',fg:'h',foul:version===1?seat:'h',oreb:seat,managers:{[seat]:'Riley'}}});
+  if(version===1)batch.set(board(h),{events:{},version:1,revision:0});
+  return batch.commit();
+ };
+ await assertSucceeds(assign(1));
+ await assertSucceeds(getDoc(game(guest)));
+ await assertSucceeds(getDoc(board(guest)));
+ await assertFails(getDoc(board(other)));
+ await assertFails(getDoc(board(unverified)));
+ await assertFails(getDoc(doc(guest,path)));
+ await assertFails(getDoc(doc(guest,path,'games','other')));
+ await assertFails(getDocs(collection(guest,path,'games')));
+ await assertFails(getDoc(doc(guest,path,'directory','players')));
+ await assertFails(getDoc(doc(guest,path,'managerAccess','match')));
+ await assertFails(getDoc(doc(user('s','s@example.org'),path,'managerAccess','match')));
+ const entry=(kind,version=1,by=seat)=>{
+  const id=crypto.randomUUID();
+  return updateDoc(board(guest),{last:id,version,revision:increment(1),['events.'+id]:{id,by,kind,time:1,player:'7',period:1,side:0,void:false}});
+ };
+ await assertSucceeds(entry('foul'));
+ await assertFails(entry('foul',1,'h'));
+ await assertFails(entry('period'));
+ await assertFails(updateDoc(game(guest),{us:1,them:0,revision:1,by:'r',at:serverTimestamp()}));
+ await assertSucceeds(assign(2));
+ await assertFails(entry('foul',2));
+ await assertFails(entry('oreb',1));
+ await assertSucceeds(entry('oreb',2));
+ await assertSucceeds(assign(3));
+ await assertFails(getDoc(game(guest)));
+ await assertFails(entry('oreb',3));
+});
