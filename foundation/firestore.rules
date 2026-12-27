@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function coach() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    match /programs/{program} {
+      function valid() {
+        let p = request.resource.data;
+        return p.keys().hasOnly(['owner','members','name'])
+          && p.name is string && p.name.size() <= 80 && p.name.matches('.*[^ ].*')
+          && p.members is list && p.members.size() <= 25
+          && p.members.toSet().size() == p.members.size()
+          && p.owner in p.members;
+      }
+      allow read: if coach() && request.auth.uid in resource.data.members;
+      allow create: if coach() && valid() && request.resource.data.owner == request.auth.uid
+          && request.resource.data.members == [request.auth.uid];
+      allow update: if coach() && resource.data.owner == request.auth.uid && valid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
+    }
+  }
+}
