@@ -1,3 +1,4 @@
+import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
 import {openCourt,remember,savedCourt} from './court.js';
@@ -182,6 +183,7 @@ function workspace(user){
    ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
    ${g.us==null?btn('Watch live','watch',g.id):''}
    ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,'primary'):''}
+   ${can('results')?btn('Cloud recovery','recover',g.id):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <nav>${['Home','Game Day','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
@@ -226,16 +228,23 @@ function workspace(user){
     if(saved)openCourt(auth,db,saved);
    }
    if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
-   if(act==='track'){
+   if(act==='track'||act==='recover'){
+    if(sportOf(p)!=='basketball')throw Error('Unsupported sport');
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
+    if(act==='recover')return await recover(db,{...match,us:g.us},uid,()=>{
+     if(!closed&&auth.currentUser?.uid===uid)openCourt(auth,db,match);
+    });
+    const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
      (g.us!=null?'<p>Final already posted. Reopen on the original device for your detailed report. Do not start another game.</p>':'')+
      '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
+     (g.us!=null?'':enabled?'<p>Automatic cloud backup enabled for this game.</p>':'<label><input type="checkbox" name="cloud"> Automatically back up this game</label><p>Includes player names, game details and notes. Only enable with school approval. Staff with results access can recover the game.</p>')+
      '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+
-     '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline. Detailed stats stay on this device.</p>',
-     async({trusted})=>{
+     '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline.</p>',
+     async({trusted,cloud})=>{
       if(trusted)await remember(auth,match);
+      if(cloud)enable(uid,match);
       if(!closed&&active?.id===match.program)openCourt(auth,db,match);
      },'Open tracker');
    }
@@ -261,7 +270,7 @@ function workspace(user){
      const data={name,season,color};
      if(file.size||remove)data.logo=remove?'':await logo(file);
      if(act==='new'){
-      const created=await addDoc(programs,{...data,owner:uid,members:[uid],teams:[]});
+      const created=await addDoc(programs,{...data,sport:'basketball',owner:uid,members:[uid],teams:[]});
       if(!closed)choose(all.find(d=>d.id===created.id)||active);
      }else await updateDoc(ref,data);
     });
@@ -284,10 +293,12 @@ function workspace(user){
      await batch.commit();
     });
    }
-   if(act==='delete'&&confirm('Remove this game and any score?')){
+   if(act==='delete'&&confirm('Remove this game, score and all cloud backups?')){
     const batch=writeBatch(db);
     batch.delete(doc(ref,'live',id));
     batch.delete(doc(ref,'games',id));
+    batch.delete(doc(ref,'recovery',id));
+    for(const slot of ['0','1','2'])batch.delete(doc(ref,'recovery',id,'history',slot));
     await batch.commit();
    }
    if(act==='decline')await deleteDoc(doc(ref,'requests',id));

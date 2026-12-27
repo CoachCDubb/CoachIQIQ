@@ -11,6 +11,7 @@ export async function trackerBundle(){
  const drawGame=renderLive;
  renderLive=function(){
   drawGame();
+  if(current)desk.backup(current);
   try{
    if(current?.status==='live'&&!current.practice){
     const {analytics,score}=M.totals(current);
