@@ -9,9 +9,9 @@ server = ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,di
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
 
-def provision(page):
+def register(page,email):
     auth='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:'
-    body={'email':'owner@example.org','password':'demo-secret-123'}
+    body={'email':email,'password':'demo-secret-123'}
     def post(action,data):
         req=Request(auth+action+'?key=demo',json.dumps(data).encode(),{'Content-Type':'application/json','Authorization':'Bearer owner'})
         return json.load(urlopen(req))
@@ -20,6 +20,9 @@ def provision(page):
     page.fill('#email',body['email'])
     page.fill('#password',body['password'])
     page.click('#credentials button')
+
+def provision(page):
+    register(page,'owner@example.org')
     def tap(name):
         page.click('[data-act='+name+']')
     def save():
@@ -153,5 +156,50 @@ with sync_playwright() as pw:
     expect(recovery.get_by_text('Take over on this device')).to_have_count(0)
     recovery.get_by_text('Previous cloud copies').tap()
     expect(recovery).to_contain_text('Varsity 6 – 2 East')
+    # A clean third browser has no local games or device token.
+    reader=browser.new_context(has_touch=True,viewport={'width':390,'height':844})
+    review=reader.new_page()
+    review.on('pageerror',lambda e:print('Browser error',str(e)[:140]))
+    review.set_default_timeout(15000)
+    recovery.get_by_text('Close',exact=True).tap()
+    program=page.locator('#program').input_value()
+    page.tap('[data-act=nav][data-id=Staff]')
+    review.goto(url+'#join='+program)
+    register(review,'assistant@example.org')
+    review.tap('[data-act=join]')
+    page.tap('[data-act=review]')
+    page.fill('#editor [name=name]','Assistant')
+    page.check('#editor [name=results]')
+    page.tap('#editor form button')
+    expect(page.locator('#editor')).not_to_be_visible()
+    review.tap('[data-act=nav][data-id=History]')
+    review.select_option('#filter','Varsity')
+    review.fill('#search','missing')
+    expect(review.locator('#historyRows')).to_contain_text('No results')
+    review.fill('#search','east')
+    expect(review.locator('#historyRows .counts')).to_contain_text('8.0')
+    review.tap('[data-act=report]')
+    report=review.locator('.postgame')
+    expect(report.locator('.hero')).to_contain_text('Varsity 8 – 2 East')
+    expect(report.locator('.periods')).to_contain_text('8–2')
+    report.get_by_text('Box score & shots',exact=True).tap()
+    expect(report.locator('svg')).to_have_count(2)
+    expect(report.locator('table').first).to_contain_text('Possessions')
+    report.get_by_role('button',name='Possessions',exact=True).tap()
+    expect(report.locator('article')).to_have_count(7)
+    report.get_by_label('Outcome').select_option(label='Scoring')
+    expect(report.locator('article')).to_have_count(5)
+    report.get_by_label('Possessing team').select_option(label='East')
+    expect(report.locator('article')).to_have_count(1)
+    # Revoking results access must also dismiss an already-open report.
+    page.tap('[data-act=review]')
+    page.uncheck('#editor [name=results]')
+    page.tap('#editor form button')
+    expect(report).to_have_count(0)
+    expect(review.locator('[data-act=report]')).to_have_count(0)
+    expect(review.locator('#historyRows')).to_contain_text('W 8–2')
+    expect(review.locator('iframe')).to_have_count(0)
+    assert not review.evaluate("Object.keys(localStorage).some(k=>k.startsWith('hq-device:'))")
+    assert not review.evaluate("async()=> (await indexedDB.databases()).some(db=>db.name.startsWith('coachiq-desk-'))")
     print('Offline reopening, score recovery and final delivery passed')
     browser.close()

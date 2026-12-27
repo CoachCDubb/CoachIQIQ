@@ -1,3 +1,4 @@
+import {openReport} from './report.js';
 import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
@@ -128,12 +129,14 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
+ let report,search='';
  const status={};
  function track(key,snapshot){
   status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
+  report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';
   dialog.close();
@@ -167,9 +170,11 @@ function workspace(user){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>head||(roles.includes(info.role)&&info.role!=='Read only'&&info[key]);
+  if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
   const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
   const role=head?'Head coach':info.role||'Assistant coach';
   const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)}</option>`).join('');
+  let bindHistory;
   let html=`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
   const saved=savedCourt(uid);
   if(saved&&(status.programs||all.some(d=>d.id===saved.program))){
@@ -186,11 +191,30 @@ function workspace(user){
    const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
    ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
    ${g.us==null?btn('Watch live','watch',g.id):''}
-   ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,'primary'):''}
+   ${can('results')&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
+   ${page==='History'?'':`
+   ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,g.us==null?'primary':''):''}
    ${can('results')?btn('Cloud recovery','recover',g.id):''}
-   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
+   ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
-   <nav>${['Home','Game Day','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   <nav>${['Home','Game Day','History','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
+   if(page==='History'){
+    html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
+     teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')+
+     `</select><input type="search" id="search" aria-label="Opponent or date" placeholder="Opponent or date" value="${safe(search)}"></div><div id="historyRows"></div>`;
+    bindHistory=()=>{
+     function update(){
+      const rows=finals.filter(g=>(g.opponent+' '+g.day).toLowerCase().includes(search.trim().toLowerCase()));
+      const avg=key=>(rows.reduce((sum,g)=>sum+g[key],0)/rows.length).toFixed(1);
+      el('historyRows').innerHTML=rows.length?
+       `<div class="counts"><div>Games<b>${rows.length}</b></div><div>Avg scored<b>${avg('us')}</b></div><div>Avg allowed<b>${avg('them')}</b></div></div>`+cards(rows):
+       '<p>No results match these filters.</p>';
+     }
+     el('search').oninput=e=>{search=e.target.value;update();};
+     update();
+    };
+    if(can('results'))html+='<p>Detailed reports require a final cloud backup. Score-only games stay in the record.</p>';
+   }
    if(page==='Home'||page==='Game Day'){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     else html+=`<div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>${can('schedule')?btn('+ Game','game','','primary'):''}</div>`;
@@ -213,6 +237,7 @@ function workspace(user){
   }
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
   if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
+  bindHistory?.();
   if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;draw();};
  }
 
@@ -231,6 +256,13 @@ function workspace(user){
     const saved=savedCourt(uid);
     if(saved)openCourt(auth,db,saved);
    }
+   if(act==='report'){
+    const g=games.find(x=>x.id===id);
+    if(g?.us!=null&&sportOf(p)==='basketball'){
+     report=openReport(db,{...g,program:active.id});
+     report.addEventListener('close',e=>{if(report===e.target)report=null;},{once:true});
+    }
+   }
    if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
    if(act==='track'||act==='recover'){
     if(sportOf(p)!=='basketball')throw Error('Unsupported sport');
@@ -241,7 +273,7 @@ function workspace(user){
     });
     const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
-     (g.us!=null?'<p>Final already posted. Reopen on the original device for your detailed report. Do not start another game.</p>':'')+
+     (g.us!=null?'<p>Final already posted. Use Game report for a backed-up final or reopen on the original device. Do not start another game.</p>':'')+
      '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
      (g.us!=null?'':enabled?'<p>Automatic cloud backup enabled for this game.</p>':'<label><input type="checkbox" name="cloud"> Automatically back up this game</label><p>Includes player names, game details and notes. Only enable with school approval. Staff with results access can recover the game.</p>')+
      '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+

@@ -68,3 +68,47 @@ test('a scoring change breaks a run and a new five starts a new stretch',()=>{
  assert.equal(data.metrics.run,2);
  assert.ok(signals(data).some(a=>a.key==='swing1'));
 });
+
+import {postgame,isTurnover} from './report.js';
+import {createGame,finishPossession,advancePeriod,recordTechnicalFreeThrow,finishGame} from '../offline-app/dist/model.js';
+
+function finalCopy(){
+ const g=createGame({...match,gameDate:match.day,gameFormat:'Halves'});
+ finishPossession(g,2);
+ advancePeriod(g);
+ recordTechnicalFreeThrow(g,'our',true);
+ finishGame(g,3,0);
+ return {...g,transferLocked:true,revision:7};
+}
+const backup=g=>({source:g.id,sport:'basketball',revision:g.revision,payload:JSON.stringify(g)});
+test('postgame counts a technical once and preserves the original after a score edit',()=>{
+ const saved=backup(finalCopy()),original=structuredClone(saved);
+ const data=postgame(saved,{...match,us:4,them:0});
+ assert.equal(data.changed,true);
+ assert.equal(data.reconciled,true);
+ assert.deepEqual(data.periods.map(p=>[p.label,p.our]),[['H1',2],['H2',1]]);
+ assert.equal(data.stats.teams[0].score,3);
+ assert.equal(data.log.length,1);
+ assert.deepEqual(saved,original);
+});
+test('postgame rejects unlocked, live, foreign, unsupported or damaged copies',()=>{
+ const g=finalCopy();
+ for(const change of [{transferLocked:false},{status:'live'},{team:'JV'},{practice:true},{revision:0}]){
+  assert.throws(()=>postgame(backup({...g,...change}),match));
+ }
+ for(const change of [{revision:8},{source:'another'},{sport:'soccer'},{payload:'broken'}]){
+  assert.throws(()=>postgame({...backup(g),...change},match));
+ }
+});
+
+test('both committed and forced turnovers appear on the correct side',()=>{
+ const g=createGame({...match,gameDate:match.day});
+ finishPossession(g,0,true);
+ finishPossession(g,0,true);
+ finishPossession(g,2);
+ finishGame(g,2,0);
+ const data=postgame(backup({...g,transferLocked:true,revision:5}),{...match,us:2,them:0});
+ assert.equal(data.changed,false);
+ assert.deepEqual(data.stats.teams.map(t=>t.to),[1,1]);
+ assert.deepEqual(data.log.filter(isTurnover).map(p=>p.teamSide),['offense','defense']);
+});
