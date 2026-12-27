@@ -164,3 +164,57 @@ test('program roster is owner-managed and private to current results staff',asyn
  await updateDoc(parent,{'staff.coach.results':false});
  await assertFails(getDoc(directory(assistant)));
 });
+
+test('practice, directory and development grants are separate and revocable',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const db=id=>env.authenticatedContext(id,{email_verified:true}).firestore();
+ const head=db('head'),planner=db('planner'),coach=db('coach');
+ const path='programs/practice-test';
+ const p=doc(head,path);
+ await setDoc(p,{owner:'head',name:'Test',teams:['Varsity','JV'],members:['head']});
+ const role='Assistant coach';
+ const staff={planner:{role,practice:true},coach:{role,practice:true,development:true},
+  viewer:{role:'Read only',practice:true,development:true},results:{role,results:true},partial:{role,development:true}};
+ await updateDoc(p,{members:['head',...Object.keys(staff)],staff});
+ for(const id of ['viewer','results','partial','outsider']){
+  const user=db(id);
+  for(const key of ['practices','development'])await assertFails(getDocs(collection(user,path,key)));
+ }
+ await assertSucceeds(getDoc(doc(planner,path,'directory/players')));
+ await assertFails(getDoc(doc(planner,path,'recovery/game')));
+ await assertFails(getDocs(collection(planner,path,'development')));
+ const plan=doc(planner,path,'practices/p');
+ const common={team:'Varsity',season:'2027',day:'2027-01-01'};
+ const practice={...common,title:'Practice',state:'Scheduled',blocks:[{minutes:10}],roll:[]};
+ const record=(kind,data,version=1,by='planner')=>({kind,data,version,by,at:serverTimestamp()});
+ await assertFails(setDoc(plan,record('plan',{...practice,blocks:[]})));
+ await assertFails(setDoc(plan,record('plan',practice,1,'head')));
+ await assertSucceeds(setDoc(plan,record('plan',practice)));
+ await assertSucceeds(getDocs(collection(coach,path,'practices')));
+ await assertFails(setDoc(plan,record('plan',practice)));
+ await assertFails(setDoc(plan,record('plan',{...practice,team:'JV'},2)));
+ await assertSucceeds(setDoc(plan,record('plan',{...practice,state:'Completed'},2)));
+ await assertFails(deleteDoc(plan));
+ const goal=doc(coach,path,'development/g'),review=doc(coach,path,'development/r');
+ const player={...common,playerId:'38b4b97a-1a31-47b5-928d-c5619b24c320',skill:'Defense'};
+ const evaluation=rating=>record('evaluation',{...player,rating,strength:'Hands',priority:'Feet',action:'Slides'},1,'coach');
+ await assertFails(setDoc(review,evaluation(6)));
+ await assertSucceeds(setDoc(review,evaluation(3)));
+ await assertFails(setDoc(review,{...evaluation(4),version:2}));
+ await assertFails(deleteDoc(review));
+ await assertFails(getDoc(doc(planner,path,'development/r')));
+ const goals=(log,version)=>record('goal',{...player,title:'Stops',baseline:1,target:5,unit:'stops',action:'Contain',log},version,'coach');
+ const entry={by:'coach',day:common.day,value:2,note:''};
+ await assertFails(setDoc(goal,goals([entry],1)));
+ await assertSucceeds(setDoc(goal,goals([],1)));
+ await assertFails(setDoc(goal,goals([{...entry,by:'head'}],2)));
+ await assertFails(setDoc(goal,goals([{...entry,value:'seven'}],2)));
+ await assertSucceeds(setDoc(goal,goals([entry],2)));
+ await assertFails(setDoc(goal,goals([{...entry,value:0},entry],3)));
+ await assertSucceeds(setDoc(goal,goals([entry,{...entry,value:4}],3)));
+ await updateDoc(p,{'staff.coach.development':false,'staff.planner.practice':false});
+ await assertFails(getDoc(goal));
+ await assertFails(getDoc(plan));
+ await assertSucceeds(getDoc(doc(coach,path,'practices/p')));
+});

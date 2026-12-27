@@ -168,3 +168,44 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .directory summary{padding:10px 0;color:var(--link)}
 .directory .row button{min-height:44px}
 .directory select{max-width:100%;text-overflow:ellipsis}
+
+.practice .bar{z-index:2;border-bottom:1px solid var(--line)}
+.practice .p-grid,.practice .p-marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));align-items:end;gap:8px 14px}
+.practice label{min-width:0;font-size:15px;font-weight:600}
+.practice :is(input,select,textarea){display:block;width:100%;margin:5px 0 0;min-width:0;font:400 16px/1.4 system-ui}
+.practice textarea{border:1px solid var(--line);border-radius:9px;color:inherit;background:var(--surface);padding:12px;min-height:86px;resize:vertical}
+.practice .p-actions,.practice .p-steps{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.practice button{min-height:44px}
+.practice :is(.p-actions,.p-steps) button{flex:1 1 auto;width:auto;margin:0;padding:9px}
+.practice form button[type=button]:not(.primary){background:var(--surface);color:var(--link);border-color:var(--line)}
+.practice .p-week,.practice .p-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:16px 0}
+.practice .p-week button{margin:0;padding:8px 0;font-size:clamp(11px,3vw,15px)}
+.practice .p-week b{font-size:20px}
+.practice .p-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.practice .p-kpis div,.practice .p-session,.practice .p-blocks article,.practice .p-private,.practice aside{background:var(--secondary);border:0;border-radius:12px;padding:14px}
+.practice .p-kpis div{font-size:14px;padding:10px}
+.practice .p-kpis b{display:block;font-size:24px}
+.practice .p-session{border-left:5px solid var(--link)}
+.practice h3,.practice h2{margin:8px 0}
+.practice p{white-space:pre-wrap}
+.practice .p-muted,.practice small{color:var(--muted)}
+.practice .p-scroll{overflow:auto}
+.practice :is(th,td){padding:10px;min-width:90px;overflow-wrap:normal}
+.practice td:first-child{min-width:135px;text-align:left}
+.practice .p-clock>b{display:block;font-size:clamp(42px,10vw,80px);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.practice progress{width:100%;display:block;margin:10px 0;accent-color:var(--link)}
+@media(max-width:480px){
+ .watch.practice{padding:0 12px 20px}
+ .practice nav{gap:6px}
+ .practice nav button{font-size:15px;padding:8px}
+ .practice .p-kpis div{font-size:12px;padding:6px}
+}
+@media print{
+ body:has(.practice[open]){background:white;color:black;--surface:white;--line:#aaa;--muted:#333}
+ body:has(.practice[open])>*:not(.practice),.practice[open]:not(:has(.p-sheet)),
+ .practice[open]>:not(.p-root),.practice .p-root>:not(.p-view),.practice .p-view>:not(.p-sheet){display:none!important}
+ .practice[open]{position:static;width:100%;margin:0;padding:0;max-height:none;max-width:none;overflow:visible;color:black;background:white;font-size:11pt}
+ .practice::backdrop{background:white}
+ .practice .p-sheet article{break-inside:avoid;margin:8px 0;padding-top:8px}
+ .practice .p-sheet :is(h3,p){margin:3px 0}
+}

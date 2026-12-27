@@ -1,4 +1,4 @@
-# Phase 8C.7 · Roster continuity and season rollover
+# Phase 8D · Practice and player development
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -35,7 +35,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 8C.7. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 8D. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -97,7 +97,7 @@ Rehearse with fictional data. Compare a selected player's shot counts with Game 
 
 ## 8C.6 · Players
 
-Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 8C.7. Use fictional names while testing.
+Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 8D. Use fictional names while testing.
 
 1. In Teams, create the squads you use (for example Freshman, JV and Varsity). In Players the program owner can add one player or paste new players, one per line in the format `00, Jordan Lee`. The whole paste must pass validation. Active jerseys must be unique per team. 0 and 00 are distinct. The directory holds 500 players, including up to 20 active per team.
 2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. A player can have additional teams with separate numbers. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
@@ -116,6 +116,17 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 4. **Season rollover.** Finish games in progress first. Choose the new season label, mark a graduating class if desired, then check each returning player's team, jersey and status. Promotions drop the old primary assignment. Other secondary assignments carry over. Preview validates all assignments. Archive and start season saves the old roster and updates the season and directory together. Roster archives are permanent snapshots. They include all players and their statuses at the time of rollover.
 5. **Verify.** In Roster archives check the outgoing roster. Reopen Players to verify new assignments. Already saved games retain their labels. Unstarted games use the program season at setup. Use the season filter for detailed reports. Home and History still cover all posted scores.
 
+## 8D · Practice center
+
+Deploy Firestore rules and Hosting together. Reopen online and check the 8D label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+
+1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
+2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.
+3. Open a saved practice. Print plan includes the agenda, location, focus and staff assignments. Keep private notes out of these fields. Duplicate or save a template to reuse assignments without attendance, completion or recap. The timer runs on one device and resets on block changes. Save session shares completion and recap.
+4. Record attendance. The first save snapshots active players and jerseys. Reopen Practice to refresh roster changes and use Include new players to extend the roll. Only completed sessions count. Present, late and limited count toward participation. Absent counts against it. Unmarked and excused are excluded.
+5. Grant Development separately. Select a player, create a measurable goal, log progress and save an evaluation. Reviews and progress readings are permanent in the app. Avoid sensitive details. History follows player IDs across seasons and teams. Verify access on another device, then revoke the grant and confirm the panel closes.
+6. Open the same practice on two devices. Save an edit on one and check the second rejects a stale save. Copy unsaved notes before reopening the latest record. Changes to staff, teams or season close open practice panels. Verify on physical devices before wider use.
+
 ## Phase roadmap
 
 | Phase | Scope |
@@ -129,9 +140,9 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 | 8C.5 | Season analytics, player trends and matchup scouting |
 | 8C.6 | Program rosters, permanent player IDs and career reports |
 | 8C.7 | Multi-team assignments, owner-reviewed historical links and season rollover |
+| 8D | Practice calendar, drills, assignments, attendance and player development |
 
 Proposed next steps, in order of dependency
 
-- **8D — Practice and development.** Connect player goals, practice plans, attendance and progress reviews.
 - **8E — Scouting and game preparation.** Turn previous meetings into opponent plans, staff assignments and pregame objectives.
 - **8F — Pilot readiness.** Review privacy, retention, recovery, operating costs and physical-device performance before expanding access.
