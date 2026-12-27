@@ -130,3 +130,25 @@ function normalizeThemeColor_(value, fallback) {
   const color = String(value || "").trim().toUpperCase();
   return /^#[0-9A-F]{6}$/.test(color) ? color : fallback;
 }
+// Run from the editor. This only inspects project files, never roster data.
+function checkCoachIQSetup() {
+  const missing = [];
+  const check = (name, markers) => {
+    try {
+      const source = HtmlService.createTemplateFromFile(name).getRawContent();
+      if (!markers.every(marker => source.includes(marker))) missing.push(name + ".html");
+    } catch (e) { missing.push(name + ".html"); }
+  };
+  check("Onboarding", ["setupProgress","data-stage","nextSetup","setupSummary"]);
+  check("Scripts", ["function startProgramGuide_", "function coachStart_", "function parseStarterRoster_", "function showStaffInvitation"]);
+  check("Staff", ["staffInviteTip","useHeadEmail"]);
+  if (typeof validateGameDayRoster_ !== "function") missing.push("PlayerService.gs");
+  if (typeof acceptStaffInvitation !== "function") missing.push("SettingsService.gs");
+  if (typeof checkGameDayInstall !== "function") missing.push("OfflineGameService.gs");
+  if (missing.length) throw new Error("Missing or outdated CoachIQ files. Check " + missing.join(", "));
+  const build = checkGameDayInstall();
+  if (!build.endsWith("2026.10.30.58")) throw new Error("This pilot expects GameDay 2026.10.30.58. Check the release before changing OfflineGameService.gs.");
+  const message = "CoachIQ 7.3 setup files found · " + build;
+  console.log(message);
+  return message;
+}

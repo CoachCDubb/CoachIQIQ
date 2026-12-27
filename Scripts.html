@@ -129,6 +129,7 @@ function renderCoachIQPage_(page, html, requestId, callback){
     PageNavigation.currentPage=page;PageNavigation.loadingPage=null;updatePointTerminology();
     document.querySelectorAll(".nav-item").forEach(function(item){item.classList.toggle("active",item.dataset.page===page);});
     applyStaffAccess(CoachIQ.access || {});
+    if(page==="GettingStarted"||(page==="Dashboard"&&isGamesWorkspace_()))coachStart_(container);
     requestAnimationFrame(function(){
         if(!isCurrentPage(page,requestId)){return;}
         const loaders={Dashboard:loadDashboard,Players:loadPlayers,Sessions:loadSessions,Game:loadLiveGameSetup,
@@ -360,7 +361,7 @@ function updateLiveGameTrackingOptions(){
 }
 
 function downloadCoachIQJSON_(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);}
-function openGameDayDesk_(gameId){
+function openGameDayDesk_(gameId,quickTeam){
   if(document.getElementById('coachDesk'))return;
   const dialog=document.createElement('dialog');
   dialog.id='coachDesk';
@@ -379,6 +380,10 @@ function openGameDayDesk_(gameId){
   google.script.run.withFailureHandler(e=>{status.textContent=e.message||'Unable to open GameDay.';})
     .withSuccessHandler(packet=>{
       if(!dialog.open)return;
+      if(quickTeam){
+        if(!packet.link.teams.includes(quickTeam)){status.textContent="Team access changed. Reopen setup.";return;}
+        packet.prep={team:quickTeam,season:packet.link.season||""};
+      }
       frame.coachDesk={
         scope:packet.scope,link:packet.link,prep:packet.prep,
         send:data=>new Promise((resolve,reject)=>{
@@ -397,7 +402,7 @@ function openGameDayDesk_(gameId){
       status.textContent='Saved in this browser · reopen online';
       frame.srcdoc=new TextDecoder().decode(Uint8Array.from(atob(packet.bundle),c=>c.charCodeAt(0)));
       dialog.append(frame);
-    }).openCoachIQGameDay(gameId||'',document.getElementById('includeGameDayRosters')?.checked===true);
+    }).openCoachIQGameDay(gameId||'',!!quickTeam||document.getElementById('includeGameDayRosters')?.checked===true);
 }
 
 function downloadGameDayTeams_(){const button=document.getElementById("downloadGameDayTeamsButton");if(button)button.disabled=true;google.script.run.withSuccessHandler(function(packet){if(button)button.disabled=false;downloadCoachIQJSON_(packet,"CoachIQ-team-link.json");showToast("Save the team-link JSON to Files, then import it in GameDay.");}).withFailureHandler(function(error){if(button)button.disabled=false;showToast(error.message||"Unable to download team names.","error");}).exportCoachIQOfflineTeams(document.getElementById("includeGameDayRosters")?.checked===true);}
@@ -2783,6 +2788,7 @@ function initializeCoachIQ(){
         document.getElementById("onboardingOverlay").hidden = false;
         const workspaceInput=document.getElementById("onboardingWorkspaceMode");
         if(workspaceInput){workspaceInput.value=(bootstrap.settings||{}).workspaceMode||"full";previewOnboardingWorkspace_();}
+        if(typeof startProgramGuide_==="function")startProgramGuide_();
         previewOnboardingTheme();
       }else{
         document.getElementById("onboardingOverlay").hidden = true;
@@ -2837,6 +2843,126 @@ function saveCoachIQWorkspaceModeUI(){
     applyCoachIQTheme(settings);showToast("Workspace saved.");loadPage("Dashboard");
   }).withFailureHandler(function(error){button.disabled=false;showToast(error.message||"Workspace could not be saved.","error");}).saveCoachIQWorkspaceMode(mode);
 }
+function parseStarterRoster_(text,team,existing){
+  const used=new Set(existing.map(p=>String(p.jersey)));
+  const names=new Set(existing.map(p=>p.name.trim().replace(/\s+/g," ").toLowerCase()));
+  const rows=[];
+  text.split(/\r?\n/).forEach((line,i)=>{
+    if(!line.trim())return;
+    if(!rows.length&&/^(?:jersey(?: number)?|number|#)[,\s]+(?:first(?: name)?[,\s]+last(?: name)?|name)$/i.test(line.trim()))return;
+    const fields=line.trim().replace(/^#\s*/,"").split(/[,\s]+/);
+    const jersey=fields.shift(),name=fields.join(" ");
+    if(!/^\d{1,3}$/.test(jersey)||fields.length<2||!fields.at(-1))throw Error("Line "+(i+1)+" needs a jersey number, first name and last name.");
+    if(used.has(jersey))throw Error("Check #"+jersey+" on line "+(i+1)+". That number is already listed.");
+    if(names.has(name.toLowerCase()))throw Error("Check "+name+" on line "+(i+1)+". That name is already listed.");
+    used.add(jersey);names.add(name.toLowerCase());
+    rows.push({jersey,firstName:fields.shift(),lastName:fields.join(" "),team,status:"Active"});
+  });
+  if(used.size>20)throw Error("GameDay supports 20 players per team. Review the roster in Players.");
+  return rows.sort((a,b)=>Number(a.jersey)-Number(b.jersey)||a.jersey.length-b.jersey.length);
+}
+
+function coachStart_(container){
+  const access=CoachIQ.access||{};
+  if(!(access.capabilities||[]).includes("run_sessions"))return;
+  const box=document.createElement("section");
+  box.className="card coach-start";
+  box.style.cssText="padding:18px;margin-bottom:16px;display:grid;gap:12px";
+  box.innerHTML=`<h2>Game day setup</h2>
+    <p role="status">Checking your teams…</p>
+    <div class="onboarding-grid" style="display:none"><label>Team<select aria-label="Game day team"></select></label></div>
+    <div class="ready-roster"></div>
+    <details class="coach-ready-list" hidden><summary>Check names and numbers</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px;padding:12px 0"></div></details>
+    <div class="start-actions" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    <details hidden><summary>Paste players by jersey number</summary>
+      <p>One player per line. Paste number, first name and last name from a spreadsheet or type them below.</p>
+      <textarea rows="5" aria-label="Players to add" placeholder="3 Avery West&#10;12 Morgan Reed" style="width:100%;padding:10px;font-size:16px"></textarea>
+      <p role="status" style="white-space:pre-line"></p><button class="btn btn-primary" disabled>Add players</button>
+    </details>
+    <small>Open Track online. For offline reopening, prepare the standalone iPad app before leaving Wi-Fi.</small>`;
+  container.prepend(box);
+  if(container.querySelector(".game-workspace-home"))container.querySelector(".game-workspace-home .page-header").style.display="none";
+  const status=box.querySelector("p"),select=box.querySelector("select"),actions=box.querySelector(".start-actions");
+  const summary=box.querySelector(".ready-roster"),paste=box.querySelector("details:last-of-type"),input=box.querySelector("textarea"),message=paste.querySelector("p[role]"),save=paste.querySelector("button");
+  const canAdd=access.role==="Head Coach"||access.role==="Owner setup";
+  const drafts=new Map();
+  let link,active="",rows=[];
+  function action(label,fn,primary=false){
+    const b=document.createElement("button");b.className=primary?"btn btn-primary":"btn";b.textContent=label;b.onclick=fn;actions.appendChild(b);
+    return b;
+  }
+  function preview(){
+    rows=[];save.disabled=true;
+    try{
+      const roster=link.rosters.find(r=>r.team===active);
+      rows=parseStarterRoster_(input.value,active,roster?.players||[]);
+      message.textContent=rows.map(p=>"#"+p.jersey+" "+p.firstName+" "+p.lastName).join("\n");
+      save.textContent=rows.length?"Add "+rows.length+" to "+active:"Add players";
+      save.disabled=!rows.length;
+    }catch(e){message.textContent=e.message;}
+  }
+  function draw(){
+    if(active)drafts.set(active,input.value);
+    active=select.value;
+    input.value=drafts.get(active)||"";
+    const roster=link.rosters.find(r=>r.team===active);
+    const count=roster?.players.length||0;
+    summary.textContent=(count?count+" ready for GameDay":"No players loaded. You can still track by number.")+
+      (roster?.skipped?" · "+roster.skipped+" skipped. Check for missing names, duplicate numbers or more than 20 players.":"");
+    const list=box.querySelector(".coach-ready-list");
+    list.hidden=!count;
+    list.lastElementChild.replaceChildren();
+    for(const player of [...(roster?.players||[])].sort((a,b)=>Number(a.jersey)-Number(b.jersey)||String(a.jersey).length-String(b.jersey).length)){
+      const item=document.createElement("span");
+      item.textContent="#"+player.jersey+" · "+player.name;
+      list.lastElementChild.appendChild(item);
+    }
+    paste.hidden=!canAdd;
+    preview();
+    actions.replaceChildren();
+    action("New game · "+active,()=>openGameDayDesk_("",active),true);
+    action("Resume or review",()=>openGameDayDesk_());
+    action("Players",()=>loadPage("Players"));
+    if(canAdd)action("Invite staff",()=>loadPage("Staff"));
+  }
+  function refresh(){
+    select.disabled=true;
+    google.script.run.withSuccessHandler(data=>{
+      if(!box.isConnected)return;
+      link=data;
+      status.textContent=[link.schoolName,link.season].filter(Boolean).join(" · ");
+      select.replaceChildren(...link.teams.map(t=>new Option(t,t)));
+      if(link.teams.includes(active))select.value=active;
+      select.parentNode.parentNode.style.display="grid";
+      select.disabled=false;
+      draw();
+    }).withFailureHandler(err=>{
+      status.textContent=err.message||"Could not check team rosters.";
+      paste.hidden=true;actions.replaceChildren();
+      action("Check again",refresh);action("Open Track",()=>openGameDayDesk_());
+    }).exportCoachIQOfflineTeams(true);
+  }
+  input.oninput=preview;select.onchange=draw;
+  save.onclick=()=>{
+    if(save.disabled||!rows.length)return;
+    input.disabled=select.disabled=save.disabled=true;
+    actions.querySelectorAll("button").forEach(b=>b.disabled=true);
+    message.textContent="Saving players…";
+    google.script.run.withSuccessHandler(result=>{
+      input.disabled=false;input.value="";drafts.delete(active);
+      paste.open=false;
+      CoachIQ.dataCache={};CoachIQ.dataCacheAt={};
+      showToast(result.imported+" added to "+active+(result.skipped?" · "+result.skipped+" existing names skipped":""));
+      refresh();
+    }).withFailureHandler(err=>{
+      input.disabled=select.disabled=save.disabled=false;
+      actions.querySelectorAll("button").forEach(b=>b.disabled=false);
+      message.textContent=err.message||"Could not save the players. Your list is still here.";
+    }).importPlayers(rows,true);
+  };
+  refresh();
+}
+
 function gameWorkspaceHomeHTML_(){
   return `<section class="game-workspace-home"><div class="page-header"><div><span class="page-kicker">Scouting &amp; Games</span><h2>Ready for your next game</h2><p>Track games here, or prepare the standalone iPad app for offline travel.</p><button class="btn" data-capability="run_sessions" onclick="openGameDayDesk_()">Track in CoachIQ</button></div></div>
   <div class="game-workspace-grid">
@@ -2969,8 +3095,53 @@ function applyOnboardingSportPreset(force){
   document.getElementById("onboardingPositions").value = positions.join(", ");
 }
 
+function startProgramGuide_(){
+  const form=document.getElementById("onboardingForm");
+  if(!form || !form.querySelector("[data-stage]"))return;
+  const el=id=>document.getElementById(id);
+  const pages=Array.from(form.querySelectorAll("[data-stage]"));
+  const year=new Date().getFullYear()-(new Date().getMonth()<6?1:0);
+  if(!el("onboardingSeason").value)el("onboardingSeason").value=year+"-"+(year+1);
+  let index=0;
+  function show(step){
+    index=step;
+    pages.forEach((p,i)=>p.hidden=i!==index);
+    const final=step===pages.length-1;
+    el("setupProgress").textContent="Step "+(index+1)+" of "+pages.length+" · "+pages[index].dataset.stage;
+    el("previousSetup").style.display=index?"":"none";
+    el("previousSetup").hidden=false;
+    el("nextSetup").style.display=final?"none":"";
+    el("completeOnboardingButton").hidden=false;
+    el("completeOnboardingButton").style.display=final?"":"none";
+    el("onboardingMessage").textContent="";
+    if(final)el("setupSummary").textContent=[el("onboardingSchoolName").value,el("onboardingSport").value,el("onboardingSeason").value,onboardingList("onboardingTeams").join(", ")].join(" · ");
+    el("onboardingOverlay").scrollTop=0;
+  }
+  function check(i){
+    for(const input of pages[i].querySelectorAll("input,textarea,select")){
+      if(input.closest("[data-full-only]")&&el("onboardingWorkspaceMode").value==="games")continue;
+      input.setCustomValidity("");
+      if(input.required && !input.value.trim())input.setCustomValidity("Please fill in this field.");
+      if(input.required&&input.tagName==="TEXTAREA"&&!onboardingList(input.id).length)input.setCustomValidity("Enter at least one name.");
+      if(!input.checkValidity()){show(i);input.reportValidity();return false;}
+    }
+    return true;
+  }
+  form.noValidate=true;
+  el("previousSetup").onclick=()=>show(index-1);
+  el("nextSetup").onclick=()=>{if(check(index))show(index+1);};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(el("completeOnboardingButton").disabled)return;
+    if(index<pages.length-1)return el("nextSetup").click();
+    for(let i=0;i<pages.length;i++)if(!check(i))return;
+    submitCoachIQOnboarding(e);
+  };
+  show(0);
+}
+
 function onboardingList(id){
-  return document.getElementById(id).value.split(",").map(function(item){
+  return document.getElementById(id).value.split(/[,\n]/).map(function(item){
     return item.trim();
   }).filter(Boolean);
 }
@@ -3005,21 +3176,25 @@ function submitCoachIQOnboarding(event){
 
   button.disabled = true;
   button.textContent = "Setting up…";
+  document.getElementById("previousSetup").disabled=true;
   message.textContent = "";
   google.script.run
     .withSuccessHandler(function(bootstrap){
+      CoachIQ.settings=bootstrap.settings;
       applyCoachIQTheme(bootstrap.settings);
       applyStaffAccess(bootstrap.access || {});
       document.getElementById("onboardingOverlay").hidden = true;
       document.getElementById("app").hidden = false;
       button.disabled = false;
       button.textContent = "Finish Setup";
+      document.getElementById("previousSetup").disabled=false;
       loadPage("GettingStarted");
-      setTimeout(function(){ showToast("CoachIQ is ready. Start with the guided tour."); }, 300);
+      setTimeout(function(){ showToast("Program saved. Choose your team to get started."); }, 300);
     })
     .withFailureHandler(function(error){
       button.disabled = false;
       button.textContent = "Finish Setup";
+      document.getElementById("previousSetup").disabled=false;
       message.textContent = error.message || "Unable to complete setup.";
     })
     .completeCoachIQOnboarding(data);
