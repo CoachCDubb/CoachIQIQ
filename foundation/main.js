@@ -140,11 +140,12 @@ function workspace(user){
   delete status.games;delete status.requests;
  }
  function choose(next){
-  if(active?.id!==next?.id){
-   clear();
-   active=next;
-   if(next){
-    for(const key of next.data().owner===uid?['games','requests']:['games']){
+  if(active?.id!==next?.id)clear();
+  active=next;
+  // Membership rules read the committed parent. Listening during a local
+  // create can permanently fail both child listeners with permission-denied.
+  if(next&&!subs.length&&!next.metadata.hasPendingWrites){
+   for(const key of next.data().owner===uid?['games','requests']:['games']){
      subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
       if(closed||next.id!==active?.id)return;
       track(key,s);
@@ -152,11 +153,14 @@ function workspace(user){
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
       if(key==='games')games=rows;else requests=rows;
       draw();
-     },()=>{status[key]='Could not load '+key;say(status[key]);}));
-    }
+     },err=>{
+      if(closed||next.id!==active?.id)return;
+      status[key]='Could not load '+key;
+      say(status[key]);
+      console.error('Could not load',key,err.code);
+     }));
    }
   }
-  active=next;
   draw();
  }
  function draw(){
@@ -332,7 +336,7 @@ function workspace(user){
  const unsubscribe=onSnapshot(query(programs,where('members','array-contains',uid)),{includeMetadataChanges:true},s=>{
   if(closed)return;
   track('programs',s);
-  if(!s.docChanges().length&&all.length)return;
+  if(!s.docChanges().length&&all.length&&subs.length)return;
   all=s.docs;
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
   choose(all.find(d=>d.id===active?.id)||all[0]);
