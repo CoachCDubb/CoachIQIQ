@@ -78,8 +78,9 @@ export function backupSession(db,match,uid,token,panel){
     tx.set(ref,{source:game.id,device:token.id,epoch:token.epoch,writer:uid,
      revision:game.revision,sport:'basketball',at:serverTimestamp(),payload});
    });
-   show('Synced · rev '+game.revision);
+   if(latest)show('Synced · rev '+game.revision);
   }catch(err){
+   if(!latest)return;
    dirty=true;
    if(['unavailable','deadline-exceeded','aborted','cancelled'].includes(err.code)){
     show('Pending · retrying');
@@ -100,7 +101,16 @@ export function backupSession(db,match,uid,token,panel){
  window.addEventListener('online',reconnect);
  window.addEventListener('offline',offline);
  function observe(game){
-  if(!token||!game||closed||game.practice||game.transferLocked)return;
+  if(!token||!game||closed||game.practice)return;
+  // The locked final carries its own backup in the score transaction.
+  // Don't flush the pre-lock revision alongside it on reconnect.
+  if(game.transferLocked){
+   if(latest?.id===game.id){
+    clearTimeout(timer);timer=null;dirty=false;latest=null;
+    show('Check final delivery');
+   }
+   return;
+  }
   if(game.id===latest?.id&&game.revision===latest.revision)return;
   latest=game;dirty=true;queue();
  }

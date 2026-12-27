@@ -139,7 +139,12 @@ with sync_playwright() as pw:
     frame.locator('[data-action=confirm-send]').tap()
     expect(frame.locator('#finalControl')).to_contain_text('Queued')
     replacement.set_offline(False)
-    expect(page.locator('.row')).to_contain_text('W 8',timeout=25000)
+    try:
+        expect(frame.locator('#finalControl')).to_contain_text('Saved to CoachIQ',timeout=35000)
+    except AssertionError:
+        print('Browser error: final delivery',frame.locator('#deliveryNotice').text_content(timeout=1500))
+        raise
+    expect(page.locator('.row')).to_contain_text('W 8–2',timeout=25000)
     expect(viewer.locator('.watch .bar')).to_contain_text('Final',timeout=25000)
     page.tap('.court > div > button:first-child')
     page.tap('[data-act=recover]')

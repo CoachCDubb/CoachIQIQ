@@ -55,6 +55,7 @@ export function openCourt(auth,db,match){
      tx.update(ref,{...change,...(token?{device:token.id}:{}),by:uid,at:serverTimestamp()});
     }
    });
+   if(token)backup.button.textContent='Final synced';
    return token?'Final and game backup saved to your program.':'Final score saved to your program. Detailed stats stay on this device.';
   }
  };
