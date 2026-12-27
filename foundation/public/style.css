@@ -84,3 +84,9 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .coach-options label{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .coach-options input[type=number]{width:90px;margin:0}
 .coach-options{max-height:90dvh}
+.watch .bar{z-index:3}
+.coach-notice{position:sticky;top:66px;z-index:2;font-size:18px;text-align:left;box-shadow:0 3px 12px #0002;border:2px solid currentColor}
+.coach-notice.signal-attention{background:#ffe6e5;color:#851f24}
+.coach-notice.signal-watch{background:#fff1d1;color:#734306}
+.coach-notice.signal-positive{background:#d3f8e6;color:#07543b}
+.coach>small{display:block;margin-bottom:8px}
