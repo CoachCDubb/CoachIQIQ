@@ -645,3 +645,4 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .tracker .side-switch [data-action=quick-entry]{grid-column:span 2}
  .tracker .side-switch button[data-action=auto]{grid-column:span 1}
 }
+.pulse [data-action=analytics]{width:100%;margin-bottom:8px}

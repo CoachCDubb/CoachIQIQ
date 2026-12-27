@@ -1,4 +1,4 @@
-# Phase 9B · GameDay live scoring and Game Pulse
+# Phase 9C · Interactive GameDay analytics
 
 Upgrade the existing 8C.1 development project after merging. Run in Google Cloud Shell with the same account as last time. This publishes the development Hosting site and replaces its Firestore rules. It leaves the original tracker, Apps Script and Sheets alone. No separate Firebase login is needed when Cloud Shell already has access.
 
@@ -10,9 +10,22 @@ npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
 
+## Phase 9C analytics
+
+If Phase 9 or 9B is already deployed, only Hosting changed. Use `--only hosting` in the command above. Finish syncing games, close old tabs and reopen online. Confirm **PILOT · 9C**. GameDay standalone build 2026.10.30.62 includes both analytics modules offline.
+
+Open **Analytics** in a saved Firebase game report. A score-only result has no possessions to analyze. In the tracker, select **Explore analytics** in Game pulse or the Postgame report. No new permissions, database writes or data migration are required by the analytics view.
+
+- **Story** — Drag the timeline or use the arrows to replay the running score in the selected window. Head-to-head numbers, scoring by situation and coaching focus always cover the full window. Expand six-trip swings for the plays. They never cross a period or tracking gap.
+- **Shots** — Choose a team, shooter and zone. Shot totals use recorded events. Only mapped shots contribute to zone share. Quick Entry and unassigned attempts may limit player or map detail.
+- **Players** — Sort the box score and tap a player for their shot map. True shooting uses points divided by twice the sum of field goal attempts and 0.44 times free throw attempts. Zeros in credit columns reflect recorded credits only.
+- **Lineups** — Compare fives, pairs or individual on/off results. Select a group to see its trips. Both on and off ratings require a recorded five. Net is the difference in points per 100 offensive and defensive trips. An asterisk marks samples below five on either side.
+
+Analytics uses completed, non-void possessions. Technical shots and manual adjustments remain in the official score. A pending rebound is excluded. Open gaps are flagged and Last 10 starts after the most recent gap. Use practice mode to rehearse offline without touching real games.
+
 ## Phase 9B courtside check
 
-For a project already running Phase 9, the only change to deploy is Hosting. You can replace `--only firestore:rules,hosting` above with `--only hosting`. Finish syncing games first, close all tabs after deployment and reopen online. Check **PILOT · 9B**.
+For a project already running Phase 9, the only change to deploy is Hosting. You can replace `--only firestore:rules,hosting` above with `--only hosting`. Finish syncing games first, close all tabs after deployment and reopen online. Check **PILOT · 9C**.
 
 1. Start a test game. Look for the orange possession marker and the save revision. Enter a basket and verify the score and side change with auto-switch on.
 2. Open **Game pulse**. Compare the last ten completed possessions across both teams, the current period or the whole game. The line starts at zero for each window. It excludes pending rebounds, technical free throws and manual score corrections. An unresolved tracking gap resets the window. Switch teams to see their shot locations. Only charted shots have marks.
@@ -31,7 +44,7 @@ Home separates upcoming games from past dates awaiting a final. Dates use the de
 
 ## Pilot checks after deployment
 
-Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 9B**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
+Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 9C**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
 
 | Check | What to verify |
 | --- | --- |
@@ -79,7 +92,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 9B. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 9C. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -141,7 +154,7 @@ Rehearse with fictional data. Compare a selected player's shot counts with Game 
 
 ## 8C.6 · Players
 
-Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 9B. Use fictional names while testing.
+Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 9C. Use fictional names while testing.
 
 1. In Teams, create the squads you use (for example Freshman, JV and Varsity). In Players the program owner can add one player or paste new players, one per line in the format `00, Jordan Lee`. The whole paste must pass validation. Active jerseys must be unique per team. 0 and 00 are distinct. The directory holds 500 players, including up to 20 active per team.
 2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. A player can have additional teams with separate numbers. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
@@ -162,7 +175,7 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the 9B label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the 9C label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.
@@ -173,7 +186,7 @@ Deploy Firestore rules and Hosting together. Reopen online and check the 9B labe
 
 ## 8E · Scouting and game preparation
 
-After merging, run the deployment block at the top once. Reopen online and check PILOT · 9B. The rehearsal below uses fictional names and two approved test accounts.
+After merging, run the deployment block at the top once. Reopen online and check PILOT · 9C. The rehearsal below uses fictional names and two approved test accounts.
 
 1. Schedule a matchup. Open Game plan on the matchup or choose Scouting and select a game. Owners have access. Other staff need the new Scouting permission, which covers all program teams and starts off. Read only blocks it. It grants shared editing of plans, including staff notes. It does not grant roster, evaluation or game backup access.
 2. Check earlier final scores for the same team and opponent across seasons. Names ignore case and extra spaces. Games on the same date are excluded because the schedule has no tipoff time. With results access, Analyze opponent checks up to ten recent meetings for backups. Check the backup notes. Review individual player shooting and tagged actions by game, plus recurring patterns within each season. Incomplete tracking can limit the report.
@@ -200,3 +213,4 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 8F | Device checks, privacy and access review, usage counts and pilot rehearsal |
 | 9 | Coaching dashboard, game schedule and editable roster imports |
 | 9B | Live scoring layout, optional keyboard controls and Game Pulse with team shot maps |
+| 9C | Game story replay, team comparisons, shot filters, player and lineup analysis |

@@ -1,6 +1,6 @@
 # Phase 8 · Live staff view pilot
 
-Upgrade from #267 by replacing OfflineGameService.gs, OnboardingService.gs and Scripts.html together in the pilot Apps Script project. Save a copy of your existing files first. Run checkCoachIQSetup and look for GameDay 2026.10.30.61 (the setup label stays 7.3). Update the web app deployment to a new version and reopen both iPads. Use the same program and two signed-in staff profiles with session permissions and access to the selected team.
+Upgrade from #267 by replacing OfflineGameService.gs, OnboardingService.gs and Scripts.html together in the pilot Apps Script project. Save a copy of your existing files first. Run checkCoachIQSetup and look for GameDay 2026.10.30.62 (the setup label stays 7.3). Update the web app deployment to a new version and reopen both iPads. Use the same program and two signed-in staff profiles with session permissions and access to the selected team.
 
 ## Rehearse with a test game
 
