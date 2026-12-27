@@ -2,28 +2,14 @@ import {browserLocalPersistence,setPersistence} from 'firebase/auth';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 
 const key=uid=>'hq-court-1:'+uid;
-const name=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase();
+import {validateFinal,resultChange} from './result.js';
 const ready='serviceWorker' in navigator?
  navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
 export function savedCourt(uid){
  try{return JSON.parse(localStorage.getItem(key(uid)));}catch{return null;}
 }
-export function validateFinal(game,match){
- if(game.status!=='completed'||!game.transferLocked||game.practice||game.gameDate!==match.day||
-    name(game.team)!==name(match.team)||name(game.opponent)!==name(match.opponent))
-  throw Error('Game details differ from the schedule. Check the date and both teams.');
- const {our:us,opponent:them}=game.finalScore||{};
- if(![us,them].every(n=>Number.isInteger(n)&&n>=0&&n<=999))throw Error('Invalid final score.');
- return {us,them};
-}
-export function resultChange(existing,match,score){
- if(!existing||existing.team!==match.team||existing.opponent!==match.opponent||existing.day!==match.day)
-  throw Error('The scheduled game changed or was removed.');
- if(existing.us===null&&existing.them===null)return score;
- if(existing.us===score.us&&existing.them===score.them)return null;
- throw Error('A different final is already saved. Review it in Game Day. Nothing was overwritten.');
-}
 export async function remember(auth,match){
+ if(!navigator.onLine)throw Error('Prepare this device online first.');
  if(!(await Promise.race([ready,new Promise(resolve=>setTimeout(()=>resolve(null),8000))])))
   throw Error('Offline files unavailable. Stay online and reload before trying again.');
  const uid=auth.currentUser.uid;
@@ -42,7 +28,7 @@ export function openCourt(auth,db,match){
  function status(){
   const saved=savedCourt(uid);
   const prepared=saved?.program===match.program&&saved?.id===match.id;
-  label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Saved on this device':'Keep this tab open')+' · Finish game, then Send final';
+  label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Offline shortcut saved':'Keep this tab open')+' · Finish game, then Send final';
  }
  frame.coachDesk={
   scope:JSON.stringify([uid,match.program,match.id]),

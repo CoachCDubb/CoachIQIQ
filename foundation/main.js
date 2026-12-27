@@ -177,7 +177,7 @@ function workspace(user){
    const record=fn=>finals.filter(g=>fn(g.us,g.them)).length;
    const cards=rows=>rows.map(g=>`<div class="row"><div><strong>${safe(g.opponent)}</strong><br><small>${safe(g.team)} · ${safe(g.day)} · ${g.site}</small></div>
    ${g.us==null?'':`<strong>${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}
-   ${can('results')?btn(g.us==null?'Start / resume':'Local report','track',g.id,'primary'):''}
+   ${can('results')?btn(g.us==null?'Start / resume':'Open tracker','track',g.id,'primary'):''}
    ${can('results')?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}</div>`).join('')||'<p>No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
    <nav>${['Home','Game Day','Teams','Staff',...(head?['Settings']:[])].map(t=>btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')}</nav>`;
@@ -225,12 +225,13 @@ function workspace(user){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
     edit(g.team+' vs '+g.opponent,
+     (g.us!=null?'<p>Final already posted. Reopen on the original device for your detailed report. Do not start another game.</p>':'')+
      '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
      '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+
      '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline. Detailed stats stay on this device.</p>',
      async({trusted})=>{
       if(trusted)await remember(auth,match);
-      if(!closed)openCourt(auth,db,match);
+      if(!closed&&active?.id===match.program)openCourt(auth,db,match);
      },'Open tracker');
    }
    if(act==='nav'){page=id;draw();}

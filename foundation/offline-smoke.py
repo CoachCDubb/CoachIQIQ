@@ -1,5 +1,5 @@
 """Run only under the demo Firebase emulators with a fresh Chromium profile."""
-import json, os, shutil, threading
+import json, shutil, threading
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.request import urlopen, Request
@@ -47,8 +47,7 @@ with sync_playwright() as pw:
         page.goto(url)
         return page
     page=open_page()
-    if not os.getenv('MOCK_DESK'):
-        provision(page)
+    provision(page)
     page.tap('[data-act=track]')
     page.check('[name=trusted]')
     page.tap('#editor form button')
