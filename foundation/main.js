@@ -1,4 +1,4 @@
-import {gameGroups,formStrip,icon} from './dashboard.js';
+import {gameGroups,icon,coachHome,headToHead} from './dashboard.js';
 import {today} from './practice-data.js';
 import {openPilot} from './pilot.js';
 import {roles,allowed,shortcutAllowed} from './pilot-data.js';
@@ -169,6 +169,7 @@ function workspace(user){
    if(!access.some(g=>g.id===panel.dataset.resultsProgram&&g.results))panel.close();
   }
  }
+ let formWindow='all';
  let report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
  const status={};
  function track(key,snapshot){
@@ -180,7 +181,7 @@ function workspace(user){
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
-  subs=[];games=[];requests=[];filter='';page='Home';
+  subs=[];games=[];requests=[];filter='';page='Home';formWindow='all';
   dialog.close();
   delete status.games;delete status.requests;
  }
@@ -290,12 +291,17 @@ function workspace(user){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     else html+=`<div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>${can('schedule')?btn('+ Game','game','','primary'):''}</div>`;
     const home=page==='Home';
-    if(home){
-     const {record,marks,scored,allowed}=formStrip(finals);
-     html+=`<div class="form-strip"><div>Record<b>${record}</b></div><div>Scored / game<b>${scored}</b></div><div>Allowed / game<b>${allowed}</b></div>
-      <div>Last five<div class="form-dots">${marks.map(m=>'<i class="mark-'+m+'">'+m+'</i>').join('')||'—'}</div></div></div>`;
-    }
-    if(future.length||!past.length)html+=`<h2>${home?'Up next':'Scheduled games'}</h2>${cards(home?future.slice(0,3):future)}`;
+    const todayFirst=home&&future[0]?.day===date;
+    if(home&&!todayFirst)html+=coachHome(finals,formWindow,safe);
+    if(home&&future.length){
+     const next=future[0],meet=headToHead(finals,next);
+     const last=meet.last;
+     html+='<div class="next-match"><div class="coach-top"><small>'+(next.day===date?'GAME DAY':'UP NEXT')+'</small><b>'+safe(next.team)+'</b></div>'+
+      cards([next])+(last?'<div class="rematch"><div><b>Previous meetings · '+meet.record+'</b><br>Last final · '+safe(last.day)+' · '+last.us+'–'+last.them+' · All seasons</div>'+
+       (can('results')&&sportOf(p)==='basketball'?btn('Scout matchup','rematch',next.id):'')+'</div>':'')+'</div>';
+     if(todayFirst)html+=coachHome(finals,formWindow,safe);
+     if(future.length>1)html+='<h2>On deck</h2>'+cards(future.slice(1,3));
+    }else if(future.length||!past.length)html+='<h2>'+(home?'Up next':'Scheduled games')+'</h2>'+cards(future);
     if(past.length)html+=`<h2>Awaiting a final · ${past.length}</h2>${cards(home?past.slice(0,2):past)}`;
     if(home&&(future.length>3||past.length>2))html+=btn('View full schedule','schedule-list');
     if(finals.length||!home)html+=`<h2>Results</h2>${cards(home?finals.slice(0,3):finals)}`;
@@ -319,6 +325,11 @@ function workspace(user){
   if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
   view.querySelector('nav button.primary')?.setAttribute('aria-current','page');
   bindHistory?.();
+  if(el('scorePick'))el('scorePick').onchange=e=>{
+   const sample=games.find(g=>g.id===e.target.value);
+   if(sample)el('scoreRead').textContent=sample.team+' '+sample.us+' – '+sample.them+' '+sample.opponent;
+  };
+  if(el('formWindow'))el('formWindow').onchange=e=>{formWindow=e.target.value;draw();el('formWindow')?.focus({preventScroll:true});};
   if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;draw();};
  }
 
@@ -342,8 +353,9 @@ function workspace(user){
     if(canResume(saved))openCourt(auth,db,saved);
     return;
    }
-   if(act==='season'&&sportOf(p)==='basketball'){
-    seasonPanel=openSeason(db,active.id,games,filter,p.season);
+   if((act==='season'||act==='rematch')&&allowed(p,uid,'results')&&sportOf(p)==='basketball'){
+    const next=act==='rematch'?games.find(g=>g.id===id):null;
+    seasonPanel=openSeason(db,active.id,games,next?.team||filter,p.season,next);
     seasonPanel.addEventListener('close',e=>{if(seasonPanel===e.target)seasonPanel=null;},{once:true});
    }
    if(act==='report'){

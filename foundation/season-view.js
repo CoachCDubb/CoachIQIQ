@@ -1,3 +1,4 @@
+import {bindSeason} from '../offline-app/dist/season-intel.js';
 import {linkedPlayers,summary} from './roster-data.js';
 import {readFinal} from './continuity.js';
 import {dashboard,aggregate,scout,venues,leagues} from '../offline-app/dist/season.js';
@@ -77,7 +78,7 @@ export function analysisHTML(all,state){
   html.replace('<section class="surface season-body">',()=>'<section class="surface season-body">'+extra);
 }
 
-function explore(target,{games,issues},team,preferred,total,program){
+function explore(target,{games,issues},team,preferred,total,program,opponent){
  target.innerHTML='<p class="coverage">'+games.length+' of '+total+' finals with usable backups</p>'+
   (issues.length?'<details><summary>Review '+issues.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],issues)+'</details>':'');
  if(!games.length){
@@ -86,11 +87,12 @@ function explore(target,{games,issues},team,preferred,total,program){
  }
  const area=document.createElement('div');
  target.append(area);
- const state={team,program,tab:'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
+ const state={team,program,tab:opponent?'Matchups':'Trends',season:games.some(g=>g.season===preferred)?preferred:games[0].season};
  function reset(){Object.assign(state,{opponent:'',venue:'',league:'',result:'',limit:'',player:''});}
  function draw(focus){
   const expanded=area.querySelector('[data-filters]')?.open;
   area.innerHTML=analysisHTML(games,state);
+  bindSeason(area.querySelector('[data-intelligence]'),selection(games,state).games,program);
   area.querySelector('[data-filters]').open=!!expanded;
   if(focus)area.querySelector(focus)?.focus({preventScroll:true});
  }
@@ -109,22 +111,25 @@ function explore(target,{games,issues},team,preferred,total,program){
    draw('[data-view][aria-pressed=true]');
   }
  };
- reset();draw();
+ reset();if(opponent)state.opponent=opponent;draw();
 }
 
-export function openSeason(db,program,schedule,initial,preferred){
+export function openSeason(db,program,schedule,initial,preferred,next){
+ const opponent=next?.opponent;
  const panel=document.createElement('dialog');
  panel.className='watch season';
  panel.setAttribute('aria-label','Season analytics');
  const key=scheduleKey(schedule);
  panel.matchesSchedule=games=>scheduleKey(games)===key;
- const teams=unique(schedule.filter(g=>g.us!=null).map(g=>g.team)).sort();
+ const source=next?schedule.filter(g=>g.team===initial&&g.opponent===opponent&&g.day<=next.day):schedule;
+ const teams=unique(source.filter(g=>g.us!=null).map(g=>g.team)).sort();
  panel.innerHTML='<div class="bar"><button>Close</button><strong>Season analytics</strong></div>';
  panel.querySelector('button').onclick=()=>panel.close();
  let request=0;
  panel.onclose=()=>{request++;panel.remove();};
  document.body.append(panel);
  panel.showModal();
+ if(opponent){const label=document.createElement('p');label.textContent='Matchup only · '+initial+' vs '+opponent;panel.append(label);}
  if(!teams.length){
   panel.insertAdjacentHTML('beforeend','<p>Finish a scheduled game with cloud backup enabled to start a season report.</p>');
   return panel;
@@ -134,7 +139,7 @@ export function openSeason(db,program,schedule,initial,preferred){
   '<button>Load finals</button></form></details><p role="status"></p><div data-analysis></div>');
  const form=panel.querySelector('form'),status=panel.querySelector('[role=status]'),target=panel.querySelector('[data-analysis]');
  const teamSelect=form.querySelector('select'),submit=form.querySelector('button');
- function rows(){return candidates(schedule,teamSelect.value,form.elements.from.value,form.elements.until.value);}
+ function rows(){return candidates(source,teamSelect.value,form.elements.from.value,form.elements.until.value);}
  form.oninput=()=>{
   request++;
   form.previousElementSibling.textContent='Team and date range';
@@ -160,7 +165,7 @@ export function openSeason(db,program,schedule,initial,preferred){
    const range=from&&until?from+' to '+until:from?'From '+from:until?'Through '+until:'All dates';
    form.previousElementSibling.textContent='Reload · '+team+' · '+range;
    if(result.games.length)form.parentElement.open=false;
-   explore(target,result,team,preferred,list.length,program);
+   explore(target,result,team,preferred,list.length,program,opponent);
   }catch(err){
    if(active()){
     form.parentElement.open=true;

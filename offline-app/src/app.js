@@ -1,3 +1,4 @@
+import {bindSeason} from './season-intel.js';
 import {mountAnalytics} from './analytics.js';
 import * as S from './season.js';
 import * as B from './basketball.js';
@@ -403,6 +404,7 @@ function seasonScreen(){
   change.length?'<section class="surface"><h3>Last six games with complete tracking</h3>'+statsTable(['Measure','Previous 3','Latest 3'],change)+'</section>':'';
  const report=links+analysis+S.dashboard(chosen.games,chosen.previous,s,{esc,table:statsTable,select:options});
  $('main').innerHTML=title+'<div id="seasonPanel"><div class="season-filters">'+filters+button('Clear','clear-season')+'</div>'+(!s.season?'<p class="field-note">Unlabeled games may span multiple seasons. Use Organize games to separate them.</p>':'')+report+'</div>';
+ bindSeason($('seasonPanel').querySelector('[data-intelligence]'),chosen.games,s.program);
  if($('seasonPrint'))$('seasonPrint').onclick=()=>seasonReport(chosen.games,s);
  $('seasonPanel').onchange=e=>{
   const {id,value}=e.target;
