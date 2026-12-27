@@ -63,12 +63,18 @@ def check_courtside(browser, url):
     expect(scores).to_have_text(['2', '0'])
     page.tap('[data-action=enable-keys]')
     page.keyboard.press('3')
-    page.context.set_offline(True)
-    page.reload()
-    expect(page.locator('[data-action=open]').first).to_be_visible()
-    page.locator('[data-action=open]').first.tap()
-    expect(scores).to_have_text(['2', '0'])
-    expect(page.locator('[data-action=enable-keys]')).to_have_count(0)
+    # Use the same origin outage as the tablet case. WebKit aborts navigation
+    # before the service worker can answer when set_offline is used.
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    Static.unavailable.set()
+    try:
+        page.reload()
+        expect(page.locator('[data-action=open]').first).to_be_visible()
+        page.locator('[data-action=open]').first.tap()
+        expect(scores).to_have_text(['2', '0'])
+        expect(page.locator('[data-action=enable-keys]')).to_have_count(0)
+    finally:
+        Static.unavailable.clear()
     page.close()
 
 
