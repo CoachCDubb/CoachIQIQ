@@ -129,3 +129,52 @@ test('operator status uses the published index even when scouting reorders goals
  assert.equal(readiness(crew,goals[1],()=> 'Owner'),'Operator assigned · Avery');
  assert.equal(readiness(crew,goals[0],()=> 'Owner'),'Operator assigned · Owner');
 });
+
+import {patterns,gamePlans,completeStrategy} from './scout-patterns.js';
+import {trackerShots} from './shot-data.js';
+function sample(n,three,period=1){
+ const playEvents=Array.from({length:n},(_,i)=>({type:i<three?'made3':'miss2',spot:{x:10,y:20}}));
+ return {attempts:trackerShots([{teamSide:'defense',period,playEvents}])};
+}
+test('the actual latest game drives change detection, including a missing latest log',()=>{
+ const prior=[sample(20,4),sample(20,6)];
+ const report=patterns([sample(20,7),...prior]);
+ assert.equal(report.prior.share,.25);
+ assert.equal(report.shifts[0].delta,10);
+ assert.equal(report.shifts[1].delta,15);
+ assert.deepEqual(patterns([{reason:'Score only'},...prior]).shifts,[]);
+ assert.deepEqual(patterns([sample(14,13),...prior]).shifts,[]);
+ assert.deepEqual(patterns([sample(30,30),sample(12,0)]).shifts,[]);
+});
+test('shot tendencies pool attempts and keep period coverage, team and mapping separate',()=>{
+ const first=sample(10,5,2),second=sample(20,5,3);
+ first.attempts.push({...first.attempts[0],side:0});
+ const result=patterns([first,second,{reason:'Tracking gap'}]);
+ assert.equal(result.all.tries,30);
+ assert.equal(result.all.efg,.5);
+ assert.deepEqual(result.periods.map(p=>[p.period,p.games,p.tries]),[[2,1,10],[3,1,20]]);
+ assert.equal(result.recurring.find(a=>a.label==='Left corner 3').games,2);
+ assert.equal(patterns([first]).recurring.length,0);
+ assert.equal(patterns([]).all.efg,null);
+});
+test('shared period stats exclude voids, free throws and unverified scores',()=>{
+ const before=meeting(sharedMatch,null,board());
+ const stale=meeting({...sharedMatch,them:20},null,board());
+ const report=intelligence([before,stale]);
+ assert.equal(report.patterns.all.tries,10);
+ assert.equal(report.patterns.all.mapped.length,8);
+ assert.equal(report.patterns.periods[0].games,1);
+ assert.equal(report.patterns.all.points,16);
+});
+test('strategy templates fill only blanks without changing matchups, objectives or private fields',()=>{
+ const base={...blank(),notes:'private',focus:'Call the switch',offense:'   ',goals:[starter()[0].goal]};
+ for(const plan of gamePlans){
+  const copy=validate(completeStrategy(base,plan));
+  assert.equal(copy.offense,plan.offense);
+  assert.equal(copy.focus,base.focus);
+  assert.equal(copy.notes,base.notes);
+  assert.deepEqual(copy.goals,base.goals);
+  assert.deepEqual(completeStrategy(copy,gamePlans[0]),copy);
+ }
+ assert.equal(base.offense,'   ');
+});

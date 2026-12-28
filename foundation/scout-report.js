@@ -1,3 +1,4 @@
+import {patternBoard,reportPreview} from './scout-board.js';
 import {add,button,group,field,table} from './practice-ui.js';
 import {court} from '../offline-app/dist/court.js';
 import {intelligence,draftPlan,starter,readiness} from './scout-intel.js';
@@ -25,7 +26,7 @@ function chart(root,shots){
  add(view,'small','● Made   × Missed · Reference court');
 }
 function tactics(root,report){
- const {us,them,edges,areas,usable}=report;
+ const {us,them,edges,usable}=report;
  if(!usable.length)return;
  if(report.tactics.length){
   const tags=fold(root,'Play calls & defensive coverages');
@@ -33,12 +34,10 @@ function tactics(root,report){
   table(tags,['Action','Games','Tags','Pts / tag','Film cue'],report.tactics.map(t=>[t.label,t.games,t.n,t.rate.toFixed(2),t.cue]));
   add(tags,'small','Suggestions require 8 tags over at least 2 games. Review outcomes below 0.90 or at least 1.10 points per tag. Tags may overlap.');
  }
- const shot=fold(root,'Shot profile & opponent chart');
+ const shot=fold(root,'Shooting comparison');
  table(shot,['Side','FG','2PT','3PT','FT','3PT share'],[['Opponent',them],['Us',us]].map(([name,s])=>
   [name,split(s.fg),split(s.two),split(s.three),split(s.ft),pct(s.three.total,s.fg.total)]));
- add(shot,'p',them.mapped.length+' of '+them.fg.total+' opponent attempts located.');
- chart(shot,them.mapped);
- if(areas.length)table(shot,['Zone','FG','Share of mapped','Pts / shot'],areas.map(z=>[z.label,z.made+'/'+z.n,z.share,z.pps]));
+
  const edge=fold(root,'Where we gained or lost points');
  for(const e of report.recurring)add(edge,'p',(e.season||'Unlabeled season')+' · '+e.label+' · '+e.key+' in '+e.count+' of '+e.total+' comparable single-tracker games.');
  table(edge,['Category','Net points','Ahead','Behind'],edges.map(e=>[e.label,diff(e.net),e.ahead+' games',e.behind+' games']));
@@ -99,8 +98,9 @@ function choices(root,report,record,edit){
   return el;
  });
  const players=playerChoices(root,report?.usable||[],changed);
- const status=add(root,'p','','p-muted');status.setAttribute('role','status');
- const review=button(root,'Review draft',()=>{
+ const dock=group(root,'prep-dock');
+ const status=add(dock,'p','','p-muted');status.setAttribute('role','status');
+ const review=button(dock,'Review draft',()=>{
   try{edit(draftPlan(record?.data,cues.filter((_,i)=>checks[i].checked),players()),record?.version||0);}
   catch(e){status.textContent=e.message;}
  },true);
@@ -115,7 +115,7 @@ export function quickStart(root,record,edit){
  const area=fold(root,'Quick plan · choose priorities');
  choices(area,null,record,edit);
 }
-export function opponentReport(root,rows,record,edit,upcoming){
+export function opponentReport(root,rows,record,edit,game){
  const menu=field(root,'Meetings to analyze','range',String(Math.min(rows.length,3)),
   [...new Set([1,3,5,rows.length].filter(n=>n<=rows.length))].sort((a,b)=>a-b).map(n=>[String(n),n===1?'Last meeting':'Last '+n+' meetings']));
  const output=group(root,'prep-output');
@@ -127,7 +127,9 @@ export function opponentReport(root,rows,record,edit,upcoming){
   add(banner,'h2',r.rows[0].match.opponent);
   add(banner,'div',r.stats.record+' W–L–T · We scored '+r.stats.us+' per game · They scored '+r.stats.them);
   add(output,'p',r.usable.length+' of '+r.rows.length+' usable backups or shared logs. Score-only results count toward averages. '+(r.usable.length<3?'Small sample. Verify on film.':''),'p-muted');
-  if(upcoming)choices(output,r,record,edit);
+  patternBoard(output,r);
+  reportPreview(output,r,game);
+  if(game.us==null)choices(output,r,record,edit);
   tactics(output,r);
   const logs=fold(output,'Game evidence & tactical tags');
   add(logs,'small','Tags can overlap. Shared tags use points per entry. Single-tracker actions use points per possession.');
@@ -150,11 +152,20 @@ export function setupStatus(root,game,data,assign,coach){
  const box=group(root,'prep-ready');
  const missing=data.matchups.filter(m=>!m.defender).length;
  add(box,'h3','Pregame check');
+ const done=data.tasks.filter(t=>t.done).length;
+ const states=data.goals.map(g=>readiness(game.crew,g,coach));
+ const ready=states.filter(s=>s==='Automatic'||s.startsWith('Operator assigned')).length;
+ const progress=group(box,'prep-progress');
+ for(const [label,count,total] of [['Defenders',data.matchups.length-missing,data.matchups.length],['Objectives ready',ready,data.goals.length],['Tasks done',done,data.tasks.length]]){
+  const item=group(progress,'prep-count');
+  add(item,'small',label);add(item,'b',total?count+' / '+total:'—');
+  if(total){const meter=add(item,'progress');meter.max=total;meter.value=count;meter.setAttribute('aria-label',label);}
+ }
  add(box,'p',missing?missing+' matchups using team coverage.':data.matchups.length?'All matchups have defenders.':'No individual matchups yet.');
  if(data.goals.length){
-  for(const g of data.goals){
+  for(const [i,g] of data.goals.entries()){
    const row=group(box,'prep-state');
-   add(row,'strong',g.label);add(row,'span',readiness(game.crew,g,coach));
+   add(row,'strong',g.label);add(row,'span',states[i]);
   }
   add(box,'small','Only published objectives reach shared iPads. Assign an operator for manual measures. Automatic grading requires the underlying stats.');
  }

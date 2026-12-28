@@ -1,3 +1,5 @@
+import {trackerShots,boardShots} from './shot-data.js';
+import {patterns} from './scout-patterns.js';
 import {summarize} from './shared-data.js';
 import {shootingAttempts,shootingSplits} from '../offline-app/dist/court.js';
 import {zones} from '../offline-app/dist/basketball.js';
@@ -71,7 +73,8 @@ export function meeting(match,solo,board){
    if(t.kind==='matchup')pairs.push(t);
   }
  }else actions.push(...scout([solo]).actions);
- return {...row,shots,us,them,players,missing,actions,pairs,solo};
+ const attempts=shared?boardShots(state):trackerShots(solo.possessions);
+ return {...row,shots,us,them,players,missing,actions,pairs,solo,attempts};
 }
 
 // Don't pool jersey matchups. Aggregate calls only within the same tagging system.
@@ -129,6 +132,13 @@ export function intelligence(rows){
    {two:'Contain the first drive',three:'Find shooters early',ft:'Defend without reaching'};
   if(!signals.some(s=>s.title===title[e.key]))signal(title[e.key],e.label+' · '+(leading?'ahead':'behind')+' in '+Math.max(e.ahead,e.behind)+' of '+usable.length+' games.',cue[e.key]);
  }
+ const scoutPatterns=patterns(rows);
+ const corner=scoutPatterns.recurring.find(a=>a.label.endsWith('corner 3'));
+ if(corner)signal('Cover the corners',corner.label+' · '+corner.made+'/'+corner.n+' mapped, 3+ attempts in '+corner.games+' meetings.',
+  'Name the corner shooter. On a drive, call the next rotation before leaving the corner.');
+ const shift=scoutPatterns.shifts.find(s=>s.label==='Three-point share');
+ if(shift?.delta>=10)signal('Track the extra pass','Three-point share rose '+shift.delta+' percentage points in the last meeting.',
+  'Call the skip pass and rotate on the flight of the ball. Stay balanced on the closeout.');
  const stats=series(rows.map(r=>r.match));
  if(rows.length&&Number(stats.them)>0){
   const cap=Math.max(0,Math.ceil(Number(stats.them))-1);
@@ -137,7 +147,7 @@ export function intelligence(rows){
  const games=usable.flatMap(g=>g.solo?[g.solo]:[]);
  const recurring=[...new Set(games.map(g=>g.season))].flatMap(season=>
   recurringEdges(games.filter(g=>g.season===season)).map(edge=>({...edge,season})));
- return {rows,stats,usable,us,them,edges,areas,signals,recurring,tactics:tendencies(usable)};
+ return {rows,stats,usable,us,them,edges,areas,signals,recurring,tactics:tendencies(usable),patterns:scoutPatterns};
 }
 
 export function starter(){
