@@ -17,13 +17,16 @@ function editor(ctx,data,version){
  add(root,'h2',game.us==null?'Pregame plan':'Plan and postgame review');
  add(root,'p',label(game));
  button(root,'Discard edits',show);
+ const jump=actions(root);
  const form=add(root,'form');
  add(form,'p','All scouting staff can edit. The first five sections, matchups and objectives appear on the team printout.','p-muted');
  for(const [key,title] of Object.entries(sections))
   field(form,title,key,data[key],'textarea',800).required=key==='focus';
  // Preserve unsaved field values while adding or removing a row.
  function rows(key,title,singular,initial,build){
-  add(form,'h3',title);
+  const heading=add(form,'h3',title);
+  heading.style.scrollMarginTop='90px';
+  button(jump,{matchups:'Matchups',goals:'Objectives',tasks:'Checklist'}[key],()=>heading.scrollIntoView());
   const list=group(form,'scout-rows');
   const reads=new Map();
   function append(row){
@@ -39,16 +42,22 @@ function editor(ctx,data,version){
   return ()=>[...reads.values()].map(fn=>fn());
  }
  // Offer the active team without restricting manual defender names.
- const roster=add(form,'datalist');roster.id='scout-defenders';
+ let roster=[];
+ function rosterPicker(grid,defender){
+  if(!roster.length||grid.querySelector('[name=rosterPick]'))return;
+  const menu=field(grid,'Choose from roster','rosterPick','',[['','Select player'],...roster]);
+  menu.onchange=()=>{if(menu.value)defender.value=menu.value;menu.value='';};
+ }
  if(ctx.results&&game.us==null)readDirectory(ctx.db,ctx.program,ctx.teams).then(directory=>{
   if(!form.isConnected)return;
-  for(const p of lineup(directory.players,game.team))roster.append(new Option('',('#'+p.jersey+' '+p.name).slice(0,80)));
+  roster=lineup(directory.players,game.team).map(p=>('#'+p.jersey+' '+p.name).slice(0,80));
+  for(const defender of form.querySelectorAll('[name=defender]'))rosterPicker(defender.closest('.p-grid'),defender);
  }).catch(()=>{ /* Manual entry is always available. */ });
  const matchups=rows('matchups','Personnel and coverage','matchup',{},(box,r)=>{
   const grid=group(box);
   const player=field(grid,'Opponent name or number','player',r.player,'text',80);
   const defender=field(grid,'Our defender','defender',r.defender,'text',80);
-  defender.setAttribute('list',roster.id);
+  rosterPicker(grid,defender);
   const coverage=field(box,'Tendencies and coverage','coverage',r.coverage,'textarea',240);
   return ()=>({player:player.value.trim(),defender:defender.value.trim(),coverage:coverage.value.trim()});
  });
@@ -142,7 +151,7 @@ function brief(ctx,record){
  }
  if(data.goals.length){
   add(sheet,'h3','Objectives');
-  for(const g of data.goals)add(sheet,'p',g.label+' · '+g.metric+' · '+g.direction+' '+g.target+
+  for(const g of data.goals)add(sheet,'p',g.label+' · '+g.metric+' · '+g.direction+' '+g.target+(g.metric.endsWith('%')?'%':'')+
     (game.us==null?'':' · '+outcome(game,g)));
  }
  add(root,'p','Version '+version+' · Last saved by '+coach(by),'p-muted');
@@ -252,7 +261,7 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice,a
   picker.onchange=()=>select(ordered.find(g=>g.id===picker.value));
   const view=group(root,'p-view');
   if(latest){
-   if(game.us==null)setupStatus(view,game,latest.data,assign?()=>{panel.close();assign(game.id);}:null);
+   if(game.us==null)setupStatus(view,game,latest.data,assign?()=>{panel.close();assign(game.id);}:null,coach);
    brief({...ctx,root:view},latest);
   }
   else{

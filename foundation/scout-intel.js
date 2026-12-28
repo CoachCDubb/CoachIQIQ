@@ -1,7 +1,7 @@
 import {summarize} from './shared-data.js';
 import {shootingAttempts,shootingSplits} from '../offline-app/dist/court.js';
 import {zones} from '../offline-app/dist/basketball.js';
-import {scout} from '../offline-app/dist/season.js';
+import {scout,recurringEdges} from '../offline-app/dist/season.js';
 import {blank,series} from './scout-data.js';
 import {manual,sameGoal,requirements} from './objectives.js';
 
@@ -31,7 +31,7 @@ function personnel(events,roster){
   }else if(s.two.total>=5){
    role='Two-point volume';coverage='Stay square and keep help within reach. Check drive direction on film.';
   }
-  return {player,...s,role,coverage};
+  return {player,jersey:j,...s,role,coverage};
  }).sort((a,b)=>b.pts-a.pts||b.fg.total-a.fg.total);
 }
 
@@ -56,21 +56,47 @@ export function meeting(match,solo,board){
  if(us.pts!==match.us||them.pts!==match.them)return {...row,reason:'Recorded shots differ from final'};
  const players=personnel(shots[1],shared?null:solo.opponentRoster);
  const missing=them.pts-players.reduce((s,p)=>s+p.pts,0);
- const actions=[];
+ const actions=[],pairs=[];
  if(shared){
   const groups=new Map();
   for(const e of state.log){
    if(e.void||!['call','coverage','matchup'].includes(e.kind))continue;
    const type={call:'Our play',coverage:'Our coverage',matchup:'Matchup'}[e.kind];
    const label=type+' · '+(e.kind==='matchup'?'#'+e.player+' vs #'+e.rival:e.label);
-   const item=groups.get(label)||{n:0,pts:0};
+   const item=groups.get(label)||{kind:e.kind,defender:e.player,rival:e.rival,n:0,pts:0};
    item.n++;item.pts+=e.points;groups.set(label,item);
   }
-  for(const [label,t] of groups)actions.push([label,t.n,t.pts,(t.pts/t.n).toFixed(2)]);
+  for(const [label,t] of groups){
+   actions.push([label,t.n,t.pts,(t.pts/t.n).toFixed(2)]);
+   if(t.kind==='matchup')pairs.push(t);
+  }
  }else actions.push(...scout([solo]).actions);
- return {...row,shots,us,them,players,missing,actions};
+ return {...row,shots,us,them,players,missing,actions,pairs,solo};
 }
 
+// Don't pool jersey matchups. Aggregate calls only within the same tagging system.
+export function tendencies(usable){
+ const groups=new Map();
+ for(const r of usable){
+  for(const [label,n,pts] of r.actions){
+   const single=r.source==='Single tracker';
+   if(!single&&label.startsWith('Matchup · '))continue;
+   const key=JSON.stringify([r.source,label]);
+   const item=groups.get(key)||{label:single?'Opponent · '+label:label,attack:!single&&label.startsWith('Our play · '),games:0,n:0,pts:0};
+   item.n+=n;item.pts+=pts;item.games++;
+   groups.set(key,item);
+  }
+ }
+ return [...groups.values()].map(item=>{
+  const rate=item.pts/item.n;
+  const supported=item.games>=2&&item.n>=8;
+  let cue='Review film';
+  if(!supported)cue='Small sample';
+  else if(item.attack)cue=rate>=1.1?'Consider running again':rate<.9?'Check spacing':'Review film';
+  else cue=rate>=1.1?'Review coverage':rate<.9?'Keep as an option':'Review film';
+  return {...item,rate,cue};
+ }).sort((a,b)=>b.n-a.n);
+}
 export function intelligence(rows){
  const usable=rows.filter(r=>r.shots);
  const [us,them]=[0,1].map(i=>shooting(usable.flatMap(r=>r.shots[i])));
@@ -91,7 +117,7 @@ export function intelligence(rows){
   signal('Find shooters early',them.three.total+' of '+them.fg.total+' attempts were threes.','Call shooters in transition. Chase over screens and contest the catch.');
  if(close>=8&&made/close>=.55)
   signal('Protect the paint',made+' of '+close+' mapped paint attempts made.','Show help before the drive reaches the lane. Rotate to the next pass.');
- if(them.ft.total>=8&&them.ft.total>=.35*them.fg.total)
+ if(them.fg.total&&them.ft.total>=8&&them.ft.total>=.35*them.fg.total)
   signal('Defend without reaching',them.ft.total+' free throws on '+them.fg.total+' field goal attempts.','Stay vertical at the rim and show both hands on drives.');
  const repeated=edges.filter(e=>usable.length>=3&&Math.max(e.ahead,e.behind)*3>=usable.length*2)
   .sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
@@ -104,11 +130,14 @@ export function intelligence(rows){
   if(!signals.some(s=>s.title===title[e.key]))signal(title[e.key],e.label+' · '+(leading?'ahead':'behind')+' in '+Math.max(e.ahead,e.behind)+' of '+usable.length+' games.',cue[e.key]);
  }
  const stats=series(rows.map(r=>r.match));
- if(rows.length){
+ if(rows.length&&Number(stats.them)>0){
   const cap=Math.max(0,Math.ceil(Number(stats.them))-1);
   signal('Limit opponent scoring','Opponent average · '+stats.them+' points.','Aim to hold them to '+cap+' points or fewer.','Points allowed','At most',cap);
  }
- return {rows,stats,usable,us,them,edges,areas,signals};
+ const games=usable.flatMap(g=>g.solo?[g.solo]:[]);
+ const recurring=[...new Set(games.map(g=>g.season))].flatMap(season=>
+  recurringEdges(games.filter(g=>g.season===season)).map(edge=>({...edge,season})));
+ return {rows,stats,usable,us,them,edges,areas,signals,recurring,tactics:tendencies(usable)};
 }
 
 export function starter(){
@@ -116,7 +145,11 @@ export function starter(){
   ['Win transition','Stop the ball and match up before the first pass.'],
   ['Finish the stop','Make contact, secure the rebound and call the outlet.'],
   ['Handle pressure','Give the ball handler two outlets and flash to the middle.'],
-  ['Defend the arc','Identify shooters and close out under control.']
+  ['Defend the arc','Identify shooters and close out under control.'],
+  ['Attack a zone','Flash to the high post, keep the short corner occupied and look opposite.'],
+  ['Attack switches','Slip the screen and seal the mismatch before help arrives.'],
+  ['Guard ball screens','Call the coverage early. Tag the roller and recover to shooters.'],
+  ['Late clock','Call the action early and keep a second outlet available against a trap.']
  ].map(([title,cue])=>({title,cue,goal:{label:title,metric:'Execution %',direction:'At least',target:80,actual:null}}));
 }
 
@@ -134,10 +167,15 @@ export function draftPlan(base=blank(),signals=[],players=[]){
  return next;
 }
 
-export function readiness(crew,goal){
+export function readiness(crew,goal,coach){
  const i=crew?.goals?.findIndex(g=>sameGoal(g,goal))??-1;
  if(i<0)return 'Not published';
- if(manual(goal))return crew['goal'+i]?'Operator assigned':'Choose an operator';
+ if(manual(goal)){
+  const user=crew['goal'+i];
+  if(!user)return 'Choose an operator';
+  const name=crew.managers?.[user]||coach?.(user);
+  return name?'Operator assigned · '+name:'Operator assigned';
+ }
  const missing=requirements(goal).filter(k=>!crew[k]);
  return missing.length?'Missing stats':'Automatic';
 }

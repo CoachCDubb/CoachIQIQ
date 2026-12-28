@@ -1,4 +1,4 @@
-import {add,button,group,field,actions,table} from './practice-ui.js';
+import {add,button,group,field,table} from './practice-ui.js';
 import {court} from '../offline-app/dist/court.js';
 import {intelligence,draftPlan,starter,readiness} from './scout-intel.js';
 
@@ -27,6 +27,12 @@ function chart(root,shots){
 function tactics(root,report){
  const {us,them,edges,areas,usable}=report;
  if(!usable.length)return;
+ if(report.tactics.length){
+  const tags=fold(root,'Play calls & defensive coverages');
+  add(tags,'p','Points per tagged outcome. Our plays show points scored. Coverages and opponent actions show points allowed.');
+  table(tags,['Action','Games','Tags','Pts / tag','Film cue'],report.tactics.map(t=>[t.label,t.games,t.n,t.rate.toFixed(2),t.cue]));
+  add(tags,'small','Suggestions require 8 tags over at least 2 games. Review outcomes below 0.90 or at least 1.10 points per tag. Tags may overlap.');
+ }
  const shot=fold(root,'Shot profile & opponent chart');
  table(shot,['Side','FG','2PT','3PT','FT','3PT share'],[['Opponent',them],['Us',us]].map(([name,s])=>
   [name,split(s.fg),split(s.two),split(s.three),split(s.ft),pct(s.three.total,s.fg.total)]));
@@ -34,6 +40,7 @@ function tactics(root,report){
  chart(shot,them.mapped);
  if(areas.length)table(shot,['Zone','FG','Share of mapped','Pts / shot'],areas.map(z=>[z.label,z.made+'/'+z.n,z.share,z.pps]));
  const edge=fold(root,'Where we gained or lost points');
+ for(const e of report.recurring)add(edge,'p',(e.season||'Unlabeled season')+' · '+e.label+' · '+e.key+' in '+e.count+' of '+e.total+' comparable single-tracker games.');
  table(edge,['Category','Net points','Ahead','Behind'],edges.map(e=>[e.label,diff(e.net),e.ahead+' games',e.behind+' games']));
  add(edge,'p','Net points are our total minus theirs across the matching logs.');
 }
@@ -55,9 +62,26 @@ function playerChoices(root,usable,changed){
   for(const [i,p] of r.players.entries()){
    const el=choice(i<3?list:more,p.player+' · '+p.pts+' pts',p.role+' · '+p.fg.made+'/'+p.fg.total+' FG · '+p.three.made+'/'+p.three.total+' 3PT · '+p.ft.made+'/'+p.ft.total+' FT',p.coverage);
    chosen.push([el,p]);el.onchange=changed;
+   const pairs=r.pairs.filter(t=>t.rival===p.jersey);
+   if(p.mapped.length||pairs.length){
+    const film=fold(i<3?list:more,p.player+' · Shot map & matchups');
+    if(p.mapped.length){
+     add(film,'small',p.mapped.length+' of '+p.fg.total+' field goal attempts located');
+     chart(film,p.mapped);
+    }
+    if(pairs.length){
+     table(film,['Our defender','Tags','Points allowed','Pts / tag'],pairs.map(t=>['#'+t.defender,t.n,t.pts,(t.pts/t.n).toFixed(2)]));
+     add(film,'small','Historical jerseys from this game only. Confirm both players before assigning.');
+    }
+   }
   }
  }
- picker.onchange=()=>{draw();changed();};draw();
+ let selected=picker.value;
+ picker.onchange=()=>{
+  if(chosen.some(([el])=>el.checked)&&!confirm('Changing the personnel game will clear selected matchups. Continue?')){picker.value=selected;return;}
+  selected=picker.value;draw();changed();
+ };
+ draw();
  return ()=>chosen.filter(([el])=>el.checked).map(([,p])=>p);
 }
 function choices(root,report,record,edit){
@@ -68,7 +92,9 @@ function choices(root,report,record,edit){
  let more;
  const checks=cues.map((s,i)=>{
   if(i===3)more=fold(root,'More priorities');
-  const el=choice(more||root,s.title,s.proof,s.cue+' · '+s.goal.metric+' '+s.goal.direction.toLowerCase()+' '+s.goal.target+(s.goal.metric.endsWith('%')?'%':''));
+  const saved=record?.data.goals.find(g=>g.label===s.title);
+  const goal=saved||s.goal;
+  const el=choice(more||root,s.title,s.proof,s.cue+' · '+(saved?'Existing target · ':'')+goal.metric+' '+goal.direction.toLowerCase()+' '+goal.target+(goal.metric.endsWith('%')?'%':''));
   el.onchange=changed;
   return el;
  });
@@ -113,9 +139,14 @@ export function opponentReport(root,rows,record,edit,upcoming){
    if(g.actions.length)table(logs,['Tag','Count','Points','Pts / entry'],g.actions);
   }
  }
- menu.onchange=draw;draw();
+ let previous=menu.value;
+ menu.onchange=()=>{
+  if(output.querySelector('input:checked')&&!confirm('Changing meetings will clear your selections. Continue?')){menu.value=previous;return;}
+  previous=menu.value;draw();
+ };
+ draw();
 }
-export function setupStatus(root,game,data,assign){
+export function setupStatus(root,game,data,assign,coach){
  const box=group(root,'prep-ready');
  const missing=data.matchups.filter(m=>!m.defender).length;
  add(box,'h3','Pregame check');
@@ -123,7 +154,7 @@ export function setupStatus(root,game,data,assign){
  if(data.goals.length){
   for(const g of data.goals){
    const row=group(box,'prep-state');
-   add(row,'strong',g.label);add(row,'span',readiness(game.crew,g));
+   add(row,'strong',g.label);add(row,'span',readiness(game.crew,g,coach));
   }
   add(box,'small','Only published objectives reach shared iPads. Assign an operator for manual measures. Automatic grading requires the underlying stats.');
  }

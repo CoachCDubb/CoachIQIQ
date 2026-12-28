@@ -101,7 +101,7 @@ test('selected cues draft without saving or carrying private historical details'
  assert.deepEqual(draftPlan(plan,cues,row.players),plan);
  assert.equal(plan.notes,base.notes);
  assert.throws(()=>draftPlan({...base,focus:'a'.repeat(800)},starter()));
- assert.equal(validate(draftPlan(undefined,starter())).goals.length,4);
+ assert.equal(validate(draftPlan(undefined,starter())).goals.length,8);
 });
 test('pregame status distinguishes published measures, missing assignments and changed thresholds',()=>{
  const goals=[starter()[0].goal,{...goal,metric:'Points allowed'}];
@@ -111,4 +111,21 @@ test('pregame status distinguishes published measures, missing assignments and c
  assert.equal(readiness(crew,goals[1]),'Missing stats');
  assert.equal(readiness({...crew,ft:'a'},goals[1]),'Automatic');
  assert.equal(readiness(crew,{...goals[1],target:10}),'Not published');
+});
+test('tactical comparisons require multiple meetings and keep opponent matchups separate',()=>{
+ const b=board();
+ for(let i=0;i<4;i++)b.events.push({kind:'call',side:0,label:'Horns',points:2,id:'call'+i,time:100+i});
+ const row=meeting(sharedMatch,null,b);
+ assert.equal(intelligence([row]).tactics[0].cue,'Small sample');
+ const report=intelligence([row,meeting({...sharedMatch,id:'next'},null,b)]);
+ assert.equal(report.tactics.length,1);
+ assert.equal(report.tactics[0].cue,'Consider running again');
+ assert.equal(report.tactics[0].rate,2);
+ assert.equal(report.usable[0].pairs[0].rival,'00');
+});
+test('operator status uses the published index even when scouting reorders goals',()=>{
+ const goals=starter().slice(0,2).map(s=>s.goal);
+ const crew={goals,goal0:'coach',goal1:'m',managers:{m:'Avery'}};
+ assert.equal(readiness(crew,goals[1],()=> 'Owner'),'Operator assigned · Avery');
+ assert.equal(readiness(crew,goals[0],()=> 'Owner'),'Operator assigned · Owner');
 });
