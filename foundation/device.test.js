@@ -265,3 +265,31 @@ test('timeout focus respects missing rebound assignments and unlocated shots',()
  log.push({kind:'spot',shot:'3',x:50,y:15});
  assert.match(readGame(log).timeout.result,/1\/1 opponent paint/);
 });
+
+import {sharedData} from './shared-recap.js';
+import {recap} from '../offline-app/dist/recap.js';
+test('postgame uses active shots only and isolates each timeout, audience and jersey',()=>{
+ const game={team:'Blue',opponent:'Red',us:5,them:2,day:'2027-01-01',crew:{to:'staff',roster:[{jersey:'00',name:'A. Green'},{jersey:'0',name:'B. Hill'}]}};
+ const events=[
+  {kind:'fg',value:3,made:true,player:'00'},
+  {kind:'timeout',label:'Protect the ball'},
+  {kind:'to',player:'00'},{kind:'fg',value:2,made:true,side:1},
+  {kind:'timeout',label:'Deny the three'},
+  {kind:'fg',value:3,made:true,side:1,void:true},
+  {kind:'fg',value:2,made:true,player:'0'},{kind:'ast',player:'00'},
+  ...Array(4).fill({kind:'call',label:'Private call',points:2})
+ ].map((e,i)=>({id:String(i),time:i+1,period:1,side:0,...e}));
+ const state=summarize(events),original=structuredClone(events);
+ const data=sharedData(game,state);
+ assert.deepEqual(data.timeouts.map(row=>row[1].split(' ')[0]),['0–2','2–0']);
+ assert.match(data.timeouts[0][1],/1 turnover/);
+ assert.match(data.timeouts[1][1],/No opponent threes/);
+ assert.match(JSON.stringify(recap(data)),/Private call/);
+ const player=JSON.stringify(recap(data,'00'));
+ assert.doesNotMatch(player,/Private call|B. Hill|Protect the ball/);
+ assert.match(player,/A. Green/);
+ assert.match(player,/1 AST/);
+ assert.match(player,/Three-pointers","1 of 1/);
+ assert.doesNotMatch(JSON.stringify(recap(data,'team')),/Private call/);
+ assert.deepEqual(events,original);
+});
