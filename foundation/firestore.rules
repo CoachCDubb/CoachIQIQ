@@ -334,6 +334,8 @@ service cloud.firestore {
             && e.period is int && e.period >= 1 && e.period <= 30
             && e.side in [0,1] && e.player.matches('[0-9]{0,3}') && e.void == false
             && (e.kind in ['period','fg','ft','sub','oreb','dreb','foul','teamFoul','ast','to','stl','blk','deflection','charge','loose','paint','spot']
+              || (e.kind == 'playClock' && e.player == '' && (e.action in ['hold','resume']
+                ? !('seconds' in e) : (e.action in ['length','reset'] && e.seconds is int && e.seconds >= 1 && e.seconds <= 99)))
               || (e.kind == 'clock' && e.player == '' && (e.action in ['start','pause']
                 || (e.action in ['length','set'] && e.seconds is int && e.seconds >= (e.action == 'length' ? 1 : 0) && e.seconds <= 3600)))
               || (e.kind in ['call','coverage','matchup'] && e.points is int && e.points >= 0 && e.points <= 4
@@ -341,7 +343,7 @@ service cloud.firestore {
                   : (e.label is string && e.label.size() > 0 && e.label.size() <= 40)))
               || (e.kind.matches('goal([0-9]|1[01])') && e.answer in ['Yes','No','N/A']))
             && (!('five' in e) || e.kind == 'sub')
-            && (!('action' in e || 'seconds' in e) || e.kind == 'clock')
+            && (!('action' in e || 'seconds' in e) || e.kind in ['clock','playClock'])
             && (!('points' in e) || e.kind in ['call','coverage','matchup'])
             && (!('rival' in e) || e.kind == 'matchup')
             && (!('label' in e) || e.kind in ['call','coverage'])

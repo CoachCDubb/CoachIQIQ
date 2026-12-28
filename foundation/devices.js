@@ -47,7 +47,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  const header=add(panel,'div',null,'device-head');
  const title=add(header,'div');
  add(title,'small',game.team+' vs '+game.opponent+' · '+game.day);
- add(title,'h2',editing?'Assign game stats':'GameDay Device Setup');
+ add(title,'h2',owner?'Assign stats · iPad setup':'My iPad');
  const feed=add(header,'div','Checking live feed…','device-feed');
  const close=button(header,'Close',()=>{if(!warn())panel.close();});
  const body=add(panel,'div',null,'device-body');
@@ -74,7 +74,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  }
  function change(){
   body.querySelectorAll('.assignment-list button').forEach((b,i)=>{
-   b.textContent=operator(draft[i])+' · '+draft[i].stats.length+' stats';
+   b.textContent=draft[i].name+' · '+operator(draft[i])+' · '+draft[i].stats.length+' stats';
   });
   body.querySelectorAll('.goal-owner').forEach(menu=>{
    draft.forEach((r,i)=>menu.options[i+1].textContent=operator(r)+' · '+r.name);
@@ -138,7 +138,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(version<=expected){version=expected+1;published=rows;}
    draft=null;dirty=false;draw();
   }catch(e){
-   message.textContent=e.message==='conflict'?'Another iPad published a newer plan. Close and reopen Device setup.':
+   message.textContent=e.message==='conflict'?'Another iPad published a newer plan. Close and reopen Assign stats.':
     'Could not publish. Check your connection and access. Games with a tracker backup or live feed cannot switch to shared entry.';
   }finally{saving=false;body.inert=false;close.disabled=false;}
  }
@@ -317,6 +317,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   });
   if(shared(published)){
    for(const g of assignedGoals)add(card,'strong','Track · '+g.label);
+   if(scoring)add(card,'p','Game clock · Period · Final');
    add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||(scoring?'Period and final':'Live box score'));
    if(owner)button(card,'Change stats',()=>{
     begin(decode(JSON.stringify(published)));
@@ -356,7 +357,12 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
      if(draft.length>=limit){message.textContent='Choose an existing station to replace its operator.';return;}
      let n=draft.length;
      while(draft.some(x=>x.name===station(n).name))n++;
-     r={...station(n),stats:[]};draft.push(r);
+     r={...station(n),stats:[]};
+     if(!published&&!dirty&&draft.length===1){
+      const [lead,helper]=split([draft[0],r]);
+      draft[0].stats=lead.stats;r.stats=helper.stats;
+     }
+     draft.push(r);
     }
     setManager(r);
    },'primary');
@@ -364,18 +370,24 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     if(draft.length===1)draft.push(station(1));
     draft=split(draft);dirty=true;draw();
    },'primary');
-   else if(!shared(published))button(bar,'Single tracker',()=>replace(draft.map(({stats,manager,...r})=>isManager(r.user)?{...r,user:''}:r)));
+   else if(!shared(published))button(bar,'Single tracker',()=>replace(!dirty&&!published?preset(p.members.length===1?1:2,p,uid):draft.map(({stats,manager,...r})=>isManager(r.user)?{...r,user:''}:r)));
    for(const [label,count] of Object.entries(presets))
-    button(bar,label+' · '+count,()=>replace(shared(draft)?split(preset(count,p,uid)):preset(count,p,uid)));
+    button(bar,label+' · '+count,()=>{
+     const rows=preset(count,p,uid);
+     if(!shared(draft))return replace(rows);
+     // The owner runs iPad 1 in shared mode. Keep the original viewer preset for single tracking.
+     for(const [i,r] of rows.entries())r.user=i===0?uid:'';
+     replace(split(rows));
+    });
    const previous=decode(read(template));
    if(previous&&(!shared(published)||shared(previous)))button(bar,'Reuse last setup',()=>replace(previous));
   }else if(owner)button(bar,'Edit assignments',()=>begin(decode(JSON.stringify(published))));
   if(shared(rows)){
    if(draft){
     const choices=add(body,'div',null,'assignment-list');
-    draft.forEach(r=>button(choices,operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
+    draft.forEach(r=>button(choices,r.name+' · '+operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
    }
-   add(body,'p',draft?'Shared entry · Tap a person to pick their stats. Managers can pair without an account. Personal fouls count toward team fouls.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   add(body,'p',draft?'Tap an iPad to assign stats, then publish once. Shot locations follow field goals. Assign Play clock to enable the optional shot clock.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
    if(draft)goalEditor();
    const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
@@ -442,12 +454,9 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     body.inert=false;
    }catch{message.textContent='Could not verify manager contacts. Reopen online.';return;}
   }
-  if(direct&&owner){
+  if(direct&&owner&&(!published||shared(published))){
    direct=false;
-   const rows=published?decode(JSON.stringify(published)):preset(2,p,uid);
-   if(!published){rows[0].user=uid;rows[1].user='';}
-   if(rows.length===1&&!shared(rows))rows.push(station(1));
-   begin(shared(rows)?rows:split(rows));
+   begin(published?decode(JSON.stringify(published)):split(preset(1,p,uid)));
   }else begin(!published&&owner?preset(p.members.length===1?1:2,p,uid):null);
  },()=>{
   body.replaceChildren();message.textContent='Assignments unavailable. Check your connection and program access.';

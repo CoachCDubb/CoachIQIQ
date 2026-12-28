@@ -111,7 +111,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }).dataset.assign='yes';
 
  const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{tab=t;render();}));
- const drawCourt=courtside({add,tap,jersey,can,lead,names,submit,render,note,panel,nav});
+ const drawCourt=courtside({add,tap,jersey,can,lead,playClock:!!crew.playClock,names,submit,render,note,panel,nav});
  const summary=add(entry,'div',null,'my-stats');
  summary.textContent='My assignments · '+[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)].join(' · ');
  if(can('sub'))tap(entry,'Manage rotation',()=>{tab='Rotation';render();content.scrollTop=0;});
@@ -124,15 +124,17 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const out=can('sub')?jersey(fields,'Sub out #'):null;
  const picks=add(entry,'div',null,'stat-picks');
  const actions=add(entry,'div',null,'stat-actions');
- const locations=add(entry,'div');
+ const locations=add(entry,'div',null,'shot-queue');
+ summary.after(locations);
+ locations.hidden=!can('spot');
  const periodBar=add(entry,'div',null,'device-tools');
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
  }
- if(!keys.some(k=>!tags[k]))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
+ if(!keys.some(k=>!tags[k]&&!["spot","playClock"].includes(k)))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
  function submit(kind,extra={}){
   if(!state||!can(kind)||locked)return;
-  const number=extra.answer||extra.five||tags[kind]||['clock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
+  const number=extra.answer||extra.five||tags[kind]||['clock','playClock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
   if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
   if(kind==='sub'&&!extra.five){
    const five=state.teams[side].five,off=out.value.trim();
@@ -145,8 +147,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
   try{store.submit(e);}catch{return note('Local storage unavailable. Entry was not saved.');}
   last=signature;when=now;
-  if(kind!=='spot'&&!extra.answer){player.value='';if(out)out.value='';render();}
-  note(describePlay(e)+(e.answer?'':' · '+names[e.side]));
+  if(!['clock','playClock','spot'].includes(kind)&&!extra.answer){player.value='';if(out)out.value='';render();}
+  note(describePlay(e)+(e.answer||['clock','playClock'].includes(kind)?'':' · '+names[e.side]));
+  if(kind==='fg'&&can('spot'))pickShot(e);
  }
  for(const k of keys){
   if(k==='fg'||k==='ft'){
@@ -156,7 +159,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
      tap(actions,(made?'Make ':'Miss ')+label,()=>submit(k,{value,made}),made?'stat-make':'');
     }
    }
-  }else if(k!=='spot'&&!tags[k])tap(actions,categories[k],()=>submit(k));
+  }else if(!['spot','playClock'].includes(k)&&!tags[k])tap(actions,categories[k],()=>submit(k));
  }
  if(lead()){
   tap(periodBar,'Next period',()=>{if(state.period<30&&confirm('Start period '+(state.period+1)+' on every station?'))submit('period',{period:state.period+1});});
@@ -170,6 +173,24 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    catch{note('Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
    finally{locked=false;entry.inert=false;}
   });
+ }
+ function pickShot(e){
+  const picker=add(panel,'dialog',null,'spot-picker');
+  picker.setAttribute('aria-label','Shot location');
+  add(picker,'h3',names[e.side]+' · '+describePlay(e));
+  add(picker,'p','Tap the court where the shot was taken. The attempt is already recorded.');
+  const surface=add(picker,'div');surface.innerHTML=chart(state,e.side);
+  const svg=surface.querySelector('svg');
+  svg.onclick=ev=>{
+   const rect=svg.getBoundingClientRect();
+   const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
+   if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void)){
+    submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
+   }else note('Shot changed on another station. Review the play log.');
+   picker.close();
+  };
+  tap(picker,'Mark later',()=>picker.close());
+  picker.onclose=()=>picker.remove();picker.showModal();
  }
  function showLog(parent,list){
   for(const e of list){
@@ -273,20 +294,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   locations.replaceChildren();
   if(can('spot')){
    const missing=state.log.filter(e=>!e.void&&e.kind==='fg'&&!state.spots.has(e.id));
-   add(locations,'h3',missing.length?'Tap a shot to mark its location':'Waiting for field goals');
-   for(const e of missing)tap(locations,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>{
-    const picker=add(panel,'dialog',null,'spot-picker');
-    add(picker,'h3',names[e.side]+' · '+describePlay(e));
-    const surface=add(picker,'div');surface.innerHTML=chart(state,e.side);
-    surface.onclick=ev=>{
-     const rect=surface.firstChild.getBoundingClientRect();
-     const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
-     if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void))
-      submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
-     picker.close();
-    };
-    tap(picker,'Cancel',()=>picker.close());picker.onclose=()=>picker.remove();picker.showModal();
-   });
+   const count=state.log.filter(e=>!e.void&&e.kind==='fg').length;
+   add(locations,'h3','Shot locations · '+(count-missing.length)+' of '+count+' marked');
+   if(!missing.length)add(locations,'small',can('fg')?'Tap Make or Miss for a 2 or 3. The court opens automatically.':'Waiting for the field-goal iPad to record a make or miss. Both teams appear here.');
+   for(const e of missing)tap(locations,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>pickShot(e),'primary');
   }
   if(grades.length){
    add(feed,'h3','Timeout · Game plan');

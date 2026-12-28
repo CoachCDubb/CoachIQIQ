@@ -53,7 +53,7 @@ test('split entry is exclusive, requires an eligible operator and covers scoring
  const map=grantMap(rows,8);
  assert.equal(map.fg,'stat');assert.equal(map.sub,'stat');
  assert.equal(map.foul,'head');assert.equal(map.oreb,'head');
- assert.ok(Object.keys(categories).every(k=>map[k]));
+ assert.ok(Object.keys(categories).every(k=>k==='playClock'||map[k]));
  rows[1].stats.push('fg');
  assert.match(issue(rows,p),/only one/);
  rows[1].stats.pop();rows[1].user='viewer';
@@ -169,4 +169,30 @@ test('period resets and tactical outcomes stay separate from scoring',()=>{
  assert.equal(r.scouting.matchup.get('#0 vs #00').points,2);
  assert.deepEqual(r.scouting.coverage.get('Drop'),{points:0,count:1,scores:0});
  assert.equal(state.teams[0].total.pts,0);assert.equal(state.teams[0].players.size,0);
+});
+
+test('optional shot clock follows game time, handles holds, resets, undo and expiry independently',()=>{
+ const rows=split(preset(1,p,'head'));
+ assert.equal(grantMap(rows,1).playClock,undefined);
+ rows[0].stats.push('playClock');
+ assert.equal(grantMap(rows,1).playClock,'head');
+ const log=[
+  {kind:'playClock',action:'length',seconds:24,time:1},
+  {kind:'clock',action:'start',time:1000},
+  {kind:'playClock',action:'hold',time:5000},
+  {kind:'playClock',action:'resume',time:7000},
+  {kind:'clock',action:'pause',time:8000}
+ ];
+ const replay=now=>rotation(summarize(log).log,now);
+ assert.equal(replay(15000).shotLeft,19000);
+ log.push({kind:'playClock',action:'reset',seconds:14,time:16000},{kind:'clock',action:'start',time:17000});
+ assert.equal(replay(18000).shotLeft,13000);
+ assert.equal(replay(34000).shotLeft,0);
+ assert.equal(replay(34000).running,true);
+ log[5].void=true;
+ assert.equal(replay(18000).shotLeft,18000);
+ log.push({kind:'period',period:2,time:19000});
+ assert.equal(replay(20000).shotLeft,24000);
+ assert.equal(replay(20000).running,false);
+ assert.equal(summarize(log).teams[0].total.pts,0);
 });

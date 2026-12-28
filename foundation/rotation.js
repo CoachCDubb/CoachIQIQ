@@ -15,6 +15,7 @@ export function substitute(floor,e){
 // Replay in the same order as the box score. Clock corrections never award minutes.
 export function rotation(log,now=Date.now()){
  let length=480000,left=length,running=false,anchor=0,elapsed=0;
+ let shotLength=30000,shotLeft=shotLength,held=false;
  const teams=[0,1].map(()=>({floor:new Set(),players:new Map(),units:new Map()}));
  const scouting={call:new Map(),coverage:new Map(),matchup:new Map()};
  function player(t,j){
@@ -30,6 +31,7 @@ export function rotation(log,now=Date.now()){
   const delta=running?Math.min(left,Math.max(0,time-anchor)):0;
   anchor=time;
   if(!delta)return;
+  if(!held)shotLeft=Math.max(0,shotLeft-delta);
   elapsed+=delta;left-=delta;
   if(!left)running=false;
   for(const t of teams){
@@ -41,7 +43,12 @@ export function rotation(log,now=Date.now()){
   const e=log[i];
   if(e.void)continue;
   advance(e.time);
-  if(e.kind==='period'){left=length;running=false;}
+  if(e.kind==='period'){left=length;running=false;shotLeft=shotLength;held=false;}
+  if(e.kind==='playClock'){
+   if(e.action==='length')shotLength=e.seconds*1000;
+   if(['length','reset'].includes(e.action))shotLeft=e.seconds*1000;
+   held=e.action==='hold';
+  }
   if(e.kind==='clock'){
    if(e.action==='length')length=e.seconds*1000;
    if(['set','length'].includes(e.action))left=e.seconds*1000;
@@ -67,5 +74,5 @@ export function rotation(log,now=Date.now()){
   }
  }
  advance(now);
- return {teams,scouting,left,length,running,elapsed};
+ return {teams,scouting,shotLength,shotLeft,held,left,length,running,elapsed};
 }

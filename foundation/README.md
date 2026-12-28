@@ -1,4 +1,4 @@
-# Phase 9D.5 · Live rotations and coaching
+# Phase 9D.5.1 · Live rotations and coaching
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -14,7 +14,14 @@ npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,h
 
 ## Set up the bench
 
-Deploy **both Firestore rules and Hosting** with the block above, even when upgrading from 9D. Finish syncing games before closing tabs. Reopen online and confirm **PILOT · 9D.5**.
+Deploy **both Firestore rules and Hosting** with the block above, even when upgrading from 9D. Finish syncing games before closing tabs. Reopen online and confirm **PILOT · 9D.5.1**.
+
+### Set up iPads once
+
+Use **Game Day → Assign stats**. A new game starts with one iPad. Add a manager or choose a staff preset, check each iPad’s duties and publish. Reopen **Assign stats** to pair devices, review the published setup or edit it. Signed-in staff use **My iPad**. Select **Single tracker** only for the original one-scorer workflow.
+
+- **Shot locations** requires a field goal. With both duties on one iPad, a two- or three-point make or miss opens the court. Tap the location or **Mark later**. When split across devices, use the pending attempts at the top of **Entry**. Free throws have no court location.
+- **Play clock (shot clock)** is off by default. Assign it to one iPad. It starts and pauses with the lead’s game clock. Use **Set seconds → Set full reset** for the game’s rule (default 30). Reset manually on possession changes. **Hold** freezes only the shot clock. Expiration is visual and does not stop the game or record a turnover.
 
 ### Run a game with one or two iPads
 
@@ -48,7 +55,7 @@ Deploy **both Firestore rules and Hosting** with the block above, even when upgr
 ### Shared entry on two or more iPads
 
 1. Before tipoff, use a new basketball matchup. Use a separate verified account for each program staff member or pair a manager’s iPad. In **Staff**, the game lead needs results access. Other operators can be assistants, managers or statisticians without results access. Read-only members can watch.
-2. The owner opens **Game Day → Device setup → Coaching duo → Split stats**. Name the iPads and assign the accounts. The default two-person split gives the lead field goals, free throws and substitutions. The second iPad gets rebounds, fouls, assists, turnovers, steals, blocks, hustle stats and shot locations. Check a stat to move it. Uncheck it to skip it. Field goals and free throws are required. Use **Clear stats** to make a station a viewer. Choose larger presets before splitting or add devices and move stats individually.
+2. The owner opens **Game Day → Assign stats → Coaching duo**. Name the iPads and assign the accounts. The default two-person split gives the lead field goals, free throws and substitutions. The second iPad gets rebounds, fouls, assists, turnovers, steals, blocks, hustle stats and shot locations. Check a stat to move it. Uncheck it to skip it. Field goals and free throws are required. Use **Clear stats** to make a station a viewer. Choose larger presets before splitting or add devices and move stats individually.
 3. **Publish setup** switches this matchup to shared entry. This choice lasts for the game. Do not switch after starting a solo game. Tracker backups and live feeds block conversion. There is no automatic import of solo tracker data.
 4. Each person opens **Shared stats** on that matchup. No Share live step is needed. Choose the team, enter a jersey or leave it blank for a team event, then tap the stat. Use **Substitutions** with an incoming jersey and blank outgoing number to add each starter. For substitutions enter both numbers. A personal foul automatically counts as a team foul. Use **Team-only fouls** for additional team fouls. The shot-location operator taps a recorded field goal and its spot on the court. The game lead advances the period.
 5. **Play log** shows who entered each action. Operators can void their categories and the lead can void any play. Re-enter corrections. The board uses device timestamps for ordering. Enable automatic time on each device. Keep each input account on one iPad. Retried events keep their ID but separate manual taps on two devices logged into the same account are distinct.
@@ -57,10 +64,10 @@ Deploy **both Firestore rules and Hosting** with the block above, even when upgr
 
 ### Single tracker with live viewers
 
-1. On the program owner's account open **Game Day → Device setup** on a scheduled matchup. For one iPad, use **Solo**. For two, use **Coaching duo** and assign the scorer to an assistant with results access in Staff. Choose **Full staff** or **College / Pro** for four or six starting stations. Add or remove iPads for a custom bench of up to ten.
+1. On the program owner's account open **Game Day → Assign stats → Single tracker** on a scheduled matchup. For one iPad, use **Solo**. For two, use **Coaching duo** and assign the scorer to an assistant with results access in Staff. Choose **Full staff** or **College / Pro** for four or six starting stations. Add or remove iPads for a custom bench of up to ten.
 2. Name each device, choose the duty and select the staff account. Any viewer lets any program member open that view. Publish once. The last published setup can be reused on the same browser for another game. Device names and assignments are visible to all program members. Keep sensitive information out of device names.
-3. On each iPad, sign in with the assigned account, open the same matchup and choose **Device setup**. The scorer opens **Start / resume** and turns on **Share live** for viewers. The coach starts in Timeout. Other viewers can prioritize shot charts, personal fouls, alerts or team totals.
-4. Assignments guide staff. They do not pair hardware, change permissions, lock other tracker entry points or transfer an active game. Only one device should enter plays. To switch scorers follow the cloud recovery rehearsal below. After a change, reopen Device setup on devices already in a live view. If offline, keep scoring in the existing tracker. Plans require connectivity.
+3. On each iPad, sign in with the assigned account, open the same matchup and choose **My iPad** (owner uses **Assign stats**). The scorer opens **Start / resume** and turns on **Share live** for viewers. The coach starts in Timeout. Other viewers can prioritize shot charts, personal fouls, alerts or team totals.
+4. Assignments guide staff. They do not pair hardware, change permissions, lock other tracker entry points or transfer an active game. Only one device should enter plays. To switch scorers follow the cloud recovery rehearsal below. After a change, reopen My iPad or Assign stats on devices already in a live view. If offline, keep scoring in the existing tracker. Plans require connectivity.
 
 ## Phase 9D quick start
 
@@ -106,7 +113,7 @@ Home separates upcoming games from past dates awaiting a final. Dates use the de
 
 ## Pilot checks after deployment
 
-Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 9D.5**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
+Run only the top block to deploy. All emulator commands below are for development. Finish syncing before closing tabs. Open the site online, close every tab for this origin and reopen. Confirm **PILOT · 9D.5.1**. Open **Pilot checks** below the program content. Use fictional data throughout the rehearsal.
 
 | Check | What to verify |
 | --- | --- |
@@ -154,7 +161,7 @@ To receive future updates, open the site online, close all its tabs and reopen i
 
 ## Live staff rehearsal
 
-After deployment open the site online, close all tabs for this site, then reopen and verify 9D.5. Use a test matchup and two approved accounts in the same program.
+After deployment open the site online, close all tabs for this site, then reopen and verify 9D.5.1. Use a test matchup and two approved accounts in the same program.
 
 1. The coach with results permission selects Start / resume, opens the scheduled matchup and starts tracking. Tap Share live at the top and approve. Use one tracker only.
 2. Any program member can choose Watch live for the same scheduled game. No invitation code is needed beyond program membership. Staff see both scores, team totals, splits, shot locations and jersey stats. Score and PPP use completed possessions. Shooting and fouls include pending events. Unassigned attempts count. A dash in Player means unassigned. Player points are calculated from shots. Manual score changes can make team totals differ.
@@ -216,7 +223,7 @@ Rehearse with fictional data. Compare a selected player's shot counts with Game 
 
 ## 8C.6 · Players
 
-Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 9D.5. Use fictional names while testing.
+Deploy Hosting and Firestore rules together using the command above. Reopen the pilot online and confirm 9D.5.1. Use fictional names while testing.
 
 1. In Teams, create the squads you use (for example Freshman, JV and Varsity). In Players the program owner can add one player or paste new players, one per line in the format `00, Jordan Lee`. The whole paste must pass validation. Active jerseys must be unique per team. 0 and 00 are distinct. The directory holds 500 players, including up to 20 active per team.
 2. Edit the existing player to promote them, change their number, update position or graduation year, or mark them Inactive or Graduated. That keeps the same ID and releases the previous number. A player can have additional teams with separate numbers. Concurrent changes require reopening the directory. The owner manages the roster. Staff with results access can view it and print reports. Other staff cannot read it.
@@ -237,7 +244,7 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the 9D.5 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the 9D.5.1 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.
@@ -248,7 +255,7 @@ Deploy Firestore rules and Hosting together. Reopen online and check the 9D.5 la
 
 ## 8E · Scouting and game preparation
 
-After merging, run the deployment block at the top once. Reopen online and check PILOT · 9D.5. The rehearsal below uses fictional names and two approved test accounts.
+After merging, run the deployment block at the top once. Reopen online and check PILOT · 9D.5.1. The rehearsal below uses fictional names and two approved test accounts.
 
 1. Schedule a matchup. Open Game plan on the matchup or choose Scouting and select a game. Owners have access. Other staff need the new Scouting permission, which covers all program teams and starts off. Read only blocks it. It grants shared editing of plans, including staff notes. It does not grant roster, evaluation or game backup access.
 2. Check earlier final scores for the same team and opponent across seasons. Names ignore case and extra spaces. Games on the same date are excluded because the schedule has no tipoff time. With results access, Analyze opponent checks up to ten recent meetings for backups. Check the backup notes. Review individual player shooting and tagged actions by game, plus recurring patterns within each season. Incomplete tracking can limit the report.
@@ -280,6 +287,7 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 9D.1 | Per-game iPad assignments and live viewer stations |
 | 9D.2 | Shared stat entry, synchronized box score and corrections |
 | 9D.3 | Per-person stat picker, game-only manager invitations and live assignment changes |
+| 9D.5.1 | One iPad setup, shot location prompts and optional shot clock |
 | 9D.5 | Game rosters, rotations, shared clock, tactical observations and Coach view |
 | 9D.4 | Temporary device pairing, assigned objectives, timeout and halftime views, final grades and trends |
 | 9E · On hold | Practice intelligence, development plans and staff printouts |
