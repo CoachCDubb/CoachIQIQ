@@ -591,7 +591,7 @@ with sync_playwright() as pw:
     expect(checks.locator('.pilot-banner')).to_contain_text('6 manual steps remaining below')
     checks.get_by_text('Count program records',exact=True).tap()
     expect(checks.locator('.pilot-counts')).to_contain_text('Goals and evaluations')
-    expect(checks.locator('.pilot-counts tr').nth(2)).to_contain_text('2')
+    expect(checks.locator('.pilot-counts tr',has_text='Goals and evaluations').locator('td').last).to_have_text('3')
     with page.expect_download() as capture:
         checks.get_by_text('Download check summary',exact=True).tap()
     report_text=capture.value.path().read_text()

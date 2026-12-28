@@ -1237,3 +1237,9 @@ dialog.training{width:min(100%,1040px);border:0;padding-inline:clamp(12px,3vw,32
 .training form .training-hero .p-actions button[type=button]{background:#f4f9fa;color:#13384d;min-height:56px}
 .training form .training-hero .p-actions button:first-child{background:#83efc8}
 @media(max-width:520px){.training-ten{grid-template-columns:repeat(5,1fr)}}
+.training .p-blocks article,.training .training-grip{scroll-margin-top:95px}
+@media(max-width:620px){
+ .training .p-root>nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ .training .p-root>nav button{grid-column:span 2;white-space:normal;font-size:13px;padding:6px 2px}
+ .training .p-root>nav button:nth-child(n+4){grid-column:span 3}
+}
