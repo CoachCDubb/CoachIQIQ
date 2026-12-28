@@ -41,6 +41,11 @@ export function brand(p={}){
   wash:mix(primary,'#FFFFFF',.9),shade:mix(primary,'#102333',.8),
   light:readable(secondary,deep,'#FFFFFF'),onSecondary:contrast(secondary,'#FFFFFF')>=4.5?'#FFFFFF':'#000000'};
 }
+// A paired iPad gets colors from its single game, never the program document.
+export function gameColors(p){
+ const {primary,secondary,accent}=brand(p);
+ return {color:primary,secondary,accent};
+}
 export function applyBrand(node,program){
  const theme=brand(program||{});
  node.classList.toggle('school-theme',!!program);
@@ -79,9 +84,12 @@ export function brandEditor(form,p,encode){
   code.title='Use # followed by six hexadecimal digits.';
   swatch.oninput=()=>{preset.value='';code.value=swatch.value.toUpperCase();};
   code.oninput=()=>{preset.value='';if(hex.test(code.value))swatch.value=code.value;};
-  label.append(swatch,code);grid.append(label);
+  const cell=document.createElement('div');
+  label.append(swatch);cell.append(label,code);grid.append(cell);
   return {swatch,code};
  });
+ const chosen=Object.entries(palettes).find(([,values])=>values.every((color,i)=>fields[i].code.value===color));
+ if(chosen)preset.value=chosen[0];
  const f=form.elements;
  const monogram=document.createElement('label');
  monogram.innerHTML='Monogram (optional)<input name="monogram" maxlength="4" placeholder="Up to 4 characters">';
@@ -90,7 +98,7 @@ export function brandEditor(form,p,encode){
  const note=document.createElement('small');note.setAttribute('role','status');mount.append(note);
  let image=p.logo||'',request=0;
  function draw(){
-  const next={...Object.fromEntries(new FormData(form)),logo:f.remove?.checked?'':image};
+  const next={...Object.fromEntries(new FormData(form)),logo:f.namedItem('remove')?.checked?'':image};
   applyBrand(preview,next);
   const theme=brand(next);
   crest(preview.firstChild,theme);
@@ -104,7 +112,7 @@ export function brandEditor(form,p,encode){
  };
  f.file.onchange=async()=>{
   const id=++request,file=f.file.files[0];
-  if(f.remove)f.remove.checked=false;
+  if(f.namedItem('remove'))f.namedItem('remove').checked=false;
   try{
    const next=file?await encode(file):p.logo||'';
    if(id===request){image=next;draw();}

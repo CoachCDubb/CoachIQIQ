@@ -90,7 +90,7 @@ test('school check reads only the approved app and native database, rejects pilo
  assert.throws(()=>schoolConfig('other-school',read));
 });
 
-import {brand,contrast,palettes} from './branding.js';
+import {brand,contrast,palettes,gameColors} from './branding.js';
 test('school colors remain readable across palette extremes and light and dark surfaces',()=>{
  for(const [color,secondary,accent] of [...Object.values(palettes),['#ffffff','#000000','#ffffff'],['#000000','#ffffff','#000000'],['#ff0fff','#757575','#dddddd']]){
   const t=brand({color,secondary,accent});
@@ -106,4 +106,9 @@ test('legacy programs retain their school color and branding ignores unsafe valu
  assert.equal(p.accent,'#102942');
  assert.equal(p.logo,'');
  assert.equal(brand({monogram:'mhs'}).mark,'MHS');
+});
+
+test('paired stations receive only validated palette fields',()=>{
+ const colors=gameColors({color:'#4169e1',secondary:'bad',accent:'#383E42',name:'private',staff:{team:'secret'},logo:'data:image/png;base64,AAAA'});
+ assert.deepEqual(colors,{color:'#4169E1',secondary:'#FFFFFF',accent:'#383E42'});
 });

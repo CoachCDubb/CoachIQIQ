@@ -2,7 +2,7 @@
 
 **Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15**.
 
-Open your existing program and choose **Settings → School branding** as the owner. Pick a palette or use the color swatches and hex fields. Enter a short monogram or upload a square PNG, JPEG or WebP under 5 MB. The logo takes priority. Preview changes, then save. Other staff receive the saved identity with their program. Reopen an existing player profile, tracker or report to refresh its artwork. No roster import or migration is required. A paired manager has no access to the private program record.
+Open your existing program and choose **Settings → School branding** as the owner. Pick a palette or use the color swatches and hex fields. Enter a short monogram or upload a square PNG, JPEG or WebP under 5 MB. The logo takes priority. Preview changes, then save. Other staff receive the saved identity with their program. Reopen an existing player profile, tracker or report to refresh its artwork. No roster import or migration is required. Publish assignments to send colors to paired managers. The palette travels with the game, so a manager needs no access to the private program record.
 
 ## Pilot deployment
 

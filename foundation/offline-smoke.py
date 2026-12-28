@@ -1071,6 +1071,7 @@ with sync_playwright() as pw:
     expect(shared_setup).to_contain_text('iPad paired',timeout=15000)
     guest=tablet.locator('.shared-board')
     expect(guest).not_to_contain_text('Staff-only notes')
+    assert guest.evaluate("node=>node.style.getPropertyValue('--club-primary')")=='#4169E1'
     expect(guest.locator('.stat-picks')).to_contain_text('#00 L. Smith')
     # A code-paired anonymous tablet can verify the same board after a Wi-Fi drop.
     tablet.set_viewport_size({'width':768,'height':1024})

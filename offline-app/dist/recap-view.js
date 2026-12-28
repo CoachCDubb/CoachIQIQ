@@ -2,7 +2,7 @@ import {recap} from './recap.js';
 
 // Use the browser's font fallback for player names. One reusable canvas keeps
 // iPad memory bounded. Each page is a JPEG image on a US Letter sheet.
-export function reportPDF(report,school){
+export function reportPDF(report,school,badge){
  const canvas=document.createElement('canvas');
  canvas.width=1530;canvas.height=1980;
  const ctx=canvas.getContext('2d',{alpha:false});
@@ -22,7 +22,12 @@ export function reportPDF(report,school){
    ctx.fillStyle=school.secondary;ctx.fillRect(0,106,120,6);
    ctx.fillStyle=school.accent;ctx.fillRect(120,106,60,6);
   }
-  label((school?.name||'GAMEDAY')+'     /     '+report.audience.toUpperCase(),36,29,11,school?.light||'#8bedd4',750,425);
+  if(school){
+   ctx.fillStyle='white';ctx.fillRect(36,10,29,29);
+   if(badge?.complete&&badge.naturalWidth)ctx.drawImage(badge,37,11,27,27);
+   else label(school.mark,39,29,11,teal,850,23);
+  }
+  label((school?.name||'GAMEDAY')+'     /     '+report.audience.toUpperCase(),school?75:36,29,11,school?.light||'#8bedd4',750,school?388:425);
   label(report.day,477,29,11,'white',600,105);
   label(report.names[0]+'   '+report.final.join(' – ')+'   '+report.names[1],36,72,24,'white',750,540);
   label(report.result+'    /    FINAL',36,95,10,school?.light||'#8bedd4',700);
@@ -108,6 +113,8 @@ export function mountRecap(parent,data,school){
   root.append(el);return el;
  }
  const root=add(parent,'div',null,'game-recap');
+ const badge=school?.logo?new Image():null;
+ if(badge)badge.src=school.logo;
  const tools=add(root,'div',null,'recap-tools');
  const audience=add(tools,'select');
  audience.setAttribute('aria-label','Report audience');
@@ -124,6 +131,10 @@ export function mountRecap(parent,data,school){
   report=recap(data,audience.value==='coach'?null:audience.value);
   body.replaceChildren();status.textContent='';
   const hero=add(body,'div',null,'recap-head');
+  if(school){
+   const mark=add(hero,'div',null,'club-badge');
+   if(badge){badge.alt='';mark.append(badge);}else add(mark,'b',school.mark);
+  }
   add(hero,'small',(school?school.name+'   /   ':'')+report.audience+'   /   '+report.day);
   add(hero,'h3',report.result+'  ·  '+report.names[0]+' '+report.final.join(' – ')+' '+report.names[1]);
   add(hero,'b',report.headline);
@@ -141,7 +152,7 @@ export function mountRecap(parent,data,school){
  audience.onchange=draw;
  download.onclick=()=>{
   try{
-   const url=URL.createObjectURL(reportPDF(report,school));
+   const url=URL.createObjectURL(reportPDF(report,school,badge));
    const link=document.createElement('a');
    link.href=url;link.download='GameDay-'+data.day+'-'+audience.value+'.pdf';
    document.body.append(link);link.click();link.remove();

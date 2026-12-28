@@ -1,4 +1,4 @@
-import {brand} from './branding.js';
+import {brand,applyBrand} from './branding.js';
 import {openBook} from './book.js';
 import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
@@ -76,6 +76,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const panel=add(document.body,'dialog',null,'shared-board');
  panel.setAttribute('aria-label','Shared stats');
  const names=[game.team,game.opponent],crew=game.crew;
+ if(!p.owner&&crew.colors)applyBrand(panel,crew.colors);
  const can=key=>game.us==null&&crew[['clock','timeout'].includes(key)?'period':key]===uid&&contributor(p,uid);
  const lead=()=>can('period')&&allowed(p,uid,'results');
  const keys=Object.keys(categories).filter(can);
