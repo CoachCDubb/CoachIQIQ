@@ -18,7 +18,7 @@ export function inspectRelease(project,root){
  const base=JSON.parse(readFileSync('firebase.json'));
  if(hosting.public!=='public'||firestore.rules!=='firestore.rules'||JSON.stringify(hosting)!==JSON.stringify(base.hosting))throw Error('Check the deployment configuration.');
  const assets=new Map(files.map(name=>[name,read('public/'+name)]));
- const label=live?'LIVE 15B':'PILOT 15B';
+ const label=live?'LIVE 15C':'PILOT 15C';
  for(const name of ['index.html','ipad-check.html'])if(!assets.get(name).includes(label))throw Error('Wrong build label in '+name);
  if(!assets.get('app.js').includes(project+'.firebaseapp.com')||!assets.get('ipad-check.html').includes('https://'+project+'.web.app/')||
    live&&[...assets.values()].some(bytes=>bytes.includes(pilot.projectId)))throw Error('Firebase project mismatch.');

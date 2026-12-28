@@ -1471,3 +1471,45 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 .shared-board .shot-queue summary{display:list-item;min-height:44px;padding:12px 4px;cursor:pointer;font-weight:700}
 .shared-board .shot-queue details[open]{max-height:32vh;overflow:auto;overscroll-behavior:contain}
 .shared-board .shot-queue details[open] summary{position:sticky;top:0;background:var(--secondary)}
+
+/* Courtside · stable targets and a live credit line */
+.release-notice,.connection-note:not([hidden]){
+ background:#fff0ce;color:#633707;font-weight:700;text-align:center;
+ padding:9px 14px;font-size:14px;line-height:1.35
+}
+.shared-board .connection-note{flex:none}
+.shared-board .connection-note[data-ready=true]{background:#daf7eb;color:#114737;padding:0 10px}
+.shared-board .connection-note button{width:auto;margin:0 0 0 10px;min-height:44px;background:none;border:none;color:inherit;text-decoration:underline}
+.shared-board .credit-line:not([hidden]){
+ display:flex;gap:clamp(6px,1.5vw,18px);align-items:center;background:var(--secondary);
+ border-radius:10px;font-size:13px;padding:9px 12px;margin:7px 0;
+ font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap
+}
+.credit-line strong{flex:1;overflow:hidden;text-overflow:ellipsis;color:var(--link)}
+.credit-line .foul-alert,.stat-picks [data-fouls]::after{background:#ffdf9c;color:#542c05;border-radius:6px;padding:3px 6px}
+.stat-picks [data-fouls]::after{content:attr(data-fouls) ' PF';font-size:12px;margin-left:6px}
+.shared-board .score-line strong,.shared-board .clock-strip strong{font-variant-numeric:tabular-nums}
+.shared-board .board-nav button[aria-pressed=true],.shared-board .credit-controls button.primary,
+.shared-board .stat-picks button.selected,.shared-board .entry-shortcuts button[aria-pressed=true]{
+ background:var(--club-action,#085f59);color:white;border-color:transparent
+}
+.shared-board .board-nav button[aria-pressed=true]{box-shadow:inset 0 -3px #0002}
+.shared-board .stat-picks button.on-floor{box-shadow:inset 0 -4px var(--club-primary,#009e84)}
+.shared-board .stat-picks button.selected{box-shadow:inset 0 0 0 2px #fff8}
+.shared-board .stat-picks button.selected:before{content:'✓ ';font-size:13px}
+.shared-board .stat-actions>button{background:var(--secondary);border:1px solid var(--line);box-shadow:inset 0 -3px #00000009}
+.shared-board .shot-queue>button{background:var(--club-action,#075c50);border:0}
+.shared-board.court-focus .shared-content{display:block;max-width:1100px;width:100%;margin:0 auto}
+.shared-board.court-focus .shared-feed{margin-top:10px}
+.shared-board.court-focus .stat-actions{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.shared-board.court-focus .stat-actions button{min-height:68px;font-size:18px}
+.shared-board.court-focus .scoring-pad button{min-height:76px;font-size:22px}
+.shared-board.court-focus .stat-picks button{min-width:58px;min-height:50px;font-size:16px}
+.shared-board.court-focus .credit-line{font-size:16px}
+@media(max-width:600px){
+ .shared-board .credit-line:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));font-size:12px;gap:4px;padding:8px}
+ .credit-line strong{grid-column:1/-1}
+ .shared-board.court-focus .scoring-pad button{font-size:15px}
+ .shared-board.court-focus .stat-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shared-board.court-focus .stat-actions>button{font-size:15px}
+}

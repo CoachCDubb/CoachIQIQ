@@ -1,3 +1,4 @@
+import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
 import {openBook,bookReminder} from './book.js';
 import {openStationCheck} from './station-check.js';
@@ -106,6 +107,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   dlg.onclose=()=>dlg.remove();dlg.showModal();
  },'pending-link');
  pendingLink.hidden=true;
+ const connection=add(panel,'div',null,'connection-note');
+ connection.setAttribute('role','status');
+ connection.hidden=true;
+ let recovering=false,backOnline=false;
  const receipt=add(panel,'div',null,'play-receipt');
  const warning=add(receipt,'div',null,'stat-warning');
  warning.setAttribute('role','status');
@@ -139,11 +144,24 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  function undo(e){
   if(locked||game.us!=null||e.void||source.pending.some(q=>q.entry.id===e.id))return;
   if(!confirm('Undo '+describePlay(e)+' · '+names[e.side]+' for every station?'))return;
+  if(e.kind==='period')return changePeriod(e,true);
   try{
    store.submit(e,true);
    if(lastPlay===e.id)lastPlay='';
    last=null;note('Undid '+describePlay(e)+' · '+names[e.side]);
   }catch{note('Undo could not be queued.');}
+ }
+ async function changePeriod(entry,undo=false){
+  if(locked||!source?.data||source.pending.length||source.failed||source.cached||!navigator.onLine)
+   return note('Reconnect and finish syncing before changing periods.');
+  locked=true;
+  note('Checking the period with the server…');
+  try{
+   await store.period(entry,undo,source.data.revision);
+   lastPlay='';last=null;
+   note(undo?'Period change undone.':'Period '+entry.period+' · Ready to start');
+  }catch{note('Check the score, clock and sync status. Verify the current period before trying again.');}
+  finally{locked=false;}
  }
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
  panel.refreshMatch=(next,games)=>{
@@ -158,10 +176,15 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(updated.us!==game.us){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
  };
- tap(top,'Close',()=>{
-  if(!source?.pending.length&&!source?.failed||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
- });
- panel.onclose=()=>{store.close();panel.remove();};
+ const atRisk=()=>locked||source?.pending.length||source?.failed;
+ const mayClose=()=>!atRisk()||confirm('This board has unfinished changes. Keep it open until synced whenever possible. Close anyway?');
+ tap(top,'Close',()=>{if(mayClose())panel.close();});
+ panel.oncancel=e=>{if(!mayClose())e.preventDefault();};
+ function warnExit(e){
+  if(atRisk()){e.preventDefault();e.returnValue=true;}
+ }
+ window.addEventListener('beforeunload',warnExit);
+ panel.onclose=()=>{window.removeEventListener('beforeunload',warnExit);store.close();panel.remove();};
  panel.showModal();
  const gameSettings=add(content,'div',null,'live-preferences');
  nav.after(gameSettings);gameSettings.hidden=true;
@@ -175,7 +198,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  config.hidden=!(stopScreen||lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
  config.setAttribute('aria-expanded','false');
  if(assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
-  if(source?.pending.length||source?.failed){note('Wait for pending entries to sync before reassigning stats.');return;}
+  if(atRisk()||!source?.data||source.cached||!navigator.onLine){note('Reconnect and sync before reassigning stats.');return;}
   panel.close();assign();
  }).dataset.assign='yes';
 
@@ -192,6 +215,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  add(summary,'summary','My assignments · '+duties.length);
  add(summary,'div',duties.join(' · '));
  const shortcuts=add(tools,'div',null,'entry-shortcuts');
+ const focusButton=tap(shortcuts,'Focus',()=>{
+  const active=panel.classList.toggle('court-focus');
+  focusButton.textContent=active?'Exit focus':'Focus';
+  focusButton.setAttribute('aria-pressed',String(active));
+  content.scrollTop=0;
+ });
+ focusButton.setAttribute('aria-pressed','false');
  const swap=can('sub')?tap(shortcuts,'Quick sub',openSwap):null;
  const backlog=can('fg')&&can('spot')?tap(shortcuts,'Locations',()=>{
   const next=needsLocation(state).at(-1);
@@ -212,8 +242,27 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const player=jersey(fields,'Jersey #');
  const out=can('sub')?jersey(fields,'Sub out #'):null;
  const benchVisible=[false,false];
+ const strip=add(entry,'div',null,'credit-line');
+ const credit=add(strip,'strong');
+ const figures=Array.from({length:5},()=>add(strip,'span'));
+ strip.hidden=!keys.some(k=>!tags[k]&&!['sub','spot','playClock'].includes(k));
  const picks=add(entry,'div',null,'stat-picks');
  function highlight(){
+  if(state&&!strip.hidden){
+   const number=player.value.trim();
+   const team=state.teams[side];
+   credit.textContent=names[side]+(number?' · #'+number:' · Team');
+   credit.title=credit.textContent;
+   creditLine(team,number).forEach(([label,n],i)=>{
+    figures[i].textContent=label+' '+n;
+    figures[i].classList.toggle('foul-alert',label==='PF'&&n>=4);
+   });
+   for(const b of picks.querySelectorAll('[data-jersey]')){
+    const fouls=team.players.get(b.dataset.jersey)?.foul||0;
+    if(fouls>=4)b.dataset.fouls=fouls;
+    else delete b.dataset.fouls;
+   }
+  }
   for(const button of picks.querySelectorAll('button')){
    const number=button.closest('.sub-out')?out.value:player.value;
    const selected=button.textContent.split(' ')[0]==='#'+number;
@@ -227,7 +276,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const scoring=can('fg')||can('ft')?add(actions,'div',null,'scoring-pad'):null;
  let locationKey='',expandedShots=false;
  const locations=add(entry,'div',null,'shot-queue');
- if(!can('fg'))tools.after(locations);
+ const latest=can('spot')&&!can('fg')&&!strip.hidden?tap(shortcuts,'Map latest',()=>{
+  const shot=needsLocation(state)[0];
+  if(shot)pickShot(shot);
+ }):null;
  locations.hidden=!can('spot');
  const reviewScore=lead()?checkPanel(gameSettings,add):null;
  const periodBar=add(gameSettings,'div',null,'device-tools');
@@ -252,7 +304,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }});
  }
  function submit(kind,extra={}){
-  if(!state||!can(kind)||locked)return false;
+  if(locked){note('Waiting for server confirmation. This tap was not recorded.');return false;}
+  if(!state||!can(kind))return false;
   const number=extra.answer||extra.five||tags[kind]||['timeout','clock','playClock','teamFoul','period','spot'].includes(kind)?'':extra.player??player.value.trim();
   if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
   if(kind==='sub'&&!extra.five){
@@ -309,7 +362,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(state.period>=30)return note('Period limit reached.');
    const score=state.teams.map(t=>t.total.pts).join(' – ');
    if(confirm('End period '+state.period+' at '+score+'? Check that every iPad shows Synced before starting period '+(state.period+1)+'.'))
-    submit('period',{period:state.period+1});
+    changePeriod({id:crypto.randomUUID(),by:uid,time:Date.now(),period:state.period+1,kind:'period',side,player:'',void:false});
   });
   tap(periodBar,'Post final',async()=>{
    if(source.pending.length||source.failed||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
@@ -368,6 +421,21 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   panel.querySelector('.station-check')?.refresh();
   panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
+  if(!navigator.onLine||cached&&pending.length){recovering=true;backOnline=false;}
+  const recovered=recovering&&navigator.onLine&&!cached&&!failed&&!pending.length&&!source.busy;
+  if(recovered){recovering=false;backOnline=true;}
+  if(pending.length||failed||cached)backOnline=false;
+  connection.hidden=final||!recovering&&!failed&&!backOnline;
+  connection.dataset.ready=String(backOnline);
+  connection.textContent=failed?'Check sync · Review the play log and pending entries before leaving.':
+   backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
+   navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
+   'Offline · Keep this tab open. Wait to change periods or assignments.';
+  if(backOnline){
+   const done=tap(connection,'Dismiss',()=>{backOnline=false;connection.hidden=true;});
+   done.setAttribute('aria-label','Dismiss sync message');
+  }
+
   if(!gameSettings.hidden&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
   const target=undoTarget(state,lastPlay,pending,uid,can);
   undoLast.hidden=!target||final||failed;
@@ -474,7 +542,11 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    showLog(info,rows.slice(0,logLimit));
    if(rows.length>logLimit)tap(info,'Show earlier plays',()=>{logLimit+=30;render();});
   }
-  if(entry.hidden)return;
+  if(entry.hidden){
+   panel.classList.remove('court-focus');
+   focusButton.setAttribute('aria-pressed','false');focusButton.textContent='Focus';
+   return;
+  }
   teams.forEach((b,i)=>{b.className=i===side?'primary':'';b.setAttribute('aria-pressed',String(i===side));});
   const five=state.teams[side].five;
   if(swap)swap.hidden=five.size!==5;
@@ -494,7 +566,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    for(const n of numbers)tap(bench&&!five.has(n)?bench:picks,label(n),()=>{
     player.value=player.value===n?'':n;
     highlight();
-   },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
+   },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':'')).dataset.jersey=n;
    if(bench)picks.append(bench);
    if(out&&five.size){
     const off=add(bench||picks,'div','Sub out ','sub-out');
@@ -509,6 +581,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(locationKey!==key){
     locationKey=key;
     locations.replaceChildren();
+    if(latest){
+     latest.disabled=!missing.length;
+     latest.textContent='Map latest · '+missing.length;
+    }
     if(backlog){
      backlog.disabled=!missing.length;
      backlog.textContent='Locations · '+missing.length;

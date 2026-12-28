@@ -1,3 +1,4 @@
+import {periodAllowed} from './court-status.js';
 import {gameCheck} from './game-check.js';
 import {restoreWrites,disposition,archiveDamaged} from './outbox.js';
 import {evaluate} from './objectives.js';
@@ -76,6 +77,17 @@ export function connectBoard(db,program,game,uid,changed){
    return !unreadable;
   },
   discard(id){if(!sending.has(id))clear(id);notify();},
+  async period(entry,undo,revision){
+   const version=game.crew.version;
+   await runTransaction(db,async tx=>{
+    const g=(await tx.get(fixture)).data(),board=(await tx.get(ref)).data();
+    if(disposed||queue.size||sending.size||failed()||cached||!navigator.onLine||
+       !periodAllowed(summarize(board.events),entry,undo,revision,board.revision,version,g))
+     throw Error('Review period');
+    tx.update(ref,{version,last:entry.id,revision:increment(1),
+     ['events.'+entry.id+(undo?'.void':'')]:undo?true:entry});
+   });
+  },
   async finish(revision){
    if(queue.size||failed()||cached||!navigator.onLine)throw Error('Wait for sync.');
    await runTransaction(db,async tx=>{

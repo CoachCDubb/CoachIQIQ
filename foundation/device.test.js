@@ -414,3 +414,33 @@ test('optional paper book warns before final when corrected plays change totals'
  state.teams[1].total.pts=2;
  assert.match(bookReminder(state,draft),/Opponent · Book 0 \/ App 2/);
 });
+
+import {periodAllowed,creditLine,checkVersion} from './court-status.js';
+test('period transitions reject stale revisions, republished assignments and changed games',()=>{
+ const game={crew:{version:1}},next={id:'new',period:2,kind:'period'};
+ const allowed=(state=summarize([]),undo=false,rev=9,match=game)=>periodAllowed(state,next,undo,9,rev,1,match);
+ assert.ok(allowed());
+ assert.equal(allowed(undefined,false,10),false);
+ assert.equal(allowed(undefined,false,9,{crew:{version:2}}),false);
+ assert.equal(allowed(undefined,false,9,{...game,us:0}),false);
+ assert.equal(allowed(summarize([next])),false);
+ assert.ok(allowed(summarize([next]),true));
+ assert.equal(allowed(summarize([{...next,void:true}]),true),false);
+ assert.equal(allowed(summarize([{kind:'clock',action:'start',time:Date.now()}])),false);
+});
+test('live credit line keeps double zero, team-only fouls and voids distinct',()=>{
+ const play=(kind,player,extra={})=>({id:kind,time:1,kind,player,side:0,period:1,...extra});
+ const team=summarize([play('fg','00',{made:true,value:3}),play('oreb','0'),play('dreb','00'),
+  play('teamFoul',''),play('foul','00'),play('to','00',{void:true})]).teams[0];
+ assert.deepEqual(creditLine(team,'00'),[['PTS',3],['REB',1],['AST',0],['PF',1],['TO',0]]);
+ assert.equal(creditLine(team,'0')[0][1],0);
+ assert.deepEqual(creditLine(team,'')[3],['FLS',2]);
+ assert.equal(creditLine(team,'')[1][1],2);
+});
+test('device checks distinguish waiting workers, stale releases and unknown responses',()=>{
+ assert.ok(checkVersion('CoachIQ / LIVE 15C','<small>LIVE 15C</small>').current);
+ assert.equal(checkVersion('LIVE 15B','LIVE 15C').current,false);
+ assert.equal(checkVersion('LIVE 15C','PILOT 15C').current,false);
+ assert.equal(checkVersion('LIVE 15C','LIVE 15C',true).current,false);
+ assert.equal(checkVersion('LIVE 15C','Sign in to Wi-Fi'),null);
+});
