@@ -1,3 +1,5 @@
+import {workout,workoutHistory} from './shooting-practice.js';
+import {positionPlan,reportCard} from './player-card.js';
 import {skillTest,testUnit} from './skill-test.js';
 import {followUps,buildSession} from './training.js';
 import {planEditor} from './practice-plan.js';
@@ -44,6 +46,13 @@ export function development(ctx){
   add(add(cards,'div',name),'b',value);
  add(area,'p','Goals and reviews follow this player across teams and seasons. Attendance reflects the selected team and season.','p-muted');
  const profile=summary.get(person.id);
+ const workouts=all.filter(r=>r.kind==='workout'&&r.data.team===team&&r.data.season===season).map(r=>r.data);
+ const tools=actions(area);
+ const current=season===ctx.current&&person.status==='Active'&&assignments(person).some(a=>a.team===team);
+ if(current)button(tools,'Shooting workout',()=>workout(ctx,person),true);
+ button(tools,'Player report',()=>reportCard(ctx,person,workouts,profile,attended,all));
+ if(current)positionPlan(ctx,person,area);
+ workoutHistory(area,workouts);
  if(profile?.focus){
   const focus=group(area,'training-focus');
   const goal=profile.open[0];
@@ -66,10 +75,11 @@ export function development(ctx){
   }
  }
  const row=actions(area);
- if(season===ctx.current&&person.status==='Active'&&assignments(person).some(a=>a.team===team)){
+ if(current){
   button(row,'Ten-rep test',()=>skillTest(ctx,person),true);
   button(row,'New goal',()=>editor('goal'));
   button(row,'New evaluation',()=>editor('evaluation'));
+  button(row,'Season review',()=>editor('evaluation',null,true));
  }
  add(area,'h3','Development plan');
  if(!goals.length)add(area,'p','No goals recorded.');
@@ -107,14 +117,14 @@ export function development(ctx){
  for(const item of evaluations){
   const d=item.data,box=add(area,'article');
   add(box,'small',[d.day,d.team,d.season,coach(item.by)].join(' · '));
-  add(box,'h3',d.skill+' · '+d.rating+'/5');
+  add(box,'h3',(d.review==='season'?'Season review · ':'')+d.skill+' · '+d.rating+'/5');
   for(const [key,label] of [['strength','Strength'],['priority','Priority'],['action','Next step']]){
    add(box,'strong',label);
    add(box,'p',d[key]);
   }
  }
- function editor(kind,old){
-  const form=screen(person.name+' · '+({goal:'New goal',entry:'Log progress',evaluation:'New evaluation'})[kind]);
+ function editor(kind,old,seasonReview=false){
+  const form=screen(person.name+' · '+({goal:'New goal',entry:'Log progress',evaluation:seasonReview?'Season review':'New evaluation'})[kind]);
   add(form,'p','Shared with program staff who have development access. Avoid medical or sensitive personal details. Saved reviews and readings are permanent.','p-muted');
   if(old){
    add(form,'h3',old.data.title+' · '+old.data.unit);
@@ -129,8 +139,13 @@ export function development(ctx){
    return;
   }
   const goal=kind==='goal';
+  if(seasonReview){
+   add(form,'h3',team+' · '+season+' · Season summary');
+   add(form,'p',(profile?.met||0)+' goals met · '+(profile?.open.length||0)+' open · '+workouts.length+' shooting workouts · Attendance '+(attended?.rate||'—'));
+   add(form,'p','Review a priority skill, recognize a strength and set one offseason action.');
+  }
   const grid=group(form);
-  field(grid,'Development area','skill',skills[0],skills);
+  field(grid,'Development area','skill',seasonReview&&profile?.focus||skills[0],skills);
   field(grid,goal?'Target date':'Review date','day',today(),'date').required=true;
   if(goal){
    field(form,'Goal','title').required=true;
@@ -147,7 +162,7 @@ export function development(ctx){
   submit(form,goal?'Save goal':'Save evaluation',async v=>{
    const data={...v,team,season,playerId:person.id};
    if(goal)Object.assign(data,{baseline:Number(v.baseline),target:Number(v.target),log:[]});
-   else data.rating=Number(v.rating);
+   else {data.rating=Number(v.rating);if(seasonReview)data.review='season';}
    await write(kind,data);
    ctx.home('Development');
   });

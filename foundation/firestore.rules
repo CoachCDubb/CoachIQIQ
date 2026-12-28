@@ -90,12 +90,17 @@ service cloud.firestore {
         return developmentAccess() && practiceRecord()
           && x.team in parent().teams && x.season is string && x.day is string
           && x.playerId is string && x.playerId.size() == 36
-          && x.skill is string && x.action is string && x.action.size() > 0 && x.action.size() <= 1000
+          && x.skill is string && ((d.kind == 'workout' && x.skill == 'Shooting'
+            && x.keys().hasOnly(['playerId','team','season','day','skill','range','shots'])
+            && x.shots is string && x.shots.size() > 0 && x.shots.size() <= 300
+            && ((x.range in ['Three-point','Midrange'] && x.shots.matches('^[0-9]+$'))
+             || (x.range == 'Free throws' && x.shots.matches('^[05]+$'))))
+           || (x.action is string && x.action.size() > 0 && x.action.size() <= 1000
           && ((d.kind == 'evaluation' && x.rating is int && x.rating >= 1 && x.rating <= 5
              && x.strength is string && x.priority is string)
            || (d.kind == 'goal' && x.title is string && x.unit is string
              && x.baseline is number && x.target is number && x.baseline != x.target
-             && x.log is list && x.log.size() <= 200));
+             && x.log is list && x.log.size() <= 200))));
       }
       function addsReading() {
         let before = resource.data.data.log;

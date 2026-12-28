@@ -1,4 +1,4 @@
-# Phase 12 · Practice and player development
+# Phase 12B · Practice intelligence and player development
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -21,11 +21,19 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 - **Development** requires both Practice and Development access. The follow-up list and skill changes use the selected team and season. Goal history follows the player across teams. A player’s suggested 60-minute practice copies a generic skill theme only.
 - **Ten-rep test** records a private baseline. Choose a target above the observed score and save, then use Retest to measure the same task again. Use New goal for custom measurements. Check entries before saving because readings are permanent.
 
-Existing records need no migration. Deploy Hosting once after merging. The command above also reapplies existing Firestore rules.
+**Deploy both Firestore rules and Hosting with the command above.** The new rules allow immutable shooting workouts for staff with both Practice and Development. No migration is needed.
+
+## Weekly planning and development reports
+
+- Open **Practice → Calendar** and choose the week, then **Plan week**. Set the common start time and location. Each available day starts as Rest. Tap a suggestion or select a focus and length. Review the total and tap **Schedule week**. The selected sessions save together and can be edited individually. Past dates, listed games and non-cancelled practice days are skipped. Check the calendar again if staff are scheduling at the same time.
+- The planner suggests 45 minutes near games and 90 minutes otherwise. Away from games, a decline of at least ten percentage points in the same named library drill can suggest its skill. The planner compares the last two qualifying dates in the prior 14 days with at least ten attempts each. Use comparable drills and scoring conditions.
+- In **Development**, choose an active player and **Shooting workout**. Pick a range before the first shot. Tap the spot and use Make or Miss. Every five attempts at a spot advances to the next one. Undo corrections before saving. Save up to 300 attempts per workout. The diagram shows station totals, not exact shot coordinates. A spot needs five attempts for a lowest-rate callout.
+- **Position program** offers four 45-minute team drafts. Check the track, especially for players covering multiple positions. **Season review** saves a private skill evaluation with a strength, priority and action.
+- **Player report** shows the selected player, team and season. Staff with Results can use **Compare games** for complete score-matched finals. The app includes linked player IDs for the selected season. Under **Confirm shared games**, check the season and player yourself before choosing each line. Shared final logs lack permanent player IDs. Selections last only for the current report. Game 2PT includes shots at the rim. The printout includes goal titles and results. Review for privacy and keep the report with authorized staff.
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 12** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 12B** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -77,7 +85,7 @@ Choose **Season analytics**, set a team and date range, then tap **Load finals**
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 12 requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 12B requires the Hosting and Firestore rules update above. Already paired devices keep their assignments.
 
 ## Prepare for a game
 
@@ -353,7 +361,7 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the PILOT 12 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the PILOT 12B label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.

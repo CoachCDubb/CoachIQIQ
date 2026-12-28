@@ -1,3 +1,6 @@
+import {planWeek} from './week-plan.js';
+import {combine} from './growth.js';
+import {doc,getDocFromServer} from 'firebase/firestore';
 import {builder} from './practice-builder.js';
 import {repSummary} from './training.js';
 import {allowed as permits} from './pilot-data.js';
@@ -5,7 +8,7 @@ import {readDirectory} from './roster-data.js';
 import {practiceNotes,candidates,loadFinals} from './season-data.js';
 import {readFinal} from './continuity.js';
 import {add,group,actions,button,field,table} from './practice-ui.js';
-import {subscribe,persist} from './practice-store.js';
+import {subscribe,persist,publishWeek} from './practice-store.js';
 import {attendance,attendanceSummary,library,week,today,shift,duration,suggestedBlocks} from './practice-data.js';
 import {planEditor,planView,libraryView} from './practice-plan.js';
 import {development} from './development.js';
@@ -16,6 +19,7 @@ function calendar(ctx){
  if(writable)builder(ctx,source=>planEditor(ctx,null,source,day));
  const row=actions(area);
  if(writable)button(row,'New practice',()=>planEditor(ctx,null,null,day),true);
+ if(writable)button(row,'Plan week',()=>planWeek(ctx));
  button(row,'Previous week',()=>move(shift(day,-7)));
  button(row,'Today',()=>move(today()));
  button(row,'Next week',()=>move(shift(day,7)));
@@ -131,6 +135,21 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
  const coach=id=>!id?'Unassigned':id===p.owner?'Head coach':p.staff?.[id]?.name||'Former staff';
  const ctx={panel,uid,games,coach,name:p.name,current:p.season||'',season:p.season||'',day:today(),team:p.teams?.includes(initial)?initial:p.teams?.[0],
   coaches:p.members.filter(id=>allowed(id,'practice')).map(id=>[id,coach(id)]),home,screen,write};
+ ctx.saveWeek=async plans=>{
+  if(busy||!panel.open||failed)throw Error('Reopen Practice to continue.');
+  busy=true;close.disabled=true;
+  const back=root.querySelector('button');back.disabled=true;
+  try{await publishWeek(db,program,uid,plans);}
+  finally{busy=false;close.disabled=false;back.disabled=false;}
+ };
+ if(allowed(uid,'results'))ctx.compare=async active=>{
+  const rows=candidates(ctx.games,ctx.team);
+  const result=await loadFinals(rows,m=>readFinal(db,program,m),active,()=>{},
+   m=>getDocFromServer(doc(db,'programs',program,'statBoards',m.id)).then(s=>s.data()));
+  if(!active())return [];
+  const games=result.games.filter(g=>g.season===ctx.season);
+  return combine(rows,games,result.boards,program).filter(r=>r.teams);
+ };
  panel.onclose=()=>{subs.forEach(stop=>stop());panel.remove();};
  panel.oncancel=e=>{if(busy)e.preventDefault();};
  panel.showModal();
@@ -159,7 +178,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
   try{
    const saved=await persist(db,program,uid,kind,data,previous);
    if(!panel.open||failed)throw Error('Close and reopen Practice.');
-   const key=['goal','evaluation'].includes(kind)?'development':'practices';
+   const key=['goal','evaluation','workout'].includes(kind)?'development':'practices';
    const rows=collections.get(key);
    if(!rows.some(r=>r.id===saved.id&&r.version>=saved.version))
     collections.set(key,[...rows.filter(r=>r.id!==saved.id),saved]);
@@ -180,7 +199,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
   const grid=group(root);
   const team=field(grid,'Practice team','team',ctx.team,p.teams);
   team.onchange=()=>{ctx.team=team.value;ctx.player=null;home();};
-  const seasons=[...new Set([ctx.current,...ctx.records.filter(r=>r.kind==='plan').map(r=>r.data.season)])];
+  const seasons=[...new Set([ctx.current,...ctx.records.filter(r=>r.data.season!==undefined).map(r=>r.data.season)])];
   const season=field(grid,'Season','season',ctx.season,seasons.map(s=>[s,s||'Unlabeled']));
   season.onchange=()=>{ctx.season=season.value;home();};
   const nav=add(root,'nav');

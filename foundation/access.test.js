@@ -218,6 +218,14 @@ test('practice, directory and development grants are separate and revocable',asy
  await assertFails(deleteDoc(plan));
  const goal=doc(coach,path,'development/g'),review=doc(coach,path,'development/r');
  const player={...common,playerId:'38b4b97a-1a31-47b5-928d-c5619b24c320',skill:'Defense'};
+ const workout=doc(coach,path,'development/shots');
+ const shooting={...player,skill:'Shooting',range:'Free throws',shots:'0505'};
+ await assertFails(setDoc(doc(planner,path,'development/shots'),record('workout',shooting)));
+ await assertFails(setDoc(workout,record('workout',{...shooting,shots:'57'},1,'coach')));
+ await assertFails(setDoc(workout,record('workout',{...shooting,shots:'5'.repeat(301)},1,'coach')));
+ await assertSucceeds(setDoc(workout,record('workout',shooting,1,'coach')));
+ await assertFails(setDoc(workout,record('workout',shooting,2,'coach')));
+ await assertFails(deleteDoc(workout));
  const evaluation=rating=>record('evaluation',{...player,rating,strength:'Hands',priority:'Feet',action:'Slides'},1,'coach');
  await assertFails(setDoc(review,evaluation(6)));
  await assertSucceeds(setDoc(review,evaluation(3)));
