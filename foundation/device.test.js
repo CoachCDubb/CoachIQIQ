@@ -131,3 +131,42 @@ test('execution skips N/A and voids, automatic measures use the same score and r
  assert.equal(rows.length,3);assert.equal(rows[0].results.length,2);
  assert.equal(rows[0].results[0].day,game.day);
 });
+
+import {rotation,gameRoster} from './rotation.js';
+test('game sheet only exports display names and jerseys',()=>{
+ assert.deepEqual(gameRoster([{jersey:'00',name:'Alex Smith',playerId:'private',year:'2028'}]),[{jersey:'00',name:'A. Smith'}]);
+});
+test('atomic changes, elapsed court time, rest, complete units and reversals',()=>{
+ const five=['00','0','3','4','5'];
+ const log=[
+  {kind:'sub',time:1,five},{kind:'clock',action:'start',time:1000},
+  {kind:'fg',time:3000,made:true,value:3},
+  {kind:'sub',time:61000,five:['6','7','8','9','10']},
+  {kind:'clock',action:'pause',time:91000},
+  {kind:'clock',action:'set',seconds:10,time:95000},
+  {kind:'clock',action:'start',time:100000},
+  {kind:'fg',time:102000,side:1,made:true,value:2}
+ ].map((e,i)=>({id:String(i),side:0,period:1,...e}));
+ const r=rotation(summarize(log).log,150000);
+ assert.equal(r.left,0);assert.equal(r.running,false);
+ assert.deepEqual(r.teams[0].players.get('00'),{ms:60000,net:3,since:60000});
+ assert.equal(r.elapsed,100000);
+ assert.deepEqual(r.teams[0].players.get('6'),{ms:40000,net:-2,since:null});
+ assert.equal(r.teams[0].units.size,2);
+ log[3].void=true;
+ const replay=rotation(summarize(log).log,150000);
+ assert.equal(replay.teams[0].players.get('00').net,1);
+ assert.equal(replay.teams[0].units.size,1);
+});
+test('period resets and tactical outcomes stay separate from scoring',()=>{
+ const state=summarize([
+  {kind:'clock',action:'length',seconds:600,time:1},{kind:'clock',action:'start',time:2},
+  {kind:'period',period:2,time:5002},{kind:'call',points:3,label:'Horns',time:6000},
+  {kind:'coverage',points:0,label:'Drop',time:7000},{kind:'matchup',player:'0',rival:'00',points:2,time:8000}
+ ]);
+ const r=rotation(state.log,10000);
+ assert.equal(r.left,600000);assert.equal(r.elapsed,5000);assert.equal(r.running,false);
+ assert.equal(r.scouting.matchup.get('#0 vs #00').points,2);
+ assert.deepEqual(r.scouting.coverage.get('Drop'),{points:0,count:1,scores:0});
+ assert.equal(state.teams[0].total.pts,0);assert.equal(state.teams[0].players.size,0);
+});

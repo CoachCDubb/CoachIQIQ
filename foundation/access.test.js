@@ -387,7 +387,7 @@ test('anonymous station must be paired, stays in scope, cannot replay a code or 
  const batch=writeBatch(h);
  batch.set(doc(p,'devicePlans',id),{version:1,at:serverTimestamp(),payload:'[]'});
  batch.set(access(h),{version:1,contacts:{},devices:{}});
- batch.update(fixture(h),{crew:{version:1,period:'leader',fg:'leader',goal0:seat,managers:{[seat]:'Lee'}}});
+ batch.update(fixture(h),{crew:{version:1,period:'leader',fg:'leader',goal0:seat,sub:seat,call:seat,managers:{[seat]:'Lee'}}});
  batch.set(board(h),{events:{},version:1,revision:0});
  await batch.commit();
  await assertFails(getDoc(fixture(a)));
@@ -407,10 +407,18 @@ test('anonymous station must be paired, stays in scope, cannot replay a code or 
  await assertFails(getDoc(access(a)));
  await assertFails(getDoc(doc(a,root)));
  await assertFails(getDoc(doc(a,root,'scouts',id)));
- function write(kind,answer){
+ await assertFails(getDoc(doc(a,root,'directory','players')));
+ function write(kind,answer,extra={}){
   const key=crypto.randomUUID();
-  return updateDoc(board(a),{last:key,revision:increment(1),version:1,['events.'+key]:{id:key,by:seat,side:0,player:'',time:1,kind,answer,period:1,void:false}});
+  return updateDoc(board(a),{last:key,revision:increment(1),version:1,['events.'+key]:{id:key,by:seat,side:0,player:'',time:1,kind,answer,period:1,void:false,...extra}});
  }
+ await assertSucceeds(write('sub','',{five:['0','00','3','4','5']}));
+ await assertFails(write('sub','',{five:['0','0','3','4','5']}));
+ await assertFails(write('sub','',{five:['2','3','4','5']}));
+ await assertFails(write('clock','',{action:'start'}));
+ await assertSucceeds(write('call','',{label:'Horns',points:2}));
+ await assertFails(write('call','',{label:'Horns',points:5}));
+ await assertFails(write('coverage','',{label:'Drop',points:0}));
  await assertSucceeds(write('goal0','Yes'));
  await assertFails(write('goal0','Invalid'));
  await assertFails(write('goal1','Yes'));
