@@ -1,4 +1,4 @@
-# Phase 9E · Season and player development
+# Phase 9F · Opponent scouting and game preparation
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,16 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Prepare for a game
+
+Use **Game plan** on the schedule or **Scouting** in the program workspace. Existing devices need no new pairing.
+
+1. For a first meeting, choose **Quick plan**. For a rematch, **Analyze opponent** checks up to ten earlier finals with results access. Switch between the latest meeting, three, five or all loaded games. The record includes score-only results. Shooting and tactical analysis use matching final logs with no known gaps. Games can span seasons.
+2. Check the shot chart, scoring margins and tagged actions. The chart shows mapped attempts only, using a reference arc. Film cues for calls and coverages require at least eight tags over two meetings. Tags can overlap. Use the game evidence to check the context.
+3. Select priorities and optional personnel from one meeting. Check the jersey and role against the current roster. **Review draft** adds selected keys and objectives and keeps existing entries for the same objective label or opponent. Review all suggestions. The default execution goal is 80%. The scoring target is the next whole point below the opponent average. Both are editable.
+4. Choose defenders from the active roster with results access or type names. Add staff tasks and private notes. **Save game plan** before closing. **Print team brief** includes strategy, matchups and objectives. Review those fields before distribution. Staff notes, tasks, raw logs and postgame review stay off the printout.
+5. The owner taps **Assign stats & objectives**. In shared entry, assign manual objectives to a station and check any missing automatic stats. **Publish setup** updates connected devices. Only objective labels, measures, directions and targets go to the crew from the plan. Keep labels suitable for operators. For new objectives after publication, choose **Add from plan** and republish. Published targets and indices stay fixed to preserve recorded answers. Use a different label to add a revised target.
 
 ## Season and player development
 
@@ -290,7 +300,7 @@ Deploy Firestore rules and Hosting together. Reopen online and check the 9D.7 la
 After merging, run the deployment block at the top once. Reopen online and check PILOT · 9D.7. The rehearsal below uses fictional names and two approved test accounts.
 
 1. Schedule a matchup. Open Game plan on the matchup or choose Scouting and select a game. Owners have access. Other staff need the new Scouting permission, which covers all program teams and starts off. Read only blocks it. It grants shared editing of plans, including staff notes. It does not grant roster, evaluation or game backup access.
-2. Check earlier final scores for the same team and opponent across seasons. Names ignore case and extra spaces. Games on the same date are excluded because the schedule has no tipoff time. With results access, Analyze opponent checks up to ten recent meetings for backups. Check the backup notes. Review individual player shooting and tagged actions by game, plus recurring patterns within each season. Incomplete tracking can limit the report.
+2. Check earlier final scores for the same team and opponent across seasons. Names ignore case and extra spaces. Games on the same date are excluded because the schedule has no tipoff time. With results access, Analyze opponent checks up to ten recent meetings for shared logs or backups. Check coverage notes. Review individual player shooting and tagged actions by game, plus recurring patterns within each season. Incomplete tracking can limit the report.
 3. Record keys, offensive and defensive plans, special situations and personnel matchups. Assign staff tasks and add measurable objectives. Save before closing. Scouting requires a connection. Reopen after a schedule or permission change. Another coach can mark a task complete. A stale save must be rejected.
 4. With Practice and Scouting enabled, Draft practice opens an unsaved agenda for the current season using the five team strategy sections. Review the date and content before saving to all practice staff. Print team brief includes strategy, personnel and objectives. Review those fields for sensitive information. Staff tasks, notes, historical analysis and postgame review are excluded. Keep fictional records until privacy and retention review.
 5. Open a final in History. Score-based objectives follow the posted score, including corrections. Enter coach-tracked values and postgame adjustments in Edit game plan. Plans remain editable after a final. In the next meeting, reuse a previous plan and recheck goals. Assignments reset to open and unassigned. Personnel, private notes and readings stay with the original.

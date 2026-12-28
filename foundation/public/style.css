@@ -632,3 +632,25 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  .growth th,.growth td{font-size:9pt;padding:3px}
  .growth-chart,.growth-reads,.growth-cards,.growth table{break-inside:avoid;print-color-adjust:exact}
 }
+
+/* Opponent scouting and preparation */
+.scout .prep-banner{background:linear-gradient(115deg,#102b46,#075a57);color:white;border-radius:16px;margin:14px 0;padding:18px 20px}
+.scout .prep-banner small{color:#95efd2;font-weight:750}
+.scout .prep-banner h2{color:white;margin:4px 0}
+.scout .prep-ready{padding:14px 18px;background:var(--secondary);border-radius:14px;margin:14px 0}
+.scout .prep-ready p{margin:5px 0}
+.scout .prep-state{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.scout .prep-state span{color:var(--link);font-weight:650;text-align:right}
+.scout label.prep-choice{display:flex;align-items:flex-start;gap:13px;cursor:pointer;padding:14px;border:1px solid var(--line);border-radius:12px;margin:9px 0;color:inherit;background:var(--surface)}
+.scout label.prep-choice:has(:checked){background:var(--secondary);border-color:var(--link)}
+.scout label.prep-choice input{flex:0 0 22px;width:22px;height:22px;accent-color:#087461;margin:1px 0}
+.scout .prep-choice :is(span,b,small){display:block}
+.scout .prep-choice b{font-size:17px;color:var(--link)}
+.scout .prep-choice small{margin:3px 0;font-size:14px}
+.scout .prep-choice span span{font-size:15px;font-weight:450}
+.scout .prep-court{max-width:440px;margin:auto;text-align:center}
+.scout .prep-court svg{width:100%;display:block}
+.scout .scout-history summary{font-weight:700;color:var(--link);padding:12px 0;cursor:pointer}
+.scout .scout-history details{margin:4px 0;border-bottom:1px solid var(--line)}
+.scout .scout-history button{margin:10px 0}
+.scout .prep-output{min-width:0}
