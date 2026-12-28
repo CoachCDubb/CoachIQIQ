@@ -89,7 +89,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const reports=allowed(p,uid,'results');
  const completed=reports?'Report':'Box score';
  const tabs=[...(reports?['Report']:[]),'Entry','Rotation',...(keys.some(k=>tags[k])?['Tactics']:[]),'Coach',...(goals.length?['Game plan']:[]),'Box score','Shot charts','Play log'];
- let side=initialSide,tab=game.us!=null?completed:operator?'Entry':'Box score',state,source,roster=crew.roster||[],locked=false;
+ const tacticsOnly=keys.length&&keys.every(k=>tags[k])&&!lead()&&!mine.length;
+ const initialTab=tacticsOnly?'Tactics':operator?'Entry':'Box score';
+ let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
  let last='',when=0,half=0;
  function note(text){warning.textContent=text;}
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
@@ -124,7 +126,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   panel.close();assign();
  }).dataset.assign='yes';
 
- const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;}));
+ const buttons=tabs.filter(t=>t!=='Entry'||operator&&!tacticsOnly).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;}));
  nav.append(config);
  const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  const summary=add(entry,'details',null,'my-stats');

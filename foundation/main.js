@@ -5,7 +5,7 @@ import {managerScreen} from './game-manager.js';
 import {openShared} from './shared.js';
 import {openDevices} from './devices.js';
 import {navigation,fixture,nextGame} from './workspace.js';
-import {gameGroups,icon,coachHome} from './dashboard.js';
+import {gameGroups,icon,coachHome,formStrip} from './dashboard.js';
 import {today} from './practice-data.js';
 import {openPilot} from './pilot.js';
 import {roles,allowed,shortcutAllowed} from './pilot-data.js';
@@ -331,7 +331,18 @@ function workspace(user){
      if(recent)html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
     }
    }
-   if(page==='Teams')html+=`<h2>Teams</h2>${teams.map(t=>btn(t,'open',t)).join('')}${head?btn('+ Add team','team','','primary'):''}`;
+   if(page==='Teams'){
+    html+='<div class="bar"><h2>Teams</h2>'+(head?btn('+ Add team','team','','primary'):'')+'</div>';
+    html+='<div class="settings-grid">'+teams.map(t=>{
+     const rows=games.filter(g=>g.team===t).sort((a,b)=>a.day.localeCompare(b.day));
+     const {future,finals,past}=gameGroups(rows,date);
+     const next=future[0];
+     return `<article><h3>${icon('Teams')}${safe(t)}</h3>
+      <p>${finals.length?'All seasons · '+formStrip(finals).record:'No finals yet'}${past.length?' · '+past.length+' awaiting a final':''}</p>
+      <p>${next?'Next · '+safe(next.day)+' vs '+safe(next.opponent):'No upcoming games'}</p>
+      ${btn('Open schedule','open',t)}</article>`;
+    }).join('')+'</div>';
+   }
    if(page==='Settings'){
     const available=options.basketball?gameGroups([...games].sort((a,b)=>a.day.localeCompare(b.day)),date):null;
     const pending=available?[...available.future,...available.past]:[];
