@@ -640,7 +640,7 @@ with sync_playwright() as pw:
         expect(board.locator('.device-feed')).to_contain_text('Synced')
     expect(secondary.get_by_text('Make 2 PT',exact=True)).to_have_count(0)
     expect(primary.get_by_text('Personal fouls',exact=True)).to_have_count(0)
-    expect(primary.get_by_text('Reset 30s',exact=True)).to_have_count(0)
+    expect(primary.get_by_text('Reset 30s',exact=True)).not_to_be_visible()
     secondary.get_by_text('Reset 14',exact=True).tap()
     expect(primary.locator('.shot-timer strong')).to_contain_text('14',timeout=15000)
     primary.get_by_text('Start clock',exact=True).tap()

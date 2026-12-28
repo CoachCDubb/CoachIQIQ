@@ -372,7 +372,13 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    },'primary');
    else if(!shared(published))button(bar,'Single tracker',()=>replace(!dirty&&!published?preset(p.members.length===1?1:2,p,uid):draft.map(({stats,manager,...r})=>isManager(r.user)?{...r,user:''}:r)));
    for(const [label,count] of Object.entries(presets))
-    button(bar,label+' · '+count,()=>replace(shared(draft)?split(preset(count,p,uid)):preset(count,p,uid)));
+    button(bar,label+' · '+count,()=>{
+     const rows=preset(count,p,uid);
+     if(!shared(draft))return replace(rows);
+     // The owner runs iPad 1 in shared mode. Keep the original viewer preset for single tracking.
+     for(const [i,r] of rows.entries())r.user=i===0?uid:'';
+     replace(split(rows));
+    });
    const previous=decode(read(template));
    if(previous&&(!shared(published)||shared(previous)))button(bar,'Reuse last setup',()=>replace(previous));
   }else if(owner)button(bar,'Edit assignments',()=>begin(decode(JSON.stringify(published))));
