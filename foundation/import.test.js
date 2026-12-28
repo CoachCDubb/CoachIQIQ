@@ -120,3 +120,22 @@ test('local review counts ignore archived plays and other accounts and programs'
  };
  assert.deepEqual([...pendingCounts(storage,'program','coach')],[['game',2],['two',1]]);
 });
+
+import {scheduleRows,gameId} from './season-setup.js';
+test('spreadsheet paste accepts local and ISO dates, keeps finals and separates teams',async()=>{
+ const game={day:'2028-02-29',opponent:'Lake Ridge',team:'JV',site:'Away'};
+ const paste='Date\tOpponent\tSite\r\n2/29/2028\tLake  RIDGE\taway\n2028-03-01,East,Neutral';
+ const result=scheduleRows(paste,'JV',[{...game,us:60,them:52}]);
+ assert.equal(result.games.length,1);
+ assert.equal(result.skipped.length,1);
+ assert.equal(await gameId(result.skipped[0]),await gameId(game));
+ assert.match(await gameId(game),/^[0-9a-f]{20}$/);
+ assert.equal(scheduleRows(paste,'Varsity',[game]).games.length,2);
+});
+test('invalid dates, duplicates, oversized pastes and site conflicts block the entire review',()=>{
+ const good='2027-02-28,East,Home';
+ for(const bad of ['2027-02-29,North,Home','1/1/2027,,Away',good,'2027-02-28,East,Neutral','2/28/2027,South,Gym'])
+  assert.throws(()=>scheduleRows(good+'\n'+bad,'JV',[]),/row 2/);
+ assert.throws(()=>scheduleRows(good,'JV',[{team:'JV',opponent:'East',site:'Away',day:'2027-02-28'}]),/different site/);
+ assert.throws(()=>scheduleRows(Array.from({length:61},(_,i)=>'2/1/2027,East'+i+',Home').join('\n'),'JV',[]),/60 games/);
+});

@@ -491,3 +491,26 @@ test('four concurrent stations converge through four periods, retries, a late co
  await updateDoc(fixture,{...score,revision:revision+1});
  await assertFails(send(1,entry(1,'dreb',0)));
 });
+
+import {setupStore,scheduleRows} from './season-setup.js';
+test('season setup commits together, rejects stale rosters, concurrent imports and non-owners',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const db=env.authenticatedContext('lead',{email_verified:true}).firestore();
+ const other=env.authenticatedContext('guest',{email_verified:true}).firestore();
+ const p={owner:'lead',members:['lead'],teams:['JV'],name:'Season',season:'2027'};
+ const root=doc(db,'programs','setup');
+ await setDoc(root,p);
+ const store=setupStore(db,'setup','lead',p);
+ const plan={games:scheduleRows('3/1/2027,South,Away','JV',[]).games,players:[],version:0};
+ const save=(data,session=store)=>session.save(data,()=>true);
+ await assert.rejects(save(plan,setupStore(other,'setup','guest',p)));
+ const concurrent=await Promise.allSettled([save(plan),save(plan)]);
+ assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1);
+ const next={...plan,games:[{...plan.games[0],opponent:'East'}]};
+ await assert.rejects(save(next));
+ await assert.rejects(save({...next,version:1,games:[{...next.games[0],site:'Bad'}]}));
+ const state=await store.load();
+ assert.equal(state.games.length,1);
+ assert.equal(state.directory.version,1);
+});
