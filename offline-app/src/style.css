@@ -646,3 +646,17 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .tracker .side-switch button[data-action=auto]{grid-column:span 1}
 }
 .pulse [data-action=analytics]{width:100%;margin-bottom:8px}
+
+/* Game controls share one settings sheet. Only enabled clock controls occupy the court. */
+.courtside .actions{display:flex;flex-wrap:wrap}
+.courtside .actions button{flex:1 0 auto;min-height:44px}
+.timer-bar,.timer-form{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px;border-radius:16px;margin:10px 0}
+.timer-bar{background:#102942;color:#fff;font-variant-numeric:tabular-nums}
+.timer-bar b{margin-right:auto}
+.timer-bar output{display:inline-block;min-width:3ch;color:#88efca;font-size:1.4em;margin-left:10px}
+.timer-bar .urgent{color:#ffad93}
+.timer-bar button{background:#edf7ff;color:#102942}
+.timer-form{border:1px solid currentColor}
+.timer-form label[hidden]{display:none}
+.timer-form input[type=checkbox]{width:24px;height:24px;vertical-align:middle}
+.timer-form input[type=number]{max-width:95px;display:block}

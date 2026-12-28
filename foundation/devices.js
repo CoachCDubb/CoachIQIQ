@@ -76,6 +76,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   body.querySelectorAll('.assignment-list button').forEach((b,i)=>{
    b.textContent=draft[i].name+' · '+operator(draft[i])+' · '+draft[i].stats.length+' stats';
   });
+  const operators=body.querySelector('.clock-owner');
+  if(operators)draft.forEach((r,i)=>operators.options[i].textContent=r.name+' · '+operator(r));
   body.querySelectorAll('.goal-owner').forEach(menu=>{
    draft.forEach((r,i)=>menu.options[i+1].textContent=operator(r)+' · '+r.name);
   });
@@ -200,6 +202,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   const selection=new Set(r.stats);
   const area=add(picker,'div',null,'stat-choices');
   for(const [key,label] of Object.entries(categories)){
+   if(key==='playClock')continue;
    const other=draft.find(row=>row!==r&&row.stats.includes(key));
    const field=add(area,'label'),input=add(field,'input');
    input.type='checkbox';input.checked=selection.has(key);
@@ -270,6 +273,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    });
    const choices=add(card,'div',null,'stat-choices');
    for(const [key,label] of Object.entries(categories)){
+   if(key==='playClock')continue;
     const field=add(choices,'label'),box=add(field,'input');
     box.type='checkbox';box.checked=r.stats.includes(key);
     field.append(label);
@@ -340,6 +344,25 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(read(last)===key)add(card,'small','Last opened here');
   }
  }
+ function clockChoice(rows){
+  const block=add(body,'div',null,'clock-choice');
+  const owner=rows.find(r=>r.stats.includes('playClock'));
+  const label=add(block,'label'),toggle=add(label,'input');
+  toggle.type='checkbox';toggle.checked=!!owner;
+  label.append(' Play clock');
+  const assign=add(block,'label','Run on ');
+  const menu=add(assign,'select',null,'clock-owner');
+  rows.forEach((r,i)=>menu.add(new Option(r.name+' · '+operator(r),String(i))));
+  menu.selectedIndex=rows.indexOf(owner||rows.find(r=>r.role==='scorer')||rows[0]);
+  assign.hidden=!owner;
+  const update=()=>{
+   for(const r of rows)r.stats=r.stats.filter(k=>k!=='playClock');
+   if(toggle.checked)rows[menu.selectedIndex].stats.push('playClock');
+   dirty=true;draw();
+  };
+  toggle.onchange=menu.onchange=update;
+  add(block,'small','Optional shot clock · Starts and pauses with the game clock.');
+ }
  function draw(){
   body.replaceChildren();
   const rows=draft||published;
@@ -384,12 +407,13 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   }else if(owner)button(bar,'Edit assignments',()=>begin(decode(JSON.stringify(published))));
   if(shared(rows)){
    if(draft){
+    clockChoice(rows);
     const choices=add(body,'div',null,'assignment-list');
     draft.forEach(r=>button(choices,r.name+' · '+operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
    }
-   add(body,'p',draft?'Tap an iPad to assign stats, then publish once. Shot locations follow field goals. Assign Play clock to enable the optional shot clock.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   add(body,'p',draft?'Tap an iPad to assign stats, then publish once. Shot locations follow field goals.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
    if(draft)goalEditor();
-   const unused=Object.keys(categories).filter(k=>!rows.some(r=>r.stats.includes(k)));
+   const unused=Object.keys(categories).filter(k=>k!=='playClock'&&!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
   }else add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
    'Open your station on the matching iPad. Only the scorer enters plays. Viewers need the scorer to tap Share live. Changing assignments does not transfer a game.');

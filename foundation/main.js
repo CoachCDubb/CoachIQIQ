@@ -296,7 +296,7 @@ function workspace(user){
    ${can('results')&&!g.crew?btn('Cloud recovery','recover',g.id):''}
    ${can('results')&&!g.crew?btn(g.us==null?'Enter score':'Edit score','score',g.id):''}${head&&page==='Game Day'?btn('Remove','delete',g.id):''}`}</div></div>`).join('')||'<p class="empty-match">No games here yet.</p>';
    html+=`<div class="hero" style="--school:${safe(p.color||'#66d6ad')}">${badge}<div><small>${safe(p.season||'Season not set')} · ${safe(role)}</small><h1>${safe(p.name)}</h1></div></div>
-   <div class="workspace"><nav aria-label="Program">${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff',...(head?['Settings']:[])].map(t=>btn((t==='Staff'&&requests.length?'Staff ('+requests.length+')':t),'nav',t,page===t?'primary':'')).join('')}</nav><div class="desk">`;
+   <div class="workspace"><nav aria-label="Program">${['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),'Teams',...(can('results')?['Players']:[]),'Staff','Settings'].map(t=>btn((t==='Staff'&&requests.length?'Staff ('+requests.length+')':t),'nav',t,page===t?'primary':'')).join('')}</nav><div class="desk">`;
    if(can('results')&&sportOf(p)==='basketball'&&['Home','History','Game Day'].includes(page))
     html+='<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>';
    if(page==='History'){
@@ -342,6 +342,10 @@ function workspace(user){
     }
    }
    if(page==='Teams')html+=`<h2>Teams</h2>${teams.map(t=>btn(t,'open',t)).join('')}${head?btn('+ Add team','team','','primary'):''}`;
+   if(page==='Settings'){
+    html+=`<h2>Settings</h2><div class="device-grid"><section class="device-card"><h3>This device</h3><p>Display preference for this browser.</p>${btn(el('theme').textContent,'display-mode')}</section>
+    <section class="device-card"><h3>Game settings</h3><p>Open a matchup for iPad assignments and the optional play clock. During play, use Game settings for clock adjustments and period controls.</p>${btn('Open Game Day','nav','Game Day')}</section></div>`;
+   }
    if(page==='Settings'&&head)html+=`<h2>Program settings</h2><p>For a new season use Players → Season rollover to archive rosters. Editing the label here only renames the current season.</p>${btn('Edit name, season and branding','settings','','primary')}`;
    if(page==='Staff'){
     if(head)html+=`<h2>Invite staff</h2><p>Send the link privately. Approve only verified emails you recognize.</p>${btn('Copy invitation link','invite','','primary')}
@@ -479,6 +483,7 @@ function workspace(user){
     playersPanel.addEventListener('close',e=>{if(playersPanel===e.target)playersPanel=null;},{once:true});
     return;
    }
+   if(act==='display-mode'){el('theme').click();draw();return;}
    if(act==='nav'){page=id;draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});}
    if(act==='open'){page='Game Day';filter=id;draw();}
    if(act==='invite'){
@@ -602,6 +607,7 @@ el('theme').onclick=()=>{
  const dark=document.body.classList.toggle('dark');
  try{localStorage.setItem('theme',dark?'dark':'light');}catch{}
  el('theme').textContent=dark?'Light mode':'Dark mode';
+ const mode=document.querySelector('[data-act=display-mode]');if(mode)mode.textContent=el('theme').textContent;
 };
 try{if(localStorage.getItem('theme')==='dark')el('theme').click();}catch{}
 onAuthStateChanged(auth,show);

@@ -230,13 +230,14 @@ if(desk?.board&&!practice){
 }
 let displayedGameId;
 function render(){status();
+ if(timerGame!==current?.id||current?.period!==timerPeriod||current?.status!=='live'||!current.showPlayClock)resetTimer();
  const enteringGame=current&&displayedGameId!==current.id;
  displayedGameId=current?.id;
  if(!current||current.id!==keysFor||current.status!=='live')keysFor=null;
  if(feed&&(current?.id!==feed.id||current.status!=='live'||current.team!==feed.team))stopFeed();
  if(!current)$('storageError').hidden=true;
  $('workspaceNav').hidden=!!current;document.querySelectorAll('#workspaceNav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===workspace)));if(current){
-  renderLive();
+  renderLive();paintTimer();
   // A scrolled game list or setup dialog should never push the first play off screen.
   if(enteringGame)window.scrollTo({top:0,left:0,behavior:'instant'});
  }else if(workspace==='season')seasonScreen();else if(workspace==='drills'){drillUI.open();}else renderHome();const chips=document.querySelector("#currentPossessionBar .possession-chips");if(chips)chips.scrollTop=chips.scrollHeight;announceAlert();}
@@ -512,7 +513,7 @@ function renderHome(){
  quickEntryId=null;keysFor=null;
  const recent=games.find(g=>g.status==='live');
  const resume=recent?button('Resume · '+esc(recent.team)+' vs. '+esc(recent.opponent),'open','mint','data-id="'+esc(recent.id)+'"'):'';
-  $('main').innerHTML=`<section class="home-hero"><div><span class="eyebrow">GameDay · ${esc(preferences.school||teamLink?.schoolName||'Courtside')}</span><h1>Game center</h1><p>${games.filter(g=>g.status==='live').length} live · ${games.filter(g=>g.status==='completed').length} completed · Saved on this device</p></div><div class="actions">${desk?.board&&!practice?button('Watch live','watch-feed'):''}${resume}${button('+ New game','new',recent?'':'mint')}</div></section><div class="home-tools actions">${practiceIntro()}${button('Quick tour','tour')}${button('Program setup','program-setup')}${button('Import file','import')}${button('Backups & device check','device-health')}${button('CoachIQ team link','team-link')}</div><details class="team-info"><summary>Linked teams · ${esc(teamLink?.schoolName||'Optional setup')}</summary><section class="surface" style="margin-bottom:18px"><span class="eyebrow">CoachIQ team names</span><h3>${teamLink?esc(teamLink.schoolName||'Teams linked on this iPad'):'Link your CoachIQ teams'}</h3><p class="field-note">${teamLink?teamLink.teams.map(esc).join(' · ')+' · Season '+esc(teamLink.season||'unspecified'):'Import a team-link file from CoachIQ to choose the exact team name and avoid result-import mismatches.'}</p><small>Saved copy of your team settings; refresh the link file when CoachIQ teams or the season change.</small></section></details>${readinessPanel()}<div class="section-heading"><h2>Saved games</h2><span id="gameCount" role="status" class="muted">${games.length} game${games.length===1?'':'s'}</span></div>${games.length>1?`<div class="library-search"><label>Find a game<input type="search" id="findGame" placeholder="Team, opponent or date"></label>
+  $('main').innerHTML=`<section class="home-hero"><div><span class="eyebrow">GameDay · ${esc(preferences.school||teamLink?.schoolName||'Courtside')}</span><h1>Game center</h1><p>${games.filter(g=>g.status==='live').length} live · ${games.filter(g=>g.status==='completed').length} completed · Saved on this device</p></div><div class="actions">${desk?.board&&!practice?button('Watch live','watch-feed'):''}${resume}${button('+ New game','new',recent?'':'mint')}</div></section><div class="home-tools actions">${practiceIntro()}${button('Quick tour','tour')}${button('Import file','import')}</div><details class="team-info"><summary>Linked teams · ${esc(teamLink?.schoolName||'Optional setup')}</summary><section class="surface" style="margin-bottom:18px"><span class="eyebrow">CoachIQ team names</span><h3>${teamLink?esc(teamLink.schoolName||'Teams linked on this iPad'):'Link your CoachIQ teams'}</h3><p class="field-note">${teamLink?teamLink.teams.map(esc).join(' · ')+' · Season '+esc(teamLink.season||'unspecified'):'Import a team-link file from CoachIQ to choose the exact team name and avoid result-import mismatches.'}</p><small>Saved copy of your team settings; refresh the link file when CoachIQ teams or the season change.</small></section></details>${readinessPanel()}<div class="section-heading"><h2>Saved games</h2><span id="gameCount" role="status" class="muted">${games.length} game${games.length===1?'':'s'}</span></div>${games.length>1?`<div class="library-search"><label>Find a game<input type="search" id="findGame" placeholder="Team, opponent or date"></label>
  <label>Show<select id="gameStatus"><option value="">All games</option><option value="live">In progress</option><option value="completed">Finals</option></select></label>
  <button id="clearGames">Clear filters</button></div>`:''}
  ${games.length?'<div class="game-grid">' +games.map(g=>`<article class="surface game-card"><div><div><h3>${esc(g.team)} vs. ${esc(g.opponent)}</h3><small>${esc(g.gameDate)} · ${esc(g.status==='completed'?'Final '+g.finalScore.our+'–'+g.finalScore.opponent:periodName(g))}</small></div><span class="pill ${g.status==='completed'?'completed':''}">${g.transferLocked?(desk?'LOCKED':'EXPORTED'):g.status==='live'?'LIVE':'FINAL'}</span></div><div class="actions">${desk&&g.transferLocked?'<small id="delivery-'+esc(g.id)+'">'+deliveryLabel(g)+'</small>':''}${button(g.status==='live'?'Resume game':'Open report','open','primary',`data-id="${esc(g.id)}"`)}${button('Delete','delete-game','danger',`data-id="${esc(g.id)}" aria-label="Delete ${esc(g.team)} vs. ${esc(g.opponent)} from this iPad"`)}</div></article>`).join('')+'</div>':`<section class="surface empty"><span class="eyebrow">A clean start</span><h2>Bring your next matchup here.</h2><p>Create a game with rosters, or import a preparation file from CoachIQ. ${desk?'Open Track online and keep it open during play.':'Prepare for offline and test reopening in airplane mode.'}</p>${button('Create your first game','new','primary')}</section>`}<details class="surface" style="margin-top:24px"><summary>Game day checklist</summary>${desk?'<p>Open Track online. If Wi-Fi drops, keep this window open. Download a backup each period. After Lock and send, look for Saved to CoachIQ.</p>':`<div class="step-grid"><article><b>01 · PREPARE</b><p>Prepare the offline app and add it to your iPad Home Screen while online.</p></article><article><b>02 · TEST</b><p>Create a practice game. In airplane mode, record plays, close and reopen, and check every saved play.</p></article><article><b>03 · KEEP A COPY</b><p>Export a backup each period. After the game, export the locked result and import it into CoachIQ.</p></article></div>`}</details><p class="footer-note">GameDay ${M.VERSION} · ${desk?'Live games stay on this device. Only confirmed finals are queued for CoachIQ.':'Standalone app. Export the final file and import it into CoachIQ.'} Private browsing, clearing website data or deleting the app can remove local records. Keep backups in Files.</p>`;
@@ -751,7 +752,9 @@ function showPulse(scope='recent',side='offense'){
  const [fg,two,three,ft]=shootingSplits(events);
  const counts=teams.map((t,i)=>`<article><b>${names[i]}</b><div>${t.points} pts · ${t.n} trips</div>
  <small>${t.empty} empty · ${t.turnovers} TO · ${t.n?(t.points/t.n).toFixed(2):'—'} PPP</small></article>`).join('');
- modal('Game pulse',`<div class="pulse">
+ modal('Coach',`<div class="pulse">
+ <div class="actions">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}</div>
+ <h3>Game pulse</h3>
  ${choices('window',[['recent','Last 10 trips'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All trips']],scope)}
  <p class="field-note">Completed trips across both teams. Excludes technical free throws and score corrections.${afterGap?' Starts after the latest open gap.':''}${pending?' Rebound pending.':''}</p>
  ${trips.length?`<div class="pulse-grid"><div><div class="pulse-chart"><small>OUR MARGIN · ${trips.length} ${trips.length===1?'TRIP':'TRIPS'}</small><b>${diff>0?'+':''}${diff}</b>${pulseGraph(margins)}</div>
@@ -770,6 +773,28 @@ function showPulse(scope='recent',side='offense'){
   body.querySelector('[data-'+filter+'][aria-pressed=true]').focus({preventScroll:true});
  };
 }
+// A local display aid only. Never derive possession stats from the timer.
+let timerGame,timerPeriod,timerLeft=0,timerEnd=0,timerTick;
+function resetTimer(){
+ clearInterval(timerTick);timerEnd=0;
+ timerGame=current?.id;timerPeriod=current?.period;
+ timerLeft=(P.clean(current?.program).clock||30)*1000;
+ paintTimer();
+}
+function paintTimer(){
+ if(timerEnd){
+  timerLeft=Math.max(0,timerEnd-performance.now());
+  if(!timerLeft){timerEnd=0;clearInterval(timerTick);}
+ }
+ if(!$('timerCount'))return;
+ $('timerCount').textContent=timerLeft?String(Math.ceil(timerLeft/1000)):'Expired';
+ $('timerCount').classList.toggle('urgent',timerLeft<=5000);
+ $('timerStart').textContent=timerEnd?'Pause':'Start';
+ $('timerStart').disabled=!timerLeft;
+}
+function clockBar(g){
+ return '<div class="timer-bar"><b>Play clock <output id="timerCount"></output></b>'+button('Start','timer-start','','id="timerStart"')+button('Reset '+(P.clean(g.program).clock||30),'timer-reset')+'</div>';
+}
 function scoreboard(g,a,score,live){
  const totals=g.finalScore||score;
  function team(name,stats,points,side){
@@ -782,16 +807,16 @@ function scoreboard(g,a,score,live){
   <div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}${live?stopProgress(g,a)+foulStatus(g):''}</div>
   ${team(g.opponent,a.defense,totals.opponent,'defense')}</section>`;
 }
-function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Game pulse','pulse','pulse-button'):button('Analytics','analytics','pulse-button')}${button('Quick Stats','quick')}${g.status==='live'&&!g.transferLocked?button('End period','period'):''}${button(g.status==='live'?'Timeout report':'Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
- ${scoreboard(g,a,score,live)}
+function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
+ ${scoreboard(g,a,score,live)}${live&&g.showPlayClock?clockBar(g):''}
  ${live?`<section class="surface tracker" data-ball="${d.teamSide}">
  ${liveExtra(g)}
- <div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our ball':'Opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Help</button></div><div class="side-switch" role="group" aria-label="Possession controls">${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}${button('Auto-switch '+(g.autoSwitch?'On':'Off'),'auto')}</div></div>
+ <div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our ball':'Opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Help</button></div><div class="side-switch" role="group" aria-label="Possession controls">${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}</div></div>
  ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${boardBar(g)}${freeThrowControls(g)}
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
  <div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" data-tag-key="${esc(t.type+':'+t.label)}" data-tone="${t.color||''}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div>
- ${liveBoard(g)?"":flowRead(g,true)}${liveBoard(g)?'':alertBanner(alertState)}${possessionBar(g)}${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}<div class="live-bottom"><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${quickUndo?.after===g&&quickEntryId===g.id?'':quickUndo?.after===g?button('Undo '+esc(quickUndo.label),'undo-quick','mint'):button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${desk?'<span id="finalControl">'+finalControl(g)+'</span>':''}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}${live&&!g.objectives?.length&&!g.objectiveEvents?.length?button('+ Add game objectives','objectives','compact-goals'):`<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?button('Tracking settings','tracking-settings'):''}${button('Game options','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}.</p>`;}
+ ${liveBoard(g)?"":flowRead(g,true)}${liveBoard(g)?'':alertBanner(alertState)}${possessionBar(g)}${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}<div class="live-bottom"><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${quickUndo?.after===g&&quickEntryId===g.id?'':quickUndo?.after===g?button('Undo '+esc(quickUndo.label),'undo-quick','mint'):button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${desk?'<span id="finalControl">'+finalControl(g)+'</span>':''}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}${live&&!g.objectives?.length&&!g.objectiveEvents?.length?button('+ Add game objectives','objectives','compact-goals'):`<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?'':button('Game settings','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}.</p>`;}
 function guide(){modal('Set up your iPad, one step at a time',`<ol class="guide-steps"><li><strong>Open this link in Safari while online.</strong><p>${location.hostname.endsWith("chatgpt.site")?"Sign in with the same ChatGPT account that owns this private app if asked. This does not sign you into Google or move game data.":"This app saves games in this browser. Open the same Home Screen icon each time; importing a backup is required when changing app addresses."}</p></li><li><strong>Tap Prepare for offline.</strong><p>Wait until the app confirms that the app files and local database are available. If it reports a failure, stop and resolve it before using this for a game.</p></li><li><strong>Add it to your Home Screen.</strong><p>Safari → Share → Add to Home Screen. Open the new icon and prepare again there. Safari and Home Screen storage can behave differently.</p></li><li><strong>Set up a test game.</strong><p>Create a game manually, or import a CoachIQ preparation JSON file with rosters and scouting. Files already on the iPad can be imported offline.</p></li><li><strong>Run the airplane-mode test.</strong><p>Turn Wi-Fi and cellular off. Record possessions, repeated paint touches, rebounds, reports and period changes. Background, lock/unlock, close and reopen from the Home Screen. Confirm that all plays and the unfinished possession are still there.</p></li><li><strong>Export a backup, then finish the test.</strong><p>Confirm the JSON file saved in Files. Finish locally, export the locked final result, reconnect, and import that result in CoachIQ. Re-importing the identical result must not create a duplicate.</p></li></ol><div class="note-box">Use a disposable game for this test. This pilot is not certified for your iPad until you complete those steps. Your current Google-based CoachIQ remains separate and unchanged.</div>`);}
 function bindSetupRoster(seed){
  const team=$('newTeam'),box=$('newOurRoster'),note=$('rosterSource');
@@ -2099,6 +2124,18 @@ if(action==='latest-game'){
  toast(current?'Latest save loaded. Check the last play before resuming.':'This game was removed in another tab.');
  return;
 }
+if(action==='timer-reset')return resetTimer();
+if(action==='timer-start'){
+ paintTimer();
+ if(!timerLeft)return;
+ if(timerEnd){clearInterval(timerTick);timerEnd=0;}
+ else{timerEnd=performance.now()+timerLeft;timerTick=setInterval(paintTimer,200);}
+ paintTimer();return;
+}
+if(action==='workspace-settings')return modal('Settings',`
+ <h3>Future games</h3><div class="settings-menu">${button('Program setup','program-setup')}${button('CoachIQ team link','team-link')}</div>
+ <h3>This iPad</h3><div class="settings-menu">${button('Appearance','appearance')}${button('Backups & device check','device-health')}</div>
+ <p class="field-note">For the play clock, tracking and alerts, open a game and tap Game settings.</p>`);
 if(action==='table-status')return tableStatus(current);
 if(action==='set-arrow'){
  if(await mutate(g=>{g.arrow=b.dataset.side;}))close();
@@ -2272,7 +2309,7 @@ else if(action==='credit-opponent')await saveCredit(creditJersey,'',b.dataset.je
 else if(action==='credit-player'){const jersey=b.dataset.jersey;const p=creditPossession();if(p?.forcedTurnover)showTurnoverOpponent(jersey);else if(p?.turnover||p?.teamSide==='offense'){await saveCredit(jersey);}else showCreditReason(jersey);}
 else if(action==='credit-reason')await saveCredit(creditJersey,b.dataset.reason);
 else if(action==='credit-edit'){const pid=b.dataset.id;if(await mutate(g=>C.reopen(g,pid)))showCredit(true);}
-else if(action==='auto')await mutate(g=>{g.autoSwitch=!g.autoSwitch;});
+else if(action==='auto'){if(await mutate(g=>{g.autoSwitch=!g.autoSwitch;}))showGameMore();}
 else if(action==='quick'){await work;showQuick();}
 else if(action==='report'){await work;await openSavedReport(current.status==='completed'?'Postgame report':'Timeout report',current.status==='completed'?'postgame':'timeout');}
 else if(action==='review'){await work;logPage=0;showReview();}
@@ -2334,11 +2371,32 @@ function showTurnoverOpponent(jersey){creditJersey=jersey;modal('Which opponent 
 function showTagPlayer(){const d=current.draft,roster=d.teamSide==='offense'?current.ourRoster:current.opponentRoster;modal('Optional tag player',`<label>Paint touch / rebound / shot player<select id="jerseySelect"><option value="">Team event / manual #</option>${roster.map(p=>'<option value="'+esc(p.jersey)+'" '+(p.jersey===d.jersey?'selected':'')+'>#'+esc(p.jersey)+' · '+esc(p.name)+'</option>').join('')}</select></label>${field('Manual jersey #','manualJersey',d.jersey,'text','maxlength="3" inputmode="numeric" pattern="[0-9]{0,3}"')}<p class="field-note">Applies to subsequent tags in this possession. Shot, paint and rebound jerseys belong to the team with the ball; for deflections use the defensive player’s number. Leave blank to track team events.</p><div class="form-footer">${button('Back to tracking','close','primary')}</div>`);}
 function showGameMore(){
  const live=current.status==='live'&&!current.transferLocked;
- modal('Game options',`
+ modal('Game settings',`
+ ${live?`<h3>This game · ${esc(periodName(current))}</h3>
+ <div class="settings-menu">${button('End period','period','primary')}${button('Fouls & possession arrow','table-status')}${button('Auto-switch '+(current.autoSwitch?'On':'Off'),'auto','','aria-pressed="'+!!current.autoSwitch+'"')}</div>
+ <form id="timerForm" class="timer-form">
+ <label><input type="checkbox" id="timerOn" ${current.showPlayClock?'checked':''}> Play clock</label>
+ <label id="timerOptions">Full reset (seconds)<input type="number" id="timerLength" min="1" max="60" required value="${P.clean(current.program).clock||30}"></label>
+ <button class="primary" type="submit">Save clock</button></form>
+ <p class="field-note">Manual shot clock on this iPad. Reopening the game resets it to the full time.</p>
+ <h3>Tracking & coaching</h3>
+ <div class="settings-menu">${button('Tracking settings','tracking-settings')}${button('Buttons & layouts','focus')}${button('Player prompts','credit-settings')}${button('Alert settings','alert-settings')}${button('Game-plan objectives','objectives')}${button('Tag player','tag-player')}</div>`:''}
  ${live?'<h3>Game controls</h3><div class="settings-menu">'+button('Finish game','finish','mint')+button('Correct scoreboard','score')+button('Mark coaching adjustment','marker')+'</div>':''}
  <h3>Review and correct</h3>
  <div class="settings-menu">${button('Review possessions','review')}${current.transferLocked?'':button('Recover previous save','recover-save')}${button('Correct team for import','relink-team')}</div>
  <h3>Save and leave</h3><p>Backups include roster and player data. Use a private, school-approved location.</p><div class="settings-menu">${button('Save a copy…','save-copy')}${button('Download game backup','backup')}${button('Backups & device check','device-health')}${button('Back to games','home')}</div>`);
+ if(!live)return;
+ const enabled=$('timerOn'),length=$('timerLength');
+ enabled.onchange=()=>{$('timerOptions').hidden=length.disabled=!enabled.checked;};
+ enabled.onchange();
+ $('timerForm').onsubmit=async e=>{
+  e.preventDefault();
+  const on=enabled.checked,seconds=length.valueAsNumber;
+  if(await mutate(g=>{
+   g.showPlayClock=on;
+   if(on)g.program={...P.clean(g.program),clock:seconds};
+  })){resetTimer();close();}
+ };
 }
 
 function playerReport(game,players){
@@ -2420,7 +2478,7 @@ function showTrackingSettings(){
  <label>Apply to<select id="trackingScope"><option value="game">This game only</option><option value="team">This game + future ${esc(current.team)} games</option><option value="inherit">This game + return future team games to program settings</option><option value="program">This game + program default · ${esc(program)}</option></select></label>
  <p>Defaults include your tags, alerts, breakdown reasons and Quick Stats choices on this iPad. Team settings override program settings. Existing games stay as saved.</p>
  <button class="primary" id="applyTracking">Save settings</button>
- <h3>Coaching tools</h3><div class="settings-menu">${button('Live coaching alerts','alerts')}${button('Tracking buttons & layouts','focus')}${button('Player & turnover prompts','credit-settings')}${button('Tag player · '+(current.draft.jersey?'#'+esc(current.draft.jersey):'Team events'),'tag-player')}${button('Game-plan objectives','objectives')}</div><p class="field-note">Scorer and turnover prompts handle outcomes. Tag player is optional for crediting paint touches, rebounds and deflections before you tap them.</p>`);
+ <div class="actions">${button('Back to game settings','game-more')}</div>`);
  $('level').onchange=e=>{
   const preset=e.target.value?B.preset(e.target.value):options;
   for(const k in B.fields)if(k!=='askBoard'&&!B.creditNames[k])$('opt-'+k).checked=preset[k];
