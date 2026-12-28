@@ -18,7 +18,8 @@ export function planEditor(ctx,old=null,source=null,day=today()){
  const toolbar=group(form,'training-fit');
  const summary=add(toolbar,'h3');
  const fit=field(toolbar,'Total minutes','length',duration(data.blocks),'number');
- fit.min=1;fit.max=480;fit.step=1;
+ // The fit field is optional and should never block saving a valid manual agenda.
+ fit.type='text';fit.inputMode='numeric';fit.maxLength=3;
  const issue=add(form,'div',null,'training-issue');
  button(toolbar,'Fit time',()=>{
   try{

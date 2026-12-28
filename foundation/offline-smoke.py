@@ -408,7 +408,8 @@ with sync_playwright() as pw:
     expect(practice.locator('.p-sheet')).not_to_contain_text('Extra rotations')
     tap('Back to Calendar')
     tap('Attendance')
-    expect(practice.locator('table')).to_contain_text('100%')
+    expect(practice.locator('table',has_text='Attendance')).to_contain_text('100%')
+    expect(practice.locator('table',has_text='Attempts')).to_contain_text('100%')
     # Two coaches start at the same version. A stale edit must preserve the winner.
     tap('Open practice')
     tap('Edit plan')
@@ -452,6 +453,15 @@ with sync_playwright() as pw:
     expect(practice.locator('[name=title]')).to_have_value('Shooting practice')
     assert 'Hold finish' not in str(practice.locator('form').evaluate('f=>Array.from(new FormData(f))'))
     tap('Back to Development')
+    tap('Ten-rep test')
+    for i in range(10):
+        tap('Success' if i<6 else 'Miss')
+    tap('Save baseline and goal')
+    tap('Retest · Free throws')
+    for i in range(10):
+        tap('Success' if i<8 else 'Miss')
+    tap('Save test result')
+    expect(practice).to_contain_text('8 successful reps / 10 · Target 8 · Achieved')
     permissions('practice',False)
     expect(practice).to_have_count(0)
     expect(review.locator('[data-id=Practice]')).to_have_count(0)

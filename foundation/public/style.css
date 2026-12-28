@@ -1230,3 +1230,10 @@ dialog.training{width:min(100%,1040px);border:0;padding-inline:clamp(12px,3vw,32
  .training .p-root>nav button{white-space:nowrap}
 }
 @media print{.training .p-sheet article{margin:6px 0;padding:6px 12px;background:white}}
+.training-ten{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:14px 0}
+.training-ten b{display:grid;place-items:center;min-height:42px;background:#ffffff19;border-radius:9px;color:#c2d8e7}
+.training-ten [data-hit=true]{background:#89f4ca;color:#093f39}
+.training-ten [data-hit=false]{background:#ffdfb4;color:#5a3109}
+.training form .training-hero .p-actions button[type=button]{background:#f4f9fa;color:#13384d;min-height:56px}
+.training form .training-hero .p-actions button:first-child{background:#83efc8}
+@media(max-width:520px){.training-ten{grid-template-columns:repeat(5,1fr)}}

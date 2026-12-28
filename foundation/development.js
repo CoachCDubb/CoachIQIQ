@@ -1,3 +1,4 @@
+import {skillTest,testUnit} from './skill-test.js';
 import {followUps,buildSession} from './training.js';
 import {planEditor} from './practice-plan.js';
 import {add,group,actions,field,button,submit,table} from './practice-ui.js';
@@ -15,7 +16,7 @@ export function development(ctx){
  const queue=active.filter(p=>summary.get(p.id)?.due).sort((a,b)=>summary.get(a.id).open[0].day.localeCompare(summary.get(b.id).open[0].day));
  const overview=group(area,'training-hero');
  add(overview,'small',team+'  /  '+season+'  /  PRIVATE');
- add(overview,'h2',queue.length?queue.length+' to check in with':'No goals due this week');
+ add(overview,'h2',queue.length?queue.length+' to check in with':'No goals due in the next 7 days');
  add(overview,'p','Active players · Overdue and next 7 days');
  const links=actions(overview);
  for(const p of queue.slice(0,3)){
@@ -66,7 +67,8 @@ export function development(ctx){
  }
  const row=actions(area);
  if(season===ctx.current&&person.status==='Active'&&assignments(person).some(a=>a.team===team)){
-  button(row,'New goal',()=>editor('goal'),true);
+  button(row,'Ten-rep test',()=>skillTest(ctx,person),true);
+  button(row,'New goal',()=>editor('goal'));
   button(row,'New evaluation',()=>editor('evaluation'));
  }
  add(area,'h3','Development plan');
@@ -97,7 +99,8 @@ export function development(ctx){
    add(details,'summary','Progress history ('+g.log.length+')');
    table(details,['Date','Value','Coach','Notes'],g.log.slice().reverse().map(x=>[x.day,x.value,coach(x.by),x.note]));
   }
-  button(box,'Log progress',()=>editor('entry',item));
+  if(g.unit===testUnit)button(box,'Retest · '+g.title,()=>skillTest(ctx,person,item),true);
+  else button(box,'Log progress',()=>editor('entry',item));
  }
  add(area,'h3','Evaluation history');
  if(!evaluations.length)add(area,'p','No evaluations recorded.');

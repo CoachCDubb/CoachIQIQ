@@ -18,6 +18,8 @@ export const focuses=['Balanced',...skills];
 export function fitMinutes(blocks,total){
  if(!blocks.length||!Number.isInteger(total)||total<blocks.length||total>Math.min(480,180*blocks.length))
   throw Error('Allow 1–180 minutes per block and at most 480 minutes total.');
+ if(blocks.every(b=>Number.isInteger(b.minutes)&&b.minutes>=1&&b.minutes<=180)&&blocks.reduce((n,b)=>n+b.minutes,0)===total)
+  return blocks.map(b=>b.minutes);
  const result=blocks.map(()=>1);
  let left=total-blocks.length;
  while(left){

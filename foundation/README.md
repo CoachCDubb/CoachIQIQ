@@ -1,4 +1,4 @@
-# Phase 11B · Two-iPad gym check
+# Phase 12 · Practice and player development
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -12,9 +12,20 @@ npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
 
+## Plan and run practice
+
+Open **Practice** online. Choose the team, season and calendar date. Pick a focus and gym time, then tap **Build plan**. Review the draft before saving. **New practice** still opens the original editable starter. **Game insights → Analyze finals** can draft a plan from recurring findings when you have Results access and enough comparable finals.
+
+- Adjust **Total minutes → Fit time** to redistribute time across blocks. Tap a block in the agenda to jump to it. Drag by the handle or use Move up and Move down. Print plan keeps attendance, recap and recorded reps off the handout.
+- **Run practice** keeps time on the current device. Switch blocks to pause, tap +1 minute for extra work, or mark a block done. Timer state ends when you leave. Use Success and Miss for team reps. Save session before leaving. Mark the session Completed for rep totals by drill name under Attendance.
+- **Development** requires both Practice and Development access. The follow-up list and skill changes use the selected team and season. Goal history follows the player across teams. A player’s suggested 60-minute practice copies a generic skill theme only.
+- **Ten-rep test** records a private baseline. Choose a target above the observed score and save, then use Retest to measure the same task again. Use New goal for custom measurements. Check entries before saving because readings are permanent.
+
+Existing records need no migration. Deploy Hosting once after merging. The command above also reapplies existing Firestore rules.
+
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 11B** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 12** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -66,7 +77,7 @@ Choose **Season analytics**, set a team and date range, then tap **Load finals**
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 11B requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 12 requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 
@@ -342,11 +353,11 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the 9D.7 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the PILOT 12 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.
-3. Open a saved practice. Print plan includes the agenda, location, focus and staff assignments. Keep private notes out of these fields. Duplicate or save a template to reuse assignments without attendance, completion or recap. The timer runs on one device and resets on block changes. Save session shares completion and recap.
+3. Open a saved practice. Print plan includes the agenda, location, focus and staff assignments. Keep private notes out of these fields. Duplicate or save a template to reuse assignments without attendance, completion or recap. The timer runs on one device and pauses on block changes. Save session shares completion, reps and recap.
 4. Record attendance. The first save snapshots active players and jerseys. Reopen Practice to refresh roster changes and use Include new players to extend the roll. Only completed sessions count. Present, late and limited count toward participation. Absent counts against it. Unmarked and excused are excluded.
 5. Grant Development separately. Select a player, create a measurable goal, log progress and save an evaluation. Reviews and progress readings are permanent in the app. Avoid sensitive details. History follows player IDs across seasons and teams. Verify access on another device, then revoke the grant and confirm the panel closes.
 6. Open the same practice on two devices. Save an edit on one and check the second rejects a stale save. Copy unsaved notes before reopening the latest record. Changes to staff, teams or season close open practice panels. Verify on physical devices before wider use.
@@ -391,4 +402,4 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 9D.5.1 | One iPad setup, shot location prompts and optional shot clock |
 | 9D.5 | Game rosters, rotations, shared clock, tactical observations and Coach view |
 | 9D.4 | Temporary device pairing, assigned objectives, timeout and halftime views, final grades and trends |
-| 9E · On hold | Practice intelligence, development plans and staff printouts |
+| 12 | Practice intelligence, development plans and staff printouts |
