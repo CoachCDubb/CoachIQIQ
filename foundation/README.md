@@ -1,6 +1,17 @@
-# Phase 15C · Courtside entry and release checks
+# Phase 15D · Competition readiness
 
 **Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Follow the school deployment steps. No new rule or data migration is required from 15B. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15D**.
+
+## Program walkthrough
+
+Open **Home → Program walkthrough**, also available under Staff and Settings. Pick a matchup. The program checklist follows your permissions. It saves manual rehearsal progress locally for this release, account, season, matchup and assignment version. A new plan starts a fresh checklist. The connection banner checks the schedule, the signed-in user's local queue and published scoring duties. It cannot verify the manager's connection or school approval.
+
+1. Owner · Review teams, roster, schedule and staff permissions. Share invitations privately. Approve verified accounts individually. For a game-only manager, use Assign stats and the pairing code instead.
+2. Choose one tracker or publish shared entry before recording plays. Review the attached roster count and **Station duties**. Use **Save staff briefing** for role instructions without identifiers, account links or manager names.
+3. Each operator · Tap **My assignments** in Entry for instructions specific to your controls. Check the official book and every station before advancing. Pause and use paper if saving fails.
+4. After posting · Compare History with the official result, check backups, then use the season and player views. Follow school retention procedures for downloaded files.
+
+The live board reuses a single calculation on repeated reads of the same immutable snapshot, queue and rejection state. No shared cache crosses games. The test suite checks optimistic plays, undo, rejection, plan changes and replacement snapshots. Schedule date formatting reuses the three US calendar formatters.
 
 ## Before tipoff
 

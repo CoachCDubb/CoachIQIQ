@@ -1,3 +1,4 @@
+import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
 import {openBook,bookReminder} from './book.js';
@@ -215,6 +216,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const duties=[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)];
  add(summary,'summary','My assignments · '+duties.length);
  add(summary,'div',duties.join(' · '));
+ const guide=add(summary,'ul',null,'station-tips');
+ for(const tip of stationTips(crew,uid))add(guide,'li',tip);
  const shortcuts=add(tools,'div',null,'entry-shortcuts');
  const focusButton=tap(shortcuts,'Focus',()=>{
   const active=panel.classList.toggle('court-focus');

@@ -538,6 +538,7 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='tour-game'&&p)return showGame(id);
    if(act==='walkthrough'&&p&&sportOf(p)==='basketball'){
     tourPanel=walkthrough({program:active.id,p,games,uid,today:today(),filter,perform,waiting,
      connected:()=>navigator.onLine&&status.programs===''&&status.games===''});

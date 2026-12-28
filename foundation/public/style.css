@@ -1567,3 +1567,6 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
  .tour-step{flex-direction:column;align-items:stretch}
  .tour-step button{max-width:none}
 }
+.tour .tour-hero small{color:#fff}
+.shared-board .station-tips{font-size:14px;line-height:1.5;padding:12px 12px 12px 30px;background:var(--secondary);border-radius:12px}
+.shared-board .station-tips li+li{margin-top:8px}

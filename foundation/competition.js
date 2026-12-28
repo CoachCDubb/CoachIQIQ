@@ -48,8 +48,14 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   if(final)add(box,'p','Check the posted result against the official book. Review reports and save a backup before leaving.');
   else if(mine?.valid)add(box,'p',mine.duties.join(' · '));
   else if(game)add(box,'p',crew?'Ask the head coach before entering plays.':can('results')?'Use one scorer or publish assignments to share entry.':'Ask the head coach for a game assignment.');
+  if(crew&&!final){
+   const count=crew.roster?.length||0;
+   add(box,'p',count?'Game roster · '+count+' players. Confirm numbers in Rotation.':'No roster attached. Check the five and enter jerseys manually if needed.');
+  }
+  if(game&&!crew&&!final&&can('results'))action(box,'Start / resume','track',game.id);
   if(crew&&!final&&mine?.valid)action(box,'Open stat entry','shared',game.id);
   if(!final&&game&&owner)action(box,crew?'Review assignments':'Set up iPads','devices',game.id);
+  if(final&&crew)action(box,'Review box score','shared',game.id);
   if(final)action(box,'Open history','all-finals');
   if(rows.length){
    const roster=add(box,'details');
@@ -75,13 +81,13 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   if(can('practice'))step('Practice','Review player development targets and the next practice plan.','Practice','nav','Practice');
   if(can('scout'))step('Opponent prep','Check the scouting report, objectives and printed game plan.','Scouting','nav','Scouting');
   step('Device rehearsal','Run checks on this device. Test sleep, Wi-Fi loss and recovery with fictional players.','Device checks','pilot');
-  step('Tipoff and live entry',crew?'Compare game, plan, revision and zero pending on each iPad. Confirm starters.':'Confirm the scorer and fallback paper book. Prepare the tracker online.','Game Day','schedule-list');
+  step('Tipoff and live entry',crew?'Compare game, plan, revision and zero pending on each iPad. Confirm starters.':'Confirm the scorer and fallback paper book. Prepare the tracker online.','Game Day',game?'tour-game':'schedule-list',game?.id);
   step('Postgame',lead||can('results')?'Compare the scorebook, post once and verify the final in History.':'Verify your entries synced and check the final in History.','History','all-finals');
   if(can('results')){
    step('Recovery','Check backups and rehearse a restore with fictional records.','Backup & recovery','backups');
    step('Season review','Check team trends, individual totals and coaching reports.','Season analytics','season');
   }
-  const key='walkthrough:'+JSON.stringify([program,uid,p.season,release,game?.id,crew?.version,final,steps.map(s=>s[0])]);
+  const key='walkthrough:'+JSON.stringify([program,uid,p.season,release,game?.id,crew?.version,steps.map(s=>s[0])]);
   let saved;
   try{saved=localStorage.getItem(key);}catch{}
   const marks=readChecks(saved,steps.length);
@@ -108,13 +114,13 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   add(staff,'h3','Staff briefing');
   const role=add(staff,'select');role.setAttribute('aria-label','Training role');
   for(const [value,[name]] of Object.entries(training))add(role,'option',name).value=value;
-  role.value=lead||owner?'lead':mine?'staff':'viewer';
+  role.value=lead||(!crew&&can('results'))?'lead':mine||owner?'staff':'viewer';
   const guide=add(staff,'p');
   role.onchange=()=>guide.textContent=training[role.value][1];role.onchange();
   add(staff,'p',emergency);
   button(staff,'Save staff briefing',()=>{
    const a=add(staff,'a');
-   const url=URL.createObjectURL(new Blob([handout(rows,!!crew)],{type:'text/plain'}));
+   const url=URL.createObjectURL(new Blob([handout(rows,crew)],{type:'text/plain'}));
    a.href=url;a.download='CoachIQ-staff.txt';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   });
   add(staff,'small','No names, sign-in links or pairing codes.');

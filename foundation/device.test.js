@@ -488,7 +488,7 @@ test('staff briefing groups station duties without exporting operator names or g
  assert.ok(rows.every(r=>r.valid));
  assert.equal(rows[1].name,'Avery');
  assert.deepEqual(rows[1].duties,['Offensive rebounds','Objective 1']);
- const report=handout(rows,true);
+ const report=handout(rows,crew);
  assert.match(report,/Offensive rebounds/);
  assert.doesNotMatch(report,/Avery|manager-aaa|Private plan/);
 });
