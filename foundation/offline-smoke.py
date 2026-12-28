@@ -21,8 +21,8 @@ def register(page,email):
     page.fill('#password',body['password'])
     page.click('#credentials button')
 
-def provision(page):
-    register(page,'owner@example.org')
+def provision(page,email='owner@example.org'):
+    register(page,email)
     def tap(name):
         page.click('[data-act='+name+']')
     def save():
@@ -1154,4 +1154,6 @@ with sync_playwright() as pw:
     expect(setup).to_contain_text('Changes saved',timeout=15000)
     setup.get_by_text('Open Game Day',exact=True).tap()
     expect(page.locator('.fixture',has_text='North').first).to_be_visible()
+    from scrimmage import full_game
+    full_game(browser,url,provision,compare_station)
     browser.close()
