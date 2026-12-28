@@ -75,3 +75,42 @@ test('coaching suggestions need repeated comparable evidence without tracking ga
  games[0].trackingGaps=[{resolved:false}];
  assert.deepEqual(practiceNotes(games),[]);
 });
+
+import {sharedFinal,combine,comparison,snapshot,profiles,rates,runs} from './growth.js';
+test('combined finals use schedule totals once, reject stale boards and exclude voids and score-only player games',async()=>{
+ const {game,m}=fixture(1);
+ const match={...m,id:'shared',revision:4,crew:{roster:[{jersey:'00',name:'Sam'}]}};
+ const events=[
+  {kind:'fg',made:true,value:3,player:'00'},{kind:'fg',made:true,value:2,player:'0',void:true},
+  {kind:'fg',made:true,value:2,side:1},{kind:'ast',player:'0'}
+ ].map((e,i)=>({id:String(i),time:i,period:1,side:0,...e}));
+ const board={revision:4,events};
+ assert.throws(()=>sharedFinal(match,{...board,revision:3}));
+ const {boards}=await loadFinals([match],async()=>board,()=>true,()=>{});
+ const rows=combine([match,m,{...m,id:'manual',us:0}],[game],boards,'program');
+ assert.equal(snapshot(rows).record,'2–1');
+ assert.equal(snapshot(rows).covered,2);
+ const players=profiles(rows);
+ assert.equal(players.length,2);
+ assert.equal(players.find(p=>p.label==='#00 Sam').rows.length,2);
+ assert.equal(players.find(p=>p.label==='#0').rows[0].pts,0);
+ assert.equal(rows[2].source,'Score only');
+ assert.equal(runs(rows).current,'W2');
+});
+test('mismatched finals stay in record and out of shooting comparisons',()=>{
+ const {game,m}=fixture(1);
+ const rows=combine([{...m,us:1}],[game],new Map());
+ assert.equal(snapshot(rows).covered,0);
+ assert.equal(snapshot(rows).record,'0–1');
+ assert.equal(comparison(profiles(rows)[0].rows,3,true).groups[0].length,0);
+});
+test('development pools attempts, requires two distinct windows and suppresses tiny samples',()=>{
+ const row=profiles(combine([fixture(1).m],[fixture(1).game],new Map()))[0].rows[0];
+ const rows=[1,5,6,1,2,1].map((fg,i)=>({...row,fg,fga:i%3?6:1,three:0,threes:0}));
+ const c=comparison(rows,3,true);
+ assert.equal(rates(c.samples[0]).fg,12/13);
+ assert.equal(c.changes.length,1);
+ assert.equal(c.changes[0][3],4/13);
+ assert.equal(comparison(rows.slice(0,5),3,true).changes.length,0);
+ assert.equal(comparison(Array(6).fill(row),3,true).changes.length,0);
+});

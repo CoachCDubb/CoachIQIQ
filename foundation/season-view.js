@@ -1,3 +1,6 @@
+import {doc,getDocFromServer} from 'firebase/firestore';
+import {combine} from './growth.js';
+import {mountGrowth} from './growth-view.js';
 import {bindSeason} from '../offline-app/dist/season-intel.js';
 import {linkedPlayers,summary} from './roster-data.js';
 import {readFinal} from './continuity.js';
@@ -146,7 +149,7 @@ export function openSeason(db,program,schedule,initial,preferred,next){
   target.replaceChildren();
   const count=rows().length;
   submit.disabled=!count;
-  status.textContent=count?'Checks up to '+count+' cloud backups. Narrow the dates to limit reads.':'No finals for this team and date range.';
+  status.textContent=count?'Checks up to '+count+' final logs. Narrow the dates to limit reads.':'No finals for this team and date range.';
  };
  form.oninput();
  form.onsubmit=async e=>{
@@ -158,14 +161,20 @@ export function openSeason(db,program,schedule,initial,preferred,next){
   const progress=n=>status.textContent='Checking finals · '+n+' / '+list.length;
   progress(0);
   try{
-   const result=await loadFinals(list,m=>readFinal(db,program,m),active,progress);
+   const result=await loadFinals(list,m=>m.crew?getDocFromServer(doc(db,"programs",program,"statBoards",m.id)).then(s=>s.data()):readFinal(db,program,m),active,progress);
    if(!active())return;
    status.textContent='';
    const from=form.elements.from.value,until=form.elements.until.value;
    const range=from&&until?from+' to '+until:from?'From '+from:until?'Through '+until:'All dates';
    form.previousElementSibling.textContent='Reload · '+team+' · '+range;
-   if(result.games.length)form.parentElement.open=false;
-   explore(target,result,team,preferred,list.length,program,opponent);
+   form.parentElement.open=false;
+   const rows=combine(list,result.games,result.boards,program);
+   const legacy=result.games.length?document.createElement('div'):null;
+   if(legacy)explore(legacy,{games:result.games,issues:[]},team,preferred,list.length,program,opponent);
+   if(opponent&&legacy&&!result.boards.size)target.append(legacy);
+   else mountGrowth(target,rows,team,legacy);
+   const notes=[...result.issues,...rows.filter(r=>r.partial).map(r=>[r.day,r.opponent,'Partial scoring · excluded from shooting comparisons'])];
+   if(notes.length)target.insertAdjacentHTML('beforeend','<details><summary>Review '+notes.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],notes)+'</details>');
   }catch(err){
    if(active()){
     form.parentElement.open=true;
