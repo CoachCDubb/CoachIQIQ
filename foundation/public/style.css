@@ -1496,7 +1496,7 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 .shared-board .board-nav button[aria-pressed=true]{box-shadow:inset 0 -3px #0002}
 .shared-board .stat-picks button.on-floor{box-shadow:inset 0 -4px var(--club-primary,#009e84)}
 .shared-board .stat-picks button.selected{box-shadow:inset 0 0 0 2px #fff8}
-.shared-board .stat-picks button.selected:before{content:'✓ ';font-size:13px}
+.shared-board .stat-picks button.selected{outline:2px solid var(--club-action,#085f59);outline-offset:1px}
 .shared-board .stat-actions>button{background:var(--secondary);border:1px solid var(--line);box-shadow:inset 0 -3px #00000009}
 .shared-board .shot-queue>button{background:var(--club-action,#075c50);border:0}
 .shared-board.court-focus .shared-content{display:block;max-width:1100px;width:100%;margin:0 auto}
@@ -1520,3 +1520,7 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 .station-local [data-ready=false]{color:#a43110}
 .station-check details{border:0;padding:0;margin:10px 0}
 .station-check .primary{background:var(--club-action,#085f59);color:white}
+.credit-line span:not(.foul-alert){color:inherit}
+.dark .shared-board .credit-line strong,.dark .shared-board .entry-shortcuts button:not([aria-pressed=true]),.dark .shared-board .my-stats summary,.dark .shared-board .bench-list summary{color:#b3d7ff}
+.shared-board .credit-line span{font-variant-numeric:tabular-nums}
+.shared-board .stat-picks [data-jersey]{overflow-wrap:anywhere;max-width:100%}
