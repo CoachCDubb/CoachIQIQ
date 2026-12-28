@@ -75,3 +75,77 @@ test('coaching suggestions need repeated comparable evidence without tracking ga
  games[0].trackingGaps=[{resolved:false}];
  assert.deepEqual(practiceNotes(games),[]);
 });
+
+import {sharedFinal,combine,comparison,snapshot,profiles,rates,runs,milestone,scoringPatterns} from './growth.js';
+test('combined finals use schedule totals once, reject stale boards and exclude voids and score-only player games',async()=>{
+ const {game,m}=fixture(1);
+ const match={...m,id:'shared',revision:4,crew:{roster:[{jersey:'00',name:'Sam'}]}};
+ const events=[
+  {kind:'fg',made:true,value:3,player:'00'},{kind:'fg',made:true,value:2,player:'0',void:true},
+  {kind:'fg',made:true,value:2,side:1},{kind:'ast',player:'0'}
+ ].map((e,i)=>({id:String(i),time:i,period:1,side:0,...e}));
+ const board={revision:4,events};
+ assert.throws(()=>sharedFinal(match,{...board,revision:3}));
+ const {boards}=await loadFinals([match],async()=>assert.fail(),()=>true,()=>{},async()=>board);
+ const rows=combine([match,m,{...m,id:'manual',us:0}],[game],boards,'program');
+ assert.equal(snapshot(rows).record,'2–1');
+ assert.equal(snapshot(rows).covered,2);
+ const players=profiles(rows);
+ assert.equal(players.length,2);
+ assert.equal(players.find(p=>p.label==='#00 Sam').rows.length,2);
+ assert.equal(players.find(p=>p.label==='#0').rows[0].pts,0);
+ assert.equal(rows[2].source,'Score only');
+ assert.equal(runs(rows).current,'W2');
+});
+test('mismatched finals stay in record and out of shooting comparisons',()=>{
+ const {game,m}=fixture(1);
+ const rows=combine([{...m,us:1}],[game],new Map());
+ assert.equal(snapshot(rows).covered,0);
+ assert.equal(snapshot(rows).record,'0–1');
+ assert.equal(comparison(profiles(rows)[0].rows,3,true).groups[0].length,0);
+});
+test('development pools attempts, requires two distinct windows and suppresses tiny samples',()=>{
+ const row=profiles(combine([fixture(1).m],[fixture(1).game],new Map()))[0].rows[0];
+ const rows=[1,5,6,1,2,1].map((fg,i)=>({...row,fg,fga:i%3?6:1,three:0,threes:0}));
+ const c=comparison(rows,3,true);
+ assert.equal(rates(c.samples[0]).fg,12/13);
+ assert.equal(c.changes.length,1);
+ assert.equal(c.changes[0][3],4/13);
+ assert.equal(comparison(rows.slice(0,5),3,true).changes.length,0);
+ assert.equal(comparison(Array(6).fill(row),3,true).changes.length,0);
+});
+test('a player goal skips partial games and measures streaks and separate windows',()=>{
+ const list=[2,3,1,0,0,1,4].map((dreb,i)=>({dreb,oreb:1,partial:i===2}));
+ const m=milestone(list,'reb',3,3);
+ assert.equal(m.streak,2);
+ assert.equal(m.all.count,6);
+ assert.equal(m.latest.hits,2);
+ assert.equal(m.prior.hits,1);
+ assert.equal(milestone(list,'reb',0,3),null);
+});
+test('category margins reconcile to the tracked final and split wins from losses',()=>{
+ const {game,m}=fixture(2);
+ const r=combine([m],[game],new Map())[0];
+ const patterns=scoringPatterns([r,{...r,teams:null}]);
+ assert.equal(patterns.reduce((n,p)=>n+p.average,0),1);
+ assert.equal(patterns[1].wins,3);
+ assert.equal(patterns[1].losses,null);
+});
+test('a rebound-only game stays with the linked player when a jersey changes',()=>{
+ const id='12345678-1234-1234-1234-123456789012';
+ const games=[fixture(2),fixture(1,'2')];
+ for(const {game} of games){
+  game.rosterProgram='p';
+  game.ourRoster[0].playerId=id;
+ }
+ games[0].game.possessions=[{teamSide:'offense',playEvents:[{type:'offensiveRebound',jersey:'00'}],points:0}];
+ const players=profiles(combine(games.map(x=>x.m),games.map(x=>x.game),new Map(),'p'));
+ assert.equal(players.length,1);
+ assert.equal(players[0].rows[0].oreb,1);
+ assert.equal(players[0].rows[1].pts,3);
+});
+test('recent playmaking compares supported per-game credits and ignores missing categories',()=>{
+ const base=profiles(combine([fixture(1).m],[fixture(1).game],new Map()))[0].rows[0];
+ const c=comparison([5,5,5,2,2,2].map((ast,i)=>({...base,ast,stl:i<3?3:0})),3,true);
+ assert.deepEqual(c.changes,[['Assists',3,'per game',2,5]]);
+});

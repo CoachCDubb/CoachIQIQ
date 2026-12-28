@@ -1,4 +1,4 @@
-# Phase 9D.7 · Postgame reports
+# Phase 9E · Season and player development
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,16 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Season and player development
+
+After merging, deploy once with the commands above. Existing paired devices need no new setup.
+
+1. Choose **Season analytics** on Home, Game Day or History. Choose the team and dates, then **Load finals**. The default includes all dates. Set the first and last game dates to isolate one season because shared boards have no saved season label.
+2. **Team** includes all posted scores, with scoring margins, recent form, home and road splits, close games (within five at the final), and winning streaks. Expand **Where the margin came from** for net points from twos, threes and free throws in wins and losses. Only matching logs with no known gaps contribute to shooting comparisons.
+3. **Players** shows individual game logs, efficiency, shooting and per-game credits. Select a player and compare the latest three or five credited games with the preceding group. Shooting signals require two full groups, at least ten attempts per group and a five percentage point change. **Check a player goal** tests a positive threshold against recorded stats, for example five rebounds. Goals last until the report is closed or reloaded. **Print / PDF** prints the selected summary without expanded sections or other profiles.
+4. Linked solo profiles follow program IDs. Unlinked and shared credits use the exact recorded jersey and name, which can be abbreviated. Check the log for number reuse. Different saved names produce separate profiles. A roster listing alone does not count as an appearance. Incomplete tracking may undercount per-game averages. Partial logs appear in all credits, outside comparisons and goals.
+5. **Tracker detail** retains the earlier possession and lineup tools for single-tracker backups only. Its own season and filters apply inside that tab.
 
 ## Set up the bench
 
@@ -97,7 +107,7 @@ Standalone build 2026.10.30.66 includes the season tools offline.
 
 1. Filter Home to one team. Select all posted results, the last five or the last ten. Posted scores include all seasons and score-only finals. The chart shows up to ten games, oldest first. The streak is limited to the chosen window. Close games have a final margin of five or fewer.
 2. Today's matchup appears before the chart. For a rematch, **Scout matchup** limits the backup search to the same team and opponent through the scheduled date. Confirm the date range, then choose **Load finals**. This uses the existing results permission.
-3. In **Season analytics**, load finals and select the season. Only usable backed-up finals enter the breakdowns. In the standalone tracker use **Season** for saved games on that device. The selected filters apply to the comparison.
+3. In **Season analytics**, load finals and select the season in **Tracker detail**. Only usable backed-up finals enter the breakdowns. In the standalone tracker use **Season** for saved games on that device. The selected filters apply to the comparison.
 4. **Trends** shows up to 12 games. Choose a measure, select a bar, then open **Game analytics** for the recorded plays. Posted margins include corrections. Possession rates use recorded plays. The comparison skips games with open gaps or missing trips for either team and pools attempts and trips across each three-game group.
 5. **Players** compares the latest three selected team games with the preceding three. **Lineups** compares fives, pairs or on/off ratings. Filter by trips on each side before ranking. Linked profiles follow unique player IDs within the matching program. Other profiles use jersey and roster name when available. Check for reused numbers.
 6. **Matchups** shows opponent shot zones, scoring credits, frequent tags and a practice cue. The cue uses the recorded share of three-point attempts after at least 15 field goals. Confirm against video and the current roster.
@@ -232,9 +242,9 @@ Score-only games have no detailed cloud report. Read-only staff can see the post
 
 ## 8C.5 · Season analytics
 
-On Home, Game Day or History, the owner or staff with results access can choose Season analytics. Select one team and optional inclusive dates, then Load finals while online. The app checks one private backup per matching final, four at a time. Filter changes inside a loaded report reuse those reads. Close the report when finished. A schedule change affecting the results or loss of access closes the report.
+On Home, Game Day or History, the owner or staff with results access can choose Season analytics. Select one team and optional inclusive dates, then Load finals while online. The app checks the posted stat board or private backup for each matching final, four at a time. Filter changes inside a loaded report reuse those reads. Close the report when finished. A schedule change affecting the results or loss of access closes the report.
 
-The coverage count is for the selected team and dates before filtering by saved season label. Games with no label have a separate group. Score-only games, invalid copies, duplicate sources and unavailable reads are listed and omitted. Reload to retry. History remains the complete posted record. Corrections update the season record and scores but leave play-based statistics unchanged.
+In Tracker detail, the backup coverage count is for the selected team and dates before filtering by saved season label. Games with no label have a separate group. Score-only games, invalid copies, duplicate sources and unavailable reads are listed and omitted. Reload to retry. History remains the complete posted record. Corrections update the season record and scores but leave play-based statistics unchanged.
 
 - Trends compares the latest five matching games with up to five earlier games, even when the dashboard window is shorter. The other comparisons use the selected window and the preceding group. PPP is recorded points per possession. Tracking gaps, unassigned plays and missing rebound outcomes limit the analysis.
 - Practice suggestions require at least three gap-free games with possessions and points in that category from both sides. The same edge must appear in at least two thirds of comparable games.
@@ -252,7 +262,7 @@ Deploy Hosting and Firestore rules together using the command above. Reopen the 
 3. Start a new scheduled game. Check the filled roster before saving. Only exact name and jersey matches link to the program player when the game is created. Skipping the roster allows manual setup if the directory is unavailable. Reopening an existing game uses the saved roster. Enable cloud backup only with approval, then send the final.
 4. On another device, open Players and select Profile. The first profile checks private finals across all teams. Further profiles reuse that snapshot until the directory closes. Career totals require matching program and player IDs. Earlier games without IDs remain available in History and are never guessed into a career. Tracking gaps, missed credits and score-only corrections can make box scores differ from posted scores.
 5. Enter strengths, a development priority and the next practice goal. Print evaluation or use the browser's Save as PDF option. These fields clear on leaving the profile. Keep printouts private.
-6. In Season analytics → Players, compare ID-linked program totals with the game-day breakdown by name and jersey. The latter still includes legacy and unlinked credits. After changing teams, open the individual profile for the combined view.
+6. In Season analytics → Tracker detail → Players, compare ID-linked program totals with the game-day breakdown by name and jersey. The latter still includes legacy and unlinked credits. After changing teams, open the individual profile for the combined view.
 
 ## 8C.7 · Roster continuity and season rollover
 
