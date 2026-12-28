@@ -1,3 +1,5 @@
+import {gameRoster} from './rotation.js';
+import {lineup,validateDirectory} from './roster-data.js';
 import {metrics,manual,publicGoals} from './objectives.js';
 import {bindDevice} from './pairing.js';
 import {managerContacts,isManager} from './manager-data.js';
@@ -115,6 +117,11 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const scheduled=(await tx.get(fixture)).data();
     if(!scheduled||scheduled.us!=null||scheduled.crew&&!shared(rows))throw Error('conflict');
     if(shared(rows)){
+     next.roster=scheduled.crew?.roster||[];
+     if(!next.roster.length){
+      const data=(await tx.get(doc(db,'programs',program,'directory','players'))).data();
+      if(data)next.roster=gameRoster(lineup(validateDirectory(data,p.teams).players,scheduled.team));
+     }
      const old=scheduled.crew?.managers?(await tx.get(access)).data()?.devices:{};
      devices=Object.fromEntries(Object.entries(old||{}).filter(([,d])=>rows.some(r=>r.user===d.operator&&!emails[r.user]&&published?.find(x=>x.user===r.user)?.manager===r.manager)));
      if(!scheduled.crew)tx.set(board,{events:{},version:expected+1,revision:0});
@@ -255,7 +262,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    add(link,'p','Game only. Copy their private link after publishing. No email is sent automatically.');
   }
   if(shared(draft)){
-   add(card,'p',r.role==='scorer'?'Controls the period and posts the final.':'Uncheck all stats for a viewer.');
+   add(card,'p',r.role==='scorer'?'Controls the clock, period and posts the final.':'Uncheck all stats for a viewer.');
    const tools=add(card,'div',null,'stat-tools');
    button(tools,'Pick stats · '+r.stats.length,()=>pickStats(r),'primary');
    if(r.stats.length)button(tools,'Clear stats',()=>{
@@ -389,6 +396,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     body.querySelector('.device-card:last-child input').focus();
    });
    if(version)button(actions,'Cancel',()=>{if(!warn())begin(null);});
+   if(shared(rows))add(actions,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
    button(actions,'Publish setup',publish,'primary');
    message.textContent=issue(rows,p)||'Ready to publish · '+countLabel(rows);
   }else message.textContent=issue(rows,p)||'Published · '+countLabel(rows)+' · Plan '+version;
