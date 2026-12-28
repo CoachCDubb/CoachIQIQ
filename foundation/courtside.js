@@ -3,7 +3,7 @@ import {rotation,duration,signed,tags} from './rotation.js';
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
 
-export function courtside({add,tap,jersey,can,lead,names,submit,render,note,panel,nav}){
+export function courtside({add,tap,jersey,can,lead,playClock,names,submit,render,note,panel,nav}){
  let side=0,base='',draft=null,manual=[new Set(),new Set()],state,timers=[],tick;
  const inputs=new Map();
  function field(parent,title,number=true){
@@ -38,6 +38,24 @@ export function courtside({add,tap,jersey,can,lead,names,submit,render,note,pane
  };
  tap(edit,'Set remaining',()=>apply('set'));
  tap(edit,'Set period length',()=>apply('length'));
+ const shot=add(strip,'div',null,'shot-timer');
+ const readout=add(shot,'strong');
+ const tools=add(shot,'div',null,'device-tools');
+ const reset=seconds=>submit('playClock',{action:'reset',seconds});
+ const full=tap(tools,'Full reset',()=>reset(rotation(state.log).shotLength/1000),'primary');
+ for(const seconds of [14,20])tap(tools,'Reset '+seconds,()=>reset(seconds));
+ const hold=tap(tools,'Hold',()=>submit('playClock',{action:rotation(state.log).held?'resume':'hold'}));
+ const settings=add(tools,'details');
+ add(settings,'summary','Set seconds');
+ const seconds=field(settings,'Seconds');
+ seconds.value='30';seconds.maxLength=2;
+ function setShot(action){
+  const n=Number(seconds.value);
+  if(!/^\d{1,2}$/.test(seconds.value)||!n)return note('Enter 1–99 seconds.');
+  submit('playClock',{action,seconds:n});settings.open=false;
+ }
+ tap(settings,'Set now',()=>setShot('reset'));
+ tap(settings,'Set full reset',()=>setShot('length'));
  function rotationView(parent,r,roster,final){
   const bar=add(parent,'div',null,'device-tools');
   names.forEach((name,i)=>tap(bar,name,()=>{if(!draft||confirm('Discard lineup changes?')){side=i;draft=null;render();}},side===i?'primary':''));
@@ -145,6 +163,8 @@ export function courtside({add,tap,jersey,can,lead,names,submit,render,note,pane
  }
  function draw(parent,tab,next,roster,final){
   strip.hidden=false;state=next;timers=[];
+  shot.hidden=!playClock||final;
+  tools.hidden=!can('playClock')||final;
   controls.hidden=!lead()||final;
   const r=rotation(state.log);
   if(tab==='Rotation')rotationView(parent,r,roster,final);
@@ -152,6 +172,11 @@ export function courtside({add,tap,jersey,can,lead,names,submit,render,note,pane
   if(tab==='Coach')coach(parent,r,roster);
   const update=x=>{
    clock.textContent=duration(Math.ceil(x.left/1000)*1000)+' · '+(x.running?'LIVE':x.left?'PAUSED':'END');
+   const remaining=Math.ceil(x.shotLeft/1000);
+   readout.textContent='SHOT  '+remaining+(remaining===0?' · EXPIRED':x.held?' · HOLD':x.running?'':' · PAUSED');
+   readout.classList.toggle('urgent',remaining<=5);
+   full.textContent='Reset '+x.shotLength/1000+'s';
+   hold.textContent=x.held?'Resume shot clock':'Hold';
    start.textContent=x.running?'Pause clock':'Start clock';
    timers.forEach(fn=>fn(x));
   };

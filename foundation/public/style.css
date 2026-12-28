@@ -534,3 +534,11 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .clock-strip details{margin:0;padding:0;border:0}
 .shared-board .playing small{color:#d1f5ee}
 .shared-board .athlete:focus-visible{outline-offset:2px}
+.shot-timer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #547086;padding-top:8px;width:100%}
+.shot-timer strong{color:#ffd284}
+.shot-timer strong.urgent{color:#ffab9f}
+.shot-queue{padding:12px;margin:8px 0;background:var(--surface);border-radius:12px}
+.shot-queue h3{margin:0;font-size:17px}
+.shot-queue button{margin-top:6px}
+.shared-board .spot-picker{width:min(94vw,65dvh,600px);padding:16px}
+.spot-picker svg{cursor:crosshair;touch-action:manipulation}

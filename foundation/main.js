@@ -288,8 +288,7 @@ function workspace(user){
    ${g.us==null?'':`<strong class="final-score">${g.us>g.them?'W':g.us===g.them?'T':'L'} ${g.us}–${g.them}</strong>`}</div>
    <div class="match-actions">
    ${can('scout')?btn('Game plan','scout',g.id):''}
-   ${head&&g.us==null&&sportOf(p)==='basketball'?btn('Assign stats','assign',g.id):''}
-   ${g.us==null&&sportOf(p)==='basketball'?btn('Device setup','devices',g.id):''}
+   ${g.us==null&&sportOf(p)==='basketball'?btn(head?'Assign stats':'My iPad','devices',g.id):''}
    ${g.crew?btn(g.us==null?'Shared stats':'Box score','shared',g.id,'primary'):(g.us==null?btn('Watch live','watch',g.id):'')}
    ${can('results')&&!g.crew&&g.us!=null?btn('Game report','report',g.id,'primary'):''}
    ${page==='History'?'':`
@@ -416,7 +415,7 @@ function workspace(user){
       if(allowed(active.data(),uid,'results'))
        perform({act:'track',id});
      }else watch(db,{...current,program,scope:uid+":"+program},p.owner===uid,role);
-    },act==='assign');
+    },act==='assign'||p.owner===uid&&!game.crew);
     if(live)setup.addEventListener('close',()=>{
      if(!closed&&program===active?.id&&auth.currentUser?.uid===uid&&
        !document.querySelector('dialog.shared-board[open]')&&games.some(g=>g.id===id&&g.us==null))
