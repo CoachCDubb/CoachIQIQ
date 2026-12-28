@@ -152,6 +152,16 @@ async function stage(scope,game){
   };
  });
 }
+function scoreReview(game,m){
+ const score=game.finalScore||totals(game).score;
+ const posted=m.us==null?'':score.our===m.us&&score.opponent===m.them?' · Matches posted score':' · Different from posted '+m.us+' – '+m.them;
+ return game.team+' '+score.our+' – '+score.opponent+' '+game.opponent+' · Period '+game.period+' · Rev '+game.revision+posted;
+}
+export function checkFile(text,m){
+ const game=validateImportedGame(JSON.parse(text));
+ checkMatch(game,m);
+ return 'Readable file · '+game.gameDate+' · '+scoreReview(game,m);
+}
 export async function recover(db,m,uid,open){
  const ref=refFor(db,m);
  const dlg=document.createElement('dialog');
@@ -164,14 +174,9 @@ export async function recover(db,m,uid,open){
  const note=dlg.querySelector('p'),list=dlg.querySelector('div');
  dlg.showModal();
  try{
-  const saved=(await getDocFromServer(ref)).data();
-  if(!saved){note.textContent='No cloud copy yet. Enable backup on the tracking device.';return;}
-  note.textContent='Stop the other tracker first. Confirm the score and last sync. Unsent plays stay on that device.';
-  const game=decode(saved,m);
   function summary(copy,g){
-   const score=g.finalScore||totals(g).score;
    const row=document.createElement('p');
-   row.textContent=g.team+' '+score.our+' – '+score.opponent+' '+g.opponent+' · Period '+g.period+' · Rev '+copy.revision+' · '+copy.at.toDate().toLocaleString();
+   row.textContent=scoreReview(g,m)+' · '+copy.at.toDate().toLocaleString();
    list.append(row);
    const download=document.createElement('button');
    download.textContent='Download revision '+copy.revision;
@@ -183,7 +188,33 @@ export async function recover(db,m,uid,open){
    };
    list.append(download);
   }
+  const history=document.createElement('button');
+  history.textContent='Previous cloud copies';
+  history.onclick=async()=>{
+   history.disabled=true;
+   const snaps=await Promise.allSettled(['0','1','2'].map(slot=>getDocFromServer(doc(ref,'history',slot))));
+   if(!dlg.open)return;
+   const rows=[];
+   let failed=0;
+   for(const result of snaps){
+    try{
+     if(result.status==='rejected')throw result.reason;
+     const copy=result.value.data();
+     if(copy)rows.push({copy,game:decode(copy,m)});
+    }catch{failed++;}
+   }
+   for(const entry of rows.sort((a,b)=>b.copy.revision-a.copy.revision)){
+    try{summary(entry.copy,entry.game);}catch{failed++;}
+   }
+   history.textContent=failed?failed+' earlier slots unavailable or invalid':rows.length?'Earlier saves · download only':'No earlier copies yet';
+  };
+  dlg.insertBefore(history,list.nextSibling);
+  const saved=(await getDocFromServer(ref)).data();
+  if(!dlg.open)return;
+  if(!saved){note.textContent='No latest cloud copy. Check earlier saves or the original device.';return;}
+  const game=decode(saved,m);
   summary(saved,game);
+  note.textContent='Stop the other tracker first. Confirm the score and last sync. Unsent plays stay on that device. Store downloads privately.';
   if(m.us==null){
    const take=document.createElement('button');
    take.className='primary';take.textContent='Take over on this device';
@@ -195,8 +226,10 @@ export async function recover(db,m,uid,open){
      const token={id:crypto.randomUUID(),epoch:saved.epoch+1};
      await stage(scopeFor(uid,m,token),game);
      await runTransaction(db,async tx=>{
+      const scheduled=(await tx.get(doc(db,'programs',m.program,'games',m.id))).data();
+      if(!scheduled||scheduled.us!=null||scheduled.crew||scheduled.team!==m.team||scheduled.opponent!==m.opponent||scheduled.day!==m.day)throw Error('Schedule changed.');
       const now=(await tx.get(ref)).data();
-      if(now?.epoch!==saved.epoch||now?.revision!==saved.revision)throw Error('Newer save available.');
+      if(!dlg.open||now?.payload!==saved.payload||now?.epoch!==saved.epoch||now?.revision!==saved.revision)throw Error('Newer save available.');
       const live=doc(db,'programs',m.program,'live',m.id);
       if((await tx.get(live)).exists())tx.delete(live);
       tx.set(ref,{...now,epoch:token.epoch,device:token.id,writer:uid,at:serverTimestamp()});
@@ -208,17 +241,5 @@ export async function recover(db,m,uid,open){
     }catch{note.textContent='Could not open that revision. Check storage and connection, then reopen Cloud recovery for the latest save.';}
    };
   }
-  const history=document.createElement('button');
-  history.textContent='Previous cloud copies';
-  history.onclick=async()=>{
-   history.disabled=true;
-   try{
-    const snaps=await Promise.all(['0','1','2'].map(slot=>getDocFromServer(doc(ref,'history',slot))));
-    const rows=snaps.filter(s=>s.exists()).map(s=>s.data()).sort((a,b)=>b.revision-a.revision);
-    if(!rows.length)history.textContent='No earlier copies yet';
-    for(const row of rows)summary(row,decode(row,m));
-   }catch{history.textContent='Earlier copies unavailable';}
-  };
-  list.append(history);
- }catch{note.textContent='Recovery unavailable. Check your connection, permissions and game details.';}
+ }catch{note.textContent='Latest save unavailable. Check access, game details and connection or review earlier copies.';}
 }

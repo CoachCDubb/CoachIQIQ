@@ -63,7 +63,7 @@ export function pendingCounts(storage,program,uid){
   if(end<0)continue;
   try{
    const scope=JSON.parse(key.slice(prefix.length,end+1));
-   if(!Array.isArray(scope)||scope.length!==3||scope[0]!==program||scope[2]!==uid)continue;
+   if(!Array.isArray(scope)||scope.length!==3||(program!==null&&scope[0]!==program)||scope[2]!==uid)continue;
    counts.set(scope[1],(counts.get(scope[1])||0)+1);
   }catch{}
  }

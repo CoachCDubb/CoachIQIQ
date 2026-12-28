@@ -23,7 +23,7 @@ footer{padding:16px 0;font-size:14px}
 @media print{main,header,article,nav{padding:5px;margin:0;border:0}body,header,small,a{background:white;color:black;font-size:11pt}nav{position:static;box-shadow:none}article{break-inside:avoid}button,progress{display:none}article:after{content:attr(data-mark);font-weight:700}h1,h2{font-size:14pt}}
 </style>
 <main>
-<header><small>GAMEDAY  /  PILOT 13</small>
+<header><small>GAMEDAY  /  PILOT 13B</small>
 <h1>Two-iPad gym check</h1>
 <p>Use your gym network and a separate test program. Keep this guide on a phone or print it. A posted test game counts in its program.</p>
 <a href="https://coachiq-development-c5e14.web.app/" target="_blank" rel="noopener">Open GameDay in Safari ↗</a>
@@ -31,7 +31,7 @@ footer{padding:16px 0;font-size:14px}
 <nav><strong role="status"></strong><progress value="0"></progress></nav>
 <section>
 <article><h2>01 · Start fresh</h2>
-<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 13</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
+<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 13B</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
 <p><b>Lead</b> · Sign in as owner. Open Settings → Pilot checks → Run checks. Resolve connection or storage warnings. <b>Manager</b> · Start signed out. No account required.</p></article>
 <article><h2>02 · Create a test matchup</h2>
 <p><b>Lead</b> · Settings → Program → + Program. Use Gym Test and a season. Home → Add your first team → Blue. Game Day → + Game. Enter Gold and today’s date. Save. Use fictional details only.</p></article>
@@ -91,7 +91,7 @@ rows.forEach((row,i)=>{
 document.querySelector('#clear').onclick=()=>{if(confirm('Clear this rehearsal’s marks?')){marks=[];save();}};
 document.querySelector('#print').onclick=()=>window.print();
 document.querySelector('#save').onclick=()=>{
- const report=['GameDay 13 · Manual gym check',new Date().toISOString(),...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark)].join('\n');
+ const report=['GameDay 13B · Manual gym check',new Date().toISOString(),...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark)].join('\n');
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
  a.download='GameDay-gym-check.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);

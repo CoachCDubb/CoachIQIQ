@@ -112,3 +112,14 @@ test('both committed and forced turnovers appear on the correct side',()=>{
  assert.deepEqual(data.stats.teams.map(t=>t.to),[1,1]);
  assert.deepEqual(data.log.filter(isTurnover).map(p=>p.teamSide),['offense','defense']);
 });
+
+import {checkFile} from './recovery.js';
+test('download review compares the posted score and rejects unrelated or damaged files',()=>{
+ const text=backup(finalCopy()).payload;
+ assert.match(checkFile(text,{...match,us:3,them:0}),/Matches posted/);
+ assert.match(checkFile(text,{...match,us:0,them:0}),/Different from posted/);
+ assert.throws(()=>checkFile(text,{...match,day:'2026-11-15'}));
+ assert.throws(()=>checkFile(text,{...match,team:'Other'}));
+ assert.throws(()=>checkFile(text.slice(0,-2),match));
+ assert.throws(()=>checkFile('{}',match));
+});

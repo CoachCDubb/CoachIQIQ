@@ -1,3 +1,4 @@
+import {center} from './center.js';
 import {staffRoute,connection,finder,pendingCounts} from './launch.js';
 import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
@@ -23,15 +24,12 @@ import {openCourt,remember,savedCourt,forgetCourt} from './court.js';
 import {signInAnonymously,browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
 import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
-const local=location.hostname==='127.0.0.1';
-const app=initializeApp({
- apiKey:'AIzaSyCDfZUk4e1RqAZh9vgdkK_0nfDDYqORX_0',
- authDomain:'coachiq-development-c5e14.firebaseapp.com',
- projectId:local?'demo-coachiq':'coachiq-development-c5e14',
- storageBucket:'coachiq-development-c5e14.firebasestorage.app',
- messagingSenderId:'365699223725',
- appId:'1:365699223725:web:6c661352dd49ddf77db624'
-});
+const local=!IS_PRODUCTION&&location.hostname==='127.0.0.1';
+if(IS_PRODUCTION&&![FIREBASE_WEB.projectId+'.web.app',FIREBASE_WEB.authDomain].includes(location.hostname)){
+ document.getElementById('view').textContent='Site mismatch. Open the approved CoachIQ site before signing in.';
+ throw Error('Unexpected production host');
+}
+const app=initializeApp(local?{...FIREBASE_WEB,projectId:'demo-coachiq'}:FIREBASE_WEB);
 const auth=initializeAuth(app,{persistence:[browserSessionPersistence,browserLocalPersistence],popupRedirectResolver:browserPopupRedirectResolver});
 const db=getFirestore(app);
 if(local){
@@ -188,7 +186,9 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
- let confirmed=false,pilotPanel,findPanel,highlight='',notice='';
+ const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
+ function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
+ let confirmed=false,settingsPanel,pilotPanel,findPanel,highlight='',notice='';
  let link=staffRoute(location.hash);
  function dismissLink(){
   link=null;
@@ -280,6 +280,7 @@ function workspace(user){
   document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.shared-board')?.close();
   document.querySelector('dialog.live-view')?.close();
+  settingsPanel?.close();
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
@@ -340,6 +341,7 @@ function workspace(user){
   if(board)board.refreshMatch(p,games);
   const devices=document.querySelector('dialog.devices[open]');
   if(devices&&!devices.matchesContext(p,games))devices.close();
+  if(settingsPanel?.open&&(settingsPanel.context!==JSON.stringify(p)||settingsPanel.games!==games))settingsPanel.close();
   if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
   if(pilotPanel?.open&&(!p||pilotPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))pilotPanel.close();
   if(dialog.open&&dialog.dataset.resultsProgram&&!can('results'))dialog.close();
@@ -451,7 +453,9 @@ function workspace(user){
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Pilot checks','pilot'));
-    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',(head?btn('Edit name, season and branding','settings'):'')+btn('+ Program','new'));
+    html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
+    if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
+    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('Edit name, season and branding','settings'):'')+btn('+ Program','new'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
@@ -536,8 +540,23 @@ function workspace(user){
     }catch{if(!closed&&active?.id===parent)prompt('Copy for existing staff only. This link does not grant access.',url);}
     return;
    }
+   if(p&&(['privacy','homebase'].includes(act)||(act==='backups'&&allowed(p,uid,'results')&&sportOf(p)==='basketball'))){
+    const counts=waiting();
+    settingsPanel=center({mode:act,user,p,id:active.id,games,go:perform,preferred:preferred(),
+     project:app.options.projectId,production:IS_PRODUCTION,
+     pending:!counts?'Local queue unavailable.':counts.size?counts.size+' games have local changes here.':'No pending shared plays detected here for this program and account.',
+     setDefault:value=>value?localStorage.setItem(prefKey,value):localStorage.removeItem(prefKey),
+     reset:()=>sendPasswordResetEmail(auth,user.email),
+     tabOnly:async()=>{
+      await setPersistence(auth,browserSessionPersistence);
+      if(auth.currentUser?.uid===uid){forgetCourt(uid);draw();}
+     }});
+    return;
+   }
    if(act==='out'){
-    if(waiting()?.size&&!confirm('This program has local plays to review. You will need the same browser and account to recover them. Sign out anyway?'))return;
+    let outstanding=true;
+    try{outstanding=pendingCounts(localStorage,null,uid).size>0;}catch{}
+    if(outstanding&&!confirm('Check local plays across all programs before leaving. You will need the same browser and account to recover them. Sign out anyway?'))return;
     await setPersistence(auth,browserSessionPersistence);
     return await signOut(auth);
    }
@@ -595,7 +614,7 @@ function workspace(user){
     if(sportOf(p)!=='basketball')throw Error('Unsupported sport');
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
-    if(act==='recover')return await recover(db,{...match,us:g.us},uid,()=>{
+    if(act==='recover')return await recover(db,{...match,us:g.us,them:g.them},uid,()=>{
      if(!closed&&auth.currentUser?.uid===uid&&canResume(match))openCourt(auth,db,match);
     });
     const enabled=deviceFor(uid,match);
@@ -659,17 +678,19 @@ function workspace(user){
     if(!closed)draw();
    }
    if(act==='new'||act==='settings')edit(act==='new'?'Create program':'Program settings',
+    (act==='new'?'<p>Returning coach? Check your sign-in, program switcher and site before creating a duplicate.</p>':'')+
     field('Program name','name',act==='new'?'':p.name)+
+    (act==='new'?'<label>First team (optional)<input name="firstTeam" maxlength="50" placeholder="Varsity"></label>':'')+
     field('Season','season',act==='new'?'':p.season,30)+
     field('School color','color',act==='new'?'#48ce99':p.color||'#48ce99',7,'color')+
     '<label>School logo (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>'+
     (act==='settings'?'<label><input type="checkbox" name="remove"> Remove logo</label>':''),
-    async({file,name,color,season,remove})=>{
+    async({file,name,color,season,remove,firstTeam})=>{
      if(!name||!season)throw Error('Enter a name and season.');
      const data={name,season,color};
      if(file.size||remove)data.logo=remove?'':await logo(file);
      if(act==='new'){
-      const created=await addDoc(programs,{...data,sport:'basketball',owner:uid,members:[uid],teams:[]});
+      const created=await addDoc(programs,{...data,sport:'basketball',owner:uid,members:[uid],teams:firstTeam?[firstTeam]:[]});
       if(!closed)choose(all.find(d=>d.id===created.id)||active);
      }else await updateDoc(ref,data);
     });
@@ -762,7 +783,7 @@ function workspace(user){
    notice='This game link requires staff access. Check your account or ask the coach for an invitation.';draw();return;
   }
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
-  choose(all.find(d=>d.id===active?.id)||all[0]);
+  choose(all.find(d=>d.id===active?.id)||all.find(d=>d.id===preferred())||all[0]);
  },()=>{
   if(closed)return;
   all=[];active=undefined;confirmed=true;
