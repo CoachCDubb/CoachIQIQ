@@ -1,5 +1,6 @@
-import {liveRead,focuses} from './live-read.js';
+import {liveRead,focuses,benchRead} from './live-read.js';
 import {signed,duration,tags} from './rotation.js';
+import {cards} from './objective-view.js';
 import {evaluate} from './objectives.js';
 
 function trajectory(parent,add,margins){
@@ -46,15 +47,31 @@ export function coachView({add,tap,names,crew,lead,submit,render}){
   }
   cue(final?'Review':'Fix now',fixes[0],'fix');
   cue(final?'Strength':'Keep doing',keeps[0],'keep');
-  cue('Rotation · full game',bench,'watch');
+  const rotate=add(calls,'div',null,'coach-cue watch');
+  add(rotate,'small','Rotation · full game');
+  const player=add(rotate,'b'),evidence=add(rotate,'div');
+  const fallback=add(calls,'div');
+  function refreshRotation(x){
+   const current=x===r?bench:benchRead(state.teams[0],x,roster);
+   rotate.hidden=!current;
+   if(current)player.textContent=current.title;
+   fallback.hidden=!!current;
+   return current?.detail||'';
+  }
+  time(evidence,refreshRotation);
   const grades=evaluate(crew,state);
   const target=grades.find(g=>g.met===false);
-  if(target&&calls.children.length<3)cue('Game plan · full game',{title:target.label,detail:target.metric+' · '+target.value+' · Target '+target.direction.toLowerCase()+' '+target.target},'watch');
-  if(!calls.children.length)cue('Game read',{title:'No clear trend yet',detail:'The next cue will appear here when the recorded plays support it.'},'keep');
+  if(target||(!fixes.length&&!keeps.length)){
+   fallback.className='coach-cue '+(target?'watch':'keep');
+   add(fallback,'small',target?'Game plan · full game':'Game read');
+   add(fallback,'b',target?.label||'No clear trend yet');
+   add(fallback,'div',target?target.metric+' · '+target.value+' · Target '+target.direction.toLowerCase()+' '+target.target:'The next cue will appear here when the recorded plays support it.');
+  }else fallback.remove();
   if(timeout){
    const row=add(parent,'div',null,'coach-marker');
    add(row,'b','P'+timeout.period+' timeout · '+timeout.focus);
    add(row,'span','Since then  '+timeout.points.join('–'));
+   if(timeout.result)add(row,'small',timeout.result);
    if(timeout.ready)add(row,'small','Five scores before '+timeout.previous.join('–')+' · First five after '+timeout.next.join('–'));
   }
   function fold(key,label){
@@ -68,6 +85,12 @@ export function coachView({add,tap,names,crew,lead,submit,render}){
   }
   function line(el,label,value){
    const row=add(el,'div',null,'intel-line');add(row,'b',label);return add(row,'small',value);
+  }
+  if(grades.length){
+   const known=grades.filter(g=>g.met!=null),met=known.filter(g=>g.met);
+   const goals=fold('goals','Game plan · '+(known.length?met.length+' of '+known.length+' graded targets '+(final?'met':'on target'):'Waiting for data'));
+   goals.className='coach-targets';
+   cards(goals,grades,null,final);
   }
   const extra=fold('score','Scoring & opponent tendencies');
   const edges=card(extra,names.join('  /  '));

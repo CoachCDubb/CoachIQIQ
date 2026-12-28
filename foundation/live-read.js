@@ -38,7 +38,7 @@ function shots(log,spots,side){
  }
  return {fg,mapped,zones,players:[...players.values()].sort((a,b)=>b.pts-a.pts||b.n-a.n)};
 }
-function benchRead(team,r,roster){
+export function benchRead(team,r,roster){
  const five=r.teams[0].floor,players=r.teams[0].players;
  if(five.size!==5)return null;
  const pf=j=>team.players.get(j)?.foul||0;
@@ -79,6 +79,26 @@ function tagReads(scouting){
  }
  return reads.sort((a,b)=>b.count-a.count);
 }
+function focusResult(label,events,crew,spots){
+ const count=(kind,side)=>events.filter(e=>e.kind===kind&&e.side===side).length;
+ if(label==='Protect the ball')return crew.to?count('to',0)+' turnovers':'Turnovers unassigned';
+ if(label==='Finish the stop'){
+  if(!crew.oreb||!crew.dreb)return 'Need both rebound assignments';
+  const won=count('dreb',0),lost=count('oreb',1);
+  return won+lost?won+' of '+(won+lost)+' defensive boards won':'No rebound chances logged';
+ }
+ if(label==='Deny the three'){
+  const attempts=events.filter(e=>e.kind==='fg'&&e.side===1&&e.value===3);
+  return attempts.length?attempts.filter(e=>e.made).length+'/'+attempts.length+' opponent threes':'No opponent threes logged';
+ }
+ if(['Protect the paint','Attack the rim'].includes(label)){
+  const defense=label==='Protect the paint',s=shots(events,spots,defense?1:0);
+  const paint=s.zones.get('Paint'),unknown=s.zones.get('Unlocated twos');
+  const result=paint?paint.made+'/'+paint.n+(defense?' opponent':' team')+' paint shots':'No mapped paint shots';
+  return result+(unknown?' · '+unknown.n+' unlocated twos':'');
+ }
+ return '';
+}
 export function liveRead(state,crew,r,scope='game',roster=[]){
  const active=state.log.filter(e=>!e.void);
  const marker=active.findIndex(e=>e.kind==='timeout');
@@ -114,7 +134,7 @@ export function liveRead(state,crew,r,scope='game',roster=[]){
   if(score.last===1)fix('Settle the next possession',score.run+' unanswered points allowed. Get organized before the first pass.');
   else keep('Keep the pressure on',score.run+' unanswered points. Stay with the current approach.');
  }
- const timeout=after&&{focus:active[marker].label,period:active[marker].period,points:scoring(after).points,
+ const timeout=after&&{result:focusResult(active[marker].label,after,crew,state.spots),focus:active[marker].label,period:active[marker].period,points:scoring(after).points,
   previous:scoring(active.slice(marker+1).filter(e=>e.made).slice(0,5)).points,
   next:scoring(after.filter(e=>e.made).slice(-5)).points,
   ready:after.filter(e=>e.made).length>=5&&active.slice(marker+1).filter(e=>e.made).length>=5};

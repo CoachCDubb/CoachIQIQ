@@ -253,3 +253,15 @@ test('rotation suggestion needs a complete current five and a proven one-player 
  log[4].void=true;
  assert.equal(readGame(log).bench,null);
 });
+
+test('timeout focus respects missing rebound assignments and unlocated shots',()=>{
+ const marker={kind:'timeout',label:'Finish the stop'};
+ const log=[marker,{kind:'dreb'},{kind:'oreb',side:1}];
+ assert.match(readGame(log).timeout.result,/1 of 2/);
+ assert.match(readGame(log,'game',{}).timeout.result,/Need both/);
+ marker.label='Protect the paint';
+ log.push({kind:'fg',side:1,value:2,made:true});
+ assert.match(readGame(log).timeout.result,/1 unlocated/);
+ log.push({kind:'spot',shot:'3',x:50,y:15});
+ assert.match(readGame(log).timeout.result,/1\/1 opponent paint/);
+});
