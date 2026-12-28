@@ -149,3 +149,56 @@ test('recent playmaking compares supported per-game credits and ignores missing 
  const c=comparison([5,5,5,2,2,2].map((ast,i)=>({...base,ast,stl:i<3?3:0})),3,true);
  assert.deepEqual(c.changes,[['Assists',3,'per game',2,5]]);
 });
+
+import {seasonShots,trackerShots,boardShots,shotReport} from './shot-data.js';
+test('only complete scores feed the court, with credited players and unlocated attempts preserved',()=>{
+ const {m,game}=fixture(1);
+ const all=combine([m,{...m,id:'manual'}],[game],new Map());
+ const shots=seasonShots(all);
+ assert.equal(shots.length,2);
+ const us=shotReport(shots,{key:profiles(all)[0].key,period:1,game:0});
+ assert.equal(us.points,3);
+ assert.equal(us.mapped.length,1);
+ assert.equal(us.areas[0].label,'Above break 3');
+ const them=shotReport(shots,{side:1});
+ assert.equal(them.points,2);
+ assert.equal(them.mapped.length,0);
+ assert.equal(seasonShots(combine([{...m,us:7}],[game],new Map())).length,0);
+});
+test('iPad locations scale to the tracker court and ignore erased attempts, erased locations and free throws',()=>{
+ const events=[
+  {kind:'fg',value:3,made:true,player:'00'},
+  {kind:'spot',shot:'0',x:0,y:10},
+  {kind:'fg',value:2,made:false,player:'0'},
+  {kind:'spot',shot:'2',x:50,y:25,void:true},
+  {kind:'fg',value:2,made:true,void:true},
+  {kind:'ft',value:1,made:true}
+ ].map((e,i)=>({id:String(i),time:i,side:0,period:2,...e}));
+ const board=sharedFinal({revision:6,crew:{}},{revision:6,events});
+ assert.equal(board.shots.length,2);
+ const area=shotReport(board.shots,{zone:'Left corner 3',value:3});
+ assert.equal(area.points,3);
+ assert.deepEqual(area.selected[0].spot,{x:0,y:42});
+ assert.equal(area.selected[0].jersey,'00');
+ assert.equal(shotReport(board.shots,{value:2}).mapped.length,0);
+ assert.equal(shotReport(board.shots,{period:1}).selected.length,0);
+});
+test('out of range coordinates never create court marks and void possessions are excluded',()=>{
+ const p={teamSide:'offense',period:1,playEvents:[{type:'miss2',spot:{x:-1,y:0}},{type:'ftMade'}]};
+ const shots=trackerShots([p,{...p,voided:true}]);
+ assert.equal(shots.length,1);
+ assert.equal(shots[0].spot,null);
+ assert.equal(boardShots({log:[{kind:'fg',value:2,id:'a'}],spots:new Map([['a',{x:null,y:0}]])})[0].spot,null);
+});
+test('linked player shot filters follow jersey changes and do not pick up a reused jersey',()=>{
+ const data=[fixture(1),fixture(2,'15'),fixture(3)];
+ for(const {game} of data.slice(0,2)){
+  game.rosterProgram='p';
+  game.ourRoster[0].playerId='12345678-1234-1234-1234-123456789012';
+ }
+ const rows=combine(data.map(d=>d.m),data.map(d=>d.game),new Map(),'p');
+ const key=profiles(rows).find(p=>p.linked).key;
+ const shots=seasonShots(rows);
+ assert.deepEqual(shotReport(shots,{key}).selected.map(s=>s.jersey),['00','15']);
+ assert.equal(shotReport(shots,{key,game:2}).selected.length,0);
+});

@@ -1,3 +1,4 @@
+import {trackerShots,boardShots} from './shot-data.js';
 import {summarize,counters} from './shared-data.js';
 import {validId} from './roster-data.js';
 import {reboundRows,playerImpact} from '../offline-app/dist/basketball.js';
@@ -39,13 +40,13 @@ function single(g,program){
  }
  for(const {jersey,oreb,dreb} of reboundRows(log))Object.assign(ensure(jersey),{oreb,dreb});
  for(const [j,foul] of courtFouls(log,'offense').rows)if(j)ensure(j).foul=foul;
- return {teams,people:[...people.values()],source:'Single tracker',gap:g.trackingGaps?.some(x=>!x.resolved)};
+ return {shots:trackerShots(log),teams,people:[...people.values()],source:'Single tracker',gap:g.trackingGaps?.some(x=>!x.resolved)};
 }
 export function sharedFinal(match,board){
  if(!board?.events||!Number.isSafeInteger(board.revision)||match.revision!==board.revision)throw Error('Final log unavailable');
  const state=summarize(board.events);
  const people=[...state.teams[0].players].map(([jersey,p])=>({...named(match.crew.roster,jersey),jersey,...p}));
- return {teams:state.teams.map(t=>t.total),people,source:'Shared iPads'};
+ return {shots:boardShots(state),teams:state.teams.map(t=>t.total),people,source:'Shared iPads'};
 }
 
 // Newest first. The schedule owns the result. A board and backup are never added together.
@@ -59,7 +60,7 @@ export function combine(rows,games,boards,program){
   }
   const complete=detail&&!detail.gap&&detail.teams[0].pts===m.us&&detail.teams[1].pts===m.them;
   return {day:m.day,opponent:m.opponent,site:m.site,us:m.us,them:m.them,margin:m.us-m.them,
-   source:detail?.source||'Score only',people:detail?.people||[],teams:complete?detail.teams:null,partial:!!detail&&!complete};
+   shots:complete?detail.shots:[],source:detail?.source||'Score only',people:detail?.people||[],teams:complete?detail.teams:null,partial:!!detail&&!complete};
  });
 }
 
@@ -67,8 +68,8 @@ export function profiles(rows){
  const players=new Map();
  for(const game of rows)for(const p of game.people){
   if(!keys.some(k=>p[k]>0))continue;
-  if(!players.has(p.key))players.set(p.key,{label:p.label,linked:p.linked,rows:[]});
-  players.get(p.key).rows.push({...p,day:game.day,opponent:game.opponent,partial:game.partial,source:game.source});
+  if(!players.has(p.key))players.set(p.key,{key:p.key,label:p.label,linked:p.linked,rows:[]});
+  players.get(p.key).rows.push({...p,margin:game.margin,day:game.day,opponent:game.opponent,partial:game.partial,source:game.source});
  }
  return [...players.values()].sort((a,b)=>a.label.localeCompare(b.label,'en',{numeric:true}));
 }
