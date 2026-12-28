@@ -627,7 +627,7 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  body:has(.season[open] .growth:not([hidden]))>:not(.season),.season:has(.growth:not([hidden]))>:not([data-analysis]),.season [data-analysis]>:not(.growth),.growth-tools,.growth details{display:none!important}
  dialog.season[open]:has(.growth:not([hidden])){display:block;position:static;overflow:visible;width:100%;height:auto;max-height:none;max-width:none;padding:0;border:0;background:white;color:black}
  .season::backdrop{background:none}
- .season .growth-title,.season .growth-title *{color:black;background:white;padding:0}
+ .season .growth-title,.season .growth-title h2,.season .growth-title small{color:black;background:white;padding:0}
  .growth .scroll-table{overflow:visible}
  .growth th,.growth td{font-size:9pt;padding:3px}
  .growth-chart,.growth-reads,.growth-cards,.growth table{break-inside:avoid;print-color-adjust:exact}

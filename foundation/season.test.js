@@ -76,7 +76,7 @@ test('coaching suggestions need repeated comparable evidence without tracking ga
  assert.deepEqual(practiceNotes(games),[]);
 });
 
-import {sharedFinal,combine,comparison,snapshot,profiles,rates,runs} from './growth.js';
+import {sharedFinal,combine,comparison,snapshot,profiles,rates,runs,milestone,scoringPatterns} from './growth.js';
 test('combined finals use schedule totals once, reject stale boards and exclude voids and score-only player games',async()=>{
  const {game,m}=fixture(1);
  const match={...m,id:'shared',revision:4,crew:{roster:[{jersey:'00',name:'Sam'}]}};
@@ -86,7 +86,7 @@ test('combined finals use schedule totals once, reject stale boards and exclude 
  ].map((e,i)=>({id:String(i),time:i,period:1,side:0,...e}));
  const board={revision:4,events};
  assert.throws(()=>sharedFinal(match,{...board,revision:3}));
- const {boards}=await loadFinals([match],async()=>board,()=>true,()=>{});
+ const {boards}=await loadFinals([match],async()=>assert.fail(),()=>true,()=>{},async()=>board);
  const rows=combine([match,m,{...m,id:'manual',us:0}],[game],boards,'program');
  assert.equal(snapshot(rows).record,'2–1');
  assert.equal(snapshot(rows).covered,2);
@@ -113,4 +113,21 @@ test('development pools attempts, requires two distinct windows and suppresses t
  assert.equal(c.changes[0][3],4/13);
  assert.equal(comparison(rows.slice(0,5),3,true).changes.length,0);
  assert.equal(comparison(Array(6).fill(row),3,true).changes.length,0);
+});
+test('a player goal skips partial games and measures streaks and separate windows',()=>{
+ const list=[2,3,1,0,0,1,4].map((dreb,i)=>({dreb,oreb:1,partial:i===2}));
+ const m=milestone(list,'reb',3,3);
+ assert.equal(m.streak,2);
+ assert.equal(m.all.count,6);
+ assert.equal(m.latest.hits,2);
+ assert.equal(m.prior.hits,1);
+ assert.equal(milestone(list,'reb',0,3),null);
+});
+test('category margins reconcile to the tracked final and split wins from losses',()=>{
+ const {game,m}=fixture(2);
+ const r=combine([m],[game],new Map())[0];
+ const patterns=scoringPatterns([r,{...r,teams:null}]);
+ assert.equal(patterns.reduce((n,p)=>n+p.average,0),1);
+ assert.equal(patterns[1].wins,3);
+ assert.equal(patterns[1].losses,null);
 });

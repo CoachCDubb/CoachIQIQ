@@ -34,18 +34,18 @@ export function seasonGame(saved,m){
  return {...applyLinks(game,saved.scope,game.changes),original:game};
 }
 
-export async function loadFinals(rows,read,active,progress){
+export async function loadFinals(rows,read,active,progress,readBoard){
  const results=[];
  let done=0;
  for(let i=0;i<rows.length&&active();i+=4){
   const batch=await Promise.all(rows.slice(i,i+4).map(async m=>{
    let saved;
-   try{saved=await read(m);}
+   try{saved=await (m.crew&&readBoard?readBoard:read)(m);}
    catch(error){
     if(error.code==='permission-denied')throw error;
     return {m,reason:'Unavailable · retry online'};
    }
-   if(m.crew){
+   if(m.crew&&readBoard){
     try{return {m,board:sharedFinal(m,saved)};}
     catch{return {m,reason:'Shared log missing or stale · score only'};}
    }

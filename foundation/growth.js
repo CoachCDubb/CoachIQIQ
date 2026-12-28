@@ -103,3 +103,28 @@ export function comparison(rows,n,player){
  }
  return {groups,samples,changes};
 }
+
+// Positive milestones count documented credits. Never infer success from a missing turnover or foul.
+export const focuses={pts:'Points',reb:'Rebounds',oreb:'Offensive rebounds',dreb:'Defensive rebounds',
+ ast:'Assists',stl:'Steals',blk:'Blocks',three:'Made threes',ft:'Made free throws'};
+export function milestone(rows,key,target,n){
+ if(!Object.hasOwn(focuses,key)||!Number.isInteger(target)||target<1||target>99)return null;
+ const values=rows.filter(r=>!r.partial).map(r=>key==='reb'?r.oreb+r.dreb:r[key]);
+ function segment(list){
+  return {hits:list.filter(v=>v>=target).length,count:list.length,average:divide(list.reduce((a,b)=>a+b,0),list.length)};
+ }
+ const end=values.findIndex(v=>v<target);
+ return {values,all:segment(values),latest:segment(values.slice(0,n)),prior:segment(values.slice(n,n*2)),streak:end<0?values.length:end};
+}
+
+// Point margins in the three mutually exclusive scoring categories add back to the final margin.
+export function scoringPatterns(rows){
+ const covered=rows.filter(r=>r.teams);
+ const categories=[['Two-pointers',r=>2*(r.fg-r.three)],['Three-pointers',r=>3*r.three],['Free throws',r=>r.ft]];
+ return categories.map(([label,points])=>{
+  const gaps=covered.map(r=>({value:points(r.teams[0])-points(r.teams[1]),margin:r.margin}));
+  const avg=list=>divide(sum(list,'value'),list.length);
+  return {label,n:gaps.length,average:avg(gaps),wins:avg(gaps.filter(g=>g.margin>0)),losses:avg(gaps.filter(g=>g.margin<0)),
+   ahead:gaps.filter(g=>g.value>0).length,behind:gaps.filter(g=>g.value<0).length};
+ });
+}

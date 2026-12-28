@@ -161,7 +161,8 @@ export function openSeason(db,program,schedule,initial,preferred,next){
   const progress=n=>status.textContent='Checking finals · '+n+' / '+list.length;
   progress(0);
   try{
-   const result=await loadFinals(list,m=>m.crew?getDocFromServer(doc(db,"programs",program,"statBoards",m.id)).then(s=>s.data()):readFinal(db,program,m),active,progress);
+   const result=await loadFinals(list,m=>readFinal(db,program,m),active,progress,
+    m=>getDocFromServer(doc(db,'programs',program,'statBoards',m.id)).then(s=>s.data()));
    if(!active())return;
    status.textContent='';
    const from=form.elements.from.value,until=form.elements.until.value;

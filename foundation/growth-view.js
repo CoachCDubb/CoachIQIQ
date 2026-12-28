@@ -1,4 +1,4 @@
-import {profiles,comparison,snapshot,runs,totals,rates} from './growth.js';
+import {profiles,comparison,snapshot,runs,totals,rates,focuses,milestone,scoringPatterns} from './growth.js';
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const dec=n=>n==null?'—':n.toFixed(1);
@@ -43,10 +43,23 @@ function team(rows,n){
    const r=snapshot(g);return [k,g.length,r.record,dec(r.scored),dec(r.allowed),signed(r.margin)];
   }))+'<p>Best win streak · '+streak.best+' &nbsp; / &nbsp; Close games · '+(close.length?snapshot(close).record:'None')+'</p>';
  if(s.covered){
+  const patterns=scoringPatterns(rows);
+  const repeated=patterns.filter(p=>p.n>=3&&Math.max(p.ahead,p.behind)*3>=p.n*2)
+   .sort((a,b)=>Math.abs(b.average)-Math.abs(a.average));
+  const signal=repeated[0];
+  if(signal)html+='<p><strong>'+signal.label+'</strong> · '+(signal.ahead>signal.behind?'Ahead':'Behind')+' in '+Math.max(signal.ahead,signal.behind)+' of '+signal.n+' scored logs.</p>';
+  html+=fold('Where the margin came from',table(['Points per game','Net','In wins','In losses','Ahead','Behind'],
+   patterns.map(p=>[p.label,signed(p.average),signed(p.wins),signed(p.losses),p.ahead,p.behind]))+'<p>Net points in each category across '+s.covered+' matching finals. Wins and losses show averages within each group.</p>');
   const groups=[['All',s],['Latest',c.samples[0]],['Previous',c.samples[1]]].filter(([,g])=>g.covered);
   html+=fold('Shooting comparison · '+s.covered+' matching finals',table(['Group','Games',...shotHead],groups.flatMap(([label,g])=>['our','their'].map(k=>[label+(k==='our'?' · Us':' · Opp'),g.covered,...shooting(g[k])]))));
  }
  return html+fold('Game log · '+rows.length,table(['Date','Opponent','Site','Final','Source'],rows.map(g=>[g.day,g.opponent,g.site,g.us+'–'+g.them,g.source+(g.partial?' · Partial':'')])));
+}
+function goalPanel(){
+ return fold('Check a player goal','<div class="growth-tools"><label>Stat<select data-stat>'+
+  Object.entries(focuses).map(([k,label])=>'<option value="'+k+'">'+label+'</option>').join('')+
+  '</select></label><label>At least per game<input type="number" inputmode="numeric" min="1" max="99" placeholder="Enter a number" data-goal></label></div>'+
+  '<div data-check role="status"></div><p>Counts recorded credits in complete games. A missing credit can lower the count. This check resets when you close the report.</p>');
 }
 function playerCard(p,n,total){
  const rows=p.rows,s=totals(rows),c=comparison(rows,n,true);
@@ -57,7 +70,7 @@ function playerCard(p,n,total){
   cards(tile('Points',dec(s.pts/rows.length),s.pts+' total'),tile('Rebounds',dec((s.oreb+s.dreb)/rows.length),s.oreb+' OREB · '+s.dreb+' DREB'),
   tile('Assists',dec(s.ast/rows.length),s.ast+' AST · '+s.to+' TO'),tile('True shooting',pct(rates(s).ts),pct(rates(s).efg)+' eFG'))+
   '<h3>Credited points'+(high?' · High of '+high+' vs '+esc(top.opponent):'')+'</h3>'+chart(rows,true)+feedback(c,n,true)+
-  '<h3>Development · per credited game</h3>'+table(['Group','Games','PTS','REB','AST','TO','STL','BLK','PF'],groups.map(([label,g])=>{
+  goalPanel()+'<h3>Development · per credited game</h3>'+table(['Group','Games','PTS','REB','AST','TO','STL','BLK','PF'],groups.map(([label,g])=>{
    const t=totals(g);return [label,g.length,...[t.pts,t.oreb+t.dreb,t.ast,t.to,t.stl,t.blk,t.foul].map(v=>dec(v/g.length))];
   }))+'<h3>Shooting profile</h3>'+table(['Group',...shotHead],groups.map(([label,g])=>[label,...shooting(totals(g))]))+
   '<p>Three-point share · '+pct(rates(s).mix)+' of shots &nbsp; / &nbsp; AST per turnover · '+dec(rates(s).ratio)+'</p>'+
@@ -65,7 +78,20 @@ function playerCard(p,n,total){
 }
 export function mountGrowth(root,rows,name,legacy){
  let view='Team',index=0,n=3;
- const people=profiles(rows);
+ const people=profiles(rows),goals=new Map();
+ function updateGoal(){
+  const stat=body.querySelector('[data-stat]').value,input=body.querySelector('[data-goal]');
+  goals.set(index,{stat,value:input.value});
+  const m=milestone(people[index].rows,stat,input.valueAsNumber,n);
+  const result=body.querySelector('[data-check]');
+  if(!m||!m.all.count){
+   result.textContent=!m?'Enter a whole number from 1 to 99.':'No complete games with credits.';
+   return;
+  }
+  const hit=g=>g.count?g.hits+' / '+g.count:'—';
+  result.innerHTML=cards(tile('Reached',hit(m.all),focuses[stat]+' ≥ '+input.value),tile('Latest',hit(m.latest),dec(m.latest.average)+' avg'),
+   tile('Previous',hit(m.prior),dec(m.prior.average)+' avg'),tile('Current streak',m.streak,'games'));
+ }
  const buttons=['Team','Players',...(legacy?['Tracker detail']:[])];
  const tabs=document.createElement('div'),body=document.createElement('section');
  tabs.className='growth-tabs';body.className='growth';
@@ -85,10 +111,20 @@ export function mountGrowth(root,rows,name,legacy){
    (player?playerCard(people[index],n,rows.length):team(rows,n))+
    '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Only games with recorded credits count. All includes partial games. Comparisons exclude partial games. Untracked stats may understate totals.':'All selected dates, including score-only results. Shooting uses logs matching the final with no known gaps.')+'</p>'+
    fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
+  if(player&&goals.has(index)){
+   const goal=goals.get(index);
+   body.querySelector('[data-stat]').value=goal.stat;
+   body.querySelector('[data-goal]').value=goal.value;
+   body.querySelector('[data-goal]').closest('details').open=true;
+   updateGoal();
+  }
   body.querySelector('[data-print]').onclick=()=>window.print();
  }
  tabs.onclick=e=>{if(e.target.tagName==='BUTTON'){view=e.target.textContent;draw();}};
+ body.oninput=e=>{if(e.target.hasAttribute('data-goal'))updateGoal();};
  body.onchange=e=>{
+  if(e.target.hasAttribute('data-stat')){updateGoal();return;}
+  if(e.target.hasAttribute('data-goal'))return;
   const person=e.target.hasAttribute('data-person');
   if(person)index=Number(e.target.value);else n=Number(e.target.value);
   draw();body.querySelector(person?'[data-person]':'[data-size]').focus({preventScroll:true});
