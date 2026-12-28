@@ -1161,3 +1161,21 @@ dialog.season{width:min(100%,1050px);font-variant-numeric:tabular-nums}
 .shared-board .pending-link{padding:6px 12px;margin:0;min-height:44px;background:#ffe7bb;color:#653506;border:0;border-radius:0;font-size:15px}
 .pending-sheet{width:min(92vw,640px);max-height:90dvh}
 .pending-sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.55 system-ui}
+
+/* Station comparison stays available to the manager without settings access. */
+.shared-board .device-head button.device-feed{position:static;min-height:44px;max-width:100%;margin-left:auto;background:#fff1cb;color:#723808;border:1px solid #eec66f}
+.shared-board .device-head button.device-feed[data-synced=true]{color:#aeffda;background:#145451;border-color:#42867b}
+.shared-board .device-head button.device-feed:after{content:' ›';padding-left:4px}
+dialog.station-check{width:min(440px,94vw);max-height:90dvh;overflow:auto;padding:18px;border:none;border-radius:20px;background:#fff;color:#102d46;box-shadow:0 24px 80px #051c3866}
+.station-check::backdrop{background:#041831a8}
+.station-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:20px}
+.station-check .station-head button{width:auto;margin:0;min-height:44px}
+.station-card{background:linear-gradient(115deg,#0a1e36,#0f504d);color:white;padding:18px;border-radius:14px;overflow-wrap:anywhere}
+.station-card small{color:#95efce;letter-spacing:1px}
+.station-card h3{margin:8px 0;color:white}
+.station-card strong{font-size:30px;font-variant-numeric:tabular-nums}
+.station-stamp{margin-top:12px;font-weight:700;font-size:14px}
+.station-result{display:block;margin-top:16px;color:#924400}
+.station-result[data-ready=true]{color:#006b52}
+.station-check p{font-size:14px;line-height:1.5;margin:10px 0 14px;color:#334d65}
+.station-check summary{cursor:pointer;padding:14px 0;font-weight:750;border-top:1px solid #d3e0e6}

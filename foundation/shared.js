@@ -1,3 +1,4 @@
+import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {projectedEvents} from './outbox.js';
 import {screenControl} from './screen.js';
@@ -81,7 +82,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const describePlay=e=>e.kind.startsWith('goal')?(goals[Number(e.kind.slice(4))]?.label||'Objective')+' · '+e.answer:describe(e);
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
- const sync=add(top,'strong','Connecting…','device-feed');
+ const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify),'device-feed');
+ sync.title='Compare iPads and check server';
+ sync.setAttribute('aria-haspopup','dialog');
  const pendingLink=tap(panel,'Review pending plays',()=>{
   if(!source?.pending.length)return;
   const dlg=add(panel,'dialog',null,'pending-sheet');
@@ -340,11 +343,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  function render(){
   pendingLink.hidden=!source?.pending.length||(!source.failed&&!source.cached&&navigator.onLine&&game.us==null&&source.pending.every(q=>q.version===crew.version));
   if(!source?.data){
+   panel.querySelector('.station-check')?.refresh();
    undoLast.hidden=true;receipt.hidden=true;
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
   }
   const {pending,data,cached,failed}=source;
   state=summarize(projectedEvents(source,game));
+  panel.querySelector('.station-check')?.refresh();
   const final=game.us!=null;
   if(!gameSettings.hidden&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
   const target=undoTarget(state,lastPlay,pending,uid,can);
@@ -358,7 +363,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    receipt.hidden=false;
    if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
   }else if(warning.textContent===hint)receipt.hidden=true;
-  if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet)'))modal.close();
+  if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();

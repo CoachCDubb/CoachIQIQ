@@ -712,7 +712,22 @@ with sync_playwright() as pw:
     primary.get_by_text('Shot charts',exact=True).tap()
     expect(primary.locator('.shot-court circle[fill="#007652"]')).to_have_count(1,timeout=15000)
     primary.get_by_text('Entry',exact=True).tap()
+    def compare_station(board):
+        expect(board.locator('.device-feed')).to_have_text('Synced',timeout=25000)
+        board.locator('.device-feed').tap()
+        sheet=board.locator('.station-check')
+        expect(sheet.locator('.station-result')).to_contain_text('Server confirmed',timeout=12000)
+        expect(sheet.locator('.station-stamp')).to_contain_text('0 pending')
+        assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+        stamp=sheet.locator('.station-card').inner_text()
+        sheet.get_by_text('Done',exact=True).tap()
+        return stamp
+    assert compare_station(primary)==compare_station(secondary)
+    secondary.locator('.device-feed').tap()
+    expect(secondary.locator('.station-result')).to_contain_text('Server confirmed')
     reader.set_offline(True)
+    expect(secondary.locator('.station-result')).to_have_text('Offline')
+    secondary.locator('.station-check').get_by_text('Done',exact=True).tap()
     expect(secondary.locator('.device-feed')).to_contain_text('Offline')
     secondary.get_by_text('Defensive rebounds',exact=True).tap()
     expect(secondary.locator('.device-feed')).to_contain_text('pending')
@@ -724,6 +739,7 @@ with sync_playwright() as pw:
     secondary.get_by_text('Back to game',exact=True).tap()
     reader.set_offline(False)
     expect(primary.locator('.shared-feed')).to_contain_text('Defensive rebounds',timeout=25000)
+    assert compare_station(primary)==compare_station(secondary)
     # The lead corrects a different station, closes before upload and reopens online.
     replacement.set_offline(True)
     expect(primary.locator('.device-feed')).to_contain_text('Offline')
@@ -882,6 +898,17 @@ with sync_playwright() as pw:
     guest=tablet.locator('.shared-board')
     expect(guest).not_to_contain_text('Staff-only notes')
     expect(guest.locator('.stat-picks')).to_contain_text('#00 L. Smith')
+    # A code-paired anonymous tablet can verify the same board after a Wi-Fi drop.
+    tablet.set_viewport_size({'width':768,'height':1024})
+    before=compare_station(guest)
+    tablet.context.set_offline(True)
+    expect(guest.locator('.device-feed')).to_contain_text('Offline')
+    guest.get_by_text('Defensive rebounds',exact=True).tap()
+    expect(guest.locator('.device-feed')).to_contain_text('1 pending')
+    tablet.set_viewport_size({'width':1024,'height':768})
+    tablet.context.set_offline(False)
+    expect(guest.locator('.device-feed')).to_have_text('Synced',timeout=25000)
+    assert compare_station(guest)!=before
     # Rotation has its own team selector. Opponent entry must not redirect our five.
     guest.locator('.credit-controls button').last.tap()
     guest.get_by_text('Rotation',exact=True).tap()
