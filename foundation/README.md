@@ -1,4 +1,4 @@
-# Phase 10 · GameDay redesign
+# Phase 10B · Analytics, player profiles and shot charts
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -12,6 +12,15 @@ npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
 
+## Explore your season
+
+Choose **Season analytics**, set a team and date range, then tap **Load finals**. Use dates to separate seasons. Switching views uses the same loaded data.
+
+- **Team** compares shooting with opponents. Tap a margin bar for the final or a team leader to open their profile. Leaders use recorded totals in complete logs and include ties.
+- **Players** shows recent performance, scoring mix, shooting and game logs. Switch the chart metric or open **Compare players** to see two players side by side. Each comparison uses that player’s complete games with credits. Check attempts and game counts before comparing rates. Unlinked names and numbers can be reused.
+- **Shot chart** opens for the team or directly from a profile. Choose the shooter or opponents, game, period and shot value. **Zones** groups mapped shots. Tap an area to inspect its marks, then tap a mark or use the arrows to review the player and game. Makes and misses filter marks only. Reset filters keeps the shooter.
+- Shooting charts combine matching tracker and iPad finals without known gaps. Field goals include unlocated attempts in All areas. Zone percentages use only mapped shots. Free throws are excluded. The arc is a reference and the recorded shot value determines twos and threes. Period numbers follow each game’s format.
+
 ## Find your way around GameDay
 
 - **Home** leads with the next scheduled game for the selected team. Start or resume, open shared stats, assign iPads or check the game plan from the matchup. Tap a point on the scoring trend or use the game picker to review a result.
@@ -19,7 +28,7 @@ npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,h
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 10 requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 10B requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 
