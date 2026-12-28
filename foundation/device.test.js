@@ -382,3 +382,35 @@ test('book comparison requires explicit zeros and both values of optional rows',
  inputs.set('Fouls',['','']);
  assert.equal(compareBook(rows,inputs).missing.length,3);
 });
+
+import {rapidRepeat,canUndoPeriod} from './bench.js';
+import {bookReminder} from './book.js';
+test('rapid taps distinguish a deliberate jersey selection from a cleared selection',()=>{
+ const last={signature:'home rebound',time:500};
+ assert.ok(rapidRepeat(last,last.signature,'',899));
+ for(const n of ['00','0','1','11'])assert.equal(rapidRepeat(last,last.signature,n,501),false);
+ assert.equal(rapidRepeat(last,'away rebound','',501),false);
+ assert.equal(rapidRepeat(last,last.signature,'',900),false);
+ assert.equal(rapidRepeat(last,last.signature,'',100),false);
+ assert.equal(rapidRepeat(null,last.signature,'00',501),false);
+});
+test('undo only an empty period, never roll back across live stats or clocks',()=>{
+ const marker={kind:'period',id:'p2'},play={kind:'fg',id:'basket'};
+ const state={log:[play,marker]};
+ assert.ok(canUndoPeriod(state,play));
+ assert.equal(canUndoPeriod(state,marker),false);
+ play.void=true;
+ assert.ok(canUndoPeriod(state,marker));
+ state.log.unshift({kind:'clock',id:'resume'});
+ assert.equal(canUndoPeriod(state,marker),false);
+});
+test('optional paper book warns before final when corrected plays change totals',()=>{
+ const state=summarize([]),draft=new Map();
+ assert.equal(bookReminder(state,draft),'');
+ draft.set('Score',['0','0']);
+ assert.match(bookReminder(state,draft),/incomplete/);
+ draft.set('Period 1',['0','0']);
+ assert.equal(bookReminder(state,draft),'');
+ state.teams[1].total.pts=2;
+ assert.match(bookReminder(state,draft),/Opponent · Book 0 \/ App 2/);
+});
