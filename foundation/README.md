@@ -1,4 +1,4 @@
-# Phase 10B · Analytics, player profiles and shot charts
+# Phase 10C · Scouting and game preparation
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,16 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Scout the next opponent
+
+Start with **Game plan** on the matchup.
+
+- **First meeting** — Create a game plan or choose Quick plan. In the editor, open **Fill empty sections from a game plan**. Choose pressure, zone, perimeter shooting or interior scoring. Review the wording before saving. Existing strategy, assignments and goals stay in place.
+- **Rematch** — With results access, tap **Analyze opponent**. Open **Opponent tendencies** for a shot map by period, shot mix and a comparison of the most recent game with earlier games. Shot changes require at least 15 attempts in each sample and a difference of 10 percentage points. Repeated zones require at least ten mapped attempts with three or more in each of at least two meetings. Period numbers follow the original game format.
+- **Coaching report** — Choose the meeting under Personnel to verify when available. Tap **Preview coaching report → Print / PDF** for scouting evidence, suggestions, film cues and up to five opposing players from one meeting. This report uses the selected history. It can be printed before saving a game plan.
+- **Team brief** — Save your decisions and use **Print team brief** to share strategy, defensive assignments and objectives. Both printouts exclude the staff checklist, private notes and review. Check all team-facing text and tactical labels before distributing.
+- **Pregame check** — Review defenders, published objective coverage and completed staff tasks. Open **Assign stats & objectives** to resolve missing operators or stats.
 
 ## Explore your season
 
@@ -28,7 +38,7 @@ Choose **Season analytics**, set a team and date range, then tap **Load finals**
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 10B requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 10C requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 

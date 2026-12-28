@@ -1,3 +1,4 @@
+import {gamePlans,completeStrategy} from './scout-patterns.js';
 import {allowed} from './pilot-data.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {add,group,button,field,table,actions,submit} from './practice-ui.js';
@@ -20,8 +21,27 @@ function editor(ctx,data,version){
  const jump=actions(root);
  const form=add(root,'form');
  add(form,'p','All scouting staff can edit. The first five sections, matchups and objectives appear on the team printout.','p-muted');
- for(const [key,title] of Object.entries(sections))
-  field(form,title,key,data[key],'textarea',800).required=key==='focus';
+ const strategy={};
+ if(game.us==null){
+  const box=add(form,'details',null,'strategy-ideas');
+  add(box,'summary','Fill empty sections from a game plan');
+  const preset=field(box,'Opponent strength','preset','0',gamePlans.map((p,i)=>[String(i),p.name]));
+  const cue=add(box,'p',gamePlans[0].focus);
+  preset.onchange=()=>{cue.textContent=gamePlans[Number(preset.value)].focus;};
+  const note=add(box,'small','Only blank strategy sections will change. Review and edit before saving.');
+  note.setAttribute('role','status');
+  button(box,'Fill empty sections',()=>{
+   const current=Object.fromEntries(Object.entries(strategy).map(([k,el])=>[k,el.value]));
+   const next=completeStrategy(current,gamePlans[Number(preset.value)]);
+   const changed=Object.keys(strategy).filter(k=>next[k]!==current[k]);
+   for(const k of changed)strategy[k].value=next[k];
+   note.textContent=changed.length?'Filled '+changed.length+' sections. Review below before saving.':'No empty sections. Your plan is unchanged.';
+  });
+ }
+ for(const [key,title] of Object.entries(sections)){
+  strategy[key]=field(form,title,key,data[key],'textarea',800);
+  strategy[key].required=key==='focus';
+ }
  // Preserve unsaved field values while adding or removing a row.
  function rows(key,title,singular,initial,build){
   const heading=add(form,'h3',title);
@@ -116,13 +136,13 @@ function evidence(ctx,rows,area,record){
    if(!active())return;
    report.replaceChildren();
    const sample=pool.map(m=>meeting(m,result.games.find(g=>g.matchId===m.id),result.boards.has(m.id)?logs.get(m.id):null));
-   opponentReport(report,sample,record,ctx.edit,game.us==null);
+   opponentReport(report,sample,record,ctx.edit,game);
    if(result.issues.length){
     const notes=add(report,'details');add(notes,'summary','Coverage notes');
     table(notes,['Date','Opponent','Status'],result.issues);
    }
    load.hidden=true;
-   report.scrollIntoView({block:'nearest'});
+   report.scrollIntoView({block:'start'});
   }catch{report.textContent='Unable to analyze finals. Check results access and reconnect.';load.disabled=false;}
  },true);
  area.insertBefore(load,report);
@@ -132,8 +152,9 @@ function brief(ctx,record){
  const {game,root,coach,uid,save}=ctx;
  const {data,version,by}=record;
  const sheet=group(root,'p-sheet');
- add(sheet,'small',ctx.name+' · '+game.day+' · '+game.site);
- add(sheet,'h2',game.team+' vs '+game.opponent);
+ const mast=group(sheet,'scout-mast');
+ add(mast,'small','TEAM BRIEF  /  '+ctx.name+' · '+game.day+' · '+game.site);
+ add(mast,'h2',game.team+' vs '+game.opponent);
  if(game.us!=null)add(sheet,'strong','Final · '+game.us+'–'+game.them);
  for(const [key,title] of Object.entries(sections)){
   if(!data[key])continue;
@@ -156,16 +177,19 @@ function brief(ctx,record){
  }
  add(root,'p','Version '+version+' · Last saved by '+coach(by),'p-muted');
  const ops=actions(root);
+ root.insertBefore(ops,root.firstChild);
  button(ops,'Edit game plan',()=>ctx.edit(data,version),true);
  button(ops,'Print team brief',()=>window.print());
+ button(ops,'View team brief',()=>sheet.scrollIntoView({block:'start'}));
  if(ctx.startPractice&&game.us==null){
   add(root,'p','Draft practice copies the five strategy sections into an editable agenda. Check the date and wording before sharing with all practice staff.','p-muted');
-  button(ops,'Draft practice',()=>{
+  button(root,'Draft practice',()=>{
    ctx.panel.close();
    ctx.startPractice(game.team,rehearsal(game,data));
   });
  }
  const staff=group(root,'p-private');
+ button(ops,'Staff checklist',()=>staff.scrollIntoView({block:'start'}));
  add(staff,'h3','Scouting staff only');
  add(staff,'p',data.tasks.filter(t=>t.done).length+' of '+data.tasks.length+' assignments complete');
  for(const [i,t] of data.tasks.entries()){
