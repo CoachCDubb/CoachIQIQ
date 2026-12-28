@@ -457,3 +457,51 @@ test('station probe cleans up on read failures and report omits private game dat
  assert.match(report,/Pending entries · 5/);
  assert.doesNotMatch(report,/Casey|@|test-game/);
 });
+
+import {boardReader} from './outbox.js';
+import {orderGames,stations,readiness,handout} from './competition-data.js';
+test('per-board replay cache skips selection changes but never misses revisions, rejected plays or undo',()=>{
+ const entry={id:'a',time:1,period:1,kind:'fg',side:0,value:2,made:true,player:'00'};
+ const item={id:'a',version:1,entry};
+ const game={crew:{version:1}};
+ const source={data:{events:{}},pending:[item],rejected:new Set()};
+ let calls=0;
+ const read=boardReader(events=>{calls++;return summarize(events);});
+ const points=(s,g=game)=>read(s,g).teams[0].total.pts;
+ for(let i=0;i<100;i++)assert.equal(points({...source,pending:[item]}),2);
+ assert.equal(calls,1);
+ assert.equal(points({...source,rejected:new Set(['a'])}),0);
+ assert.equal(points(source),2);
+ assert.equal(points(source,{crew:{version:2}}),0);
+ assert.equal(points(source,{...game,us:0}),0);
+ const saved={...source,data:{events:{a:entry}},pending:[]};
+ assert.equal(points(saved),2);
+ assert.equal(points({...saved,pending:[{...item,undo:true}]}),0);
+ assert.equal(points(saved),2);
+ assert.equal(points({...saved,data:{events:{a:{...entry,void:true}}}}),0);
+});
+test('staff briefing groups station duties without exporting operator names or game IDs',()=>{
+ const manager='manager-'+'a'.repeat(36);
+ const crew={period:'head',fg:'head',ft:'head',oreb:manager,managers:{[manager]:'Avery'},goal0:manager,goals:[{label:'Private plan'}]};
+ const rows=stations(p,crew);
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(r=>r.valid));
+ assert.equal(rows[1].name,'Avery');
+ assert.deepEqual(rows[1].duties,['Offensive rebounds','Objective 1']);
+ const report=handout(rows,true);
+ assert.match(report,/Offensive rebounds/);
+ assert.doesNotMatch(report,/Avery|manager-aaa|Private plan/);
+});
+test('checklist distinguishes solo tracking, stale grants, offline and local work',()=>{
+ const team={...p,teams:['JV']};
+ assert.deepEqual(readiness(team,{},true,new Map()),[]);
+ assert.equal(readiness(team,{},false,null).length,2);
+ const crew={period:'viewer',fg:'head',ft:'head',sub:'removed'};
+ assert.equal(readiness(team,{crew},true,new Map([['match',2]])).length,2);
+ assert.equal(readiness(team,{crew,us:0},true,new Map()).length,0);
+ assert.equal(readiness(team,{crew:{}},true,new Map()).length,1);
+});
+test('walkthrough prioritizes upcoming games then latest missing results and finals',()=>{
+ const games=[{day:'2026-12-01',us:0},{day:'2026-12-04'},{day:'2026-12-01'},{day:'2026-12-02'}];
+ assert.deepEqual(orderGames(games,'2026-12-02'),[games[3],games[1],games[2],games[0]]);
+});

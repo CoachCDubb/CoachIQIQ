@@ -1,11 +1,15 @@
 import {headToHead,icon} from './dashboard.js';
 
+const weekday=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'UTC'});
+const month=new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'});
+const calendar=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
+
 // All dates in the schedule are local calendar dates, independent of device time zone.
 export function gameDate(day,today){
  const date=new Date(day+'T12:00:00Z');
- const format=opts=>date.toLocaleDateString('en-US',{...opts,timeZone:'UTC'});
- return {month:format({month:'short'}),number:day.slice(-2),
-  long:(day===today?'Today':format({weekday:'long'}))+' · '+format({month:'long',day:'numeric',year:'numeric'})};
+ if(!Number.isFinite(date.getTime()))return {month:'—',number:'—',long:'Invalid Date'};
+ return {month:month.format(date),number:day.slice(-2),
+  long:(day===today?'Today':weekday.format(date))+' · '+calendar.format(date)};
 }
 
 export function navigation(page,can,requests,btn){

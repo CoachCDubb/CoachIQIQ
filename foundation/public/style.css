@@ -1524,3 +1524,46 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 .dark .shared-board .credit-line strong,.dark .shared-board .entry-shortcuts button:not([aria-pressed=true]),.dark .shared-board .my-stats summary,.dark .shared-board .bench-list summary{color:#b3d7ff}
 .shared-board .credit-line span{font-variant-numeric:tabular-nums}
 .shared-board .stat-picks [data-jersey]{overflow-wrap:anywhere;max-width:100%}
+
+/* Program walkthrough */
+.tour-open{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+#view .tour-open button{width:auto;padding:8px 16px;min-height:44px;border-radius:24px;color:var(--link);background:var(--club-tint,var(--surface));border:1px solid var(--line);margin:0;font-size:15px;font-weight:720}
+.tour-open button::after{content:'  →';padding-left:8px}
+.tour-open small{font-size:14px;color:var(--muted)}
+dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-radius:22px;background:var(--secondary);color:inherit;overscroll-behavior:contain}
+.tour::backdrop{background:#071931b8}
+.tour-top,.tour-progress,.tour-step{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tour-top{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line);padding:9px 20px;z-index:2}
+.tour button,.tour select{width:auto;margin:0;min-height:44px;font-weight:700;font-size:14px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--link)}
+.tour button:active{filter:brightness(.88)}
+.tour button:focus-visible,.tour select:focus-visible{outline:3px solid #169ef3}
+.tour-hero{background:var(--club-banner,linear-gradient(120deg,#10213b,#135e60));color:white;padding:24px;overflow-wrap:anywhere}
+.tour-hero h2{font-size:clamp(22px,3vw,32px);line-height:1.14;margin:7px 0 16px;color:inherit}
+.tour-hero select{width:min(100%,520px);text-overflow:ellipsis;color:#0e2740;background:white}
+.tour-hero small,.tour-duty small{font-size:12px;letter-spacing:1.6px;font-weight:800}
+.tour-status{background:#d9f7ec;color:#0a4b40;padding:12px 24px}
+.tour-status.attention{background:#fff0d6;color:#70410a}
+.tour-status p{margin:2px 0;font-size:14px}
+.tour-body{display:grid;gap:14px;padding:16px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start;grid-template-rows:auto 1fr}
+.tour-body>div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;overflow-wrap:anywhere;min-width:0}
+.tour-duty,.tour-staff{grid-column:2}
+.tour-path{grid-column:1;grid-row:1/3}
+.tour-body h3{margin:0;font-size:19px;letter-spacing:-.4px}
+.tour-body p,.tour-body small{font-size:14px;line-height:1.5;color:var(--muted)}
+.tour-duty>button,.tour-staff>button,.tour-staff select{width:100%;margin:6px 0}
+.tour-duty>button:first-of-type,.tour-staff>button{color:white;background:var(--club-action,#085f59);border:none}
+.tour-duty summary{min-height:44px;color:var(--link)}
+.tour-progress b{color:var(--link);white-space:nowrap}
+.tour-path progress{width:100%;height:10px;accent-color:var(--club-action,#006851)}
+.tour-step{border-top:1px solid var(--line);padding:14px 0}
+.tour-step button{flex:none;max-width:40%;background:var(--secondary)}
+.tour-step label{display:flex;align-items:flex-start;gap:10px;min-height:44px;cursor:pointer}
+.tour-step input[type=checkbox]{margin:3px 0;width:22px;height:22px;flex:none;accent-color:var(--club-action,#085f59)}
+.tour-text p{margin:4px 0 0}
+@media(max-width:740px){
+ .tour-body{display:flex;flex-direction:column;padding:10px}
+ .tour-body>div{width:100%;padding:14px}
+ .tour-open small{display:none}
+ .tour-step{flex-direction:column;align-items:stretch}
+ .tour-step button{max-width:none}
+}

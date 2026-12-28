@@ -60,3 +60,20 @@ export function projectedEvents(source,game){
  }
  return events;
 }
+
+// Scoped to a single open board. Firestore snapshots and queued items are
+// replaced, never mutated. Changes to selection, tab or connection alone do
+// not require copying, sorting and replaying a full game.
+export function boardReader(summarize){
+ let previous,plan,final,state;
+ return (source,game)=>{
+  if(previous&&plan===game.crew.version&&final===game.us&&
+     previous.data===source.data&&previous.pending.length===source.pending.length&&
+     source.pending.every((item,i)=>item===previous.pending[i]&&
+       previous.rejected.has(item.id)===source.rejected.has(item.id)))return state;
+  const events=source.pending.length?projectedEvents(source,game):source.data.events;
+  state=summarize(events);
+  previous=source;plan=game.crew.version;final=game.us;
+  return state;
+ };
+}

@@ -3,7 +3,7 @@ import {brand,applyBrand} from './branding.js';
 import {openBook,bookReminder} from './book.js';
 import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
-import {projectedEvents} from './outbox.js';
+import {boardReader} from './outbox.js';
 import {screenControl} from './screen.js';
 import {rapidRepeat,canUndoPeriod,logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
@@ -163,6 +163,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }catch{note('Check the score, clock and sync status. Verify the current period before trying again.');}
   finally{locked=false;}
  }
+ const readBoard=boardReader(summarize);
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
  panel.refreshMatch=(next,games)=>{
   const updated=games.find(g=>g.id===game.id);
@@ -417,7 +418,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
   }
   const {pending,data,cached,failed}=source;
-  state=summarize(projectedEvents(source,game));
+  state=readBoard(source,game);
   panel.querySelector('.station-check')?.refresh();
   panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
