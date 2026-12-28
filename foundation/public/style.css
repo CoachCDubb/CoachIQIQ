@@ -583,3 +583,18 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  .coach-cue b{display:block;margin:0}
  .coach-scope select{margin-left:0}
 }
+
+/* Postgame report */
+.game-recap{font-size:16px;line-height:1.45;overflow-wrap:anywhere;margin:14px 0}
+.game-recap .recap-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.game-recap .recap-tools>*{width:auto;max-width:100%;margin:0;min-height:46px}
+.game-recap .recap-tools select{flex:1 1 220px}
+.game-recap .recap-head{padding:20px;border-radius:16px;background:linear-gradient(112deg,#0c223d,#114d55);color:white;margin:12px 0}
+.game-recap .recap-head h3{color:white;margin:6px 0 14px;font-size:clamp(21px,3vw,30px)}
+.game-recap .recap-head small,.game-recap .recap-head b{color:#a3f5d8}
+.game-recap .recap-head small{text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.game-recap details{margin:0;border:0;border-bottom:1px solid var(--line);padding:0}
+.game-recap summary{font-weight:750;padding:14px 4px;cursor:pointer}
+.game-recap .recap-row{display:grid;grid-template-columns:minmax(140px,1fr) 2fr;gap:16px;padding:10px 12px}
+.game-recap .recap-row:nth-child(even){background:var(--secondary,var(--bg));border-radius:9px}
+@media(max-width:580px){.game-recap .recap-row{grid-template-columns:1fr;gap:4px}}

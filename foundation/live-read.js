@@ -79,9 +79,9 @@ function tagReads(scouting){
  }
  return reads.sort((a,b)=>b.count-a.count);
 }
-function focusResult(label,events,crew,spots){
+export function focusResult(label,events,crew,spots){
  const count=(kind,side)=>events.filter(e=>e.kind===kind&&e.side===side).length;
- if(label==='Protect the ball')return crew.to?count('to',0)+' turnovers':'Turnovers unassigned';
+ if(label==='Protect the ball')return crew.to?count('to',0)+(count('to',0)===1?' turnover':' turnovers'):'Turnovers unassigned';
  if(label==='Finish the stop'){
   if(!crew.oreb||!crew.dreb)return 'Need both rebound assignments';
   const won=count('dreb',0),lost=count('oreb',1);

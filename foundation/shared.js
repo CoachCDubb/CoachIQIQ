@@ -1,3 +1,5 @@
+import {mountRecap} from '../offline-app/dist/recap-view.js';
+import {sharedData} from './shared-recap.js';
 import {courtside} from './courtside.js';
 import {rotation,tags,duration,signed} from './rotation.js';
 import {evaluate} from './objectives.js';
@@ -83,8 +85,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const entry=add(content,'div',null,'shared-entry');
  const feed=add(content,'div',null,'shared-feed');
  const info=add(content,'div');
- const tabs=['Entry','Rotation',...(keys.some(k=>tags[k])?['Tactics']:[]),'Coach',...(goals.length?['Game plan']:[]),'Box score','Shot charts','Play log'];
- let side=initialSide,tab=operator?'Entry':'Box score',state,source,roster=crew.roster||[],locked=false;
+ const reports=allowed(p,uid,'results');
+ const completed=reports?'Report':'Box score';
+ const tabs=[...(reports?['Report']:[]),'Entry','Rotation',...(keys.some(k=>tags[k])?['Tactics']:[]),'Coach',...(goals.length?['Game plan']:[]),'Box score','Shot charts','Play log'];
+ let side=initialSide,tab=game.us!=null?completed:operator?'Entry':'Box score',state,source,roster=crew.roster||[],locked=false;
  let last='',when=0,half=0;
  function note(text){warning.textContent=text;}
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
@@ -98,7 +102,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    panel.close();
    return openShared(db,program,updated,next,uid,assign,side);
   }
-  if(updated.us!==game.us){game=updated;tab='Box score';nav.querySelector('[data-assign]')?.remove();render();}
+  if(updated.us!==game.us){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
  };
  tap(top,'Close',()=>{
   if(!source?.pending.length||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
@@ -234,7 +238,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);
   add(score,'div',names[0]+'  '+state.teams[0].total.pts+' – '+state.teams[1].total.pts+'  '+names[1]);
   add(score,'small','Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
-  buttons.forEach(b=>{b.className=b.textContent===tab?'primary':'';b.hidden=['Entry','Tactics'].includes(b.textContent)&&final;});
+  buttons.forEach(b=>{b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Report'?!final:['Entry','Tactics'].includes(b.textContent)&&final;});
   entry.hidden=tab!=='Entry'||final;
   const focus=document.activeElement;
   info.replaceChildren();feed.replaceChildren();
@@ -261,6 +265,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     add(info,'p','First half · '+first.teams.map(t=>t.total.pts).join(' – ')+' · Recorded plays through period '+half);
     huddle(info,evaluate(crew,first),false,true);
    }else huddle(info,grades,final);
+  }
+  if(tab==='Report'&&final&&reports){
+   if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
+   else mountRecap(info,sharedData(game,state));
   }
   if(tab==='Box score'){
    if(final&&grades.length)huddle(info,grades,true);

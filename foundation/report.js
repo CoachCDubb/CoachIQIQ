@@ -1,3 +1,5 @@
+import {mountRecap} from '../offline-app/dist/recap-view.js';
+import {singleData} from '../offline-app/dist/recap.js';
 import {mountAnalytics} from '../offline-app/dist/analytics.js';
 import {doc,getDocFromServer} from 'firebase/firestore';
 import {coverage} from '../offline-app/dist/basketball.js';
@@ -101,6 +103,9 @@ function render(body,match,data){
  if(quality.gaps)add(body,'aside','Tracking gaps remaining: '+quality.gaps+'. Possession statistics may be incomplete.');
  const nav=add(body,'nav'),content=add(body,'div');
  const tabs={
+  'Final report'(){
+   mountRecap(content,singleData(game,data.log,changed?'The posted score changed to '+match.us+'–'+match.them+'. This report uses the original tracked final.':''));
+  },
   Overview(){
    const strip=add(content,'div');
    strip.className='periods';
