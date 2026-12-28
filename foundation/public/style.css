@@ -1379,3 +1379,12 @@ dialog.watch.center{width:min(620px,96vw);overflow-wrap:anywhere}
 .center-check h3{margin-top:18px}
 .privacy-note summary{cursor:pointer;font-weight:700;padding:12px 0}
 .center .bar{justify-content:space-between}
+
+.onboarding textarea{display:block;width:100%;font:inherit;line-height:1.5;padding:12px;resize:vertical;border-radius:12px}
+.onboarding .setup-form[hidden]{display:none}
+.onboarding .setup-content{margin:16px 0}
+.onboarding .setup-form>button{width:100%;min-height:50px}
+.onboarding .p-scroll{max-height:32vh;margin:12px 0}
+.onboarding .setup-review td{overflow-wrap:anywhere}
+.onboarding [role=status]:not(:empty){background:var(--secondary);padding:12px;border-radius:12px}
+.first-program button.primary{background:#9cf3d4;color:#0c263d;margin-top:12px}

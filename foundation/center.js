@@ -79,9 +79,10 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
    if(teams.length){
     const setup=card('Roster & schedule','Check returning players before importing. For a new season, use Season rollover in Players.');
     const row=actions(setup);
+    link(row,'Season setup','onboard',null,true);
     link(row,'Players','nav','Players');
     link(row,'Import roster','upload');
-    link(row,'Schedule game','game',null,!games.length);
+    link(row,'Schedule game','game');
     const template=add(setup,'a','Download editable roster template ↓');
     template.href='/CoachIQ-Roster.xlsx';template.download='CoachIQ-Roster.xlsx';
    }

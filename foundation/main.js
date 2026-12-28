@@ -1,3 +1,4 @@
+import {seasonSetup,setupStore} from './season-setup.js';
 import {center} from './center.js';
 import {staffRoute,connection,finder,pendingCounts} from './launch.js';
 import {trends} from './objective-view.js';
@@ -188,7 +189,7 @@ function workspace(user){
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
  const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
  function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
- let confirmed=false,settingsPanel,pilotPanel,findPanel,highlight='',notice='';
+ let confirmed=false,setupPanel,settingsPanel,pilotPanel,findPanel,highlight='',notice='';
  let link=staffRoute(location.hash);
  function dismissLink(){
   link=null;
@@ -280,6 +281,7 @@ function workspace(user){
   document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.shared-board')?.close();
   document.querySelector('dialog.live-view')?.close();
+  setupPanel?.close();
   settingsPanel?.close();
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
@@ -341,6 +343,7 @@ function workspace(user){
   if(board)board.refreshMatch(p,games);
   const devices=document.querySelector('dialog.devices[open]');
   if(devices&&!devices.matchesContext(p,games))devices.close();
+  if(setupPanel?.open&&(!head||setupPanel.context!==JSON.stringify([p.teams,p.season,p.name])))setupPanel.close();
   if(settingsPanel?.open&&(settingsPanel.context!==JSON.stringify(p)||settingsPanel.games!==games))settingsPanel.close();
   if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
   if(pilotPanel?.open&&(!p||pilotPanel.context!==JSON.stringify([p.staff,p.members,p.teams,p.season])))pilotPanel.close();
@@ -385,8 +388,9 @@ function workspace(user){
    <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
-    html+='<div class="first-program"><small>FIRST GAME</small><h2>Build your schedule</h2><p>Use + Game to add an opponent and date. Choose Assign stats on the matchup to split duties between iPads.</p></div>';
+    html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Upload your roster and paste your schedule together, or use + Game to add one matchup.</p>'+btn('Season setup','onboard','','primary')+'</div>';
    }
+   if(page==='Game Day'&&head&&teams.length)html+=btn('Season setup','onboard');
    if(page==='Game Day'&&options.basketball){
     const selected=featured?future.shift():null;
     if(selected){
@@ -522,6 +526,11 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='onboard'&&p?.owner===uid&&p.teams?.length){
+    setupPanel=seasonSetup(p,filter,setupStore(db,active.id,uid,p),perform,IS_PRODUCTION);
+    setupPanel.context=JSON.stringify([p.teams,p.season,p.name]);
+    return;
+   }
    if(act==='find')return find();
    if(act==='dismiss'){notice='';draw();return;}
    if(act==='retry-list'){

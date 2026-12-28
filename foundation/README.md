@@ -1,4 +1,4 @@
-# Phase 13B · Accounts, privacy and recovery
+# Phase 14 · Season setup
 
 **Use the block below for the pilot only.** For a school release, follow [Production and recovery](PRODUCTION.md).
 
@@ -20,9 +20,24 @@ Sign in on the same site with the original coach account. Check the program swit
 
 For a fresh setup use **+ Program**, enter school, season and first team, then open **Settings → My program** for branding, extra teams, the roster template, schedule and staff. Use fictional data on the pilot. Use **Settings → Backup & recovery** to review a single tracker or check the shared board before switching devices.
 
+## Set up the season
+
+Owners can open **Game Day → Season setup** or **Settings → My program → Season setup**. Add at least one team first. For a new year, complete Season rollover in Players before importing. Choose a team and upload the editable Excel roster, paste the schedule, or do both. Use the current roster download in Players when editing existing players by ID. Blank team cells use the selected team.
+
+Copy up to 60 rows from three spreadsheet columns, or paste text like this.
+
+```text
+Date,Opponent,Site
+11/12/2027,East,Home
+2027-11-15,Central,Away
+11/18/2027,North,Neutral
+```
+
+Review the teams, dates, sites and players. Save once while online. A roster version conflict or failed game write cancels the entire transaction. Existing matchups on the same date stay unchanged. Add intentional doubleheaders manually. Avoid scheduling manually on another device during import. If interrupted, reopen setup and review again. After saving choose **Open Game Day → Assign stats** for your first game.
+
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 13B**. Run **Settings → Pilot checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 14**. Run **Settings → Pilot checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -50,7 +65,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 13B** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 14** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
