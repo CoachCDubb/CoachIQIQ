@@ -385,13 +385,13 @@ test('book comparison requires explicit zeros and both values of optional rows',
 
 import {rapidRepeat,canUndoPeriod} from './bench.js';
 import {bookReminder} from './book.js';
-test('rapid taps distinguish a changed jersey from a cleared selection',()=>{
- const last={signature:'home rebound',number:'00',time:500};
- for(const n of ['','00'])assert.ok(rapidRepeat(last,last.signature,n,899));
- for(const n of ['0','1','11'])assert.equal(rapidRepeat(last,last.signature,n,501),false);
- assert.equal(rapidRepeat(last,'away rebound','00',501),false);
- assert.equal(rapidRepeat(last,last.signature,'00',900),false);
- assert.equal(rapidRepeat(last,last.signature,'00',100),false);
+test('rapid taps distinguish a deliberate jersey selection from a cleared selection',()=>{
+ const last={signature:'home rebound',time:500};
+ assert.ok(rapidRepeat(last,last.signature,'',899));
+ for(const n of ['00','0','1','11'])assert.equal(rapidRepeat(last,last.signature,n,501),false);
+ assert.equal(rapidRepeat(last,'away rebound','',501),false);
+ assert.equal(rapidRepeat(last,last.signature,'',900),false);
+ assert.equal(rapidRepeat(last,last.signature,'',100),false);
  assert.equal(rapidRepeat(null,last.signature,'00',501),false);
 });
 test('undo only an empty period, never roll back across live stats or clocks',()=>{

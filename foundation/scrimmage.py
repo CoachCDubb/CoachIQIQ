@@ -96,7 +96,10 @@ def full_game(browser, url, provision, compare_station):
                     credit(helper, rebounder, 'Offensive rebounds' if i < 2 else 'Defensive rebounds',
                            lineups[rebounder][(i+2)%5])
                 if i < len(shots):
-                    credit(lead, side, 'Make '+{'1':'FT','2':'2 PT','3':'3 PT'}[shots[i]], lineups[side][i%5])
+                    # Re-select #8 for the last two baskets of Q2. The same jersey
+                    # is intentional and must survive the 400 ms double tap guard.
+                    shooter = '8' if q == 2 and side and i == 7 else lineups[side][i%5]
+                    credit(lead, side, 'Make '+{'1':'FT','2':'2 PT','3':'3 PT'}[shots[i]], shooter)
                     if i < 3:
                         credit(helper, side, 'Assists', lineups[side][i+1])
             if q == 2 and i == 1:
@@ -167,7 +170,7 @@ def full_game(browser, url, provision, compare_station):
     totals = [r for r in rows if r['Player']=='Total']
     assert len(totals)==2
     lines = [({'#00':18,'#1':21,'#2':14,'#3':7,'#4':2,'#5':6}, (68,28,56,8,12)),
-             ({'#7':17,'#8':19,'#9':12,'#10':4,'#11':8}, (60,25,53,6,10))]
+             ({'#7':17,'#8':21,'#9':10,'#10':4,'#11':8}, (60,25,53,6,10))]
     for row, (players, shooting) in zip(totals, lines):
         assert tuple(int(row[k]) for k in ('PTS','FGM','FGA','3PM','3PA')) == shooting, row
         assert tuple(int(row[k]) for k in ('FTM','FTA','ORB','DRB','PF','AST','TO','STL')) == (4,4,8,20,4,12,4,4), row

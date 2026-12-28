@@ -1467,6 +1467,7 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 }
 .game-recap .recap-head .club-badge{float:right;margin:0 0 10px 12px}
 .school-theme .game-recap .recap-head .club-badge b{color:var(--club-action)}
+.shared-board .shot-queue details{margin:0;padding:0;border:0}
 .shared-board .shot-queue summary{display:list-item;min-height:44px;padding:12px 4px;cursor:pointer;font-weight:700}
 .shared-board .shot-queue details[open]{max-height:32vh;overflow:auto;overscroll-behavior:contain}
 .shared-board .shot-queue details[open] summary{position:sticky;top:0;background:var(--secondary)}

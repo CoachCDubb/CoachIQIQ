@@ -269,7 +269,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(stat||extra.answer)lastPlay=e.id;
   else if(kind!=='spot')lastPlay='';
   try{store.submit(e);}catch{lastPlay=previous;note('Local storage unavailable. Entry was not saved.');return false;}
-  last={signature,number,time:now};
+  last={signature,time:now};
   // The store already rendered the optimistic play. Only refresh jersey highlighting.
   if(stat){
    player.value='';if(out)out.value='';highlight();

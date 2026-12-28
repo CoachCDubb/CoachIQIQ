@@ -4,7 +4,7 @@
 
 ## Courtside changes
 
-The on-court line names the selected team. Each iPad keeps its own selection. The latest unmarked shot stays visible and **Earlier attempts** holds the rest. A different jersey can receive the same stat immediately. A second tap with no new selection within 400 ms is ignored.
+The on-court line names the selected team. Each iPad keeps its own selection. The latest unmarked shot stays visible and **Earlier attempts** holds the rest. Reselect a jersey to credit another play immediately, even for the same player. A second tap with no new selection within 400 ms is ignored.
 
 Pause the lead clock and check **Synced** on each device before advancing. The lead checks its own connection and queue. It cannot detect an offline manager's unsent plays. An accidental period can be undone before any subsequent active play. Under **Box score → Compare scorebook**, numbers stay in memory while you visit Play log on the same board. **Clear entries** resets the comparison. Closing the board, refreshing or republishing assignments ends the draft. If an entered book differs, the final confirmation points back to Box score.
 
