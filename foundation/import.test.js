@@ -82,3 +82,25 @@ test('compact navigation keeps the three main pages first and respects staff per
  assert.match(html,/Home.*Game Day.*History.*Teams.*Staff \(1\).*Settings.*aria-expanded="false"/);
  assert.doesNotMatch(html,/Scouting|Players|Practice/);
 });
+
+import {connection,searchGames,staffRoute} from './launch.js';
+test('staff game links are scoped and cannot act as invitations or manager routes',()=>{
+ const id='ABcd1234567890123456';
+ assert.deepEqual(staffRoute('#game='+id+'/'+id),{program:id,game:id});
+ for(const path of ['#join='+id,'#game='+id+'/', '#game='+id+'/'+id+'/more','#game=abc/'+id])assert.equal(staffRoute(path),null);
+});
+test('find game searches all teams and prioritizes today before past and final games',()=>{
+ const rows=[{...match,id:'a',us:0,them:12},{...match,id:'b',day:'2028-02-28'},{...match,id:'c',team:'JV',crew:{version:2}}];
+ const find=q=>searchGames(rows,q,match.day).map(r=>r.id);
+ assert.deepEqual(find('east'),['c','b','a']);
+ assert.deepEqual(find('SHARED  jv'),['c']);
+ assert.deepEqual(find('final 2028'),['a']);
+ assert.deepEqual(find('Varsity today'),['a']);
+});
+test('schedule status never claims a live connection while offline or waiting',()=>{
+ assert.equal(connection({},true).label,'Connecting');
+ assert.equal(connection({games:''},false).label,'Offline');
+ assert.equal(connection({games:'Could not load games'},true).retry,true);
+ assert.equal(connection({games:'Saving…'},true).label,'Saving');
+ assert.equal(connection({games:''},true).label,'Connected');
+});

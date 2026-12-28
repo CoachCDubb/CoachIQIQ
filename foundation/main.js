@@ -1,3 +1,4 @@
+import {staffRoute,connection,finder} from './launch.js';
 import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
@@ -68,7 +69,7 @@ function login(create=false){
  view.innerHTML=`<div class="welcome">
  <div class="playbook">
  <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
- <h2>Program<br>headquarters</h2>
+ <h2>From practice<br>to tipoff.</h2>
  <p>Plan practice, prepare for opponents and track games with your staff.</p>
  <svg viewBox="0 0 400 310" fill="none" aria-hidden="true">
  <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
@@ -82,13 +83,23 @@ function login(create=false){
  <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
  </g></svg></div>
  <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
- <button id="pairBench">Pair iPad · Game manager</button>
+ ${staffRoute(location.hash)?'<p class="staff-callout">Open this game with your staff account. The link requires program access.</p>':''}
+ <p class="coach-intro">Use your staff account for schedules, practices and results.</p>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
  <button>${create?'Create account':'Sign in'}</button></form>
+ <button type="button" id="reveal" aria-controls="password" aria-pressed="false">Show password</button>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
- ${create?'':'<button id="reset">Send password reset email</button>'}</div></div>`;
+ ${create?'':'<button id="reset">Send password reset email</button>'}</div>
+ <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Get a code for your coach.</p></div>
+ <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
+ el('reveal').onclick=()=>{
+  const visible=el('password').type==='password';
+  el('password').type=visible?'text':'password';
+  el('reveal').textContent=visible?'Hide password':'Show password';
+  el('reveal').setAttribute('aria-pressed',String(visible));
+ };
  el('switch').onclick=()=>{say('');login(!create);};
  click('pairBench',async()=>{
   try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
@@ -112,7 +123,7 @@ function show(user){
  el('account').textContent=user.email;
  click('out',()=>signOut(auth));
  if(user.isAnonymous){
-  view.querySelector('h1').textContent='GameDay';
+  view.querySelector('h1').textContent='Manager station';
   el('out').textContent='Leave station';
   stop=pairingScreen(db,user,el('content'));return;
  }
@@ -177,7 +188,37 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
- let confirmed=false,pilotPanel;
+ let confirmed=false,pilotPanel,findPanel,highlight='',notice='';
+ let link=staffRoute(location.hash);
+ function dismissLink(){
+  link=null;
+  history.replaceState(null,'',location.pathname+location.search);
+ }
+ function showGame(id){
+  if(!games.some(g=>g.id===id)){
+   notice='Game unavailable. Check the program or ask the coach for a current link.';
+   draw();return;
+  }
+  highlight=id;page='Game Day';filter='';draw();
+  const card=[...view.querySelectorAll('[data-match-id]')].find(c=>c.dataset.matchId===id);
+  if(card){
+   card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center'});
+  }
+ }
+ function resolveLink(){
+  if(!link||!confirmed||active?.id!==link.program||status.games!=='')return;
+  const id=link.game;dismissLink();showGame(id);
+ }
+ function find(){
+  if(!active||document.querySelector('dialog[open]'))return;
+  findPanel=finder(active.data().name,()=>games,today(),showGame);
+ }
+ function shortcut(e){
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&active&&!document.querySelector('dialog[open]')){
+   e.preventDefault();find();
+  }
+ }
+ document.addEventListener('keydown',shortcut);
  const grants=()=>all.map(d=>({id:d.id,results:allowed(d.data(),uid,'results')}));
  const canResume=saved=>shortcutAllowed(saved,grants(),confirmed||navigator.onLine);
  function enforceAccess(){
@@ -194,11 +235,22 @@ function workspace(user){
  let formWindow='all';
  let report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
  const status={};
+ function refreshConnection(){
+  const state=connection(status,navigator.onLine);
+  const note=el('network-note');
+  if(!note)return;
+  note.hidden=!state.note;
+  note.querySelector('strong').textContent=state.label;
+  note.querySelector('span').textContent=state.note;
+  note.querySelector('button').hidden=!state.retry;
+ }
  function track(key,snapshot){
   status[key]=snapshot.metadata.hasPendingWrites?'Saving…':snapshot.metadata.fromCache?'Connecting…':'';
+  refreshConnection();
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
+  findPanel?.close();highlight='';notice='';
   document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.shared-board')?.close();
   document.querySelector('dialog.live-view')?.close();
@@ -216,6 +268,7 @@ function workspace(user){
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
    for(const key of next.data().owner===uid?['games','requests']:['games']){
+     status[key]='Connecting…';
      subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
       if(closed||next.id!==active?.id)return;
       track(key,s);
@@ -230,17 +283,22 @@ function workspace(user){
         if(panel.dataset.resultsProgram===next.id&&!ids.has(panel.dataset.game))panel.close();
        }
       }
-      if(!s.docChanges().length)return;
+      if(!s.docChanges().length&&!(key==='games'&&!s.metadata.fromCache&&(!s.size||games.length!==s.size))){
+       if(key==='games')resolveLink();
+       return;
+      }
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
       if(key==='games'){
        games=rows;
+       if(findPanel?.open)findPanel.refresh();
+       resolveLink();
        practicePanel?.updateGames?.(games);
       }else requests=rows;
       draw();
      },err=>{
       if(closed||next.id!==active?.id)return;
       status[key]='Could not load '+key;
-      say(status[key]);
+      refreshConnection();say(status[key]);
       console.error('Could not load',key,err.code);
      }));
    }
@@ -278,7 +336,8 @@ function workspace(user){
   }
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
   if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your program will appear after approval.</p>';
-  if(!p&&!status.programs&&(!join||joined))html+='<h2>Get your staff together</h2><p>Head coaches can create a program. Joining a staff? Open the link from your head coach.</p>';
+  if(notice)html+='<div role="status" class="launch-note">'+safe(notice)+btn('Dismiss','dismiss')+'</div>';
+  if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program, enter your school and season, then add your first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p></div>';
   else if(p){
    const badge=/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(p.logo)?`<img alt="" src="${p.logo}">`:`<b>${safe(p.name.slice(0,2).toUpperCase())}</b>`;
    const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
@@ -291,9 +350,23 @@ function workspace(user){
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
    <div class="program-name"><small>${safe(p.season||'Season not set')} · ${safe(role)}</small>
    <h1>${safe(p.name)}</h1><select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
-   ${schedule&&teams.length?'<div class="program-tools">'+teamFilter+(can('schedule')?btn('+ Game','game','','primary'):'')+'</div>':''}</div>
+   <div class="program-tools">${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
+   <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
    <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
+   if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
+    html+='<div class="first-program"><small>FIRST GAME</small><h2>Build your schedule</h2><p>Use + Game to add an opponent and date. Choose Assign stats on the matchup to split duties between iPads.</p></div>';
+   }
+   if(page==='Game Day'&&options.basketball){
+    const selected=future[0]||past[0];
+    if(selected){
+     const shared=!!selected.crew;
+     const action=shared?btn('Open shared board','shared',selected.id,'primary'):head?btn('Set up iPads','assign',selected.id,'primary'):'';
+     html+='<div class="bench-next"><div><small>'+(shared?'SHARED ENTRY · PLAN '+safe(selected.crew.version):'SINGLE TRACKER')+'</small><h2>'+safe(selected.team)+' vs '+safe(selected.opponent)+'</h2><p>'+safe(selected.day)+' · '+(shared?'Check the sync badge on each device before tipoff.':'Use one tracker or publish assignments to share stats.')+'</p></div><div>'+action+btn('Check this device','pilot')+'</div></div>';
+    }
+    html+=
+    '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and use Find game, or ask for the staff game link under More. It does not grant access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
+   }
    if(page==='History'||page==='Game Day')html+=shortcuts;
    if(page==='History'){
     html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
@@ -365,7 +438,9 @@ function workspace(user){
   const navLeft=view.querySelector('nav')?.scrollLeft||0;
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
-  if(el('program'))el('program').onchange=e=>choose(all.find(d=>d.id===e.target.value));
+  refreshConnection();
+  if(highlight)for(const card of view.querySelectorAll('[data-match-id]'))card.classList.toggle('found-game',card.dataset.matchId===highlight);
+  if(el('program'))el('program').onchange=e=>{if(link)dismissLink();choose(all.find(d=>d.id===e.target.value));};
   view.querySelector('nav button.primary')?.setAttribute('aria-current','page');
   const nav=view.querySelector('nav');
   if(nav){
@@ -416,6 +491,23 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='find')return find();
+   if(act==='dismiss'){notice='';draw();return;}
+   if(act==='retry-list'){
+    subs.forEach(stop=>stop());subs=[];
+    choose(active);return;
+   }
+   if(act==='staff-game'){
+    const url=location.origin+location.pathname+'#game='+active.id+'/'+id;
+    const parent=active.id;
+    try{
+     await navigator.clipboard.writeText(url);
+     if(closed||active?.id!==parent)return;
+     const b=[...view.querySelectorAll('[data-act=staff-game]')].find(x=>x.dataset.id===id);
+     if(b){b.textContent='Copied · Staff only';setTimeout(()=>b.textContent='Copy staff game link',3000);}
+    }catch{if(!closed&&active?.id===parent)prompt('Copy for existing staff only. This link does not grant access.',url);}
+    return;
+   }
    if(act==='out'){
     await setPersistence(auth,browserSessionPersistence);
     return await signOut(auth);
@@ -526,7 +618,7 @@ function workspace(user){
     return;
    }
    if(act==='display-mode'){el('theme').click();draw();return;}
-   if(act==='nav'){page=id;view.querySelector('nav')?.classList.remove('expanded');draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});window.scrollTo(0,0);}
+   if(act==='nav'){highlight='';page=id;view.querySelector('nav')?.classList.remove('expanded');draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});window.scrollTo(0,0);}
    if(act==='open'){page='Game Day';filter=id;draw();}
    if(act==='invite'){
     try{await navigator.clipboard.writeText(invite);say('Invitation copied. Send it privately to your staff.');}
@@ -630,6 +722,13 @@ function workspace(user){
   }
   all=s.docs;
   if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites){confirmed=true;enforceAccess();}
+  if(link&&confirmed&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites){
+   const target=all.find(d=>d.id===link.program);
+   if(target){choose(target);resolveLink();return;}
+   dismissLink();
+   choose(all.find(d=>d.id===active?.id)||all[0]);
+   notice='This game link requires staff access. Check your account or ask the coach for an invitation.';draw();return;
+  }
   if(join&&!joined&&all.some(d=>d.id===join)){joined=true;requested=false;history.replaceState(null,'',location.pathname);choose(all.find(d=>d.id===join));return;}
   choose(all.find(d=>d.id===active?.id)||all[0]);
  },()=>{
@@ -640,6 +739,7 @@ function workspace(user){
   say('Cannot load programs. Check published rules and sign in again.');
  });
  return ()=>{
+  document.removeEventListener('keydown',shortcut);
   closed=true;unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
@@ -654,5 +754,6 @@ el('theme').onclick=()=>{
 try{if(localStorage.getItem('theme')==='dark')el('theme').click();}catch{}
 onAuthStateChanged(auth,show);
 window.addEventListener('hashchange',event=>{
- if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
+ if(staffRoute(location.hash)&&!document.querySelector('dialog[open]'))show(auth.currentUser);
+ else if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
 });

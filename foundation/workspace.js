@@ -53,7 +53,8 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe},featured=fal
   results?open?action('Start / resume','track',true):action('Game report','report',true):
   open?action('Watch live','watch',true):'';
  const extras=history?'':[
-  open&&solo&&results?action('Watch live','watch'):'',
+  action('Copy staff game link','staff-game')+
+  (open&&solo&&results?action('Watch live','watch'):''),
   !open&&solo&&results?action('Open tracker','track'):'',
   solo&&results?action('Cloud recovery','recover'):'',
   solo&&results?action(open?'Enter score':'Edit score','score'):'',
@@ -63,7 +64,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe},featured=fal
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const meta=safe(g.team)+' · '+safe(g.site);
- return `<div class="row fixture${featured?' featured':''}">
+ return `<div data-match-id="${safe(g.id)}" class="row fixture${featured?' featured':''}">
   ${featured&&basketball?artwork:''}
   <div class="match-line">
    ${featured?'':'<time datetime="'+safe(g.day)+'">'+date.month+'<b>'+date.number+'</b></time>'}

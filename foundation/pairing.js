@@ -4,29 +4,41 @@ import {managerScreen} from './game-manager.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function pairingScreen(db,user,container){
  const key='bench-pair:'+user.uid;
- let done=false,off,close,timer,ref;
+ let done=false,off,close,ref;
  const title=document.createElement('h2'),info=document.createElement('p'),pin=document.createElement('code');
  const retry=document.createElement('button');
+ const help=document.createElement('p');
+ help.textContent='On the coach’s device, open Game Day → Assign stats. Publish the manager’s duties, then enter this code on their card. Leave this tab open.';
+ const remaining=document.createElement('strong');
+ remaining.className='pair-time';
+ let tick;
+ function stopClock(){clearInterval(tick);remaining.textContent='';}
  title.textContent='Pair this iPad';retry.textContent='New code';
  function open(route){
-  clearTimeout(timer);off?.();
+  stopClock();off?.();
   if(done)return;
   sessionStorage.setItem(key,JSON.stringify(route));
   close=managerScreen(db,route,container,true);
  }
  async function generate(){
-  off?.();clearTimeout(timer);
+  stopClock();off?.();
   if(ref)deleteDoc(ref).catch(()=>{});
-  container.replaceChildren(title,info,pin,retry);
+  container.replaceChildren(title,info,pin,remaining,help,retry);
   retry.disabled=true;pin.textContent='';info.textContent='Connecting…';
   const code=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>alphabet[v%32]).join('');
   ref=doc(db,'benchPairs',code);
   try{
+   const expires=Date.now()+600000;
    await setDoc(ref,{uid:user.uid,at:serverTimestamp()});
    if(done)return;
    pin.textContent=code.match(/.{4}/g).join(' ');
-   info.textContent='Show this code only to your coach. It expires in 10 minutes.';
-   timer=setTimeout(()=>{pin.textContent='';info.textContent='Code expired. Request another.';},600000);
+   info.textContent='Show this one-time code only to your coach.';
+   function countdown(){
+    const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));
+    remaining.textContent='Expires in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    if(!seconds){stopClock();pin.textContent='';info.textContent='Code expired. Request another.';}
+   }
+   tick=setInterval(countdown,1000);countdown();
    const current=ref;
    off=onSnapshot(current,snap=>{
     const data=snap.data();
@@ -41,7 +53,7 @@ export function pairingScreen(db,user,container){
  retry.onclick=generate;
  const route=sessionStorage.getItem(key);
  if(route)open(JSON.parse(route));else generate();
- return ()=>{done=true;clearTimeout(timer);off?.();close?.();if(ref)deleteDoc(ref).catch(()=>{});};
+ return ()=>{done=true;stopClock();off?.();close?.();if(ref)deleteDoc(ref).catch(()=>{});};
 }
 
 export function bindDevice(db,program,game,operator,version,code){
