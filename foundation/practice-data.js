@@ -139,6 +139,11 @@ export function validate(kind,d){
   return;
  }
  requireValue(string(d.playerId,64)&&skills.includes(d.skill),'Select a player and development area.');
+ if(kind==='workout'){
+  requireValue(d.skill==='Shooting'&&['Three-point','Midrange','Free throws'].includes(d.range)&&
+   typeof d.shots==='string'&&/^[0-9]{1,300}$/.test(d.shots)&&(d.range!=='Free throws'||/^[05]+$/.test(d.shots)),'Check workout attempts.');
+  return;
+ }
  if(kind==='goal'){
   requireValue(string(d.title,100)&&string(d.unit,40)&&number(d.target)&&number(d.baseline)&&d.target!==d.baseline&&string(d.action,1000),'Add a measurable goal, different start and target values, units and an action plan.');
   requireValue(Array.isArray(d.log)&&d.log.length<=200&&d.log.every(x=>date(x.day)&&number(x.value)&&string(x.note,600,true)&&string(x.by,128)),'Check progress entries and the 200-entry limit.');

@@ -104,3 +104,33 @@ test('follow-ups scope private readings by season and team and credit declining 
  assert.equal(rows.get('p').met,1);
  assert.equal(rows.get('p').ratings.get('Passing')[0].day,'2027-01-03');
 });
+
+import {shooting,line,gameNumbers,weekRows,makeWeek,tracks} from './practice-intel.js';
+test('spot summaries pool attempts, distinguish shot ranges and require five samples for a priority',()=>{
+ const rows=[{range:'Three-point',shots:'550001'},{range:'Three-point',shots:'5'},{range:'Free throws',shots:'05'}];
+ const s=shooting(rows,'Three-point');
+ assert.equal(s.total,7);assert.equal(s.made,3);
+ assert.equal(s.priority.label,'Left corner');
+ assert.equal(line(s.zones[0]),'3/6 · 50%');
+ assert.equal(line(shooting(rows,'Free throws')),'1/2 · 50%');
+ assert.equal(line(shooting(rows,'Midrange')),'—');
+ assert.deepEqual(gameNumbers([{fg:5,fga:11,three:2,threes:4,ft:1,fta:2}]),[{made:2,total:4},{made:3,total:7},{made:1,total:2}]);
+});
+test('workout validation blocks invalid spots, long or empty workouts',()=>{
+ const base={team:'Blue',season:'2027',playerId:'p',skill:'Shooting',day:'2027-01-02',range:'Free throws'};
+ for(const shots of ['','1','50x','5'.repeat(301)])assert.throws(()=>validate('workout',{...base,shots}));
+ validate('workout',{...base,shots:'05'});
+ validate('workout',{...base,range:'Midrange',shots:'0123456789'});
+});
+test('weekly planning handles opponents across a week boundary and preserves booked days',()=>{
+ const rows=weekRows('2027-01-01',[{team:'Blue',day:'2027-01-04'},{team:'Blue',day:'2026-12-28'}],
+  [{team:'Blue',day:'2026-12-30',state:'Scheduled'}],'Blue');
+ assert.equal(rows[6].minutes,45);assert.equal(rows[1].minutes,45);
+ assert.throws(()=>makeWeek([rows[0]],'16:00','Gym'));
+ assert.throws(()=>makeWeek([rows[2]],'16:00','Gym'));
+ const [draft]=makeWeek([{...rows[6],team:'Blue',season:'2027'}],'16:00','Gym');
+ validate('plan',draft);
+ assert.equal(draft.day,'2027-01-03');
+ assert.equal(draft.blocks.reduce((s,b)=>s+b.minutes,0),45);
+ for(const track of Object.values(tracks))for(const skill of track)assert.equal(buildSession(skill,45).blocks.length,4);
+});

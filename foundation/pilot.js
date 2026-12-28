@@ -170,7 +170,7 @@ function ownerReview(panel,db,id,p,games){
    const counts=await Promise.all(['practices','development','rosterArchives'].map(async name=>
     (await timeout(getCountFromServer(collection(db,'programs',id,name)))).data().count));
    result.replaceChildren();
-   table(result,['Record type','Count'],['Practices, drills and templates','Goals and evaluations','Roster archives'].map((label,i)=>[label,counts[i]]));
+   table(result,['Record type','Count'],['Practices, drills and templates','Development records','Roster archives'].map((label,i)=>[label,counts[i]]));
   }catch{result.textContent='Counts unavailable. Check the connection and owner access.';}
   finally{e.target.disabled=false;}
  });

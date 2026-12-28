@@ -1243,3 +1243,38 @@ dialog.training{width:min(100%,1040px);border:0;padding-inline:clamp(12px,3vw,32
  .training .p-root>nav button{grid-column:span 2;white-space:normal;font-size:13px;padding:6px 2px}
  .training .p-root>nav button:nth-child(n+4){grid-column:span 3}
 }
+
+/* Weekly planning and private player development */
+.week-day{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.week-day strong{grid-column:span 2}
+.week-label small{display:block;letter-spacing:.5px}
+.training .week-label button{margin:4px 0;padding:6px;width:auto}
+.workout-layout{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:18px;margin-top:14px}
+.workout-layout>*{min-width:0}
+.workout-map{position:relative;margin:10px auto;max-width:520px}
+.workout-map svg.shot-court{display:block;width:100%;max-width:none;height:auto;border-radius:16px;margin:0}
+.training .workout-map :is(button,strong){position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);margin:0;min-height:44px;min-width:44px;width:auto;border:2px solid white;border-radius:24px;background:#102f48!important;color:white!important;padding:4px;font-size:14px;box-shadow:0 4px 10px #08283744}
+.training .workout-map [aria-pressed=true]{background:#007456!important;outline:3px solid #70edca}
+.training .workout-controls .p-actions button{font-size:20px;min-height:64px}
+.training .workout-controls .p-actions button+button{background:#ffdfcc!important;color:#64301d!important}
+.training .workout-controls p:last-child{font-size:14px;margin:12px 0 0}
+.workout-stats p{margin:6px 0}
+.role-steps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.training .role-steps .training-focus{display:flex;flex-direction:column;margin:0}
+.role-steps button{margin-top:auto}
+.training .player-card .p-scroll table{width:100%}
+@media(max-width:680px){
+ .week-day{grid-template-columns:1fr 1fr;gap:6px}
+ .week-label{grid-column:1/-1}
+ .training .week-label button{float:right;margin:0}
+ .workout-layout,.role-steps{grid-template-columns:minmax(0,1fr);gap:6px}
+ .training .workout-controls{margin:0}
+ .training .workout-controls h2{font-size:23px}
+ .training .workout-controls .p-actions{margin:6px 0}
+}
+@media print{
+ .training .player-card .training-hero{background:white;padding:0}
+ .training .player-card .training-hero :is(small,h2,p){color:black}
+ .training .player-card .p-scroll{overflow:visible}
+ .training .player-card table{break-inside:avoid}
+}
