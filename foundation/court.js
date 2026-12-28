@@ -84,6 +84,6 @@ export function openCourt(auth,db,match,players=[]){
  document.body.append(panel);
  panel.showModal();
  status();
- frame.srcdoc=new TextDecoder().decode(Uint8Array.from(atob(GAME_DAY_HTML),c=>c.charCodeAt(0)));
+ frame.srcdoc=GAME_DAY_HTML;
  panel.append(frame);
 }
