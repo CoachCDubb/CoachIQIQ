@@ -1,3 +1,5 @@
+import {builder} from './practice-builder.js';
+import {repSummary} from './training.js';
 import {allowed as permits} from './pilot-data.js';
 import {readDirectory} from './roster-data.js';
 import {practiceNotes,candidates,loadFinals} from './season-data.js';
@@ -11,6 +13,7 @@ import {development} from './development.js';
 function calendar(ctx){
  const {area,team,plans,day,uid}=ctx;
  const writable=ctx.current===ctx.season;
+ if(writable)builder(ctx,source=>planEditor(ctx,null,source,day));
  const row=actions(area);
  if(writable)button(row,'New practice',()=>planEditor(ctx,null,null,day),true);
  button(row,'Previous week',()=>move(shift(day,-7)));
@@ -67,6 +70,11 @@ function attendanceView(ctx){
  const rows=attendanceSummary(completed);
  if(rows.length)table(area,['Player','Attendance',...attendance],rows.map(x=>[x.name+' · '+x.playerId.slice(0,6),x.rate,...x.counts]));
  else add(area,'p','Take attendance on a saved practice and mark it Completed to see totals.');
+ const reps=repSummary(completed);
+ if(reps.length){
+  add(area,'h3','Team reps · completed practices');
+  table(area,['Drill','Successful','Attempts','Rate'],reps.map(r=>[r.title,r.makes,r.attempts,r.rate]));
+ }
  for(const item of ctx.items.slice().sort((a,b)=>b.data.day.localeCompare(a.data.day))){
   const r=item.data,box=group(area,'row');
   add(box,'div',r.day+' · '+r.title+' · '+r.roll.filter(x=>x.mark!=='Unmarked').length+' marked');
@@ -107,7 +115,7 @@ function gameView(ctx,db,program){
 }
 
 export function openPractice(db,program,p,uid,games,initial,draft=null){
- const panel=add(document.body,'dialog',null,'watch practice');
+ const panel=add(document.body,'dialog',null,'watch practice training');
  panel.setAttribute('aria-label','Practice center');
  panel.context=JSON.stringify([p.season,p.teams,p.staff,p.members]);
  const allowed=(id,key)=>permits(p,id,key);

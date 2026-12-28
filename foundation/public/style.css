@@ -1179,3 +1179,54 @@ dialog.station-check{width:min(440px,94vw);max-height:90dvh;overflow:auto;paddin
 .station-result[data-ready=true]{color:#006b52}
 .station-check p{font-size:14px;line-height:1.5;margin:10px 0 14px;color:#334d65}
 .station-check summary{cursor:pointer;padding:14px 0;font-weight:750;border-top:1px solid #d3e0e6}
+
+/* Practice and player development */
+dialog.training{width:min(100%,1040px);border:0;padding-inline:clamp(12px,3vw,32px);border-radius:22px}
+.training .p-root>nav{display:flex;gap:6px;overflow:auto;margin:16px 0;padding:5px;background:var(--secondary);border-radius:16px}
+.training .p-root>nav button{margin:0;flex:1 0 auto;width:auto;border:0;background:transparent;color:inherit}
+.training .p-root>nav button[aria-pressed=true]{background:#10384b;color:white;box-shadow:0 3px 8px #0c20301f}
+.training .training-hero,.training .p-clock{background:radial-gradient(circle at 90% -20%,#147367,transparent 55%),linear-gradient(113deg,#091f36,#103949);color:white;border-radius:20px;padding:clamp(16px,3vw,28px);margin:14px 0}
+.training .training-hero :is(h2,small,p,label),.training .p-clock :is(h2,p,small){color:white}
+.training .training-hero small,.training .p-clock small{color:#94f2cf}
+.training .training-hero h2{font-size:clamp(24px,4vw,34px);letter-spacing:-.8px;line-height:1.1}
+.training .training-hero p{margin:6px 0 16px;color:#cee1ec}
+.training-options,.training-fit,.training-rating{display:grid;grid-template-columns:1.5fr 1fr 1fr;align-items:end;gap:10px}
+.training .training-options select,.training .training-options button,.training .training-fit button{height:50px;margin-bottom:0}
+.training .training-options select{color:#122f43;background:white;border:none}
+.training .training-hero button,.training .p-clock button.primary{background:#86f3c6;color:#082f32;border:none}
+.training-preview,.training-agenda,.training-reps{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+.training-segment{background:#2a646e;border-radius:6px;text-align:center;font-size:14px;padding:6px 0;flex-basis:0}
+.training-segment:nth-child(2n){background:#295066}
+.training-segment:first-child,.training-segment:nth-last-child(2){background:#87efc8;color:#07352f}
+.training-flow{width:100%;font-size:13px;color:#d9e9ef;margin-top:5px;line-height:1.7}
+.training .p-area .p-session,.training .p-sheet article,.training .training-goal,.training .training-focus{padding:18px;border:1px solid var(--line);background:var(--secondary);border-radius:16px;margin:14px 0}
+.training .p-sheet article{border-left:5px solid #19ae89}
+.training .p-area .p-session button,.training .training-focus button{width:auto}
+.training .training-fit{grid-template-columns:1fr 130px 110px;margin-top:18px}
+.training .training-agenda button{margin:0;font-size:13px;flex-basis:134px;width:auto;padding:8px}
+.training .training-issue{color:#a64c14}
+.training-grip{float:right;touch-action:none;user-select:none;cursor:grab;padding:10px 16px;font-weight:650;border:1px solid var(--line);border-radius:12px}
+.training .p-blocks article>.p-grid{clear:both;padding-top:10px}
+.training-drop{outline:3px solid #1eb688}
+.training .p-clock>b{letter-spacing:-2px;color:#9ef8d6;line-height:1.25}
+.training-next{text-align:center;color:#d0e6f5}
+.training-reps{align-items:center;border-top:1px solid #ffffff40;padding-top:16px;gap:8px}
+.training .training-reps button{width:auto;flex:auto;margin:0}
+.training-reps strong{flex:1 0 180px}
+.training-player{display:grid;grid-template-columns:1fr 2fr;align-items:center;gap:14px;margin:8px 0}
+.training-rating{align-items:center;font-size:14px;margin:10px 0}
+.training-rating meter{width:100%;height:20px}
+.training-plot{display:flex;align-items:end;gap:10px;overflow:auto;padding-top:10px}
+.training-column{flex:1;text-align:center;font-size:13px}
+.training-column div:first-of-type{background:#16a983;border-radius:6px 6px 0 0;margin:4px auto;max-width:72px}
+.training-column:first-child div:first-of-type{background:#7895a8}
+@media(max-width:620px){
+ .training-options{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+ .training-options button,.training .training-fit h3{grid-column:1/-1}
+ .training .training-fit{grid-template-columns:1fr 1fr}
+ .training .training-rating{grid-template-columns:1fr 1fr}
+ .training-rating meter{display:none}
+ .training .p-root>nav{flex-wrap:nowrap;justify-content:start}
+ .training .p-root>nav button{white-space:nowrap}
+}
+@media print{.training .p-sheet article{margin:6px 0;padding:6px 12px;background:white}}

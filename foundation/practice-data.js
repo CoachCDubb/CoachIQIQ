@@ -15,7 +15,30 @@ export const library=[
  ['Transition safety','Transition',12,'Play 3-on-2 into 2-on-1. Identify the safety, stop the ball and protect the rim.'],
  ['Three stops','Defense',15,'Play live half court. The defense must secure three consecutive stops including rebounds.'],
  ['Advantage reads','Decision making',12,'Start 3-on-3 with a trailing defender. Attack the advantage and make the next pass.'],
- ['Pressure free throws','Shooting',5,'Shoot in pairs after a sprint. Record makes out of ten, using the normal routine.']
+ ['Pressure free throws','Shooting',5,'Shoot in pairs after a sprint. Record makes out of ten, using the normal routine.'],
+ ['Five spots, two directions','Shooting',10,'Pairs rotate around five spots. Catch ready, shoot and follow. Track makes in both directions.'],
+ ['Screen into space','Shooting',12,'Use a pin-down. Read the defender and curl or fade. Passer hits the outside hand.'],
+ ['One more for three','Shooting',14,'Play 4-on-4. An extra pass after a paint touch earns a bonus point for a made three.'],
+ ['Inside-hand finishes','Finishing',8,'Alternate sides. Finish off the outside foot with the inside hand. Keep the ball away from the defender.'],
+ ['Two-foot stops','Finishing',10,'Attack the lane, land on balance, pivot away from the contest and finish high.'],
+ ['Chase from the wing','Finishing',12,'Start the defender a step behind. Protect the ball, change pace and finish before the contest.'],
+ ['Paint touch game','Finishing',15,'Play 3-on-3. Score only after a paint touch. Read the help before choosing a finish or kick-out.'],
+ ['Mirror dribble','Ball handling',8,'Pairs mirror direction and speed changes. Keep eyes on the partner. Switch leaders every 30 seconds.'],
+ ['Trap escape','Ball handling',10,'Two defenders trap along the sideline. Retreat, protect the ball and hit the middle release.'],
+ ['Two gates','Decision making',12,'A defender closes one gate on the catch. Attack the other gate or pass ahead within two dribbles.'],
+ ['Pass through windows','Passing',8,'In threes, pass around a live defender. Show a target and change the passing angle with a pivot.'],
+ ['Hit the cutter','Passing',10,'Deny the wing. Read the back cut and deliver a bounce pass into space. Rotate all three roles.'],
+ ['No-dribble advantage','Passing',14,'Play 4-on-3 without dribbles. Score after a cut or a reversal. Rotate the extra defender in after each stop.'],
+ ['Shell to live','Defense',12,'Start 4-on-4. Move on the flight of each pass. Go live after two reversals and finish with a rebound.'],
+ ['Find and seal','Rebounding',8,'Pairs start facing the rim. On release find a body, turn and hold legal position until the catch.'],
+ ['Long rebound reads','Rebounding',12,'Shoot from alternating corners. Weak-side players read the flight and pursue beyond the lane.'],
+ ['Outlet to advantage','Transition',14,'Rebound 3-on-3 and attack the other basket. Require a wide outlet and a rim runner.'],
+ ['Player-led huddle','Leadership',6,'A rotating captain explains the defensive priority. Ask a teammate to repeat the cue before the first rep.'],
+ ['Talk through screens','Leadership',10,'Play 3-on-3 with one screening action. Call the coverage early and echo it. Rotate the communicator.'],
+ ['Last possession','Leadership',12,'Down two with 14 seconds left. Players organize a timeout, run the play and review the decision.'],
+ ['Pace and recover','Conditioning',8,'Alternate controlled advances and walk-back recovery. Maintain balance on each stop. Adjust work to readiness.'],
+ ['Lane waves','Conditioning',10,'Run three lanes with a pass ahead and a finish. Rotate through a recovery group between trips.'],
+ ['Change of possession','Conditioning',12,'Play short full-court shifts with equal rest. On turnovers sprint back to protect the rim.']
 ].map(([title,category,minutes,cue])=>({title,category,minutes,cue}));
 
 export const defaultBlocks=()=>[0,2,4,9,11].map(i=>block(library[i]));
@@ -105,6 +128,7 @@ export function validate(kind,d){
    string(b.title,100)&&minutes(b.minutes)&&string(b.cue,1000,true)&&string(b.lead,128,true)&&typeof b.done==='boolean'),
    'Use 1–30 drills, each with a title and 1–180 whole minutes.');
   requireValue(duration(d.blocks)<=480,'Limit practice to eight hours.');
+  requireValue(d.blocks.every(({reps:r})=>r===undefined||(kind==='plan'&&Number.isInteger(r?.makes)&&Number.isInteger(r.attempts)&&r.makes>=0&&r.makes<=r.attempts&&r.attempts<=9999)),'Check successful reps and attempts.');
   if(kind==='template')return;
  }
  requireValue(string(d.team,80)&&string(d.season,30,true)&&date(d.day),'Choose a team and a valid date.');
