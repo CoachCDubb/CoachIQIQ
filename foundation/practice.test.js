@@ -60,3 +60,47 @@ test('recommendations preserve the game cue without mutating the library',()=>{
  assert.ok(b.cue.startsWith('Rebound.'));
  assert.ok(!library[4].cue.startsWith('Rebound.'));
 });
+
+import {buildSession,fitMinutes,followUps,focuses,repSummary} from './training.js';
+test('every theme fits gym time and produces a valid independent plan',()=>{
+ for(const skill of focuses)for(const minutes of [30,45,60,75,90,105,120,150,180]){
+  const source=buildSession(skill,minutes);
+  const draft=blankPlan('Blue','2027','2027-01-04',source);
+  validate('plan',draft);
+  assert.equal(draft.blocks.reduce((n,b)=>n+b.minutes,0),minutes);
+  assert.equal(draft.blocks[0].title,'Dynamic warm-up');
+  assert.equal(draft.blocks.at(-1).title,'Pressure free throws');
+  assert.ok(draft.blocks.every(b=>b.cue));
+ }
+ assert.throws(()=>buildSession('unknown',60));
+ assert.throws(()=>buildSession('Defense',0));
+});
+test('time fitting handles extreme ratios and capacity without losing a minute',()=>{
+ for(const n of [3,60,181,465,480]){
+  const sizes=fitMinutes([{minutes:180},{minutes:1},{minutes:0}],n);
+  assert.equal(sizes.reduce((a,b)=>a+b,0),n);
+  assert.ok(sizes.every(v=>Number.isInteger(v)&&v>=1&&v<=180));
+ }
+ assert.throws(()=>fitMinutes([],60));
+ assert.throws(()=>fitMinutes([{minutes:1}],181));
+});
+test('team rep totals exclude unfinished sessions and reset on copy',()=>{
+ const p=plan();p.state='Completed';
+ p.blocks[0].reps={makes:1,attempts:3};
+ validate('plan',p);
+ assert.equal(templateOf(p).blocks[0].reps,undefined);
+ const other=structuredClone(p);other.blocks[0].reps={makes:3,attempts:3};
+ assert.deepEqual(repSummary([p,other,{...p,state:'Scheduled'}]),[{title:p.blocks[0].title,makes:4,attempts:6,rate:'67%'}]);
+ p.blocks[0].reps.makes=4;
+ assert.throws(()=>validate('plan',p));
+});
+test('follow-ups scope private readings by season and team and credit declining targets',()=>{
+ const base={team:'Blue',season:'2027',playerId:'p',skill:'Passing',day:'2027-01-11',baseline:5,target:2,log:[]};
+ const goal=values=>({kind:'goal',data:{...base,...values}});
+ const review=day=>({kind:'evaluation',data:{...base,day}});
+ const rows=followUps([goal({}),goal({team:'Red'}),goal({season:'2026'}),goal({log:[{value:1}]}),
+  review('2027-01-02'),review('2027-01-03')],'Blue','2027','2027-01-04');
+ assert.equal(rows.get('p').due,1);
+ assert.equal(rows.get('p').met,1);
+ assert.equal(rows.get('p').ratings.get('Passing')[0].day,'2027-01-03');
+});

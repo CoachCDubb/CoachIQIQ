@@ -1,3 +1,5 @@
+import {orderHandle} from './practice-builder.js';
+import {fitMinutes} from './training.js';
 import {add,group,actions,button,field,submit} from './practice-ui.js';
 import {block,blankPlan,templateOf,attendance,captureRoll,duration,states,timeline,today} from './practice-data.js';
 
@@ -13,7 +15,20 @@ export function planEditor(ctx,old=null,source=null,day=today()){
  start.required=true;
  field(grid,'Location','location',data.location);
  field(form,'Practice focus','focus',data.focus,'textarea',600);
- const summary=add(form,'h3');
+ const toolbar=group(form,'training-fit');
+ const summary=add(toolbar,'h3');
+ const fit=field(toolbar,'Total minutes','length',duration(data.blocks),'number');
+ // The fit field is optional and should never block saving a valid manual agenda.
+ fit.type='text';fit.inputMode='numeric';fit.maxLength=3;
+ const issue=add(form,'div',null,'training-issue');
+ button(toolbar,'Fit time',()=>{
+  try{
+   const sizes=fitMinutes(data.blocks,Number(fit.value));
+   data.blocks.forEach((b,i)=>b.minutes=sizes[i]);
+   render();
+  }catch(e){issue.textContent=e.message;}
+ });
+ const agenda=group(form,'training-agenda');
  const list=group(form,'p-blocks');
  const picker=group(form);
  const options=ctx.drills.map((d,i)=>[String(i),d.category+' · '+d.title]);
@@ -27,6 +42,12 @@ export function planEditor(ctx,old=null,source=null,day=today()){
  }
  function refresh(){
   const mins=duration(data.blocks);
+  issue.textContent='';
+  agenda.replaceChildren();
+  data.blocks.forEach((b,i)=>{
+   const jump=button(agenda,(i+1)+' · '+(b.title||'Untitled')+' · '+b.minutes+'m',()=>list.children[i].scrollIntoView({block:'center'}));
+   jump.style.flexGrow=Math.max(1,b.minutes);
+  });
   const times=start.value&&Number.isFinite(mins)?timeline(start.value,data.blocks):[];
   summary.textContent=mins+' minutes · '+data.blocks.length+' blocks'+(times.length?' · Finish '+times.at(-1).to:'');
   [...list.children].forEach((el,i)=>el.querySelector('small').textContent=(i+1)+' · '+(times[i]?.from||'—'));
@@ -37,9 +58,10 @@ export function planEditor(ctx,old=null,source=null,day=today()){
   data.blocks.forEach((b,i)=>{
    const box=add(list,'article');
    add(box,'small');
+   orderHandle(list,box,i,move);
    const inputs=group(box);
    const title=field(inputs,'Block name','block',b.title);
-   title.required=true;title.oninput=()=>b.title=title.value.trim();
+   title.required=true;title.oninput=()=>{b.title=title.value.trim();refresh();};
    const minutes=field(inputs,'Minutes','minutes',b.minutes,'number');
    minutes.required=true;minutes.min=1;minutes.max=180;minutes.step=1;
    minutes.oninput=()=>{b.minutes=Number(minutes.value);refresh();};
@@ -50,11 +72,18 @@ export function planEditor(ctx,old=null,source=null,day=today()){
    cue.oninput=()=>b.cue=cue.value.trim();
    const tools=actions(box);
    function move(to){
-    data.blocks.splice(i,1);data.blocks.splice(to,0,b);render();
+    data.blocks.splice(i,1);data.blocks.splice(to,0,b);render();list.children[to].scrollIntoView({block:"center"});
    }
    button(tools,'Move up',()=>move(i-1)).disabled=i===0;
    button(tools,'Move down',()=>move(i+1)).disabled=i===data.blocks.length-1;
-   button(tools,'Remove',()=>{data.blocks.splice(i,1);render();});
+   button(tools,'Copy block',()=>{
+    if(data.blocks.length>=30){issue.textContent='Maximum 30 blocks.';return;}
+    data.blocks.splice(i+1,0,{...block(b),lead:b.lead});render();
+   });
+   button(tools,'Remove',()=>{
+    if((b.done||b.reps?.attempts)&&!confirm('Remove this block and its recorded results?'))return;
+    data.blocks.splice(i,1);render();
+   });
   });
   refresh();
  }
@@ -99,16 +128,18 @@ function runPractice(ctx,item){
  let index=Math.max(0,data.blocks.findIndex(b=>!b.done));
  const current=group(form,'p-clock');
  const steps=group(form,'p-steps');
- let interval;
+ const times=data.blocks.map(b=>b.minutes*60000);
+ let interval,stop=()=>{};
  function select(i){
-  clearInterval(interval);index=i;
+  stop();index=i;
   const b=data.blocks[index];
   current.replaceChildren();
   add(current,'small','Block '+(index+1)+' of '+data.blocks.length+' · '+ctx.coach(b.lead));
   add(current,'h2',b.title);
   add(current,'p',b.cue);
   const time=add(current,'b');
-  let remaining=b.minutes*60000,until=0;
+  let remaining=times[index],until=0;
+  add(current,'div',data.blocks.filter(x=>x.done).length+' complete · '+(data.blocks[index+1]?'Next up · '+data.blocks[index+1].title:'Last block'),'training-next');
   function tick(){
    if(!form.isConnected){clearInterval(interval);return;}
    if(until)remaining=Math.max(0,until-Date.now());
@@ -124,14 +155,41 @@ function runPractice(ctx,item){
   }
   const tools=actions(current);
   const start=button(tools,'Start timer',toggle,true);
+  stop=()=>{if(until)tick();pause();times[index]=remaining;};
+  button(tools,'+1 minute',()=>{
+   if(until)until+=60000;
+   else remaining+=60000;
+   tick();
+  });
   button(tools,'Reset',()=>{pause();remaining=b.minutes*60000;tick();});
   button(tools,b.done?'Reopen block':'Mark done',()=>{b.done=!b.done;select(Math.min(i+(b.done?1:0),data.blocks.length-1));});
   tick();
+  const reps=group(current,'training-reps');
+  const count=add(reps,'strong');
+  function report(){
+   const {makes,attempts}=b.reps||{makes:0,attempts:0};
+   count.textContent='Team reps · '+makes+' / '+attempts+(attempts?' · '+Math.round(100*makes/attempts)+'%':'');
+  }
+  const history=[];
+  function record(point){
+   const old=b.reps||{makes:0,attempts:0};
+   if(old.attempts>=9999)return;
+   history.push(old);
+   b.reps={makes:old.makes+point,attempts:old.attempts+1};undo.disabled=false;report();
+  }
+  button(reps,'Success',()=>record(1));
+  button(reps,'Miss',()=>record(0));
+  const undo=button(reps,'Undo rep',()=>{b.reps=history.pop();undo.disabled=!history.length;report();});
+  undo.disabled=true;
+  button(reps,'Clear reps',()=>{
+   if(b.reps?.attempts&&confirm('Clear recorded reps for this block?')){history.push(b.reps);delete b.reps;undo.disabled=false;report();}
+  });
+  report();
   steps.replaceChildren();
   data.blocks.forEach((x,j)=>button(steps,(x.done?'✓ ':'')+(j+1)+'. '+x.title,()=>select(j),j===i));
  }
  select(index);
- add(form,'p','Switching blocks resets the timer. Save to share completion and notes.','p-muted');
+ add(form,'p','Switching blocks pauses the timer on this device. Save to share reps, completion and notes.','p-muted');
  field(form,'Practice recap','recap',data.recap,'textarea',2000);
  field(form,'Status','state',data.state,states);
  submit(form,'Save session',async v=>{
@@ -175,6 +233,7 @@ export function planView(ctx,item){
  }
  const footer=group(body,'p-private');
  add(footer,'p','Last saved by '+ctx.coach(item.by)+' · '+d.roll.filter(r=>r.mark!=='Unmarked').length+' attendance marks');
+ for(const b of d.blocks)if(b.reps?.attempts)add(footer,'p',b.title+' · '+b.reps.makes+' / '+b.reps.attempts+' successful reps');
  if(d.recap){add(footer,'h3','Practice recap');add(footer,'p',d.recap);}
 }
 
