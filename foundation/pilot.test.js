@@ -68,3 +68,24 @@ test('hosted check reads the site root and rejects wrong bytes and unavailable a
  await assert.rejects(verifySite('school-123',assets,async()=>new Response('ok')),/sw.js/);
  await assert.rejects(verifySite('school-123',assets,async()=>new Response('',{status:403})));
 });
+
+import {schoolConfig} from './school.js';
+test('school check reads only the approved app and native database, rejects pilot before CLI access',()=>{
+ const project='school-hoops';
+ const sdkConfig={projectId:project,authDomain:project+'.firebaseapp.com',apiKey:'AIza'+'z'.repeat(35),messagingSenderId:'255',appId:'1:255:web:abc123',locationId:'unused'};
+ const db={name:'projects/'+project+'/databases/(default)',locationId:'us-central1',type:'FIRESTORE_NATIVE'};
+ const calls=[];
+ const read=(id,command,key)=>{
+  calls.push([id,command,key]);
+  return key==='WEB'?{sdkConfig}:db;
+ };
+ assert.throws(()=>schoolConfig(pilot.projectId,read));
+ assert.equal(calls.length,0);
+ const result=schoolConfig(project,read);
+ assert.equal(result.location,'us-central1');
+ assert.equal(result.config.locationId,undefined);
+ assert.deepEqual(calls,[[project,'apps:sdkconfig','WEB'],[project,'firestore:databases:get','(default)']]);
+ for(const change of [{type:'DATASTORE_MODE'},{name:'other'}, {locationId:''}])
+  assert.throws(()=>schoolConfig(project,(id,cmd,key)=>key==='WEB'?{sdkConfig}:{...db,...change}));
+ assert.throws(()=>schoolConfig('other-school',read));
+});

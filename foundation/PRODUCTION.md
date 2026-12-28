@@ -8,11 +8,11 @@ The development URL remains a rehearsal site. Run this checklist with the school
 2. Create a separate school-controlled Firebase project. Limit console roles, protect admin accounts with MFA and establish a second recovery administrator. Set billing alerts, usage monitoring and support ownership. Choose an approved Firestore location and Native mode. Start with locked rules.
 3. Register a Web app. Enable Google and email/password sign-in for staff and Anonymous for paired managers. Review authorized domains, reset and verification templates, password policy and email enumeration protection. Use the primary Hosting site. This build supports only the default project web.app and firebaseapp.com domains.
 4. Enable scheduled Firestore backups and agree on retention and acceptable data loss. Consider point-in-time recovery. Test restoring to a separate database before use. [Firestore backups](https://firebase.google.com/docs/firestore/backups) cover database records. Protect Auth identities and provider settings separately. Keep Hosting, rules and configuration under change control.
-5. Save the Firebase Web app configuration as plain JSON outside the checkout. Never put an admin key, service account, school exports or real rosters in the repository or Hosting folder.
+5. Use [School project setup](SCHOOL.md) to check the default database and Web app automatically. For a project with multiple Web apps, save the selected Web configuration as plain JSON outside the checkout. Never put an admin key, service account, school exports or real rosters in the repository or Hosting folder.
 
 ## Build and verify
 
-From foundation on the reviewed commit, set PROJECT to the approved project ID.
+If School project setup already printed a release folder, skip this build block. For a manual build from foundation on the reviewed commit, set PROJECT to the approved project ID.
 
 ```sh
 npm ci

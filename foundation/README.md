@@ -1,6 +1,6 @@
 # Phase 14B · Full-game rehearsal
 
-**Use the block below for the pilot only.** For a school release, follow [Production and recovery](PRODUCTION.md).
+**Use the block below for the pilot only.** For a new school project, start with [School project setup](SCHOOL.md), then follow [Production and recovery](PRODUCTION.md).
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
