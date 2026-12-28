@@ -1,5 +1,5 @@
 // Only a live server read may verify a station. A listener can still be
-// displaying yesterday's cached snapshot when Safari returns to the foreground.
+// displaying a cached snapshot when Safari returns to the foreground.
 export function stationStatus(source,online,plan,proof){
  if(source?.failed)return 'Review sync warnings';
  if(!online)return 'Offline';
@@ -74,9 +74,9 @@ export function openStationCheck(panel,add,tap,game,read,verify){
  }
  function invalidate(){reset();render();}
  function refresh(){
-  if(proof&&stationStatus(read().source,navigator.onLine,plan,proof)!=='Server confirmed'){
-   if(proof.revision!==read().source?.data?.revision||read().source?.pending.length)reset();
-  }
+  const source=read().source;
+  if((proof||running)&&stationStatus(source,navigator.onLine,plan,null)!=='Run a server check')reset();
+  if(proof&&proof.revision!==source?.data?.revision)reset();
   render();
  }
  document.addEventListener('visibilitychange',invalidate);

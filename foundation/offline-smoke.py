@@ -541,6 +541,21 @@ with sync_playwright() as pw:
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
+    with page.expect_popup() as popup:
+        checks.get_by_text('Open two-iPad gym check',exact=False).tap()
+    guide=popup.value
+    guide.set_viewport_size({'width':390,'height':844})
+    expect(guide.locator('article')).to_have_count(10)
+    assert guide.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    guide.get_by_text('Pass',exact=True).first.tap()
+    guide.get_by_text('Review',exact=True).last.tap()
+    guide.reload()
+    expect(guide.locator('[role=status]')).to_contain_text('1 of 10 passed · 1 to review')
+    with guide.expect_download() as manual:
+        guide.get_by_text('Save results',exact=True).tap()
+    exported=manual.value.path().read_text()
+    assert 'Start fresh · Pass' in exported and 'Post the test final · Review' in exported
+    guide.close()
     expect(checks.locator('input')).to_have_count(7)
     checks.locator('input').first.check()
     expect(checks.locator('.pilot-banner')).to_contain_text('6 manual steps remaining below')
@@ -724,6 +739,12 @@ with sync_playwright() as pw:
         return stamp
     assert compare_station(primary)==compare_station(secondary)
     secondary.locator('.device-feed').tap()
+    expect(secondary.locator('.station-result')).to_contain_text('Server confirmed')
+    primary.get_by_text('Start clock',exact=True).tap()
+    expect(secondary.locator('.station-result')).to_have_text('Run a server check',timeout=15000)
+    primary.get_by_text('Pause clock',exact=True).tap()
+    expect(secondary.locator('.clock-strip')).to_contain_text('PAUSED',timeout=15000)
+    secondary.get_by_text('Check again',exact=True).tap()
     expect(secondary.locator('.station-result')).to_contain_text('Server confirmed')
     reader.set_offline(True)
     expect(secondary.locator('.station-result')).to_have_text('Offline')

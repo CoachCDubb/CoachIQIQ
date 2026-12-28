@@ -1,6 +1,6 @@
 // Only the public shell. Never cache account, Firestore or OAuth requests.
 const name='coachiq-hq-CACHE_VERSION';
-const files=['/','/app.js','/style.css','/court-lines.svg','/CoachIQ-Roster.xlsx'];
+const files=['/','/app.js','/style.css','/court-lines.svg','/CoachIQ-Roster.xlsx','/ipad-check.html'];
 self.addEventListener('install',event=>event.waitUntil(
  caches.open(name).then(cache=>cache.addAll(files.map(path=>new Request(path,{cache:'reload'}))))
 ));
