@@ -2,11 +2,12 @@
 // original play still belongs to its author, even when the lead undoes it.
 export function restoreWrites(storage,prefix,uid){
  const queue=new Map();
- let unreadable=0;
+ const damaged=new Map();
  for(const key of Object.keys(storage)){
   if(!key.startsWith(prefix))continue;
+  const raw=storage.getItem(key);
   try{
-   const item=JSON.parse(storage.getItem(key));
+   const item=JSON.parse(raw);
    const {entry,id,undo,version}=item;
    if(typeof undo!=='boolean'||!Number.isInteger(version)||!entry||
       !/^[a-zA-Z0-9-]{36}$/.test(entry.id)||id!==entry.id+(undo?'-undo':'')||
@@ -14,13 +15,37 @@ export function restoreWrites(storage,prefix,uid){
       ![0,1].includes(entry.side)||!Number.isInteger(entry.period)||!Number.isFinite(entry.time)||
       (entry.five!=null&&!Array.isArray(entry.five)))throw Error('Invalid pending play');
    queue.set(id,item);
-  }catch{unreadable++;}
+  }catch{damaged.set(key,raw);}
  }
- return {queue,unreadable};
+ return {queue,damaged,unreadable:damaged.size};
+}
+
+// Keep an exact local copy outside the replay namespace. A changed or
+// inaccessible record must stay in place until the operator reopens the board.
+export function archiveDamaged(storage,damaged){
+ for(const [key,raw] of damaged){
+  if(storage.getItem(key)!==raw)continue;
+  const backup='review:'+key+':'+crypto.randomUUID();
+  storage.setItem(backup,raw);
+  if(storage.getItem(backup)===raw&&storage.getItem(key)===raw){
+   storage.removeItem(key);
+   damaged.delete(key);
+  }
+ }
+}
+
+// Event fields are primitives or jersey arrays. Firestore may reorder keys
+// and the original play may have been voided while this device was away.
+function samePlay(a,b){
+ for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+  if(k!=='void'&&JSON.stringify(a[k])!==JSON.stringify(b[k]))return false;
+ }
+ return true;
 }
 
 export function disposition(item,events,game){
  const saved=events[item.entry.id];
+ if(saved&&!samePlay(saved,item.entry))return 'review';
  if(saved&&(!item.undo||saved.void))return 'confirmed';
  if(game.us!=null||item.version!==game.crew.version||item.undo&&!saved)return 'review';
  return 'send';

@@ -1,4 +1,4 @@
-# Phase 10D · Courtside controls
+# Phase 11 · Game-day pilot readiness
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,18 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Rehearse before tipoff
+
+Use a test game with sample rosters on the actual gym network. Reload the updated site on each iPad. Set automatic date and time. Keep a separate paper book.
+
+1. In **Device Setup**, assign scoring and substitutions to the lead and rebounds and fouls to a second iPad. Enter starters. Verify both iPads see a made three, a substitution and an opponent foul in the same period.
+2. Turn off Wi-Fi on the second iPad. Keep the board open. Record a rebound there and a free throw on the lead. **Review pending plays** shows what is waiting locally. A downloaded list is for manual reconciliation only. Treat it as confidential and remove it after review.
+3. Reconnect. Both devices should show **Synced**, matching totals and each play once. Have the lead undo the other operator’s rebound offline. Reopen online in the same browser and session. Verify the correction on both screens. Avoid clearing browser data or signing out with changes pending.
+4. Change an assignment while a test play is offline. Compare any flagged entry with **Play log** before discarding it and reenter missing plays under the current assignment. Only set aside damaged entries after checking the paper book. Their local backup does not sync.
+5. Pause the clock. Check **Synced** on *every* device before posting. The lead cannot see offline queues on other iPads. In **Game settings**, compare **Score check** by period with the official book. Check jersey credits, missing locations, minutes and fouls. Post the test final and confirm the same report on both devices.
+
+Automated simulations, emulator clients and touch-browser tests do not cover Safari suspension, storage eviction or gym Wi-Fi. Resolve any discrepancies before using real player data or relying on the board for a live game.
 
 ## Work courtside
 
@@ -48,7 +60,7 @@ Choose **Season analytics**, set a team and date range, then tap **Load finals**
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 10D requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 11 requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 

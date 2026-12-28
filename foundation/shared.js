@@ -374,6 +374,11 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const focus=document.activeElement;
   info.replaceChildren();feed.replaceChildren();
   if(source.unreadable)add(feed,'p','Local storage needs review. A saved entry could not be read. Keep this browser open, compare the play log with the scorebook and contact the lead.');
+  if(source.canArchive)tap(feed,'Set aside unreadable entries',()=>{
+   if(!confirm('Have you reconciled the play log with the official book? Keep damaged entries in this browser outside the sync queue. They will never sync automatically.'))return;
+   try{if(store.archive())return;}catch{}
+   alert('Unable to set aside all entries. Check browser storage and reopen the board online.');
+  });
   if(source.listenerFailed)add(feed,'p','Board connection stopped. Check your access and reopen this board online.');
   if(pending.length&&(failed||final||pending.some(q=>q.version!==crew.version))){
    add(feed,'p','Review unsynced entries. Assignments may have changed. Confirm the play log before discarding.');

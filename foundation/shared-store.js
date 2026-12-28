@@ -1,5 +1,5 @@
 import {gameCheck} from './game-check.js';
-import {restoreWrites,disposition} from './outbox.js';
+import {restoreWrites,disposition,archiveDamaged} from './outbox.js';
 import {evaluate} from './objectives.js';
 import {doc,onSnapshot,increment,updateDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {summarize} from './shared-data.js';
@@ -11,9 +11,9 @@ export function connectBoard(db,program,game,uid,changed){
  const fixture=doc(db,'programs',program,'games',game.id);
  const prefix='shared-stat:'+JSON.stringify([program,game.id,uid])+':';
  const sending=new Set(),rejected=new Set();
- let queue=new Map(),unreadable=0;
+ let queue=new Map(),damaged=new Map(),unreadable=0;
  let data,cached=true,listenerFailed=false,disposed=false;
- try{({queue,unreadable}=restoreWrites(localStorage,prefix,uid));}
+ try{({queue,damaged,unreadable}=restoreWrites(localStorage,prefix,uid));}
  catch{unreadable=1;}
  const failed=()=>listenerFailed||unreadable>0||rejected.size>0;
  function clear(id){
@@ -21,7 +21,7 @@ export function connectBoard(db,program,game,uid,changed){
   try{localStorage.removeItem(prefix+id);}catch{}
  }
  function notify(){
-  if(!disposed)changed({data,cached,failed:failed(),unreadable,listenerFailed,rejected:new Set(rejected),pending:[...queue.values()],busy:sending.size});
+  if(!disposed)changed({data,cached,failed:failed(),unreadable,canArchive:damaged.size>0,listenerFailed,rejected:new Set(rejected),pending:[...queue.values()],busy:sending.size});
  }
  async function send(item){
   const {id,entry,version,undo}=item;
@@ -65,6 +65,11 @@ export function connectBoard(db,program,game,uid,changed){
    queue.set(id,item);send(item);notify();
   },
   retry,
+  archive(){
+   try{archiveDamaged(localStorage,damaged);}
+   finally{unreadable=damaged.size;notify();}
+   return !unreadable;
+  },
   discard(id){if(!sending.has(id))clear(id);notify();},
   async finish(revision){
    if(queue.size||failed()||cached||!navigator.onLine)throw Error('Wait for sync.');

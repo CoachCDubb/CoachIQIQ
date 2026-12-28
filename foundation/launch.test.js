@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {summarize} from './shared-data.js';
 import {gameCheck,pendingSummary} from './game-check.js';
 import {rotation} from './rotation.js';
-import {restoreWrites,projectedEvents,disposition} from './outbox.js';
+import {archiveDamaged,restoreWrites,projectedEvents,disposition} from './outbox.js';
 import {sharedData} from './shared-recap.js';
 import {sharedFinal,combine} from './growth.js';
 import {seasonShots} from './shot-data.js';
@@ -157,4 +157,23 @@ test('reconciliation distinguishes missing credits from conflicting totals and o
  state.teams[0].total.pts++;
  assert.ok(check().issues.length);
  assert.ok(gameCheck(summarize([{...shot,period:2}]),game.crew).issues.length);
+});
+test('matching keys with different stats never acknowledge an entry or undo',()=>{
+ const conflict={[shot.id]:{...shot,value:3,void:true}};
+ for(const undo of [true,false])assert.equal(disposition(write(shot,undo),conflict,game),'review');
+ const reordered=Object.fromEntries(Object.entries(shot).reverse());
+ assert.equal(disposition(write(shot),{[shot.id]:{...reordered,void:true}},game),'confirmed');
+});
+test('damaged plays can only leave the queue after a verified copy',()=>{
+ const data=new Map([['bad','{'],['changed','new']]);
+ const damaged=new Map([['bad','{'],['changed','old']]);
+ const storage={getItem:k=>data.get(k),removeItem:k=>data.delete(k),setItem(){throw Error('full');}};
+ assert.throws(()=>archiveDamaged(storage,damaged),/full/);
+ assert.equal(data.get('bad'),'{');
+ storage.setItem=(k,v)=>data.set(k,v);
+ archiveDamaged(storage,damaged);
+ assert.equal(data.get('changed'),'new');
+ assert.equal(damaged.size,1);
+ assert.ok(!data.has('bad'));
+ assert.ok([...data].some(([k,v])=>k.startsWith('review:bad:')&&v==='{'));
 });
