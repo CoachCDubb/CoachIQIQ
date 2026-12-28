@@ -3,8 +3,10 @@ import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'fi
 import {add,group,button,field,table,actions,submit} from './practice-ui.js';
 import {rehearsal,previous,series,sections,metrics,blank,rematch,outcome,validate} from './scout-data.js';
 import {readFinal} from './continuity.js';
-import {loadFinals,practiceNotes} from './season-data.js';
-import {scout} from '../offline-app/dist/season.js';
+import {loadFinals} from './season-data.js';
+import {meeting} from './scout-intel.js';
+import {quickStart,opponentReport,setupStatus} from './scout-report.js';
+import {readDirectory,lineup} from './roster-data.js';
 
 const label=g=>[g.day,g.team,g.opponent,g.site,g.us==null?'Scheduled':g.us+'–'+g.them].join(' · ');
 const number=v=>v===''?null:Number(v);
@@ -36,10 +38,17 @@ function editor(ctx,data,version){
   data[key].forEach(append);
   return ()=>[...reads.values()].map(fn=>fn());
  }
+ // Offer the active team without restricting manual defender names.
+ const roster=add(form,'datalist');roster.id='scout-defenders';
+ if(ctx.results&&game.us==null)readDirectory(ctx.db,ctx.program,ctx.teams).then(directory=>{
+  if(!form.isConnected)return;
+  for(const p of lineup(directory.players,game.team))roster.append(new Option('',('#'+p.jersey+' '+p.name).slice(0,80)));
+ }).catch(()=>{ /* Manual entry is always available. */ });
  const matchups=rows('matchups','Personnel and coverage','matchup',{},(box,r)=>{
   const grid=group(box);
   const player=field(grid,'Opponent name or number','player',r.player,'text',80);
   const defender=field(grid,'Our defender','defender',r.defender,'text',80);
+  defender.setAttribute('list',roster.id);
   const coverage=field(box,'Tendencies and coverage','coverage',r.coverage,'textarea',240);
   return ()=>({player:player.value.trim(),defender:defender.value.trim(),coverage:coverage.value.trim()});
  });
@@ -72,46 +81,42 @@ function editor(ctx,data,version){
  });
 }
 
-function evidence(ctx,rows,area){
+function evidence(ctx,rows,area,record){
  const {game,db,program,results}=ctx;
- add(area,'h3','Previous meetings');
- const stats=series(rows);
- add(area,'p','Earlier dates across all seasons · Same team and opponent name. Same-day games excluded.','p-muted');
+ if(game.us==null)quickStart(area,record,ctx.edit);
  if(!rows.length){add(area,'p','No earlier finals found.');return;}
- const cards=group(area,'p-kpis');
- for(const [name,value] of [['W–L–T',stats.record],['Our PPG',stats.us],['Their PPG',stats.them]])
-  add(add(cards,'div',name),'b',value);
- table(area,['Date','Site','Us','Them'],rows.map(r=>[r.day,r.site,r.us,r.them]));
+ const stats=series(rows);
+ add(area,'h3','Previous meetings · '+stats.record);
+ add(area,'small','Same team and opponent across seasons. Earlier dates only.');
+ const history=add(area,'details');
+ add(history,'summary','All results · '+rows.length+' games');
+ table(history,['Date','Site','Us','Them'],rows.map(r=>[r.day,r.site,r.us,r.them]));
  if(!results)return;
  const pool=rows.slice(0,10);
+ const report=group(area,'scout-report');
  const load=button(area,'Analyze opponent',async()=>{
   load.disabled=true;
-  const report=group(area,'scout-report');
   const active=()=>report.isConnected&&ctx.panel.open;
   try{
-   const result=await loadFinals(pool,m=>readFinal(db,program,m),active,n=>report.textContent='Checking '+n+' of '+pool.length);
+   const logs=new Map();
+   const result=await loadFinals(pool,m=>readFinal(db,program,m),active,n=>report.textContent='Checking '+n+' of '+pool.length,async m=>{
+    const board=(await getDocFromServer(doc(db,'programs',program,'statBoards',m.id))).data();
+    logs.set(m.id,board);
+    return board;
+   });
    if(!active())return;
    report.replaceChildren();
-   if(result.issues.length)table(report,['Date','Opponent','Backup notes'],result.issues);
-   const games=result.games.filter(g=>!g.trackingGaps?.some(x=>!x.resolved));
-   add(report,'p',games.length+' of '+pool.length+' usable backups. Unresolved tracking gaps excluded. Tags may overlap. Check personnel against the current roster.');
-   const seasons=[...new Set(games.map(g=>g.season))];
-   for(const season of seasons){
-    const sample=games.filter(g=>g.season===season);
-    add(report,'h3',season||'Unlabeled season');
-    for(const n of practiceNotes(sample))add(report,'p',n.label+' · '+n.key+' in '+n.count+' of '+n.total+'. '+n.action);
-    for(const g of sample){
-     const detail=add(report,'details');
-     add(detail,'summary',g.gameDate+' · '+game.opponent+' · '+g.finalScore.our+'–'+g.finalScore.opponent);
-     const s=scout([g]);
-     add(detail,'p',s.spots.length+' of '+s.attempts+' field goals located · '+s.unassigned+' points without a jersey');
-     if(s.players.length)table(detail,['Player','PTS','FG','3PT'],s.players.map(([id,,pts,fg,three])=>[id,pts,fg,three]));
-     if(s.actions.length)table(detail,['Action','Possessions','Points','PPP'],s.actions);
-    }
+   const sample=pool.map(m=>meeting(m,result.games.find(g=>g.matchId===m.id),result.boards.has(m.id)?logs.get(m.id):null));
+   opponentReport(report,sample,record,ctx.edit,game.us==null);
+   if(result.issues.length){
+    const notes=add(report,'details');add(notes,'summary','Coverage notes');
+    table(notes,['Date','Opponent','Status'],result.issues);
    }
-  }catch{report.textContent='Unable to analyze backups. Check results access and reconnect.';load.disabled=false;}
- });
- add(area,'p','Uses up to ten recent meetings. Player numbers are shown separately for each game.','p-muted');
+   load.hidden=true;
+   report.scrollIntoView({block:'nearest'});
+  }catch{report.textContent='Unable to analyze finals. Check results access and reconnect.';load.disabled=false;}
+ },true);
+ area.insertBefore(load,report);
 }
 
 function brief(ctx,record){
@@ -169,7 +174,7 @@ function brief(ctx,record){
  if(data.review){add(staff,'h3','Postgame review');add(staff,'p',data.review);}
 }
 
-export function openScout(db,program,p,uid,games,initial,results,startPractice){
+export function openScout(db,program,p,uid,games,initial,results,startPractice,assign){
  const panel=add(document.body,'dialog',null,'watch practice scout');
  panel.setAttribute('aria-label','Scouting');
  const bar=group(panel,'bar');
@@ -185,7 +190,7 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice){
  let ordered=order(games);
  const path=id=>doc(db,'programs',program,'scouts',id);
  let stop,editing=false,busy=false,latest=null,game,rows;
- const ctx={root,panel,startPractice,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
+ const ctx={root,panel,teams:p.teams,startPractice,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
  panel.context=JSON.stringify([p.staff,p.members,p.teams,p.season]);
  // A score arriving on a different device should not discard a draft.
  panel.updateSchedule=list=>{
@@ -246,7 +251,10 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice){
   const picker=field(root,'Matchup','game',game.id,ordered.map(g=>[g.id,label(g)]));
   picker.onchange=()=>select(ordered.find(g=>g.id===picker.value));
   const view=group(root,'p-view');
-  if(latest)brief({...ctx,root:view},latest);
+  if(latest){
+   if(game.us==null)setupStatus(view,game,latest.data,assign?()=>{panel.close();assign(game.id);}:null);
+   brief({...ctx,root:view},latest);
+  }
   else{
    add(view,'h2',game.team+' vs '+game.opponent);
    button(view,'Create game plan',()=>edit(blank(),0),true);
@@ -265,7 +273,9 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice){
     });
    }
   }
-  evidence(ctx,rows,group(view,'scout-history'));
+  const history=group(view,'scout-history');
+  evidence(ctx,rows,history,latest);
+  if(latest)view.insertBefore(history,view.querySelector('.p-sheet'));
  }
  if(ordered.length)select(ordered.find(g=>g.id===initial)||ordered[0]);
  else status.textContent='Schedule a game to start scouting.';

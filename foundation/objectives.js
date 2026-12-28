@@ -17,6 +17,7 @@ const measures={
  'Loose balls':['loose',a=>a.loose],'Paint touches':['paint',a=>a.paint]
 };
 export const manual=g=>['Coach tracked','Execution %','Best streak'].includes(g.metric);
+export const requirements=g=>measures[g.metric]?.[0].split(" ")||[];
 export const metrics=[...Object.keys(measures),'Coach tracked','Execution %','Best streak'];
 const percent=(n,d)=>d?100*n/d:null;
 export function publicGoals(goals){

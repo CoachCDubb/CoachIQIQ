@@ -467,7 +467,7 @@ function workspace(user){
    if(act==='scout'||(act==='nav'&&id==='Scouting')){
     if(!allowed(p,uid,'scout'))return;
     scoutPanel=openScout(db,active.id,p,uid,games,act==='scout'?id:'',allowed(p,uid,'results'),
-     allowed(p,uid,'practice')?startPractice:null);
+     allowed(p,uid,'practice')?startPractice:null,p.owner===uid&&sportOf(p)==='basketball'?id=>perform({act:'assign',id}):null);
     scoutPanel.addEventListener('close',e=>{if(scoutPanel===e.target)scoutPanel=null;},{once:true});
     return;
    }

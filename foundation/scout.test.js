@@ -43,3 +43,72 @@ test('practice draft includes on-court strategy only',()=>{
  assert.deepEqual(draft.blocks.map(b=>b.cue).slice(1),['Switch','Press']);
  assert.ok(!JSON.stringify(draft).includes('private'));
 });
+
+import {meeting,intelligence,draftPlan,starter,readiness} from './scout-intel.js';
+
+function board(j='00'){
+ const events=[];
+ function add(kind,fields){
+  events.push({time:events.length,id:String(events.length),period:1,player:j,side:1,kind,...fields});
+ }
+ for(let i=0;i<8;i++){
+  add('fg',{value:3,made:i<4});
+  add('spot',{shot:String(events.length-1),x:20,y:40});
+ }
+ add('fg',{value:2,made:true,player:'0'});
+ add('fg',{value:2,made:true,player:''});
+ add('fg',{value:2,made:true,void:true});
+ add('matchup',{player:'4',rival:j,points:2});
+ return {revision:20,events};
+}
+const sharedMatch={...game,us:0,them:16,revision:20,crew:{}};
+test('scouting keeps shots and jersey identities per meeting and excludes voided plays and stale boards',()=>{
+ const row=meeting(sharedMatch,null,board());
+ assert.equal(row.them.pts,16);
+ assert.equal(row.them.mapped.length,8);
+ assert.deepEqual(row.players.map(p=>p.player),['#00','#0']);
+ assert.equal(row.players[0].role,'Perimeter volume');
+ assert.equal(row.missing,2);
+ assert.equal(row.actions[0][0],'Matchup · #4 vs #00');
+ const report=intelligence([row,meeting(sharedMatch,null,board('12')),meeting({...sharedMatch,revision:21},null,board())]);
+ assert.equal(report.rows.length,3);
+ assert.equal(report.usable.length,2);
+ assert.equal(report.them.three.total,16);
+ assert.equal(report.signals[0].title,'Find shooters early');
+ assert.equal(report.usable[1].players[0].pts,12);
+ assert.equal(report.signals.at(-1).goal.target,15);
+});
+test('single tracker handles unassigned technical, roster lookup, gaps, and corrections',()=>{
+ const solo={possessions:[{teamSide:'defense',points:2,playEvents:[{type:'made2',jersey:'00'}]}],
+  technicalFreeThrows:[{side:'opponent',made:true}],opponentRoster:[{jersey:'00',name:'Taylor'}]};
+ const m={...game,them:3};
+ const row=meeting(m,solo);
+ assert.equal(row.missing,1);
+ assert.equal(row.players[0].player,'#00 Taylor');
+ assert.equal(meeting(game,solo).reason,'Recorded shots differ from final');
+ assert.equal(meeting(m,{...solo,trackingGaps:[{resolved:false}]}).reason,'Tracking gap');
+ assert.equal(intelligence([meeting(game,null)]).them.fg.total,0);
+});
+test('selected cues draft without saving or carrying private historical details',()=>{
+ const base={...blank(),focus:'Existing',notes:'Keep private',tasks:[{task:'Watch film',lead:'a',done:false}]};
+ const row=meeting(sharedMatch,null,board());
+ const cues=intelligence([row]).signals;
+ const plan=validate(draftPlan(base,cues,row.players));
+ assert.match(plan.focus,/Existing/);
+ assert.equal(plan.matchups[0].defender,'');
+ assert.equal(plan.goals[0].metric,'Execution %');
+ assert.equal(base.goals.length,0);
+ assert.deepEqual(draftPlan(plan,cues,row.players),plan);
+ assert.equal(plan.notes,base.notes);
+ assert.throws(()=>draftPlan({...base,focus:'a'.repeat(800)},starter()));
+ assert.equal(validate(draftPlan(undefined,starter())).goals.length,4);
+});
+test('pregame status distinguishes published measures, missing assignments and changed thresholds',()=>{
+ const goals=[starter()[0].goal,{...goal,metric:'Points allowed'}];
+ const crew={goals,fg:'a'};
+ assert.equal(readiness(crew,goals[0]),'Choose an operator');
+ assert.equal(readiness({...crew,goal0:'b'},goals[0]),'Operator assigned');
+ assert.equal(readiness(crew,goals[1]),'Missing stats');
+ assert.equal(readiness({...crew,ft:'a'},goals[1]),'Automatic');
+ assert.equal(readiness(crew,{...goals[1],target:10}),'Not published');
+});

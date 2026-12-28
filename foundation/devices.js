@@ -1,6 +1,6 @@
 import {gameRoster} from './rotation.js';
 import {lineup,validateDirectory} from './roster-data.js';
-import {metrics,manual,publicGoals} from './objectives.js';
+import {metrics,manual,publicGoals,sameGoal,requirements} from './objectives.js';
 import {bindDevice} from './pairing.js';
 import {managerContacts,isManager} from './manager-data.js';
 import {shared,split,grantMap,categories,contributor} from './shared-data.js';
@@ -165,9 +165,22 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     draft.forEach((r,n)=>menu.add(new Option(operator(r)+' · '+r.name,String(n))));
     menu.value=draft.includes(dutiesByGoal[i])?String(draft.indexOf(dutiesByGoal[i])):'';
     menu.onchange=()=>{dutiesByGoal[i]=draft[menu.value];change();};
-   }else add(row,'small','Automatic · from recorded stats');
+   }else{
+    const missing=requirements(g).filter(k=>!draft.some(r=>r.stats.includes(k)));
+    add(row,'small',missing.length?'Assign '+missing.map(k=>categories[k]).join(', ')+' to grade this goal':'Automatic · from recorded stats');
+   }
    if(!crew.goals?.[i])button(row,'Remove objective',()=>{goals.splice(i,1);dutiesByGoal.splice(i,1);dirty=true;draw();});
   });
+  for(const g of planGoals){
+   if(goals.some(item=>sameGoal(item,g)))continue;
+   if(goals.some(item=>item.label===g.label)){
+    add(group,'p',g.label+' has different settings in Scouting. Published targets stay fixed. Use a distinct label for a new objective.');
+   }else if(goals.length<12){
+    button(group,'Add from plan · '+g.label,()=>{
+     goals.push({...g});dutiesByGoal.push(draft.find(r=>r.role==='scorer'));dirty=true;draw();
+    });
+   }else add(group,'p','Objective limit reached · '+g.label+' is not published.');
+  }
   if(goals.length>=12)return;
   button(group,'+ Add objective',()=>{
    const edit=add(panel,'dialog',null,'objective-editor');
@@ -459,10 +472,8 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const current=(await getDocFromServer(fixture)).data();
     if(!panel.open||version!==expected)return;
     crew=current?.crew||{};
-    if(!crew.goals?.length){
-     planGoals=publicGoals((await getDocFromServer(source)).data()?.data?.goals);
-     if(!panel.open||version!==expected)return;
-    }
+    planGoals=publicGoals((await getDocFromServer(source)).data()?.data?.goals);
+    if(!panel.open||version!==expected)return;
     body.inert=false;
    }catch{message.textContent='Could not verify the game plan. Reopen online.';return;}
   }
