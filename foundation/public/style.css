@@ -1399,3 +1399,71 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
 .book-grid input{margin:0;width:100%;min-width:0;min-height:44px;text-align:center;font-weight:750;font-size:18px}
 .book-result{padding:14px;background:#ffedd1;color:#643806;font-weight:750;margin:15px 0 10px;border-radius:12px}
 .book-result[data-match=true]{background:#b6f6db;color:#104837}
+
+/* Program identity · all colors are derived from the current membership. */
+.school-theme{--club-banner:linear-gradient(110deg,var(--club-deep),var(--club-ink) 55%,var(--club-action));--club-stripe:linear-gradient(90deg,var(--club-primary) 0 65%,var(--club-secondary) 65% 81%,var(--club-accent) 81%)}
+.club-preview,.club-profile{display:flex;align-items:center;gap:16px;min-width:0}
+.club-preview{position:relative;color:white;background:var(--club-banner);padding:18px 16px 23px;border-radius:16px;margin-bottom:18px;overflow:hidden}
+.club-preview:after{content:"";position:absolute;inset:auto 0 0;height:6px;background:var(--club-stripe)}
+.club-preview small,.club-preview strong{display:block;color:white;line-height:1.2}
+.club-preview small{font-size:11px;letter-spacing:1.4px;margin-bottom:6px}
+.club-preview strong{font-size:clamp(19px,4vw,26px);letter-spacing:-.6px;overflow-wrap:anywhere}
+.club-badge,.school-theme .crest{display:grid;place-items:center;background:white;color:var(--club-action);flex:none;border-radius:14px;box-shadow:0 3px 12px #0001,inset 0 -4px var(--club-primary)}
+.club-badge{width:60px;height:60px}
+.club-badge img,.club-badge b{display:grid;place-items:center;width:50px;height:50px;object-fit:contain;font-size:18px;font-weight:900;letter-spacing:-1px;color:var(--club-action)}
+.school-theme .crest b{font-weight:900;letter-spacing:-1px;font-size:17px;color:var(--club-action)}
+.scout-mast .club-badge{float:right;margin:0 0 8px 12px}
+.scout-mast{display:flow-root}
+#editor:has(.brand-edit){width:min(94vw,580px);max-height:91dvh;overflow:auto}
+.brand-edit{margin:10px 0}
+.club-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.club-colors>div{min-width:0}.club-colors label{display:block;font-size:14px;min-width:0}
+.club-colors input[type=color]{padding:3px;height:46px;cursor:pointer;margin:6px 0}
+.club-colors input:not([type=color]){text-align:center;font:600 14px ui-monospace,monospace;letter-spacing:0;padding:10px 0;margin:0;min-width:0}
+.brand-edit small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted)}
+@media(max-width:540px){
+ #editor:has(.brand-edit){padding:16px}
+ .club-colors{gap:6px}
+ .club-colors label{font-size:12px}
+ .club-colors input:not([type=color]){font-size:13px}
+ .club-preview,.club-profile{gap:10px}
+ .club-badge,.school-theme .crest{width:48px;height:48px}
+ .club-badge b,.club-badge img{width:42px;height:42px}
+ .club-badge b,.school-theme .crest b{font-size:15px}
+}
+@media screen{
+ body.school-theme:not(.dark){--link:var(--club-action);--club-tint:var(--club-wash)}
+ body.school-theme.dark{--link:var(--club-night);--club-tint:var(--club-shade)}
+ .school-theme header{background:var(--club-deep);border-bottom:3px solid var(--club-primary)}
+ .school-theme header b span{color:var(--club-light)}
+ .school-theme header b svg circle{fill:var(--club-light)}
+ .school-theme #view nav button.primary,.school-theme #view .match-line time{background:var(--club-tint);color:var(--link)}
+ .school-theme #view nav button.primary{box-shadow:inset 4px 0 var(--club-primary)}
+ .school-theme #view .program-tools .primary,.school-theme #view .settings-grid .primary,.school-theme #view .match-actions button.primary,.school-theme #editor form>button,.school-theme .center .primary,.school-theme .game-recap .primary,.school-theme .live-columns section:first-child h3{background:var(--club-action);color:white;border-color:transparent}
+ .school-theme #view .fixture.featured,.school-theme .device-head,.school-theme .game-recap .recap-head,.school-theme .directory .hero,.school-theme .postgame .hero,.school-theme .center-hero,.school-theme .scout .scout-mast,.school-theme .training .training-hero,.school-theme .first-program,.school-theme .pilot-banner,.school-theme .court>div:first-child{background:var(--club-banner);border-color:var(--club-primary);color:white}
+ .school-theme .directory .hero,.school-theme .postgame .hero{--school:var(--club-primary)}
+ .school-theme .fixture.featured .eyebrow,.school-theme .device-head small,.school-theme .center-hero small,.school-theme .training .training-hero small,.school-theme .game-recap .recap-head small,.school-theme .scout .scout-mast small,.school-theme .score-line strong,.school-theme .first-program small{color:white}
+ .school-theme .fixture.featured .eyebrow i{background:var(--club-secondary)}
+ .school-theme #view .featured .match-actions button.primary,.school-theme .training .training-hero button.primary,.school-theme .first-program button.primary{background:var(--club-secondary);color:var(--club-onSecondary);border:1px solid #ffffff80}
+ .school-theme .device-head{box-shadow:inset 0 -4px var(--club-primary)}
+ .school-theme .featured .match-line strong span,.school-theme .featured .match-date{color:white}
+ .school-theme #view .featured .match-actions button:not(.primary),.school-theme .featured .match-more summary{background:var(--club-deep);color:white}
+ .school-theme #view .next-match,.school-theme .club-profile{box-shadow:0 8px 24px #071a3010}
+ .school-theme :is(input,select,button,summary,a):focus-visible{outline:3px solid var(--link);outline-offset:3px;box-shadow:0 0 0 3px var(--surface)}
+}
+@media print{
+ .school-theme .scout-mast,.school-theme .directory .club-profile{border-top:5px solid var(--club-action)}
+ .club-badge{print-color-adjust:exact}
+}
+
+@media screen{
+ .school-theme .score-history{--for:var(--link)}
+ .school-theme #trendPlot polyline:first-of-type{stroke-dasharray:7 5}
+ .school-theme .scout .prep-banner,.school-theme .training .p-clock{background:var(--club-banner)}
+ .school-theme .game-recap .recap-head b,.school-theme .scout .prep-banner small,.school-theme .training .training-hero p{color:white}
+ .school-theme .shared-score .score-line strong{color:white}
+ .school-theme .featured .match-actions button.primary:focus-visible{outline-color:white}
+ .school-theme .device-head .score-line b:first-child{border-bottom:3px solid var(--club-secondary)}
+}
+.game-recap .recap-head .club-badge{float:right;margin:0 0 10px 12px}
+.school-theme .game-recap .recap-head .club-badge b{color:var(--club-action)}

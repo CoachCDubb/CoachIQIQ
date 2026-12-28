@@ -1,3 +1,4 @@
+import {gameColors} from './branding.js';
 import {gameRoster} from './rotation.js';
 import {lineup,validateDirectory} from './roster-data.js';
 import {metrics,manual,publicGoals,sameGoal,requirements} from './objectives.js';
@@ -98,6 +99,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   if(saving)return;
   const next=shared(rows)?grantMap(rows,base+1):null;
   if(next){
+   next.colors=gameColors(p);
    next.season=crew.season??p.season??'';
    next.goals=goals;
    for(const [i,g] of goals.entries())if(manual(g)){

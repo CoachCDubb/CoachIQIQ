@@ -26,7 +26,7 @@ service cloud.firestore {
     match /programs/{program} {
       function valid() {
         let p = request.resource.data;
-        return p.keys().hasOnly(['owner','members','name','season','color','logo','teams','staff','sport'])
+        return p.keys().hasOnly(['owner','members','name','season','color','secondary','accent','monogram','logo','teams','staff','sport'])
           && p.get('sport','basketball') == 'basketball'
           && p.name is string && p.name.size() <= 80 && p.name.matches('.*[^ ].*')
           && p.members is list && p.members.size() <= 25
@@ -34,6 +34,9 @@ service cloud.firestore {
           && p.owner in p.members
           && p.get('season','') is string && p.get('season','').size() <= 30
           && p.get('color','#16785a').matches('#[a-fA-F0-9]{6}')
+          && p.get('secondary','#FFFFFF').matches('#[a-fA-F0-9]{6}')
+          && p.get('accent','#102942').matches('#[a-fA-F0-9]{6}')
+          && p.get('monogram','') is string && p.get('monogram','').size() <= 4
           && p.get('teams',[]) is list && p.get('teams',[]).size() <= 40
           && p.get('staff',{}) is map && p.get('staff',{}).size() <= 25
           && p.get('logo','') is string && p.get('logo','').size() <= 65000;
@@ -42,7 +45,7 @@ service cloud.firestore {
       allow create: if coach() && valid() && request.resource.data.owner == request.auth.uid
           && request.resource.data.members == [request.auth.uid];
       allow update: if coach() && resource.data.owner == request.auth.uid && valid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','name','season','color','teams','logo','staff']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','name','season','color','secondary','accent','monogram','teams','logo','staff']);
       function parent() {
         return get(/databases/$(database)/documents/programs/$(program)).data;
       }

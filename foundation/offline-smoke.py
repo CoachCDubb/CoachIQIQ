@@ -31,8 +31,14 @@ def provision(page):
     tap('new')
     page.fill('[name=name]','West')
     page.fill('[name=season]','2026')
+    page.locator('.brand-edit select').select_option(index=1)
+    page.fill('[name=monogram]','WHS')
+    expect(page.locator('.club-preview')).to_contain_text('WHS')
+    expect(page.get_by_label('Primary hex')).to_have_value('#4169E1')
     save()
     expect(page.locator('#status')).to_contain_text('Connected')
+    expect(page.locator('.crest')).to_have_text('WHS')
+    assert page.evaluate("document.body.style.getPropertyValue('--club-accent')")=='#383E42'
     tap('team')
     page.fill('[name=team]','Varsity')
     save()
@@ -255,6 +261,11 @@ with sync_playwright() as pw:
         recovery.get_by_text('Close',exact=True).tap()
     finally:
         patch_payload(original)
+    page.tap('[data-act=settings]')
+    expect(page.get_by_label('Accent hex')).to_have_value('#383E42')
+    page.get_by_label('Primary hex').fill('#ffe100')
+    page.tap('#cancel')
+    assert page.evaluate("document.body.style.getPropertyValue('--club-primary')")=='#4169E1'
     page.tap('[data-act=homebase]')
     center.get_by_text('Open this program by default',exact=True).tap()
     expect(center).to_contain_text('Default saved')
@@ -742,6 +753,8 @@ with sync_playwright() as pw:
     expect(mobile).to_contain_text('Sign-in is limited to this tab.')
     mobile.get_by_text('Close',exact=True).tap()
     expect(review.locator('[data-act=backups]')).to_have_count(0)
+    expect(review.locator('[data-act=settings]')).to_have_count(0)
+    expect(review.locator('.crest')).to_have_text('WHS')
     review.tap('[data-act=privacy]')
     account=review.locator('dialog.center')
     expect(account).to_contain_text('Verified email')
@@ -1058,6 +1071,7 @@ with sync_playwright() as pw:
     expect(shared_setup).to_contain_text('iPad paired',timeout=15000)
     guest=tablet.locator('.shared-board')
     expect(guest).not_to_contain_text('Staff-only notes')
+    assert guest.evaluate("node=>node.style.getPropertyValue('--club-primary')")=='#4169E1'
     expect(guest.locator('.stat-picks')).to_contain_text('#00 L. Smith')
     # A code-paired anonymous tablet can verify the same board after a Wi-Fi drop.
     tablet.set_viewport_size({'width':768,'height':1024})

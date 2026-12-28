@@ -1,3 +1,4 @@
+import {brand} from './branding.js';
 import {screenControl} from './screen.js';
 import {linkPlayers} from './roster-data.js';
 import {backupSession,deviceFor,scopeFor} from './recovery.js';
@@ -26,7 +27,7 @@ export async function remember(auth,match){
  if(auth.currentUser?.uid!==uid)throw Error('Sign in again.');
  localStorage.setItem(key(uid),JSON.stringify(match));
 }
-export function openCourt(auth,db,match,players=[]){
+export function openCourt(auth,db,match,players=[],program){
  const uid=auth.currentUser.uid;
  const panel=document.createElement('dialog');
  panel.className='court';
@@ -84,6 +85,9 @@ export function openCourt(auth,db,match,players=[]){
  document.body.append(panel);
  panel.showModal();
  status();
- frame.srcdoc=GAME_DAY_HTML;
+ const theme=brand(program);
+ // Only validated six-digit colors cross into the isolated tracker.
+ const css=`<style>.scoreboard{background:linear-gradient(115deg,${theme.deep},${theme.ink});box-shadow:inset 0 -4px ${theme.primary}}.scoreboard strong{color:white}</style>`;
+ frame.srcdoc=program?GAME_DAY_HTML.replace('</head>',()=>css+'</head>'):GAME_DAY_HTML;
  panel.append(frame);
 }

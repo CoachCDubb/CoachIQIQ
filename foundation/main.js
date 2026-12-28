@@ -1,3 +1,4 @@
+import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
 import {center} from './center.js';
 import {staffRoute,connection,finder,pendingCounts} from './launch.js';
@@ -113,6 +114,7 @@ function login(create=false){
  });
 }
 function show(user){
+ applyBrand(document.body,null);
  document.querySelectorAll('dialog[open]').forEach(panel=>panel.close());
  stop();
  view.classList.remove('signed');
@@ -277,6 +279,7 @@ function workspace(user){
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
  function clear(){
+  applyBrand(document.body,null);
   findPanel?.close();highlight='';notice='';
   document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.shared-board')?.close();
@@ -336,6 +339,7 @@ function workspace(user){
  }
  function draw(){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
+  applyBrand(document.body,p);
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
   document.querySelector('.objective-trends[open]')?.close();
@@ -370,7 +374,8 @@ function workspace(user){
   if(notice)html+='<div role="status" class="launch-note">'+safe(notice)+btn('Dismiss','dismiss')+'</div>';
   if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program, enter your school and season, then add your first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p></div>';
   else if(p){
-   const badge=/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(p.logo)?`<img alt="" src="${p.logo}">`:`<b>${safe(p.name.slice(0,2).toUpperCase())}</b>`;
+   const identity=brand(p);
+   const badge=identity.logo?`<img alt="" src="${identity.logo}">`:`<b>${safe(identity.mark)}</b>`;
    const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
    const {finals,future,past}=gameGroups(shown,date);
    const options={page,can,head,basketball:sportOf(p)==='basketball',today:date,btn,safe};
@@ -456,10 +461,10 @@ function workspace(user){
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Pilot checks','pilot'));
+    html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot'));
     html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
-    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('Edit name, season and branding','settings'):'')+btn('+ Program','new'));
+    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('School branding','settings'):'')+btn('+ Program','new'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
@@ -576,7 +581,7 @@ function workspace(user){
    }
    if(act==='resume'){
     const saved=savedCourt(uid);
-    if(canResume(saved))openCourt(auth,db,saved);
+    if(canResume(saved))openCourt(auth,db,saved,[],all.find(d=>d.id===saved.program)?.data());
     return;
    }
    if((act==='season'||act==='rematch')&&allowed(p,uid,'results')&&sportOf(p)==='basketball'){
@@ -587,7 +592,7 @@ function workspace(user){
    if(act==='report'){
     const g=games.find(x=>x.id===id);
     if(g?.us!=null&&sportOf(p)==='basketball'){
-     report=openReport(db,{...g,program:active.id});
+     report=openReport(db,{...g,program:active.id,branding:brand(p)});
      report.addEventListener('close',e=>{if(report===e.target)report=null;},{once:true});
     }
    }
@@ -624,7 +629,7 @@ function workspace(user){
     const g=games.find(x=>x.id===id);
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
     if(act==='recover')return await recover(db,{...match,us:g.us,them:g.them},uid,()=>{
-     if(!closed&&auth.currentUser?.uid===uid&&canResume(match))openCourt(auth,db,match);
+     if(!closed&&auth.currentUser?.uid===uid&&canResume(match))openCourt(auth,db,match,[],p);
     });
     const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
@@ -647,7 +652,7 @@ function workspace(user){
       if(closed||active?.id!==match.program||!dialog.open)return;
       if(trusted)await remember(auth,match);
       if(cloud)enable(uid,match);
-      if(!closed&&active?.id===match.program&&dialog.open&&canResume(match))openCourt(auth,db,match,players);
+      if(!closed&&active?.id===match.program&&dialog.open&&canResume(match))openCourt(auth,db,match,players,p);
      },'Open tracker');
     dialog.dataset.resultsProgram=match.program;dialog.dataset.game=match.id;
    }
@@ -686,23 +691,28 @@ function workspace(user){
     requested=true;history.replaceState(null,'',location.pathname);
     if(!closed)draw();
    }
-   if(act==='new'||act==='settings')edit(act==='new'?'Create program':'Program settings',
+   if(act==='new'||act==='settings'){
+    if(act==='settings'&&p.owner!==uid)return;
+    edit(act==='new'?'Create program':'School branding',
     (act==='new'?'<p>Returning coach? Check your sign-in, program switcher and site before creating a duplicate.</p>':'')+
     field('Program name','name',act==='new'?'':p.name)+
     (act==='new'?'<label>First team (optional)<input name="firstTeam" maxlength="50" placeholder="Varsity"></label>':'')+
     field('Season','season',act==='new'?'':p.season,30)+
-    field('School color','color',act==='new'?'#48ce99':p.color||'#48ce99',7,'color')+
+    '<div class="brand-edit"></div>'+
     '<label>School logo (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>'+
     (act==='settings'?'<label><input type="checkbox" name="remove"> Remove logo</label>':''),
-    async({file,name,color,season,remove,firstTeam})=>{
+    async({file,name,color,secondary,accent,monogram,season,remove,firstTeam})=>{
      if(!name||!season)throw Error('Enter a name and season.');
-     const data={name,season,color};
+     const data={name,season,color,secondary,accent,monogram:monogram.toUpperCase().slice(0,4)};
      if(file.size||remove)data.logo=remove?'':await logo(file);
      if(act==='new'){
       const created=await addDoc(programs,{...data,sport:'basketball',owner:uid,members:[uid],teams:firstTeam?[firstTeam]:[]});
       if(!closed)choose(all.find(d=>d.id===created.id)||active);
      }else await updateDoc(ref,data);
     });
+    brandEditor(dialog.querySelector('form'),act==='new'?{}:p,logo);
+    return;
+   }
    if(act==='team')edit('Add team',field('Team name, e.g. Varsity Boys','team','',50),async({team})=>{
     if(!team||p.teams?.some(t=>t.toLowerCase()===team.toLowerCase()))throw Error('Enter a unique team name.');
     await updateDoc(ref,{teams:arrayUnion(team)});
