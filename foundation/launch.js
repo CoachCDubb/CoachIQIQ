@@ -51,3 +51,21 @@ export function finder(program,rows,day,open){
  modal.refresh=render;render();modal.showModal();input.focus();
  return modal;
 }
+
+// Inspect keys only, never play contents. Exclude archived entries and
+// keep each program and operator isolated on borrowed devices.
+export function pendingCounts(storage,program,uid){
+ const counts=new Map();
+ const prefix='shared-stat:';
+ for(const key of Object.keys(storage)){
+  if(!key.startsWith(prefix))continue;
+  const end=key.lastIndexOf(']:');
+  if(end<0)continue;
+  try{
+   const scope=JSON.parse(key.slice(prefix.length,end+1));
+   if(!Array.isArray(scope)||scope.length!==3||scope[0]!==program||scope[2]!==uid)continue;
+   counts.set(scope[1],(counts.get(scope[1])||0)+1);
+  }catch{}
+ }
+ return counts;
+}

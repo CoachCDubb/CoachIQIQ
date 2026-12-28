@@ -104,3 +104,19 @@ test('schedule status never claims a live connection while offline or waiting',(
  assert.equal(connection({games:'Saving…'},true).label,'Saving');
  assert.equal(connection({games:''},true).label,'Connected');
 });
+
+import {pendingCounts} from './launch.js';
+test('local review counts ignore archived plays and other accounts and programs',()=>{
+ const key=(p,g,u)=>'shared-stat:'+JSON.stringify([p,g,u])+':';
+ const prefix=key('program','game','coach');
+ const storage={
+  [prefix+'one']:'invalid',
+  [prefix+'two-undo']:'pending',
+  ['review:'+prefix+'backup']:'retained',
+  [key('program','two','coach')+'3']:'saved',
+  [key('program','game','other')+'4']:'hidden',
+  [key('elsewhere','game','coach')+'5']:'hidden',
+  'shared-stat:[bad]:malformed':'bad'
+ };
+ assert.deepEqual([...pendingCounts(storage,'program','coach')],[['game',2],['two',1]]);
+});

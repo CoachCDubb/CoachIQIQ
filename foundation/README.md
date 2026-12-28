@@ -1,4 +1,4 @@
-# Phase 12B · Practice intelligence and player development
+# Phase 13 · Launch rehearsal
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,15 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Verify the release
+
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 13**. Run **Settings → Pilot checks** on the lead device. This remains the development project.
+2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
+3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
+4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
+5. **Recovery** · If the schedule fails, use Retry. If this browser reports local changes, open the indicated board with the original account. Check the play log and get every station synced. The warning only covers the current program and staff account on this browser. A manager must check their own station.
+6. **Launch decision** · Repeat the two-device rehearsal and shadow a full scrimmage with a paper book. Compare scoring by period, player credits, substitutions, fouls and the posted report. Resolve mismatches before relying on the app. Confirm school privacy approval, staff permissions, retention, backup recovery and production Firebase configuration before wider use.
 
 ## Plan and run practice
 
@@ -33,7 +42,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 12B** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 13** on both tablets. On the lead, open **Settings → Pilot checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -361,7 +370,7 @@ Deploy Hosting and rules together. The existing directory requires no migration.
 
 ## 8D · Practice center
 
-Deploy Firestore rules and Hosting together. Reopen online and check the PILOT 12B label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
+Deploy Firestore rules and Hosting together. Reopen online and check the PILOT 13 label. Use fictional records during the pilot. No migration is required. Practice needs an online connection. Times use gym local time with no timezone conversion.
 
 1. In Staff grant **Practice** to a verified assistant. This grants program-wide roster reads, planning, shared recaps and attendance. Existing staff start without this grant. **Development** additionally grants program-wide player goals, readings and evaluations. It requires Practice. Only results staff and the owner can analyze game backups. Read only blocks all grants.
 2. Choose Practice, a team and a date. Create a drill in Library. Add it to a practice, reorder blocks and assign leads. Check the weekly calendar and My assigned practices. Game insights can draft a practice when backed-up finals show a repeated pattern. Check the plan before saving. Shared plans may contain coaching cues derived from results.

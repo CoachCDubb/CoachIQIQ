@@ -854,8 +854,10 @@ with sync_playwright() as pw:
     page.once('dialog',lambda d:d.accept())
     primary.get_by_text('Close',exact=True).tap()
     expect(primary).to_have_count(0)
+    expect(page.locator('#local-queue')).to_contain_text('1 local change')
+    expect(page.locator('#network-note')).to_contain_text('Offline')
     replacement.set_offline(False)
-    fixture.locator('[data-act=shared]').tap()
+    page.locator('#local-queue button').tap()
     for station in (primary,secondary):
         expect(station.locator('.shared-feed')).to_contain_text('Voided · Defensive rebounds',timeout=25000)
         expect(station.locator('.device-feed')).to_have_text('Synced',timeout=15000)

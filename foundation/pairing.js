@@ -17,7 +17,7 @@ export function pairingScreen(db,user,container){
  function open(route){
   stopClock();off?.();
   if(done)return;
-  sessionStorage.setItem(key,JSON.stringify(route));
+  try{sessionStorage.setItem(key,JSON.stringify(route));}catch{}
   close=managerScreen(db,route,container,true);
  }
  async function generate(){
@@ -46,13 +46,18 @@ export function pairingScreen(db,user,container){
      open([data.program,data.game,data.operator]);
      deleteDoc(current).catch(()=>{});
     }
-   },()=>{info.textContent='Pairing interrupted. Request a new code.';});
+   },()=>{
+    if(done||current!==ref)return;
+    stopClock();pin.textContent='';info.textContent='Pairing interrupted. Request a new code.';
+   });
   }catch{info.textContent='Could not get a pairing code. Check your connection.';}
   finally{retry.disabled=false;}
  }
  retry.onclick=generate;
- const route=sessionStorage.getItem(key);
- if(route)open(JSON.parse(route));else generate();
+ let route;
+ try{route=JSON.parse(sessionStorage.getItem(key));}catch{}
+ if(Array.isArray(route)&&route.length===3&&route.every(v=>typeof v==='string'&&v&&!v.includes('/')))open(route);
+ else generate();
  return ()=>{done=true;stopClock();off?.();close?.();if(ref)deleteDoc(ref).catch(()=>{});};
 }
 

@@ -1,4 +1,4 @@
-import {staffRoute,connection,finder} from './launch.js';
+import {staffRoute,connection,finder,pendingCounts} from './launch.js';
 import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
@@ -234,6 +234,32 @@ function workspace(user){
  }
  let formWindow='all';
  let report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
+ function waiting(){
+  try{return pendingCounts(localStorage,active?.id,uid);}catch{return null;}
+ }
+ function refreshPending(){
+  if(closed)return;
+  const box=el('local-queue');
+  if(!box)return;
+  const counts=waiting();
+  box.replaceChildren();box.hidden=counts?.size===0;
+  if(!counts){box.textContent='Browser storage unavailable. Check site storage before recording plays.';return;}
+  for(const [game,n] of counts){
+   const match=games.find(g=>g.id===game);
+   const line=document.createElement('div');
+   line.textContent=n+' local '+(n===1?'change':'changes')+' to check. Keep this browser signed in. ';
+   if(match?.crew){
+    const button=document.createElement('button');
+    button.textContent='Review '+match.team+' vs '+match.opponent;
+    button.dataset.act='shared';button.dataset.id=game;
+    line.append(button);
+   }else line.textContent+='Check schedule access before leaving.';
+   box.append(line);
+  }
+ }
+ function afterBoard(e){if(e.target.matches?.('.shared-board'))refreshPending();}
+ document.addEventListener('close',afterBoard,true);
+ window.addEventListener('storage',refreshPending);
  const status={};
  function refreshConnection(){
   const state=connection(status,navigator.onLine);
@@ -345,12 +371,14 @@ function workspace(user){
    const options={page,can,head,basketball:sportOf(p)==='basketball',today:date,btn,safe};
    const cards=rows=>rows.map(g=>fixture(g,options)).join('')||'<p class="empty-match">No games here yet.</p>';
    const schedule=page==='Home'||page==='Game Day';
+   const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
    html+=`<div class="program-bar">
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
    <div class="program-name"><small>${safe(p.season||'Season not set')} · ${safe(role)}</small>
    <h1>${safe(p.name)}</h1><select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
    <div class="program-tools">${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
+   <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
    <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
@@ -358,11 +386,10 @@ function workspace(user){
     html+='<div class="first-program"><small>FIRST GAME</small><h2>Build your schedule</h2><p>Use + Game to add an opponent and date. Choose Assign stats on the matchup to split duties between iPads.</p></div>';
    }
    if(page==='Game Day'&&options.basketball){
-    const selected=future[0]||past[0];
+    const selected=featured?future.shift():null;
     if(selected){
-     const shared=!!selected.crew;
-     const action=shared?btn('Open shared board','shared',selected.id,'primary'):head?btn('Set up iPads','assign',selected.id,'primary'):'';
-     html+='<div class="bench-next"><div><small>'+(shared?'SHARED ENTRY · PLAN '+safe(selected.crew.version):'SINGLE TRACKER')+'</small><h2>'+safe(selected.team)+' vs '+safe(selected.opponent)+'</h2><p>'+safe(selected.day)+' · '+(shared?'Check the sync badge on each device before tipoff.':'Use one tracker or publish assignments to share stats.')+'</p></div><div>'+action+btn('Check this device','pilot')+'</div></div>';
+     const mode=selected.crew?'Shared entry · Plan '+safe(selected.crew.version):'Single tracker';
+     html+='<div class="bench-next">'+fixture(selected,options,true)+'<div class="bench-tools"><strong>'+mode+'</strong>'+btn('Check this device','pilot')+'</div></div>';
     }
     html+=
     '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and use Find game, or ask for the staff game link under More. It does not grant access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
@@ -392,7 +419,7 @@ function workspace(user){
     if(home)html+=shortcuts+coachHome(finals,formWindow,safe);
     if(home&&future.length){
      if(future.length>1)html+='<h2>On deck</h2>'+cards(future.slice(1,3));
-    }else if(teams.length&&(future.length||(!past.length&&!home)))html+='<h2>'+(home?'Up next':'Scheduled games')+'</h2>'+cards(future);
+    }else if(teams.length&&(future.length||(!past.length&&!home&&!featured)))html+='<h2>'+(home?'Up next':'Scheduled games')+'</h2>'+cards(future);
     if(home&&teams.length&&!future.length&&!past.length)html+='<p class="empty-match">'+(can('schedule')?'Use + Game to schedule your next matchup.':'No upcoming games scheduled.')+'</p>';
     if(past.length)html+=`<h2>Awaiting a final · ${past.length}</h2>${cards(home?past.slice(0,2):past)}`;
     if(home&&(future.length>3||past.length>2))html+=btn('View full schedule','schedule-list');
@@ -438,7 +465,7 @@ function workspace(user){
   const navLeft=view.querySelector('nav')?.scrollLeft||0;
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
-  refreshConnection();
+  refreshConnection();refreshPending();
   if(highlight)for(const card of view.querySelectorAll('[data-match-id]'))card.classList.toggle('found-game',card.dataset.matchId===highlight);
   if(el('program'))el('program').onchange=e=>{if(link)dismissLink();choose(all.find(d=>d.id===e.target.value));};
   view.querySelector('nav button.primary')?.setAttribute('aria-current','page');
@@ -494,6 +521,7 @@ function workspace(user){
    if(act==='find')return find();
    if(act==='dismiss'){notice='';draw();return;}
    if(act==='retry-list'){
+    if(!active)return;
     subs.forEach(stop=>stop());subs=[];
     choose(active);return;
    }
@@ -509,6 +537,7 @@ function workspace(user){
     return;
    }
    if(act==='out'){
+    if(waiting()?.size&&!confirm('This program has local plays to review. You will need the same browser and account to recover them. Sign out anyway?'))return;
     await setPersistence(auth,browserSessionPersistence);
     return await signOut(auth);
    }
@@ -663,6 +692,9 @@ function workspace(user){
      await batch.commit();
     });
    }
+   if(act==='delete'&&waiting()?.has(id)){
+    alert('Review local plays in Shared stats before removing this game.');return;
+   }
    if(act==='delete'&&confirm('Remove this game, score, game plan and all cloud backups?')){
     const batch=writeBatch(db);
     batch.delete(doc(ref,'live',id));
@@ -740,6 +772,8 @@ function workspace(user){
  });
  return ()=>{
   document.removeEventListener('keydown',shortcut);
+  document.removeEventListener('close',afterBoard,true);
+  window.removeEventListener('storage',refreshPending);
   closed=true;unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
