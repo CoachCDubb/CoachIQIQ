@@ -1,3 +1,5 @@
+import {screenControl} from './screen.js';
+import {logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
 import {sharedData} from './shared-recap.js';
 import {courtside} from './courtside.js';
@@ -78,7 +80,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
  const sync=add(top,'strong','Connecting…','device-feed');
- const warning=add(panel,'div',null,'stat-warning');
+ const receipt=add(panel,'div',null,'play-receipt');
+ const warning=add(receipt,'div',null,'stat-warning');
  warning.setAttribute('role','status');
  const content=add(panel,'div',null,'shared-content');
  const nav=add(content,'div',null,'device-tools board-nav');
@@ -92,8 +95,29 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const tacticsOnly=keys.length&&keys.every(k=>tags[k])&&!lead()&&!mine.length;
  const initialTab=tacticsOnly?'Tactics':operator?'Entry':'Box score';
  let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
- let last='',when=0,half=0;
- function note(text){warning.textContent=text;}
+ let last='',when=0,half=0,lastPlay='',lastLineup='',defer=false;
+ let periodOnly=false,filter='All',logLimit=30;
+ const hint='Tap a jersey to credit a player, or leave it blank for a team stat.';
+ const undoLast=tap(receipt,'Undo last',()=>{
+  const e=undoTarget(state,lastPlay,source.pending,uid,can);
+  if(e)undo(e);
+ });
+ undoLast.hidden=true;
+ receipt.hidden=true;
+ function note(text){
+  warning.textContent=text;
+  receipt.hidden=!text&&undoLast.hidden;
+  if(game.us!=null)receipt.hidden=true;
+ }
+ function undo(e){
+  if(locked||game.us!=null||e.void||source.pending.some(q=>q.entry.id===e.id))return;
+  if(!confirm('Undo '+describePlay(e)+' · '+names[e.side]+' for every station?'))return;
+  try{
+   store.submit(e,true);
+   if(lastPlay===e.id)lastPlay='';
+   last='';note('Undid '+describePlay(e)+' · '+names[e.side]);
+  }catch{note('Undo could not be queued.');}
+ }
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
  panel.refreshMatch=(next,games)=>{
   const updated=games.find(g=>g.id===game.id);
@@ -119,20 +143,39 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   config.setAttribute('aria-expanded',String(!gameSettings.hidden));
   content.scrollTop=0;
  });
- config.hidden=!(lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
+ let stopScreen=game.us==null?screenControl(panel,gameSettings):null;
+ config.hidden=!(stopScreen||lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
  config.setAttribute('aria-expanded','false');
  if(assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
   if(source?.pending.length){note('Wait for pending entries to sync before reassigning stats.');return;}
   panel.close();assign();
  }).dataset.assign='yes';
 
- const buttons=tabs.filter(t=>t!=='Entry'||operator&&!tacticsOnly).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;}));
+ const buttons=tabs.filter(t=>t!=='Entry'||operator&&!tacticsOnly).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;if(t===initialTab)nav.scrollLeft=0;}));
+ const returnButton=buttons.find(b=>b.textContent===initialTab);
+ if(returnButton&&operator)returnButton.dataset.entry='true';
  nav.append(config);
  const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
- const summary=add(entry,'details',null,'my-stats');
+ // Keep navigation accessible even far down the play log.
+ panel.insertBefore(nav,receipt);
+ const tools=add(entry,'div',null,'entry-tools');
+ const summary=add(tools,'details',null,'my-stats');
  const duties=[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)];
  add(summary,'summary','My assignments · '+duties.length);
  add(summary,'div',duties.join(' · '));
+ const shortcuts=add(tools,'div',null,'entry-shortcuts');
+ const swap=can('sub')?tap(shortcuts,'Quick sub',openSwap):null;
+ const backlog=can('fg')&&can('spot')?tap(shortcuts,'Locations',()=>{
+  const next=needsLocation(state).at(-1);
+  if(next)pickShot(next);
+ }):null;
+ if(backlog){
+  const mode=tap(shortcuts,'Map later',()=>{
+   defer=!defer;mode.setAttribute('aria-pressed',String(defer));
+   render();note(defer?'Shots saved now · Map from Locations during a break.':'The court will open after every field goal.');
+  });
+  mode.setAttribute('aria-pressed','false');
+ }
  const assigned=add(entry,'div');
  const controls=add(entry,'div',null,'credit-controls');
  const teamBar=add(controls,'div',null,'device-tools');
@@ -155,19 +198,35 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const actions=add(entry,'div',null,'stat-actions');
  const scoring=can('fg')||can('ft')?add(actions,'div',null,'scoring-pad'):null;
  const locations=add(entry,'div',null,'shot-queue');
- if(!can('fg'))summary.after(locations);
+ if(!can('fg'))tools.after(locations);
  locations.hidden=!can('spot');
  const periodBar=add(gameSettings,'div',null,'device-tools');
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
  }
  if(!keys.some(k=>!tags[k]&&!["spot","playClock"].includes(k)))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
+ function label(n){
+  const name=side?'':roster.find(r=>r.jersey===n)?.name;
+  return '#'+n+(name?' '+name:'');
+ }
+ function openSwap(){
+  const team=state.teams[side];
+  if(team.five.size!==5)return note('Set the starting five in Rotation first.');
+  const numbers=new Set([...(side?[]:roster.map(p=>p.jersey)),...team.players.keys()]);
+  const dialog=quickSwap({panel,add,tap,jersey,name:names[side],five:team.five,numbers,label,apply(off,on){
+   const current=state.teams[side].five;
+   if(!can('sub')||!swapAllowed(current,off,on)||[...team.five].some(j=>!current.has(j))){
+    dialog.close();note('Lineup changed. Check the new five and retry.');return false;
+   }
+   return submit('sub',{player:on,out:off});
+  }});
+ }
  function submit(kind,extra={}){
-  if(!state||!can(kind)||locked)return;
-  const number=extra.answer||extra.five||tags[kind]||['timeout','clock','playClock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
+  if(!state||!can(kind)||locked)return false;
+  const number=extra.answer||extra.five||tags[kind]||['timeout','clock','playClock','teamFoul','period','spot'].includes(kind)?'':extra.player??player.value.trim();
   if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
   if(kind==='sub'&&!extra.five){
-   const five=state.teams[side].five,off=out.value.trim();
+   const five=state.teams[side].five,off=extra.out??out.value.trim();
    if(!number||five.has(number)||off&&!five.has(off)||!off&&five.size>=5)
     return note('Enter a new jersey and select an on-court player to come off. Leave Sub out blank to add a starter.');
    extra.out=off;
@@ -175,11 +234,28 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const now=Date.now(),signature=JSON.stringify([kind,side,extra,kind==='sub'?number:'']);
   if(last===signature&&now-when<400)return note('Double tap ignored. Tap again to add a second play.');
   const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
-  try{store.submit(e);}catch{return note('Local storage unavailable. Entry was not saved.');}
+  const stat=Object.hasOwn(categories,kind)&&!['playClock','spot'].includes(kind);
+  const previous=lastPlay;
+  if(stat||extra.answer)lastPlay=e.id;
+  else if(kind!=='spot')lastPlay='';
+  try{store.submit(e);}catch{lastPlay=previous;note('Local storage unavailable. Entry was not saved.');return false;}
   last=signature;when=now;
-  if(!['timeout','clock','playClock','spot'].includes(kind)&&!extra.answer){player.value='';if(out)out.value='';render();}
-  note(describePlay(e)+(e.answer||['timeout','clock','playClock'].includes(kind)?'':' · '+names[e.side]));
-  if(kind==='fg'&&can('spot'))pickShot(e);
+  // The store already rendered the optimistic play. Only refresh jersey highlighting.
+  if(stat){
+   player.value='';if(out)out.value='';highlight();
+   if(kind==='sub'){
+    benchVisible[side]=false;
+    const bench=picks.querySelector('.bench-list');
+    if(bench)bench.open=false;
+   }
+  }
+  if(kind==='spot'){
+   const shot=state.log.find(row=>row.id===e.shot);
+   note('Location marked · '+names[e.side]+(shot?' · '+describePlay(shot):''));
+  }
+  else note(describePlay(e)+(e.answer||['timeout','clock','playClock'].includes(kind)?'':' · '+names[e.side]));
+  if(kind==='fg'&&can('spot')&&!defer)pickShot(e);
+  return true;
  }
  for(const k of keys){
   if(k==='fg'||k==='ft'){
@@ -190,7 +266,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
      shot.style.gridRow=made?'1':'2';
     }
    }
-  }else if(!['spot','playClock'].includes(k)&&!tags[k])tap(actions,categories[k],()=>submit(k));
+  }else if(!['spot','playClock'].includes(k)&&!tags[k])tap(actions,categories[k],()=>{
+   if(k==='sub'&&!player.value&&state.teams[side].five.size===5)return openSwap();
+   submit(k);
+  });
  }
  if(lead()){
   tap(periodBar,'Next period',()=>{if(state.period<30&&confirm('Start period '+(state.period+1)+' on every station?'))submit('period',{period:state.period+1});});
@@ -231,14 +310,12 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
    add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
    if(!e.void&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
-    tap(row,'Undo',()=>{
-     if(!confirm('Undo '+describePlay(e)+' for every station?'))return;
-     try{store.submit(e,true);}catch{note('Undo could not be queued.');}
-    });
+    tap(row,'Undo',()=>undo(e));
   }
  }
  function render(){
   if(!source?.data){
+   undoLast.hidden=true;receipt.hidden=true;
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
   }
   const {pending,data,cached,failed}=source;
@@ -250,7 +327,19 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   state=summarize(events);
   const final=game.us!=null;
-  if(final){config.hidden=true;gameSettings.hidden=true;}
+  const target=undoTarget(state,lastPlay,pending,uid,can);
+  undoLast.hidden=!target||final||failed;
+  if(target)undoLast.title=describePlay(target)+' · '+names[target.side];
+  if(!target&&lastPlay&&state.log.some(e=>e.id===lastPlay&&e.void)){
+   lastPlay='';warning.textContent='Play voided · Check the play log.';
+  }
+  receipt.hidden=final||(!warning.textContent&&undoLast.hidden);
+  if(tab==='Entry'&&operator&&!final){
+   receipt.hidden=false;
+   if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
+  }else if(warning.textContent===hint)receipt.hidden=true;
+  if(final)for(const modal of panel.querySelectorAll('dialog[open]'))modal.close();
+  if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();
   add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);
@@ -276,7 +365,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const grades=evaluate(crew,state);
   assigned.replaceChildren();
   if(mine.length&&!entry.hidden){
-   if(scoring)feed.append(assigned);
+   if(!teamBar.hidden)feed.append(assigned);
    cards(assigned,grades.filter(g=>can(g.key)),(kind,answer)=>submit(kind,{answer}));
   }
 
@@ -319,36 +408,60 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const grid=add(info,'div',null,'device-grid');
    names.forEach((n,i)=>{const card=add(grid,'div');add(card,'h3',n);add(card,'div').innerHTML=chart(state,i);});
   }
-  if(tab==='Play log')showLog(info,state.log);
+  if(tab==='Play log'){
+   const options=add(info,'div',null,'device-tools log-options');
+   function choice(label,active,change){
+    const b=tap(options,label,()=>{
+     change();logLimit=30;render();content.scrollTop=0;
+     [...info.querySelectorAll('.log-options button')].find(el=>el.textContent===label)?.focus({preventScroll:true});
+    },active?'primary':'');
+    b.setAttribute('aria-pressed',String(active));
+   }
+   for(const name of ['All','Mine','Shots','Fouls','Subs','Voided'])choice(name,filter===name,()=>{filter=name;});
+   choice('This period',periodOnly,()=>{periodOnly=!periodOnly;});
+   const rows=logSlice(state,filter,uid,periodOnly);
+   add(info,'p',rows.length?Math.min(rows.length,logLimit)+' of '+rows.length+' plays · Newest first':'No plays match these filters.');
+   showLog(info,rows.slice(0,logLimit));
+   if(rows.length>logLimit)tap(info,'Show earlier plays',()=>{logLimit+=30;render();});
+  }
   if(entry.hidden)return;
   teams.forEach((b,i)=>{b.className=i===side?'primary':'';b.setAttribute('aria-pressed',String(i===side));});
-  picks.replaceChildren();
   const five=state.teams[side].five;
-  add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
+  if(swap)swap.hidden=five.size!==5;
   const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
-  const bench=five.size===5&&numbers.size>5?add(picks,'details',null,'bench-list'):null;
-  if(bench){
-   add(bench,'summary','Bench · '+(numbers.size-five.size));
-   bench.open=benchVisible[side]||numbers.has(player.value)&&!five.has(player.value);
-   const team=side;
-   bench.ontoggle=()=>{if(bench.isConnected)benchVisible[team]=bench.open;};
-  }
-  for(const n of numbers)tap(bench&&!five.has(n)?bench:picks,'#'+n+(side?'':' '+(roster.find(r=>r.jersey===n)?.name||'')),()=>{
-   player.value=player.value===n?'':n;
-   highlight();
-  },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
-  if(bench)picks.append(bench);
-  if(out&&five.size){
-   const off=add(bench||picks,'div','Sub out ','sub-out');
-   for(const n of five)tap(off,'#'+n,()=>{out.value=out.value===n?'':n;highlight();});
+  const fingerprint=lineupKey(side,five,numbers,roster);
+  if(fingerprint!==lastLineup){
+   lastLineup=fingerprint;
+   picks.replaceChildren();
+   add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
+   const bench=five.size===5&&numbers.size>5?add(picks,'details',null,'bench-list'):null;
+   if(bench){
+    add(bench,'summary','Bench · '+(numbers.size-five.size));
+    bench.open=benchVisible[side]||numbers.has(player.value)&&!five.has(player.value);
+    const team=side;
+    bench.ontoggle=()=>{if(bench.isConnected)benchVisible[team]=bench.open;};
+   }
+   for(const n of numbers)tap(bench&&!five.has(n)?bench:picks,label(n),()=>{
+    player.value=player.value===n?'':n;
+    highlight();
+   },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
+   if(bench)picks.append(bench);
+   if(out&&five.size){
+    const off=add(bench||picks,'div','Sub out ','sub-out');
+    for(const n of five)tap(off,'#'+n,()=>{out.value=out.value===n?'':n;highlight();});
+   }
   }
   highlight();
   locations.replaceChildren();
   if(can('spot')){
-   const missing=state.log.filter(e=>!e.void&&e.kind==='fg'&&!state.spots.has(e.id));
+   const missing=needsLocation(state);
+   if(backlog){
+    backlog.disabled=!missing.length;
+    backlog.textContent='Locations · '+missing.length;
+   }
    const count=state.log.filter(e=>!e.void&&e.kind==='fg').length;
    add(locations,'h3','Shot locations · '+(count-missing.length)+' of '+count+' marked');
-   if(!missing.length)add(locations,'small',can('fg')?'Tap Make or Miss for a 2 or 3. The court opens automatically.':'Waiting for the field-goal iPad to record a make or miss. Both teams appear here.');
+   if(!missing.length)add(locations,'small',can('fg')?(defer?'Map later is on. Tap Locations after recording a shot.':'Tap Make or Miss for a 2 or 3. The court opens automatically.'):'Waiting for the field-goal iPad to record a make or miss. Both teams appear here.');
    for(const e of missing)tap(locations,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>pickShot(e),'primary');
   }
   if(grades.length){

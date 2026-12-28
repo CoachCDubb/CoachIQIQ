@@ -1050,3 +1050,102 @@ dialog.season{width:min(100%,1050px);font-variant-numeric:tabular-nums}
 .scout .p-sheet article strong{color:var(--link)}
 .scout .scout-paper .p-scroll td:last-child{white-space:normal}
 .scout .p-sheet :is(h3,strong){overflow-wrap:anywhere}
+
+/* Courtside · keep game views within reach while the log scrolls */
+.shared-board[open]{width:min(100%,1360px);height:100dvh;max-height:100dvh;border-radius:0;--bench-green:#056650;--bench-ink:#102a3d}
+.shared-board .device-head{padding:8px 18px;background:linear-gradient(107deg,#091f35,#0e3549 72%,#0c514e)}
+.shared-board .score-line b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.shared-board .score-line strong{letter-spacing:-.6px}
+.shared-board>.board-nav{flex:none;flex-wrap:nowrap;overflow-x:auto;border-radius:0;border-width:0 0 1px;gap:4px;padding:5px 10px;overscroll-behavior-x:contain;scrollbar-width:thin}
+.shared-board>.board-nav button{border-radius:10px;white-space:nowrap;padding:8px 10px}
+.shared-board>.board-nav button.primary{background:var(--bench-green)}
+.shared-board .play-receipt:not([hidden]){background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);min-height:46px;flex:none}
+.play-receipt .stat-warning{background:none;font-size:14px;font-weight:650;padding:4px 0;max-height:66px;overflow:auto}
+.play-receipt button{font-size:14px;width:auto;min-height:44px;margin:0;padding:6px 14px;flex:none;background:none;color:var(--link);border:0}
+.shared-board .shared-content{padding:8px 12px 20px;scroll-padding-top:90px}
+.shared-board .clock-strip{margin:0 0 6px;min-width:0;padding:6px 12px}
+.shared-board .shared-entry{padding:9px 13px}
+.entry-tools,.entry-shortcuts,.swap-heading{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.entry-tools{margin-bottom:7px}
+.entry-tools .my-stats{margin:0}
+.entry-tools .my-stats[open]{flex-basis:100%}
+.entry-shortcuts button,.swap-heading button{width:auto;min-height:44px;margin:0;padding:8px 11px;font-size:14px;color:var(--link);border-color:var(--line)}
+.entry-shortcuts button[aria-pressed=true]{background:var(--bench-ink);color:#96f6d0}
+.entry-shortcuts button[aria-pressed=true]::before{content:'✓ '}
+.shared-board .stat-picks{margin:7px 0}
+.shared-board .stat-picks button{padding:8px 10px;margin:3px 4px 3px 0;min-width:44px}
+.shared-board .my-stats summary,.shared-board .bench-list summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:5px 0;gap:6px;font-weight:700}
+.shared-board details:is(.my-stats,.bench-list) summary:before{content:'+';font-size:18px}
+.shared-board details:is(.my-stats,.bench-list)[open] summary:before{content:'−'}
+.shared-board :is(.stat-actions,.stat-fields,.device-tools,.stat-picks,.shot-queue,.entry-tools)[hidden]{display:none}
+.shared-board .scoring-pad button{font-size:clamp(15px,1.8vw,21px);min-height:60px;letter-spacing:-.4px}
+.shared-board .stat-actions{margin:6px 0;gap:7px}
+.shared-board .scoring-pad .stat-make{background:linear-gradient(140deg,#067b63,#045f50);box-shadow:inset 0 -3px #02392c40}
+.shared-board .scoring-pad .stat-miss{box-shadow:inset 0 -3px #982e0c0a}
+.shared-board button:active:not(:disabled){filter:brightness(.87);box-shadow:inset 0 0 0 3px #32ccad}
+.shared-board button:focus-visible{outline:3px solid #269ee2;outline-offset:-3px}
+.shared-board button,.shared-board summary{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.shared-board .quick-swap{width:min(94vw,680px);max-height:94dvh;padding:16px 20px}
+.quick-swap h3,.quick-swap h4{margin:8px 0}
+.swap-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:7px}
+.swap-options button{margin:0;padding:10px 5px;min-height:56px;font-size:15px}
+.swap-options [aria-pressed=true]{background:var(--bench-green);color:white}
+.quick-swap .primary{margin-bottom:0;min-height:54px}
+.shared-board .spot-picker h3{margin:0}
+.shared-board .spot-picker p{font-size:14px;color:var(--muted);margin:6px 0 12px}
+.shared-board .spot-picker button{min-height:46px;margin-bottom:0}
+.shared-board .shot-court{border-radius:12px}
+@media(max-width:949px){
+ .shared-board .shared-content{scroll-padding-top:148px}
+ .shared-board .shared-entry{margin-top:7px}
+ .shared-board .board-nav button[data-entry]{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:3px 0 4px #0e2b4215}
+ .shared-board .board-nav button.primary[data-entry]{background:var(--bench-green)}
+ .shared-board .board-nav{scroll-padding-inline-start:84px}
+}
+@media(max-width:720px){
+ .shared-board .shared-content{padding:6px}
+ .shared-board .device-head{padding:7px 10px;gap:4px}
+ .shared-board .score-line{gap:6px}
+ .shared-board .score-line b{font-size:16px;max-width:34%}
+ .shared-board .shared-score small{letter-spacing:.2px;font-size:10px}
+ .shared-board .device-head .device-feed{position:static;padding:3px 8px;font-size:11px}
+ .shared-board .device-head .shared-score{padding-right:62px;padding-bottom:0}
+ .shared-board .device-head .score-line{padding-right:0}
+ .shared-board .board-nav{padding:4px}
+ .shared-board .clock-strip strong{font-size:16px}
+ .shared-board .clock-strip button{font-size:14px;padding:6px}
+ .shared-board .entry-shortcuts{flex:1 1 auto}
+ .entry-shortcuts button{flex:auto;font-size:13px;padding:6px}
+ .shared-board .shared-entry{padding:8px}
+ .shared-board .stat-picks button{font-size:13px}
+ .shared-board .credit-controls .device-tools{flex-basis:100%}
+ .shared-board .stat-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shared-board .scoring-pad{gap:5px}
+ .shared-board .scoring-pad button{padding:5px}
+ .shared-board .play-receipt:not([hidden]){padding:0 9px}
+ .shared-board .stat-warning{font-size:13px}
+}
+@media(max-height:510px){
+ .shared-board .device-head .shared-score small{display:none}
+ .shared-board .device-head .shared-score{padding-bottom:0}
+ .shared-board .device-head .device-feed{position:static}
+ .shared-board .device-head{padding:4px 9px}
+}
+.shared-board .log-options{margin:10px 0;gap:6px}
+.shared-board .log-options button{font-size:14px;flex:1 0 auto}
+.shared-board .log-options button:last-child{border:1px solid var(--link)}
+.shared-board .stat-line>div{min-width:0;overflow-wrap:anywhere}
+.shared-board .stat-line button{flex:none;color:var(--link);border:1px solid var(--line)}
+.shared-board .entry-tools .my-stats[open]+.entry-shortcuts{margin-left:auto}
+@media(max-width:720px){
+ .shared-board .device-head .shared-score{justify-content:start;column-gap:10px}
+ .shared-board .stat-warning{line-height:1.25}
+ .shared-board .play-receipt button{padding:5px}
+}
+.court>div button,.live-preferences .screen-control{min-height:44px;touch-action:manipulation;font-size:14px;padding:8px 12px}
+.live-preferences .screen-control{width:auto;margin:5px 8px 5px 0}
+.screen-control[aria-pressed=true]{color:#072d26;background:#91f4cb}
+@media(max-width:720px){
+ .court>div{flex-wrap:nowrap;overflow-x:auto;padding:4px 6px}
+ .court>div small{min-width:144px;font-size:12px;line-height:1.25}
+}

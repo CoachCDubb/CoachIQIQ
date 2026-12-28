@@ -1,4 +1,4 @@
-# Phase 10C · Scouting and game preparation
+# Phase 10D · Courtside controls
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,16 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Work courtside
+
+Open **Shared stats** for a game with shared entry. One iPad can handle all the stats. Each station sees the controls it has been assigned.
+
+- **Entry** stays within reach as you scroll. Swipe across the view buttons on smaller screens. Tap a jersey and the play, or leave the jersey blank for a team stat.
+- **Quick sub** appears once five players are on court. Choose the outgoing player and tap a bench player or enter their number. Confirm the swap. Use **Rotation** for starters and multiple changes. Check the selected team in each view.
+- **Map later** is an option when the same operator owns field goals and locations. It saves the shot immediately and skips the automatic court until you switch it off or reopen the board. **Locations** opens the oldest missing shot. The full list below the stat buttons lets you choose any missing shot. Mark locations before posting the final.
+- **Undo last** confirms the last synced stat or objective entered here. Check the play and team in the prompt. In **Play log**, filter by operator, shots, fouls, substitutions or voids and optionally narrow to the current period. Review sync warnings before correcting an earlier play.
+- **Keep screen awake** is optional under Game settings or in the single tracker toolbar on supported browsers. It applies to this window only. Low battery or system restrictions can release the lock. Check the setting after switching apps.
 
 ## Scout the next opponent
 
@@ -38,7 +48,7 @@ Choose **Season analytics**, set a team and date range, then tap **Load finals**
 - On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
 - In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
 
-Phase 10C requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
+Phase 10D requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 
