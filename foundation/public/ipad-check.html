@@ -23,7 +23,7 @@ footer{padding:16px 0;font-size:14px}
 @media print{main,header,article,nav{padding:5px;margin:0;border:0}body,header,small,a{background:white;color:black;font-size:11pt}nav{position:static;box-shadow:none}article{break-inside:avoid}button,progress{display:none}article:after{content:attr(data-mark);font-weight:700}h1,h2{font-size:14pt}}
 </style>
 <main>
-<header><small>GAMEDAY  /  PILOT 14</small>
+<header><small>GAMEDAY  /  PILOT 14B</small>
 <h1>Two-iPad gym check</h1>
 <p>Use your gym network and a separate test program. Keep this guide on a phone or print it. A posted test game counts in its program.</p>
 <a href="https://coachiq-development-c5e14.web.app/" target="_blank" rel="noopener">Open GameDay in Safari ↗</a>
@@ -31,7 +31,7 @@ footer{padding:16px 0;font-size:14px}
 <nav><strong role="status"></strong><progress value="0"></progress></nav>
 <section>
 <article><h2>01 · Start fresh</h2>
-<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 14</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
+<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 14B</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
 <p><b>Lead</b> · Sign in as owner. Open Settings → Pilot checks → Run checks. Resolve connection or storage warnings. <b>Manager</b> · Start signed out. No account required.</p></article>
 <article><h2>02 · Create a test matchup</h2>
 <p><b>Lead</b> · Settings → Program → + Program. Use Gym Test and a season. Home → Add your first team → Blue. Game Day → + Game. Enter Gold and today’s date. Save. Use fictional details only.</p></article>
@@ -56,6 +56,16 @@ footer{padding:16px 0;font-size:14px}
 <p><b>Both</b> · Pause entry. Tap Synced → Check again. Compare the game, plan and revision. Require Server confirmed and 0 pending on every iPad. Check the book for Blue 3, Gold 1, fouls 1–1. Stop if anything differs.</p>
 <p><b>Lead</b> · Game settings → Score check → Post final. Confirm. Verify the 3–1 report and that Riley loses game access. Switch back to your usual program when finished.</p></article>
 </section>
+<details style="padding:16px;background:white;color:#102942;border-radius:12px">
+<summary style="cursor:pointer;font-weight:700">Full scrimmage · Four periods</summary>
+<p>Start a separate fictional game. Keep the lead on scoring and periods. Pair a manager for defensive rebounds and personal fouls. Use the same teams on both iPads. Keep a paper book.</p>
+<p>Each period, record the shots below in order. All shots are makes. On the manager iPad add one defensive rebound for us and one personal foul for the opponent per period. In period 2 enter the rebound offline and reconnect before moving on. In period 3 add one extra rebound and undo it.</p>
+<ol><li>Us 2, 3 · Opponent 2, FT. Running score 5–3.</li>
+<li>Us FT, 2 · Opponent 3. Running score 8–6.</li>
+<li>Us 3, FT · Opponent 2, 2. Running score 12–10.</li>
+<li>Us 2, 2 · Opponent 3, FT. Final 16–14.</li></ol>
+<p>Check Synced on both devices each period. The lead advances via Game settings → Next period. Before posting, open Box score → Compare scorebook. Enter period points 5–3, 3–3, 4–4 and 4–4. Score 16–14, fouls 0–4, rebounds 4–0, turnovers 0–0, FT made 2–2. Require 18 matching values and download the comparison. Check each iPad against the server and reconcile the play log before posting. Verify the final report and manager exit.</p>
+</details>
 <footer>
 <p><b>If a check fails</b> · Mark Review. Keep the session open. Save any pending list privately. Reconnect, compare Play log with paper and retry the check. Avoid reentering plays, clearing browser data, signing out or posting while anything is unresolved.</p>
 <p id="storage">Marks stay in this browser. Reset before a new run. The results contain only check names, marks and export time.</p>
@@ -63,7 +73,7 @@ footer{padding:16px 0;font-size:14px}
 </footer>
 </main>
 <script>
-const rows=[...document.querySelectorAll('article')],key='gameday-gym-11b';
+const rows=[...document.querySelectorAll('article')],key='gameday-gym-14b';
 let marks=[];
 try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))marks=saved;}catch{}
 function draw(){
@@ -91,7 +101,7 @@ rows.forEach((row,i)=>{
 document.querySelector('#clear').onclick=()=>{if(confirm('Clear this rehearsal’s marks?')){marks=[];save();}};
 document.querySelector('#print').onclick=()=>window.print();
 document.querySelector('#save').onclick=()=>{
- const report=['GameDay 14 · Manual gym check',new Date().toISOString(),...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark)].join('\n');
+ const report=['GameDay 14B · Manual gym check',new Date().toISOString(),...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark)].join('\n');
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
  a.download='GameDay-gym-check.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);

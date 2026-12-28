@@ -1,14 +1,17 @@
 import {build} from 'esbuild';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {schoolConfig} from './school.js';
+import {inspectRelease} from './verify-release.js';
 import {pilot,productionConfig} from './release.js';
 import {trackerBundle} from './tracker.js';
 
 const [, ,mode,project,path]=process.argv;
-if(mode!==undefined&&mode!=='--production')throw Error('Unknown build mode');
-const production=mode==='--production';
-if(production&&!path)throw Error('Supply a project ID and Firebase Web config JSON path.');
-const config=production?productionConfig(project,JSON.parse(readFileSync(path,'utf8'))):pilot;
+if(mode!==undefined&&!['--production','--school'].includes(mode))throw Error('Unknown build mode');
+const production=mode!==undefined;
+const school=mode==='--school'?schoolConfig(project):null;
+if(production&&!school&&!path)throw Error('Supply a project ID and Firebase Web config JSON path.');
+const config=school?.config??(production?productionConfig(project,JSON.parse(readFileSync(path,'utf8'))):pilot);
 const tracker=Buffer.from(await trackerBundle(),'base64').toString('utf8');
 if(!tracker.includes('coachDesk'))throw Error('Missing GameDay bundle');
 const root=production?mkdtempSync('release-'+project+'-'):'.';
@@ -18,7 +21,7 @@ if(production){
  mkdirSync(out);
  for(const asset of assets){
   if(asset.endsWith('.html')){
-   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 14','LIVE 14')
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 14B','LIVE 14B')
     .replaceAll(pilot.projectId,project)
     .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
    writeFileSync(out+'/'+asset,html);
@@ -37,5 +40,7 @@ if(production){
  copyFileSync(firestore.rules,root+'/'+firestore.rules);
  writeFileSync(root+'/firebase.json',JSON.stringify({hosting,firestore}));
  writeFileSync(root+'/.firebaserc',JSON.stringify({projects:{default:project}}));
+ inspectRelease(project,root);
+ if(school)console.log('Web app and default Firestore Native database verified · '+school.location+'. Check sign-in providers, access and backups separately.');
  console.log('Production candidate for '+project+' in '+root+' (no deployment)');
 }

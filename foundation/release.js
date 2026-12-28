@@ -7,9 +7,12 @@ export const pilot={
  appId:'1:365699223725:web:6c661352dd49ddf77db624'
 };
 
-export function productionConfig(project,config){
+export function checkProject(project){
  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||'')||project===pilot.projectId||project.startsWith('demo-'))
   throw Error('Specify a separate production project ID.');
+}
+export function productionConfig(project,config){
+ checkProject(project);
  const keys=[...Object.keys(pilot),'measurementId','databaseURL'];
  if(!config||Object.keys(config).some(k=>!keys.includes(k)||typeof config[k]!=='string'))
   throw Error('Use only the public Firebase Web app configuration.');

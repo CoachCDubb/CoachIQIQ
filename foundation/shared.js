@@ -1,3 +1,4 @@
+import {openBook} from './book.js';
 import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {projectedEvents} from './outbox.js';
@@ -344,12 +345,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   pendingLink.hidden=!source?.pending.length||(!source.failed&&!source.cached&&navigator.onLine&&game.us==null&&source.pending.every(q=>q.version===crew.version));
   if(!source?.data){
    panel.querySelector('.station-check')?.refresh();
+   panel.querySelector('.book-sheet')?.refresh();
    undoLast.hidden=true;receipt.hidden=true;
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
   }
   const {pending,data,cached,failed}=source;
   state=summarize(projectedEvents(source,game));
   panel.querySelector('.station-check')?.refresh();
+  panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
   if(!gameSettings.hidden&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
   const target=undoTarget(state,lastPlay,pending,uid,can);
@@ -363,7 +366,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    receipt.hidden=false;
    if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
   }else if(warning.textContent===hint)receipt.hidden=true;
-  if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check)'))modal.close();
+  if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();
@@ -417,6 +420,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    else mountRecap(info,sharedData(game,state));
   }
   if(tab==='Box score'){
+   if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source})));
    if(final&&grades.length)huddle(info,grades,true);
    box(info,state,names,roster,live);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
