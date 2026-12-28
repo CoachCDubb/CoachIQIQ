@@ -828,3 +828,76 @@ main:has(.signed){width:min(94%,1230px);margin:0 auto}
  .program-name h1{font-size:20px}
  .featured .match-line{max-width:72%}
 }
+
+/* GameDay 10 · courtside */
+.shared-board,.devices,.watch,.directory{border-radius:20px;box-shadow:0 20px 70px #04111e42}
+.shared-board[open]{width:min(100%,1280px);height:96dvh;max-width:none}
+.shared-content{background:var(--secondary);padding:14px;min-height:0;align-content:start}
+.device-head{background:linear-gradient(105deg,#0b2035,#103c4e 75%,#105751)}
+.shared-board .device-head{padding:12px 22px;gap:16px}
+.shared-score{flex:1;min-width:0}
+.score-line{display:flex;align-items:center;gap:14px;margin:3px 0;line-height:1.1}
+.score-line b{font-size:clamp(16px,2.1vw,26px);letter-spacing:-.6px}
+.score-line strong{font-size:clamp(23px,3vw,38px);font-weight:850;font-variant-numeric:tabular-nums;color:#a4f7d0;white-space:nowrap}
+.shared-score small{font-size:11px;letter-spacing:1.2px}
+.shared-board .device-head button,.devices .device-head button{background:#ffffff12;border-color:#ffffff56;color:white}
+.device-head .device-feed{font-size:13px;border-radius:100px;padding:6px 12px;background:#fff1cb;color:#723808}
+.device-head .device-feed[data-synced=true]{color:#a4f7d0;background:#50d3a821}
+.device-head .device-feed:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:7px}
+.shared-board .board-nav{gap:5px;margin:0;background:var(--surface);border:1px solid var(--line);padding:5px;border-radius:14px}
+.shared-board .board-nav button{background:transparent;color:var(--muted);border:0;min-height:44px;font-size:14px;padding:8px 11px;flex:1 0 auto}
+.shared-board .board-nav button:is(.primary,[aria-expanded=true]){background:#076653;color:white}
+.shared-board .board-nav [aria-expanded]{border:1px solid var(--line)}
+.shared-board .clock-strip{margin:10px 0;padding:8px 14px;gap:8px;background:#10283d}
+.shared-board .clock-strip button{min-height:44px;padding:8px 12px}
+.shared-board .clock-strip button.primary{background:#93f4ce;border:0;color:#0b302d}
+.shared-board .live-preferences{background:var(--surface);border:1px solid var(--line)}
+.shared-entry,.shared-feed:not(:empty){border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:14px;min-width:0}
+.shared-entry .my-stats{padding:0;margin:0 0 5px;border:0;font-size:14px}
+.my-stats summary,.bench-list summary{padding:10px 0;color:var(--link)}
+.board-nav+.clock-strip{margin:8px 0}
+.shared-board .credit-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.credit-controls .device-tools{flex:1 1 205px;gap:5px}
+.credit-controls .device-tools button{flex:1;min-width:0}
+.credit-controls .stat-fields{flex:1 1 120px;gap:6px}
+.credit-controls .stat-fields input{max-width:none;min-width:0;margin:0;flex:1;min-height:46px}
+.shared-entry .stat-picks{margin:12px 0 6px;font-size:14px}
+.stat-picks button{font-size:14px;border-radius:10px;font-weight:650}
+.shared-board .stat-picks button.selected,.credit-controls .device-tools .primary{background:#075e51;color:white;border-color:#075e51}
+.shared-entry .bench-list{border-top:1px solid var(--line);padding:0;margin:6px 0}
+.shared-entry .stat-actions{grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr));gap:8px}
+.scoring-pad{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.shared-entry .stat-actions button{font-size:15px;min-height:56px;font-weight:720;padding:8px;line-height:1.15;touch-action:manipulation;border-radius:12px}
+.shared-entry .scoring-pad button{font-size:18px;min-height:63px}
+.shared-entry .scoring-pad .stat-miss{background:#fff2ea;color:#90390f;border-color:#f5c3a9}
+.dark .shared-entry .scoring-pad .stat-miss{background:#402e2e;color:#ffc8a2;border-color:#885842}
+.shared-board .shot-queue{background:var(--secondary);font-size:13px;margin:8px 0 0}
+.shared-board .shot-queue h3{font-size:15px}
+.shared-feed .stat-line{font-size:13px;color:var(--muted)}
+.shared-feed .stat-line strong{font-size:15px;color:var(--link)}
+.shared-feed h3{font-size:16px}
+.shared-content>:last-child:empty{display:none}
+.devices .device-tools button,.device-card button,.devices .assignment-list button,.shared-board button{touch-action:manipulation}
+.devices .primary,.shared-board .primary{background:#066653;color:white;border-color:#066653}
+.devices .assignment-list button{background:var(--surface);color:var(--link);border:1px solid var(--line);border-left:5px solid #16a283;text-align:left;flex:1 1 180px;border-radius:12px;padding:14px}
+@media(min-width:950px){
+ .shared-content:has(.shared-entry:not([hidden])){grid-template-columns:minmax(0,2.15fr) minmax(260px,1fr);gap:8px 14px}
+ .shared-board .shot-timer{width:auto;border:0;padding:0;gap:8px}
+ .shared-board .clock-strip .device-tools{gap:5px}
+}
+@media(max-width:720px){
+ .shared-board[open],.devices[open]{margin:0;max-width:100%;width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ .shared-board .device-head{padding:10px 12px;gap:7px}
+ .shared-board .device-head .shared-score{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+ .score-line{order:-1;width:100%;gap:9px}
+ .shared-board .device-head button{position:absolute;right:8px;top:8px;font-size:13px;min-height:44px;padding:7px}
+ .shared-board .score-line{padding-right:61px}
+ .shared-board .device-head .device-feed{font-size:12px;padding:4px 9px}
+ .shared-content{padding:8px}
+ .shared-board .board-nav{gap:3px;flex-wrap:nowrap;overflow:auto}
+ .shared-board .board-nav button{font-size:14px}
+ .shared-entry{padding:10px}
+ .shared-entry .scoring-pad button{font-size:15px}
+ .shared-board .clock-strip{padding:8px;gap:6px}
+ .shared-board .credit-controls{gap:6px}
+}
