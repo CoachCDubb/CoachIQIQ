@@ -1,5 +1,5 @@
 import {coachView} from './coach-view.js';
-import {rotation,duration,signed,tags} from './rotation.js';
+import {rotationClock,rotation,duration,signed,tags} from './rotation.js';
 
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
@@ -73,7 +73,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,n
    tap(actions,'Clear five',()=>{base=key;draft=new Set();render();});
    tap(actions,'Reset',()=>{draft=null;render();});
    tap(actions,'Confirm five',()=>{
-    const five=[...selected];draft=null;submit('sub',{five});
+    const five=[...selected];draft=null;submit('sub',{five,side});
    },'primary').disabled=!draft||selected.size!==5||[...selected].every(j=>floor.has(j))&&floor.size===5;
   }
   for(const on of [true,false]){
@@ -130,7 +130,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,n
   shot.hidden=!playClock||final;
   tools.hidden=!can('playClock')||final;
   controls.hidden=!lead()||final;
-  const r=rotation(state.log);
+  const read=rotationClock(state.log),r=read(Date.now());
   if(tab==='Rotation')rotationView(parent,r,roster,final);
   if(tab==='Tactics'&&!final)scouting(parent);
   if(tab==='Coach')coach(parent,state,r,roster,final,time);
@@ -147,7 +147,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,n
   update(r);
   clearInterval(tick);
   if(r.running&&!final)tick=setInterval(()=>{
-   const x=rotation(state.log);update(x);if(!x.running)clearInterval(tick);
+   const x=read(Date.now());update(x);if(!x.running)clearInterval(tick);
   },500);
   return fn=>{timers.push(fn);fn(r);};
  }

@@ -293,3 +293,53 @@ test('postgame uses active shots only and isolates each timeout, audience and je
  assert.doesNotMatch(JSON.stringify(recap(data,'team')),/Private call/);
  assert.deepEqual(events,original);
 });
+
+import {rotationClock} from './rotation.js';
+import {undoTarget,logSlice,swapAllowed,needsLocation,lineupKey} from './bench.js';
+test('incremental game and play clocks match full replay through a hold, resume and expiry',()=>{
+ const events=[
+  {time:10,kind:'sub',side:0,five:['00','0','1','2','3']},
+  {time:20,kind:'clock',action:'start'},
+  {time:2500,kind:'playClock',action:'hold'},
+  {time:6200,kind:'playClock',action:'resume'},
+  {time:7020,kind:'sub',side:0,out:'00',player:'12'},
+  {time:8540,kind:'fg',side:1,value:3,made:true}
+ ];
+ for(let n=2;n<=events.length;n++){
+  const log=events.slice(0,n).reverse();
+  const read=rotationClock(log);
+  for(const now of [9000,9500,30000,39000,490000,510000])assert.deepEqual(read(now),rotation(log,now));
+ }
+});
+test('quick swap keeps #0 and #00 distinct and requires an active five and a replacement',()=>{
+ const five=new Set(['00','1','2','3','4']);
+ assert.equal(swapAllowed(five,'00','0'),true);
+ for(const [off,on] of [['0','5'],['00',''],['1','4'],['2','x'],['00','1234']])assert.equal(swapAllowed(five,off,on),false);
+ assert.notEqual(lineupKey(0,five,five,[]),lineupKey(1,five,five,[]));
+ five.delete('1');
+ assert.equal(swapAllowed(five,'00','0'),false);
+});
+test('quick undo stays tied to the local action through sync, reassignment and other writers',()=>{
+ const play={id:'a',by:'stat',kind:'fg'};
+ const state={log:[{...play,id:'new',by:'manager'},play]};
+ const get=(pending=[],can=()=>true)=>undoTarget(state,'a',pending,'stat',can);
+ assert.equal(get(),play);
+ assert.equal(get([{entry:play}]),undefined);
+ assert.equal(get([],()=>false),undefined);
+ play.void=true;
+ assert.equal(get(),undefined);
+});
+test('log shortcuts and deferred locations retain side and period and exclude voided shots',()=>{
+ const log=[
+  {kind:'fg',side:1,period:2,id:'3',by:'b'},
+  {kind:'fg',side:0,period:2,id:'2',by:'a',void:true},
+  {kind:'foul',side:1,period:1,id:'1',by:'a'},
+  {kind:'fg',side:0,period:1,id:'0',by:'a'}
+ ];
+ const state={log,period:2,spots:new Map([['0',{}]])};
+ assert.deepEqual(needsLocation(state),[log[0]]);
+ assert.deepEqual(logSlice(state,'Mine','a',true),[log[1]]);
+ assert.deepEqual(logSlice(state,'Shots','a',false),[log[0],log[1],log[3]]);
+ assert.deepEqual(logSlice(state,'Voided','a',false),[log[1]]);
+ assert.deepEqual(logSlice(state,'Fouls','a',true),[]);
+});

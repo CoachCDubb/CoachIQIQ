@@ -1,3 +1,4 @@
+import {screenControl} from './screen.js';
 import {linkPlayers} from './roster-data.js';
 import {backupSession,deviceFor,scopeFor} from './recovery.js';
 import {publisher} from './live.js';
@@ -40,6 +41,7 @@ export function openCourt(auth,db,match,players=[]){
   const prepared=saved?.program===match.program&&saved?.id===match.id;
   label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Offline shortcut saved':'Keep this tab open')+' · Finish game, then Send final';
  }
+ const stopScreen=screenControl(panel,panel.firstElementChild);
  const token=deviceFor(uid,match);
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
@@ -64,6 +66,7 @@ export function openCourt(auth,db,match,players=[]){
      tx.update(ref,{...change,...(token?{device:token.id}:{}),by:uid,at:serverTimestamp()});
     }
    });
+   stopScreen?.();
    if(token)backup.button.textContent='Final synced';
    return token?'Final and game backup saved to your program.':'Final score saved to your program. Detailed stats stay on this device.';
   }

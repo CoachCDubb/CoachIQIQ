@@ -14,6 +14,13 @@ export function substitute(floor,e){
 }
 // Replay in the same order as the box score. Clock corrections never award minutes.
 export function rotation(log,now=Date.now()){
+ return rotationClock(log)(now);
+}
+
+// One replay per board snapshot. Live displays only need to advance the active
+// five and clocks until the next edit. Keep future-dated plays from accruing
+// time early when two stations disagree about wall time.
+export function rotationClock(log){
  let length=480000,left=length,running=false,anchor=0,elapsed=0;
  let shotLength=30000,shotLeft=shotLength,held=false;
  const teams=[0,1].map(()=>({floor:new Set(),players:new Map(),units:new Map()}));
@@ -73,6 +80,8 @@ export function rotation(log,now=Date.now()){
    map.set(key,row);
   }
  }
- advance(now);
- return {teams,scouting,shotLength,shotLeft,held,left,length,running,elapsed};
+ return now=>{
+  if(now>anchor)advance(now);
+  return {teams,scouting,shotLength,shotLeft,held,left,length,running,elapsed};
+ };
 }
