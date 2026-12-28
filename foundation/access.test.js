@@ -372,3 +372,50 @@ test('verified game manager has scoped entry, with immediate revocation on reass
  await assertFails(getDoc(game(guest)));
  await assertFails(entry('oreb',3));
 });
+
+test('anonymous station must be paired, stays in scope, cannot replay a code or write after disconnect',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const device=id=>env.authenticatedContext(id,{firebase:{sign_in_provider:'anonymous',identities:{}}}).firestore();
+ const h=env.authenticatedContext('leader',{email_verified:true}).firestore();
+ const a=device('ipad'),b=device('other');
+ const root='programs/'+'P'.repeat(20),id='M'.repeat(20),seat='manager-'+crypto.randomUUID();
+ const p=doc(h,root),fixture=db=>doc(db,root,'games',id),board=db=>doc(db,root,'statBoards',id);
+ const code=db=>doc(db,'benchPairs','ABCD2345WXYZ'),access=db=>doc(db,root,'managerAccess',id);
+ await setDoc(p,{owner:'leader',members:['leader'],name:'School',teams:['West']});
+ await setDoc(fixture(h),{team:'West',opponent:'East',site:'Home',day:'2027-02-18',us:null,them:null,by:'leader',at:serverTimestamp()});
+ const batch=writeBatch(h);
+ batch.set(doc(p,'devicePlans',id),{version:1,at:serverTimestamp(),payload:'[]'});
+ batch.set(access(h),{version:1,contacts:{},devices:{}});
+ batch.update(fixture(h),{crew:{version:1,period:'leader',fg:'leader',goal0:seat,managers:{[seat]:'Lee'}}});
+ batch.set(board(h),{events:{},version:1,revision:0});
+ await batch.commit();
+ await assertFails(getDoc(fixture(a)));
+ await assertFails(getDoc(board(a)));
+ await assertSucceeds(setDoc(code(a),{uid:'ipad',at:serverTimestamp()}));
+ await assertFails(getDoc(code(b)));
+ await assertFails(getDocs(collection(h,'benchPairs')));
+ const claim={program:p.id,game:id,operator:seat};
+ await assertFails(updateDoc(code(a),claim));
+ const link=writeBatch(h);
+ link.update(access(h),{devices:{ipad:{operator:seat,at:serverTimestamp()}}});
+ link.update(code(h),claim);
+ await assertSucceeds(link.commit());
+ await assertFails(updateDoc(code(h),claim));
+ await assertSucceeds(getDoc(board(a)));
+ await assertFails(getDoc(board(b)));
+ await assertFails(getDoc(access(a)));
+ await assertFails(getDoc(doc(a,root)));
+ await assertFails(getDoc(doc(a,root,'scouts',id)));
+ function write(kind,answer){
+  const key=crypto.randomUUID();
+  return updateDoc(board(a),{last:key,revision:increment(1),version:1,['events.'+key]:{id:key,by:seat,side:0,player:'',time:1,kind,answer,period:1,void:false}});
+ }
+ await assertSucceeds(write('goal0','Yes'));
+ await assertFails(write('goal0','Invalid'));
+ await assertFails(write('goal1','Yes'));
+ await assertFails(write('period','Yes'));
+ await updateDoc(access(h),{devices:{}});
+ await assertFails(write('goal0','No'));
+ await assertFails(getDoc(board(a)));
+});

@@ -2,17 +2,17 @@ import {doc,onSnapshot} from 'firebase/firestore';
 import {openShared} from './shared.js';
 
 // A game link never joins the program or starts a schedule listener.
-export function managerScreen(db,[program,id,operator],container){
+export function managerScreen(db,[program,id,operator],container,paired=false){
  const title=document.createElement('h2'),status=document.createElement('p');
  const button=document.createElement('button');
  button.className='primary';button.textContent='Open my assignments';button.hidden=true;
  container.replaceChildren(title,status,button);
  title.textContent='Game manager';
- status.textContent='Checking this game and your verified email…';
+ status.textContent='Checking game access…';
  let panel,closed=false;
  function unavailable(){
   panel?.close();button.hidden=true;
-  status.textContent='This game has ended or access is unavailable. Check that you signed in with the email assigned by the coach.';
+  status.textContent='This game has ended or access is unavailable. Check with the coach.';
  }
  const stop=onSnapshot(doc(db,'programs',program,'games',id),{includeMetadataChanges:true},snap=>{
   if(closed||snap.metadata.fromCache)return;
@@ -25,6 +25,7 @@ export function managerScreen(db,[program,id,operator],container){
   button.hidden=false;
   button.onclick=()=>{panel=openShared(db,program,game,staff,operator);};
   if(panel?.open)panel=panel.refreshMatch(staff,[game])||panel;
+  else if(!panel&&paired)button.click();
  },unavailable);
  return ()=>{closed=true;stop();panel?.close();};
 }

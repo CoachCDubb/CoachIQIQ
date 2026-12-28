@@ -492,3 +492,22 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .individual-stats small{display:block;color:var(--muted);letter-spacing:.3px}
 .individual-stats .device-tools{position:sticky;bottom:-20px;background:var(--surface);padding:12px 0;justify-content:flex-end}
 .stat-tools button.primary{background:#12548c;color:white}
+#content code{font-size:clamp(20px,5vw,36px);letter-spacing:2px;user-select:all;background:var(--secondary);color:inherit}
+.goal-setup{padding:12px 14px;background:var(--secondary);border-radius:14px}
+.goal-row{border-top:1px solid var(--line);padding:12px 0}
+.goal-row button,.goal-setup>button{width:auto;min-height:46px;margin:5px 0}
+.objective-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:12px 0}
+.objective-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:5px}
+.objective-card b{font-size:20px;color:var(--link)}
+.objective-card small{color:var(--muted)}
+.objective-card .device-tools button{flex:1}
+.objective-card button:first-child{background:#066653;color:white}
+.objective-card button:nth-child(2){background:#993c32;color:white}
+.shared-entry [hidden]{display:none}
+.objective-trends select{margin:6px 0}
+.shortcuts{flex-wrap:wrap}
+.objective-card[data-mark=miss]{border-left:5px solid #dc852d}
+.objective-card[data-mark=miss] b{color:#914213}
+.dark .objective-card[data-mark=miss] b{color:#ffc189}
+.objective-card[data-mark=met]{border-left:5px solid #08977b}
+.objective-card[data-mark=missing] b{color:var(--muted)}
