@@ -39,3 +39,19 @@ test('invalid manual results never complete a rehearsal',()=>{
  assert.equal(summary([{state:'Needs attention'}],[1]),'Needs attention');
  assert.doesNotMatch(diagnosticReport(ok,[1],'8F'),/Jordan/);
 });
+
+import {pilot,productionConfig} from './release.js';
+import {pendingCounts} from './launch.js';
+test('production binds the selected project, rejects pilot, demo and privileged config',()=>{
+ const id='school-1234';
+ const config={projectId:id,apiKey:'AIza'+'a'.repeat(35),authDomain:id+'.firebaseapp.com',appId:'1:123:web:abc',messagingSenderId:'123'};
+ assert.deepEqual(productionConfig(id,{...config,measurementId:'unused'}),config);
+ for(const change of [{private_key:'secret'},{projectId:'other'},{authDomain:pilot.authDomain},{appId:pilot.appId},{apiKey:pilot.apiKey},{messagingSenderId:'xx'}])
+  assert.throws(()=>productionConfig(id,{...config,...change}));
+ for(const projectId of ['demo-club',pilot.projectId,'../bad'])assert.throws(()=>productionConfig(projectId,{...config,projectId,authDomain:projectId+'.firebaseapp.com'}));
+});
+test('sign out checks pending plays beyond the selected program without mixing users',()=>{
+ const storage={'shared-stat:["p","g","staff"]:1':1,'shared-stat:["q","h","staff"]:1':1,'shared-stat:["p","i","other"]:1':1};
+ assert.deepEqual([...pendingCounts(storage,null,'staff').keys()],['g','h']);
+ assert.deepEqual([...pendingCounts(storage,'p','staff').keys()],['g']);
+});

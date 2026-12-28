@@ -1362,3 +1362,20 @@ button,input,select,summary{touch-action:manipulation}
  .program-tools{flex-wrap:wrap}
  #view .program-tools #filter{min-width:65px}
 }
+
+/* Account and program settings */
+dialog.watch.center{width:min(620px,96vw);overflow-wrap:anywhere}
+.center-hero{background:linear-gradient(115deg,#10253e 15%,#13586a);color:#fff;border-radius:18px;padding:22px;margin:12px 0}
+.center-hero small{color:#91f7cf;font-weight:800;letter-spacing:.11em}
+.center-hero h2{color:white;font-size:clamp(24px,5vw,34px);margin:10px 0 2px}
+.center-hero p{color:#d5e8f2;margin:0}
+.center .center-row{margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:none}
+.center-row h3{margin:4px 0;font-size:18px}
+.center-row p{font-size:15px;line-height:1.48;margin:8px 0}
+.center-row p:empty{display:none}
+.center-row a{display:block;color:inherit;font-weight:700;padding:12px 0}
+.center-row :is(select,input,button){min-height:46px;max-width:100%;min-width:0;white-space:normal}
+.center-row :is(select,input){width:100%}
+.center-check h3{margin-top:18px}
+.privacy-note summary{cursor:pointer;font-weight:700;padding:12px 0}
+.center .bar{justify-content:space-between}

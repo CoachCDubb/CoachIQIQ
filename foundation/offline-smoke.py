@@ -216,6 +216,8 @@ with sync_playwright() as pw:
     recovery=page.locator('dialog[open]')
     expect(recovery).to_contain_text('Varsity 8 – 2 East')
     expect(recovery.get_by_text('Take over on this device')).to_have_count(0)
+    with page.expect_download() as copy:
+        recovery.locator('button',has_text='Download revision').first.tap()
     recovery.get_by_text('Previous cloud copies').tap()
     expect(recovery).to_contain_text('Varsity 6 – 2 East')
     # A clean third browser has no local games or device token.
@@ -229,6 +231,37 @@ with sync_playwright() as pw:
     review.on('pageerror',lambda e:print('Browser error',str(e)[:140]))
     review.set_default_timeout(15000)
     recovery.get_by_text('Close',exact=True).tap()
+    page.tap('[data-id=Settings]')
+    center=page.locator('dialog.center')
+    page.tap('[data-act=backups]')
+    center.locator('input[type=file]').set_input_files(copy.value.path())
+    expect(center).to_contain_text('Matches posted score')
+    # Damage the latest payload in the isolated emulator only. Earlier slots
+    # must still be downloadable, and the latest must never offer takeover.
+    program_id,game_id=link.split('#game=')[1].split('/')
+    endpoint=f'http://127.0.0.1:8080/v1/projects/demo-coachiq/databases/(default)/documents/programs/{program_id}/recovery/{game_id}'
+    headers={'Authorization':'Bearer owner','Content-Type':'application/json'}
+    original=json.load(urlopen(Request(endpoint,headers=headers)))['fields']['payload']
+    def patch_payload(payload):
+        body=json.dumps({'fields':{'payload':payload}}).encode()
+        urlopen(Request(endpoint+'?updateMask.fieldPaths=payload',body,headers,method='PATCH')).close()
+    patch_payload({'stringValue':'invalid'})
+    try:
+        center.get_by_text('Review cloud copies',exact=True).tap()
+        expect(recovery).to_contain_text('Latest save unavailable')
+        recovery.get_by_text('Previous cloud copies').tap()
+        expect(recovery).to_contain_text('Varsity 6 – 2 East')
+        expect(recovery.get_by_text('Take over on this device')).to_have_count(0)
+        recovery.get_by_text('Close',exact=True).tap()
+    finally:
+        patch_payload(original)
+    page.tap('[data-act=homebase]')
+    center.get_by_text('Open this program by default',exact=True).tap()
+    expect(center).to_contain_text('Default saved')
+    center.get_by_text('Remove default',exact=True).tap()
+    expect(center).to_contain_text('Default removed')
+    center.get_by_text('Close',exact=True).tap()
+    page.tap('[data-id=Home]')
     page.tap('[data-id=Players]')
     directory=page.locator('.directory')
     # Remove an automatic association, check the profile and restore the frozen ID.
@@ -708,6 +741,13 @@ with sync_playwright() as pw:
     mobile.get_by_text('Switch to tab-only sign-in',exact=True).tap()
     expect(mobile).to_contain_text('Sign-in is limited to this tab.')
     mobile.get_by_text('Close',exact=True).tap()
+    expect(review.locator('[data-act=backups]')).to_have_count(0)
+    review.tap('[data-act=privacy]')
+    account=review.locator('dialog.center')
+    expect(account).to_contain_text('Verified email')
+    expect(account).not_to_contain_text('Results and backups')
+    assert account.evaluate('el=>el.scrollWidth <= el.clientWidth+1')
+    account.get_by_text('Close',exact=True).tap()
     # Exercise a real exported workbook, including an ID edit and a new jersey.
     review.tap('[data-id=Home]')
     expect(review.locator('[data-act=upload]')).to_have_count(0)

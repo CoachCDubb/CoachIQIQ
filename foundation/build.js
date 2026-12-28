@@ -1,11 +1,41 @@
 import {build} from 'esbuild';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-
+import {pilot,productionConfig} from './release.js';
 import {trackerBundle} from './tracker.js';
+
+const [, ,mode,project,path]=process.argv;
+if(mode!==undefined&&mode!=='--production')throw Error('Unknown build mode');
+const production=mode==='--production';
+if(production&&!path)throw Error('Supply a project ID and Firebase Web config JSON path.');
+const config=production?productionConfig(project,JSON.parse(readFileSync(path,'utf8'))):pilot;
 const tracker=Buffer.from(await trackerBundle(),'base64').toString('utf8');
 if(!tracker.includes('coachDesk'))throw Error('Missing GameDay bundle');
-await build({entryPoints:['main.js'],bundle:true,minify:true,outfile:'public/app.js',define:{GAME_DAY_HTML:JSON.stringify(tracker)}});
+const root=production?mkdtempSync('release-'+project+'-'):'.';
+const out=root+'/public';
+const assets=['index.html','style.css','court-lines.svg','CoachIQ-Roster.xlsx','ipad-check.html'];
+if(production){
+ mkdirSync(out);
+ for(const asset of assets){
+  if(asset.endsWith('.html')){
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 13B','LIVE 13B')
+    .replaceAll(pilot.projectId,project)
+    .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
+   writeFileSync(out+'/'+asset,html);
+  }else copyFileSync('public/'+asset,out+'/'+asset);
+ }
+}
+await build({entryPoints:['main.js'],bundle:true,minify:true,outfile:out+'/app.js',define:{
+ GAME_DAY_HTML:JSON.stringify(tracker),FIREBASE_WEB:JSON.stringify(config),IS_PRODUCTION:String(production)
+}});
 const hash=createHash('sha256');
-for(const file of ['public/app.js','public/index.html','public/style.css','public/court-lines.svg','public/CoachIQ-Roster.xlsx','public/ipad-check.html','worker.js'])hash.update(readFileSync(file));
-writeFileSync('public/sw.js',readFileSync('worker.js','utf8').replace('CACHE_VERSION',hash.digest('hex').slice(0,16)));
+for(const file of ['app.js',...assets])hash.update(readFileSync(out+'/'+file));
+const worker=readFileSync('worker.js','utf8');
+writeFileSync(out+'/sw.js',worker.replace('CACHE_VERSION',hash.update(worker).digest('hex').slice(0,16)));
+if(production){
+ const {hosting,firestore}=JSON.parse(readFileSync('firebase.json','utf8'));
+ copyFileSync(firestore.rules,root+'/'+firestore.rules);
+ writeFileSync(root+'/firebase.json',JSON.stringify({hosting,firestore}));
+ writeFileSync(root+'/.firebaserc',JSON.stringify({projects:{default:project}}));
+ console.log('Production candidate for '+project+' in '+root+' (no deployment)');
+}
