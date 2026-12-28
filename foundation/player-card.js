@@ -75,6 +75,12 @@ export function reportCard(ctx,person,workouts,profile,attended,all){
   });
   body.insertBefore(review,sheet);
  }
+ const chart=shooting(workouts,'Three-point');
+ if(chart.total){
+  add(sheet,'h3','Three-point workouts by spot');
+  table(sheet,['Spot','Makes / shots'],chart.zones.map(z=>[z.label,line(z)]));
+  if(chart.priority)add(sheet,'p','Lowest rate with 5+ attempts · '+chart.priority.label+' · '+line(chart.priority));
+ }
  const goals=all.filter(r=>r.kind==='goal'&&r.data.team===ctx.team&&r.data.season===ctx.season);
  if(goals.length){
   add(sheet,'h3','Goal progress');

@@ -13,6 +13,9 @@ export function planWeek(ctx){
  add(hero,'small',ctx.team+'  /  '+rows()[0].date);
  const total=add(hero,'h2');
  add(hero,'p','Choose days to schedule. Sessions next to a game start at 45 minutes. Game days and existing practices stay unchanged.');
+ const why=add(form,'details');
+ add(why,'summary','How suggestions work');
+ add(why,'p','The day before a game favors shooting and the day after favors passing. Other days use the largest drop of at least 10 percentage points for the same library drill over the prior 14 days. We compare the last two completed dates with 10+ team reps each. You choose what to schedule.');
  const entries=[];
  function refresh(){
   const picked=entries.filter(e=>e.focus.value);

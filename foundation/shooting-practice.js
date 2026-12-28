@@ -1,6 +1,6 @@
 import {add,actions,group,field,button,submit} from './practice-ui.js';
 import {today} from './practice-data.js';
-import {ranges,locations,shooting,line,accuracy} from './practice-intel.js';
+import {ranges,locations,shooting,shootingTrend,line,accuracy} from './practice-intel.js';
 import {court} from '../offline-app/dist/court.js';
 
 function diagram(root,range,summary,selected,choose){
@@ -76,6 +76,12 @@ export function workoutHistory(root,workouts){
   diagram(chart,range.value,result);
   add(stats,'small',result.sessions+' workouts');
   add(stats,'h2',line(result));
+  const trend=shootingTrend(workouts,range.value);
+  if(trend.change!==null){
+   add(stats,'strong',(trend.change>0?'+':'')+trend.change+' percentage points');
+   add(stats,'p',trend.previous.day+' · '+line(trend.previous)+' → '+trend.last.day+' · '+line(trend.last),'p-muted');
+   add(stats,'small','Latest two dates with 10+ shots');
+  }
   for(const z of result.zones)add(stats,'p',z.label+' · '+line(z));
   if(result.priority&&result.zones.length>1)add(stats,'strong','Lowest rate among spots with 5+ shots · '+result.priority.label);
   const history=add(stats,'details');

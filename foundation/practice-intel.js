@@ -1,4 +1,4 @@
-import {week,shift,blankPlan} from './practice-data.js';
+import {week,shift,blankPlan,library,skills} from './practice-data.js';
 import {buildSession} from './training.js';
 
 export const ranges=['Three-point','Midrange','Free throws'];
@@ -34,17 +34,43 @@ export const tracks={
 export function trackFor(position=''){
  return Object.keys(tracks).find(k=>position.startsWith(k))||'Wing';
 }
+// Compare like drills across different days. Pool repeated blocks on a day
+// and suppress small samples so a single miss cannot set a team priority.
+export function recentDrop(plans,team,date){
+ const grouped=new Map();
+ const cutoff=shift(date,-14);
+ for(const plan of plans){
+  if(plan.team!==team||plan.state!=='Completed'||plan.day>=date||plan.day<cutoff)continue;
+  for(const b of plan.blocks){
+   if(!b.reps?.attempts)continue;
+   const skill=library.find(d=>d.title===b.title)?.category;
+   if(!skills.includes(skill))continue;
+   if(!grouped.has(b.title))grouped.set(b.title,new Map());
+   const days=grouped.get(b.title);
+   const point=days.get(plan.day)||{skill,day:plan.day,made:0,total:0};
+   point.made+=b.reps.makes;point.total+=b.reps.attempts;
+   days.set(plan.day,point);
+  }
+ }
+ let best=null;
+ for(const [title,days] of grouped){
+  const [last,prev]=[...days.values()].filter(d=>d.total>=10).sort((a,b)=>b.day.localeCompare(a.day));
+  if(!prev)continue;
+  const loss=100*(prev.made/prev.total-last.made/last.total);
+  if(loss>=10-1e-8&&(!best||loss>best.loss))best={title,last,prev,loss};
+ }
+ return best;
+}
 export function weekRows(day,games,plans,team){
  return week(day).map(date=>{
   const booked=plans.filter(p=>p.team===team&&p.day===date&&p.state!=='Cancelled');
   const gamesToday=games.filter(g=>g.team===team&&g.day===date);
   const tomorrow=games.some(g=>g.team===team&&g.day===shift(date,1));
   const prior=games.some(g=>g.team===team&&g.day===shift(date,-1));
-  const recent=plans.filter(p=>p.team===team&&p.state==='Completed'&&p.day<date&&p.day>=shift(date,-14));
-  const reps=recent.flatMap(p=>p.blocks).filter(b=>b.reps?.attempts);
-  const focus=tomorrow?'Shooting':prior?'Passing':'Balanced';
+  const drop=recentDrop(plans,team,date);
+  const focus=tomorrow?'Shooting':prior?'Passing':drop?.last.skill||'Balanced';
   return {date,booked,gamesToday,focus,minutes:tomorrow||prior?45:90,
-   reason:tomorrow?'Game tomorrow':prior?'Day after game':reps.length?'Regular session':'Open gym slot'};
+   reason:tomorrow?'Game tomorrow':prior?'Day after game':drop?drop.title+' · '+line(drop.prev)+' → '+line(drop.last):'Open gym slot'};
  });
 }
 export function makeWeek(rows,start,location){
@@ -61,3 +87,20 @@ export function gameNumbers(rows){
 }
 export const accuracy=r=>r.total?Math.round(100*r.made/r.total)+'%':'—';
 export const line=r=>r.total?r.made+'/'+r.total+' · '+accuracy(r):'—';
+
+// Group by gym date before comparing, so two workouts on one day cannot
+// look like a trend just because Firestore returned them in a different order.
+export function shootingTrend(workouts,range){
+ const totals=new Map();
+ for(const row of workouts){
+  if(row.range!==range)continue;
+  const d=totals.get(row.day)||{day:row.day,made:0,total:0};
+  const result=shooting([row],range);
+  d.made+=result.made;d.total+=result.total;
+  totals.set(row.day,d);
+ }
+ const dates=[...totals.values()].sort((a,b)=>b.day.localeCompare(a.day));
+ const [last,previous]=dates.filter(d=>d.total>=10);
+ const change=previous?Math.round(100*(last.made/last.total-previous.made/previous.total)):null;
+ return {dates,last,previous,change};
+}

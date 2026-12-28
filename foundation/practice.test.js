@@ -134,3 +134,24 @@ test('weekly planning handles opponents across a week boundary and preserves boo
  assert.equal(draft.blocks.reduce((s,b)=>s+b.minutes,0),45);
  for(const track of Object.values(tracks))for(const skill of track)assert.equal(buildSession(skill,45).blocks.length,4);
 });
+
+import {recentDrop} from './practice-intel.js';
+test('weekly focus pools like drills and ignores low volume, stale dates and other teams',()=>{
+ const day=(d,makes,attempts=10,team='Blue')=>({team,state:'Completed',day:d,blocks:[{title:'Box out and outlet',reps:{makes,attempts}}]});
+ const rows=[day('2027-01-01',9),day('2027-01-02',2,4),day('2027-01-02',4,6),
+  day('2027-01-03',0,2),day('2027-01-03',10,10,'Red')];
+ const drop=recentDrop(rows,'Blue','2027-01-04');
+ assert.equal(drop.last.made,6);
+ assert.equal(weekRows('2027-01-04',[],rows,'Blue')[0].focus,'Rebounding');
+ assert.equal(recentDrop(rows,'Blue','2027-02-01'),null);
+ assert.equal(recentDrop(rows.slice(1),'Blue','2027-01-04'),null);
+});
+
+import {shootingTrend} from './practice-intel.js';
+test('workout changes use two comparable dates and pool same-day attempts',()=>{
+ const series=['5555500000','55555','55500','0'].map((shots,i)=>({range:'Free throws',shots,day:['2027-01-01','2027-01-02','2027-01-02','2027-01-03'][i]}));
+ const trend=shootingTrend(series.reverse(),'Free throws');
+ assert.equal(trend.change,30);
+ assert.equal(trend.last.total,10);
+ assert.equal(shootingTrend(series,'Midrange').change,null);
+});
