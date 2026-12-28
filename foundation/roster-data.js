@@ -6,7 +6,7 @@ export const statuses=['Active','Inactive','Graduated'];
 export const positions=['Unspecified','Guard','Wing','Forward','Center','Guard / Forward','Forward / Center'];
 export const assignments=p=>[{team:p.team,jersey:p.jersey},...(p.extra||[])];
 const ref=(db,program)=>doc(db,'programs',program,'directory','players');
-const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
+export const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 
 export function validateDirectory(data,teams){
  if(!Number.isSafeInteger(data.version)||data.version<0||!Array.isArray(data.players)||data.players.length>500)

@@ -25,10 +25,12 @@ function chart(rows,player){
 }
 function feedback(c,n,player){
  if(c.groups[1].length<n)return '<p>Need '+(2*n-c.groups[1].length-c.groups[0].length)+' more '+(player?'complete games with credits':'finals')+' for two groups of '+n+'.</p>';
- const shifts=c.changes.filter(x=>x[2]==='pp'&&Math.abs(x[1])>=5).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ const shifts=c.changes.filter(x=>x[2]==='pp'&&Math.abs(x[1])+1e-8>=5).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ shifts.push(...c.changes.filter(x=>x[2]==='per game').sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])));
+ const describe=x=>x[2]==='pp'?pct(x[3])+' → '+pct(x[4]):dec(x[3])+' → '+dec(x[4])+' per game';
  const best=shifts.find(x=>x[1]>0),review=shifts.find(x=>x[1]<0);
- if(!best&&!review)return '<p>No clear shooting shift. A signal needs at least 10 attempts in each group and a change of 5 percentage points.</p>';
- return '<div class="growth-reads">'+[best,review].map((x,i)=>x?'<div><small>'+(i?'REVIEW':'BUILD ON')+'</small><strong>'+esc(x[0])+'</strong>'+pct(x[3])+' → '+pct(x[4])+'</div>':'').join('')+'</div>';
+ if(!best&&!review)return '<p>No clear shooting shift. Check shot volume and coverage in each group.</p>';
+ return '<div class="growth-reads">'+[best,review].map((x,i)=>x?'<div><small>'+(i?'REVIEW':'BUILD ON')+'</small><strong>'+esc(x[0])+'</strong>'+describe(x)+'</div>':'').join('')+'</div>';
 }
 function team(rows,n){
  const s=snapshot(rows),streak=runs(rows);
@@ -109,8 +111,8 @@ export function mountGrowth(root,rows,name,legacy){
    '<div class="growth-tools">'+(player?'<label>Player<select data-person>'+people.map((p,i)=>'<option value="'+i+'" '+(index===i?'selected':'')+'>'+esc(p.label)+(p.linked?' · linked':'')+'</option>').join('')+'</select></label>':'')+
    '<label>Compare<select data-size>'+[3,5].map(k=>'<option value="'+k+'" '+(k===n?'selected':'')+'>Latest '+k+' vs previous '+k+'</option>').join('')+'</select></label><button type="button" data-print>Print / PDF</button></div>'+
    (player?playerCard(people[index],n,rows.length):team(rows,n))+
-   '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Only games with recorded credits count. All includes partial games. Comparisons exclude partial games. Untracked stats may understate totals.':'All selected dates, including score-only results. Shooting uses logs matching the final with no known gaps.')+'</p>'+
-   fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
+   '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Only games with recorded credits count. All includes partial games. Comparisons exclude partial games. Untracked stats may understate totals.':'All selected dates, including score-only results. Use the date range to separate seasons. Shooting uses logs matching the final with no known gaps.')+'</p>'+
+   fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Player rebounds, assists and combined steals and blocks need an average of at least one credit per game in both groups and a change of one per game. These are recorded counts, without a minutes adjustment. Same-day games use schedule ID order. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
   if(player&&goals.has(index)){
    const goal=goals.get(index);
    body.querySelector('[data-stat]').value=goal.stat;

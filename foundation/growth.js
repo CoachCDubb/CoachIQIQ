@@ -1,6 +1,6 @@
 import {summarize,counters} from './shared-data.js';
-import {development} from '../offline-app/dist/season-intel.js';
-import {reboundRows} from '../offline-app/dist/basketball.js';
+import {validId} from './roster-data.js';
+import {reboundRows,playerImpact} from '../offline-app/dist/basketball.js';
 import {courtFouls,shootingAttempts,shootingSplits} from '../offline-app/dist/court.js';
 
 const keys=Object.keys(counters());
@@ -21,14 +21,21 @@ function named(roster,j){
 }
 function single(g,program){
  const log=g.possessions.filter(p=>!p.voided);
- const teams=['offense','defense'].map(side=>shots(shootingSplits(shootingAttempts(log,side,g.technicalFreeThrows))));
+ const attempts=['offense','defense'].map(side=>shootingAttempts(log,side,g.technicalFreeThrows));
+ const teams=attempts.map(list=>shots(shootingSplits(list)));
  const people=new Map();
  function ensure(j){
-  if(!people.has(j))people.set(j,{...named(g.ourRoster,j),jersey:j,...counters()});
+  if(!people.has(j)){
+   const roster=g.ourRoster||[],matches=roster.filter(p=>String(p.jersey)===j);
+   const person=named(roster,j),id=matches[0]?.playerId;
+   if(program&&g.rosterProgram===program&&matches.length===1&&validId(id)&&roster.filter(p=>p.playerId===id).length===1)
+    Object.assign(person,{key:'id:'+id,linked:true});
+   people.set(j,{...person,jersey:j,...counters()});
+  }
   return people.get(j);
  }
- for(const {key,label,linked,rows:[r]} of development([g],program)){
-  Object.assign(ensure(r.jersey),{key,label,linked,...shots([r.fg,null,r.three,r.ft]),ast:r.assist,to:r.to,stl:r.steal,blk:r.block});
+ for(const r of playerImpact(log,'offense',g.technicalFreeThrows)){
+  Object.assign(ensure(r.jersey),{...shots(shootingSplits(attempts[0].filter(e=>String(e.jersey)===r.jersey))),ast:r.assist,to:r.to,stl:r.steal,blk:r.block});
  }
  for(const {jersey,oreb,dreb} of reboundRows(log))Object.assign(ensure(jersey),{oreb,dreb});
  for(const [j,foul] of courtFouls(log,'offense').rows)if(j)ensure(j).foul=foul;
@@ -88,8 +95,13 @@ export function comparison(rows,n,player){
  const changes=[];
  if(groups[1].length===n){
   const [a,b]=samples;
-  if(!player){
-   changes.push(['Scoring',a.scored-b.scored,'pts/game'],['Defense',b.allowed-a.allowed,'fewer allowed/game']);
+  // Require credits in both samples before describing a non-shooting change.
+  if(player){
+   for(const [label,metric] of [['Rebounds',t=>t.oreb+t.dreb],['Assists',t=>t.ast],['Steals + blocks',t=>t.stl+t.blk]]){
+    const [recent,prior]=[metric(a),metric(b)];
+    if(Math.min(recent,prior)>=n&&Math.abs(recent-prior)>=n)
+     changes.push([label,(recent-prior)/n,'per game',prior/n,recent/n]);
+   }
   }
   for(const side of player?['player']:['our','their']){
    const [x,y]=samples.map(s=>player?s:s[side]);

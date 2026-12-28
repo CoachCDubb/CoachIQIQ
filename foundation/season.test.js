@@ -131,3 +131,21 @@ test('category margins reconcile to the tracked final and split wins from losses
  assert.equal(patterns[1].wins,3);
  assert.equal(patterns[1].losses,null);
 });
+test('a rebound-only game stays with the linked player when a jersey changes',()=>{
+ const id='12345678-1234-1234-1234-123456789012';
+ const games=[fixture(2),fixture(1,'2')];
+ for(const {game} of games){
+  game.rosterProgram='p';
+  game.ourRoster[0].playerId=id;
+ }
+ games[0].game.possessions=[{teamSide:'offense',playEvents:[{type:'offensiveRebound',jersey:'00'}],points:0}];
+ const players=profiles(combine(games.map(x=>x.m),games.map(x=>x.game),new Map(),'p'));
+ assert.equal(players.length,1);
+ assert.equal(players[0].rows[0].oreb,1);
+ assert.equal(players[0].rows[1].pts,3);
+});
+test('recent playmaking compares supported per-game credits and ignores missing categories',()=>{
+ const base=profiles(combine([fixture(1).m],[fixture(1).game],new Map()))[0].rows[0];
+ const c=comparison([5,5,5,2,2,2].map((ast,i)=>({...base,ast,stl:i<3?3:0})),3,true);
+ assert.deepEqual(c.changes,[['Assists',3,'per game',2,5]]);
+});
