@@ -64,3 +64,15 @@ export function logSlice(state,filter,uid,periodOnly){
   }
  });
 }
+
+// A cleared jersey is the second half of a double tap. A different, explicitly
+// selected jersey is a new credit even if the action and side are identical.
+export function rapidRepeat(last,signature,number,time){
+ return !!last&&last.signature===signature&&time>=last.time&&time-last.time<400&&
+  (!number||number===last.number);
+}
+
+// Period markers reset both clocks. Only roll back an empty, accidental period.
+export function canUndoPeriod(state,event){
+ return event.kind!=='period'||state.log.find(e=>!e.void)?.id===event.id;
+}

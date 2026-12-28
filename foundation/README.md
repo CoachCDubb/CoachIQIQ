@@ -1,6 +1,6 @@
 # Phase 15 · School branding
 
-**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15**.
+**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15B**.
 
 Open your existing program and choose **Settings → School branding** as the owner. Pick a palette or use the color swatches and hex fields. Enter a short monogram or upload a square PNG, JPEG or WebP under 5 MB. The logo takes priority. Preview changes, then save. Other staff receive the saved identity with their program. Reopen an existing player profile, tracker or report to refresh its artwork. No roster import or migration is required. Publish assignments to send colors to paired managers. The palette travels with the game, so a manager needs no access to the private program record.
 
@@ -49,7 +49,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 15**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 15B**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -77,7 +77,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 15** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 15B** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 

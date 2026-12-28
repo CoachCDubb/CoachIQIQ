@@ -1,10 +1,10 @@
 import {brand,applyBrand} from './branding.js';
-import {openBook} from './book.js';
+import {openBook,bookReminder} from './book.js';
 import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {projectedEvents} from './outbox.js';
 import {screenControl} from './screen.js';
-import {logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
+import {rapidRepeat,canUndoPeriod,logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
 import {sharedData} from './shared-recap.js';
 import {courtside} from './courtside.js';
@@ -121,7 +121,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const tacticsOnly=keys.length&&keys.every(k=>tags[k])&&!lead()&&!mine.length;
  const initialTab=tacticsOnly?'Tactics':operator?'Entry':'Box score';
  let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
- let last='',when=0,half=0,lastPlay='',lastLineup='',defer=false;
+ const draftBook=new Map();
+ let last=null,half=0,lastPlay='',lastLineup='',defer=false;
  let periodOnly=false,filter='All',logLimit=30;
  const hint='Tap a jersey to credit a player, or leave it blank for a team stat.';
  const undoLast=tap(receipt,'Undo last',()=>{
@@ -141,7 +142,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   try{
    store.submit(e,true);
    if(lastPlay===e.id)lastPlay='';
-   last='';note('Undid '+describePlay(e)+' · '+names[e.side]);
+   last=null;note('Undid '+describePlay(e)+' · '+names[e.side]);
   }catch{note('Undo could not be queued.');}
  }
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
@@ -260,14 +261,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    extra.out=off;
   }
   const now=Date.now(),signature=JSON.stringify([kind,side,extra,kind==='sub'?number:'']);
-  if(last===signature&&now-when<400)return note('Double tap ignored. Tap again to add a second play.');
+  if(rapidRepeat(last,signature,number,now))return note('Double tap ignored. Tap again to add a second play.');
   const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
   const stat=Object.hasOwn(categories,kind)&&!['playClock','spot'].includes(kind);
   const previous=lastPlay;
   if(stat||extra.answer)lastPlay=e.id;
   else if(kind!=='spot')lastPlay='';
   try{store.submit(e);}catch{lastPlay=previous;note('Local storage unavailable. Entry was not saved.');return false;}
-  last=signature;when=now;
+  last={signature,number,time:now};
   // The store already rendered the optimistic play. Only refresh jersey highlighting.
   if(stat){
    player.value='';if(out)out.value='';highlight();
@@ -300,12 +301,22 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   });
  }
  if(lead()){
-  tap(periodBar,'Next period',()=>{if(state.period<30&&confirm('Start period '+(state.period+1)+' on every station?'))submit('period',{period:state.period+1});});
+  tap(periodBar,'Next period',()=>{
+   if(!state||!source?.data||source.pending.length||source.failed||source.cached||!navigator.onLine||locked)
+    return note('Reconnect and finish syncing before changing periods.');
+   if(rotation(state.log).running)return note('Pause the game clock before changing periods.');
+   if(state.period>=30)return note('Period limit reached.');
+   const score=state.teams.map(t=>t.total.pts).join(' – ');
+   if(confirm('End period '+state.period+' at '+score+'? Check that every iPad shows Synced before starting period '+(state.period+1)+'.'))
+    submit('period',{period:state.period+1});
+  });
   tap(periodBar,'Post final',async()=>{
    if(source.pending.length||source.failed||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
    const audit=gameCheck(state,crew);
    if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
    if(audit.running)return note('Pause the game clock before posting the final.');
+   const reminder=bookReminder(state,draftBook);
+   if(reminder)audit.notes.unshift(reminder);
    const revision=source.data.revision;
    if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
    locked=true;entry.inert=true;
@@ -339,7 +350,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const text=add(row,'div');
    add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
    add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
-   if(!e.void&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
+   if(!e.void&&canUndoPeriod(state,e)&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
     tap(row,'Undo',()=>undo(e));
   }
  }
@@ -422,7 +433,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    else mountRecap(info,sharedData(game,state),brand(p));
   }
   if(tab==='Box score'){
-   if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source})));
+   if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source}),draftBook));
    if(final&&grades.length)huddle(info,grades,true);
    box(info,state,names,roster,live);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{

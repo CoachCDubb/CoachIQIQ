@@ -60,7 +60,7 @@ def full_game(browser, url, provision, compare_station):
     # Independent paper lines. One digit per made basket or free throw.
     periods = [('23212322', '2321223', '17 – 15'),
                ('2321222', '23212322', '31 – 32'),
-               ('232123223', '232122', '51 – 44'),
+               ('232122323', '232122', '51 – 44'),
                ('23212322', '23212222', '68 – 60')]
     for q, (us, them, total) in enumerate(periods, 1):
         if q > 1:
@@ -77,6 +77,7 @@ def full_game(browser, url, provision, compare_station):
             tap(lead.locator('.quick-swap'), '#4')
             lead.get_by_label('Incoming jersey').fill('5')
             tap(lead, 'Confirm · #4 out / #5 in')
+            helper.locator('.credit-controls button').first.tap()
             expect(helper.locator('.stat-picks')).to_contain_text('#5', timeout=15000)
             tablet.context.set_offline(True)
             expect(helper.locator('.device-feed')).to_have_text('Offline')
@@ -130,6 +131,11 @@ def full_game(browser, url, provision, compare_station):
                         ('Rebounds',(4,4)), ('Turnovers',(4,4)), ('FT made',(4,4))]:
         for side, value in zip(('Us','Opponent'), pair):
             book.get_by_label(label+' '+side, exact=True).fill(str(value))
+    expect(book.locator('.book-result')).to_have_text('18 values match this board')
+    tap(book, 'Done')
+    tap(lead, 'Play log')
+    tap(lead, 'Box score')
+    tap(lead, 'Compare scorebook')
     expect(book.locator('.book-result')).to_have_text('18 values match this board')
     tap(book, 'Done')
     tap(lead, 'Entry')

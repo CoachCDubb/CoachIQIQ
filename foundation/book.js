@@ -34,7 +34,13 @@ export function bookStatus(state,game,source,online){
  if(gameCheck(state,game.crew).issues.length)return 'Resolve game warnings in Game settings.';
  return '';
 }
-export function openBook(panel,read){
+export function bookReminder(state,draft){
+ if(![...draft.values()].some(pair=>pair.some(Boolean)))return '';
+ const result=compareBook(bookRows(state),draft);
+ if(result.differences.length)return 'Scorebook differs · '+result.differences.join('\n')+'\nCancel to review in Box score.';
+ return result.missing.length?'Scorebook check incomplete. Cancel to finish in Box score.':'';
+}
+export function openBook(panel,read,draft=new Map()){
  const sheet=add(panel,'dialog',null,'book-sheet');
  sheet.setAttribute('aria-label','Compare scorebook');
  const head=group(sheet,'book-head');
@@ -53,8 +59,14 @@ export function openBook(panel,read){
   a.download='GameDay-scorebook.txt';a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  });
- add(sheet,'p','Only this device is checked. Verify Synced on every iPad. Correct plays in Play log before posting. Closing this check clears your entries.');
+ add(sheet,'p','Only this device is checked. Verify Synced on every iPad. Correct plays in Play log before posting. Entries stay on this iPad until you close the board or switch assignments.');
  const cells=new Map();
+ button(sheet,'Clear entries',()=>{
+  if(!confirm('Clear these comparison numbers? Recorded plays will stay unchanged.'))return;
+  draft.clear();
+  for(const pair of cells.values())for(const input of pair)input.value='';
+  refresh();
+ });
  let count=0;
  function refresh(){
   const {game,state,source}=read();
@@ -68,7 +80,11 @@ export function openBook(panel,read){
     if(!cells.has(row.label))cells.set(row.label,['Us','Opponent'].map(side=>{
      const input=document.createElement('input');
      input.setAttribute('aria-label',row.label+' '+side);
-     input.maxLength=3;input.inputMode='numeric';input.placeholder='–';input.oninput=refresh;
+     input.maxLength=3;input.inputMode='numeric';input.placeholder='–';input.value=draft.get(row.label)?.[side==='Us'?0:1]??'';
+     input.oninput=()=>{
+      draft.set(row.label,cells.get(row.label).map(i=>i.value));
+      refresh();
+     };
      return input;
     }));
     for(const input of cells.get(row.label))grid.append(input);
