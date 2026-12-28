@@ -29,7 +29,7 @@ export function gameStory(events){
   if(!now)ties++;
   if(now&&leader&&leader!==now)changes++;
   if(now)leader=now;
-  peak[side]=Math.max(peak[side],Math.abs(d));
+  peak[side]=Math.max(peak[side],side===0?d:-d);
  }
  const swings=runs.filter(x=>x.points>=4).sort((a,b)=>b.points-a.points||b.period-a.period).slice(0,3);
  return {swings,peak,changes,ties,total,periods:[...periods]};
@@ -44,7 +44,9 @@ export function recap(data,player=null){
  function group(title,rows){
   if(rows.length)sections.push({title,rows});
  }
- const warnings=[...notes];
+ const warnings=[...notes,...(staff?data.staffNotes||[]:[])];
+ if(['us','them'].some((key,i)=>edges.reduce((sum,e)=>sum+e[key],0)!==story.total[i]))
+  warnings.push('Shot types do not account for all recorded scoring. Category comparisons use tagged shots only.');
  const separate=story.total.some((n,i)=>n!==final[i]);
  if(separate)warnings.push('Recorded scoring totals '+score(story.total)+'. The confirmed final above includes changes or missing plays outside this timeline.');
  const ranked=edges.filter(x=>x.us!==x.them).sort((a,b)=>Math.abs(b.us-b.them)-Math.abs(a.us-a.them));
@@ -64,13 +66,14 @@ export function recap(data,player=null){
  if(events.some(e=>e.points)){
   group('Turning points · recorded scoring',[
    ['Largest leads',names[0]+' '+story.peak[0]+' · '+names[1]+' '+story.peak[1]],
-   ['Lead changes',story.changes+' · '+story.ties+' ties after scoring'],
+   ['Lead changes',story.changes+' · '+story.ties+(story.ties===1?' tie':' ties')+' after scoring'],
    ...runs]);
   group('Points by period',story.periods.map(([period,a])=>['P'+period,score(a)+' · '+sign(margin(a))]));
  }
  const selected=staff||player==='team'?players:players.filter(p=>p.jersey===player);
  const rows=selected.map(p=>[p.name,p.line]);
  group(staff?'Player impact':'Contributions',rows.length?rows:[['No player credits','Only team outcomes were recorded.']]);
+ if(!staff&&player!=='team'&&selected.length)group('Your shooting',selected[0].shots||[]);
  if(staff){
   const eligible=units.filter(u=>u.qualified).sort((a,b)=>net(b)-net(a));
   const list=eligible.length?eligible:units;
@@ -99,6 +102,10 @@ export function playerName(roster,j){
 }
 export const scoring=(two,three,ft)=>[two,three,ft].map(([us,them],i)=>({label:['Two-pointers','Three-pointers','Free throws'][i],us,them}));
 
+export function shotRows(fg,three,ft){
+ return [fg,three,ft].flatMap(({made,total},i)=>total?[[['Field goals','Three-pointers','Free throws'][i],made+' of '+total+' · '+Math.round(made/total*100)+'%']]:[]);
+}
+
 export function singleData(g,log,warning=''){
  const tech=(g.technicalFreeThrows||[]).filter(t=>!t.voided);
  const free=tech.filter(t=>t.made).sort((a,b)=>a.boundarySequence-b.boundarySequence);
@@ -114,15 +121,15 @@ export function singleData(g,log,warning=''){
  const splits=shots.map(s=>shootingSplits(s));
  const edges=scoring(...[2,3,1].map((n,i)=>splits.map(s=>s[i+1].made*n)));
  const players=playerImpact(active,'offense',tech).map(p=>{
-  const [,two,three,ft]=shootingSplits(shots[0].filter(s=>String(s.jersey)===p.jersey));
+  const [fg,two,three,ft]=shootingSplits(shots[0].filter(s=>String(s.jersey)===p.jersey));
   const stats=[two.made*2+three.made*3+ft.made+' credited pts'];
   for(const [key,label] of [['assist','AST'],['steal','STL'],['block','BLK'],['drawn','drawn']])if(p[key])stats.push(p[key]+' '+label);
   if(p.trips)stats.push(sign(p.margin)+' in '+p.trips+' trips');
-  return {jersey:p.jersey,name:playerName(g.ourRoster,p.jersey),line:stats.join(' · ')};
+  return {jersey:p.jersey,shots:shotRows(fg,three,ft),name:playerName(g.ourRoster,p.jersey),line:stats.join(' · ')};
  });
  const units=rotation(active).units.map(u=>({name:u.key,scored:u.scored,allowed:u.allowed,
   sample:u.off+' off / '+u.def+' def',qualified:Math.min(u.off,u.def)>=lineupMinimum}));
- const notes=['Lineup margins use complete fives on recorded trips. Technical free throws and manual adjustments are excluded from lineup margins.'];
+ const notes=[],staffNotes=units.length?['Lineup margins use complete fives on recorded trips. Technical free throws and manual adjustments are excluded from lineup margins.']:[];
  if(warning)notes.push(warning);
  if(g.trackingGaps?.some(x=>!x.resolved))notes.push('Unresolved tracking gaps. Recorded trends may be incomplete.');
  const timeouts=[];
@@ -130,7 +137,7 @@ export function singleData(g,log,warning=''){
   if(c.kind!=='timeout')continue;
   const next=g.reportCheckpoints.slice(i+1).find(x=>x.kind==='timeout');
   const window=sinceTimeout(g,next?.id);
-  const value=!window?'No later trips':window.gap?'Tracking gap':window.us+'–'+window.them+' · '+window.stops+'/'+window.theirs+' stops'+
+  const value=!window?'No later trips':window.gap?'Tracking gap':window.us+'–'+window.them+(window.theirs?' · '+window.stops+'/'+window.theirs+' stops':'')+
    (window.ppp?' · Defensive PPP, five before → five after '+window.ppp.map(n=>n.toFixed(2)).join(' → '):'');
   timeouts.push(['P'+c.period+' · After trip '+c.boundarySequence,value]);
  }
@@ -142,5 +149,5 @@ export function singleData(g,log,warning=''){
   return pts?[{pts,row:[playerName(g.opponentRoster,p.jersey),pts+' pts · '+fg.made+'/'+fg.total+' FG']}]:[];
  }).sort((a,b)=>b.pts-a.pts).slice(0,3).map(p=>p.row);
  return {names:[g.team,g.opponent],day:g.gameDate,final:[g.finalScore.our,g.finalScore.opponent],events,edges,players,units,
-  rule:lineupMinimum+' trips per side',grades,timeouts,tactics,opponent,notes};
+  rule:lineupMinimum+' trips per side',grades,timeouts,tactics,opponent,notes,staffNotes};
 }

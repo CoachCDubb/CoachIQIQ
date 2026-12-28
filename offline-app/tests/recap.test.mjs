@@ -37,3 +37,7 @@ test('unqualified units never outrank supported results or appear in player brie
  assert.doesNotMatch(JSON.stringify(recap(data)),/Small/);
  assert.doesNotMatch(JSON.stringify(recap(data,'team')),/Weak|Strong/);
 });
+test('scoring from behind does not make a lead for the trailing team',()=>{
+ const story=gameStory([0,0,0,1].map(side=>({side,points:3,period:1})));
+ assert.deepEqual(story.peak,[9,0]);
+});

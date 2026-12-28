@@ -23,7 +23,7 @@ export function reportPDF(report){
   label(report.result+'    /    FINAL',36,95,10,'#8bedd4',700);
   label('GAMEDAY    /    '+report.day+'    /    '+report.audience,36,765,9,teal,600,470);
   label('PAGE  '+(pages.length+1),520,765,9,ink,700,64);
-  y=135;
+  y=123;
  }
  function save(){
   const bin=atob(canvas.toDataURL('image/jpeg',.92).split(',')[1]);
@@ -46,20 +46,20 @@ export function reportPDF(report){
   return lines;
  }
  start();
- label(report.headline,36,y+12,17,teal,700);y+=33;
+ label(report.headline,36,y+12,17,teal,700);y+=29;
  for(const text of wrap(report.summary,534,11,500)){label(text,36,y);y+=14;}
  for(const section of report.sections){
   let heading=true;
   for(const [title,detail] of section.rows){
    const a=wrap(title,183,11,700),b=wrap(detail,332,11,500);
-   const height=14*Math.max(a.length,b.length)+12;
-   if(y+height+(heading?33:0)>737){save();start();heading=true;}
+   const height=13*Math.max(a.length,b.length)+7;
+   if(y+height+(heading?28:0)>737){save();start();heading=true;}
    if(heading){
-    ctx.fillStyle='#e5f3f0';ctx.fillRect(35,y+6,542,24);
-    label(section.title,42,y+22,12,teal,700);y+=33;heading=false;
+    ctx.fillStyle='#e5f3f0';ctx.fillRect(35,y+4,542,21);
+    label(section.title,42,y+19,12,teal,700);y+=28;heading=false;
    }
-   a.forEach((text,i)=>label(text,42,y+16+i*14,11,ink,700,183));
-   b.forEach((text,i)=>label(text,237,y+16+i*14,11,ink,500,332));
+   a.forEach((text,i)=>label(text,42,y+14+i*13,11,ink,700,183));
+   b.forEach((text,i)=>label(text,237,y+14+i*13,11,ink,500,332));
    y+=height;ctx.fillStyle='#d9e4e9';ctx.fillRect(36,y,540,.6);
   }
  }

@@ -289,6 +289,7 @@ test('postgame uses active shots only and isolates each timeout, audience and je
  assert.doesNotMatch(player,/Private call|B. Hill|Protect the ball/);
  assert.match(player,/A. Green/);
  assert.match(player,/1 AST/);
+ assert.match(player,/Three-pointers","1 of 1/);
  assert.doesNotMatch(JSON.stringify(recap(data,'team')),/Private call/);
  assert.deepEqual(events,original);
 });
