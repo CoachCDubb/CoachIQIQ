@@ -57,6 +57,8 @@ export function openPilot(auth,db,id,p,games,refresh){
  const manualProgress=add(banner,'strong');
  manualProgress.setAttribute('aria-live','polite');
  add(banner,'p','For this browser and program. Keep using fictional data until school approval. A passing check cannot guarantee offline recovery.');
+ const gym=add(banner,'a','Open two-iPad gym check ↗');
+ gym.href='/ipad-check.html';gym.target='_blank';gym.rel='noopener';gym.style.color='inherit';
  const checkArea=group(panel,'pilot-list');
  const row=actions(panel);
  const rerun=button(row,'Run checks',run,true);

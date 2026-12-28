@@ -1,7 +1,7 @@
 import {gameCheck} from './game-check.js';
 import {restoreWrites,disposition,archiveDamaged} from './outbox.js';
 import {evaluate} from './objectives.js';
-import {doc,onSnapshot,increment,updateDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {doc,getDocFromServer,onSnapshot,increment,updateDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {summarize} from './shared-data.js';
 
 // Every action gets a permanent key. Independent writes touch one map field only.
@@ -63,6 +63,11 @@ export function connectBoard(db,program,game,uid,changed){
    const item={id,entry,undo,version:game.crew.version};
    localStorage.setItem(prefix+id,JSON.stringify(item));
    queue.set(id,item);send(item);notify();
+  },
+  async verify(){
+   const [board,match]=await Promise.all([getDocFromServer(ref),getDocFromServer(fixture)]);
+   if(disposed||[board,match].some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('No server confirmation');
+   return {revision:board.data().revision,plan:match.data().crew.version};
   },
   retry,
   archive(){

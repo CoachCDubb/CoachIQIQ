@@ -177,3 +177,19 @@ test('damaged plays can only leave the queue after a verified copy',()=>{
  assert.ok(!data.has('bad'));
  assert.ok([...data].some(([k,v])=>k.startsWith('review:bad:')&&v==='{'));
 });
+
+import {stationStatus} from './station-check.js';
+test('station confirmation needs a matching server revision, plan and clean online queue',()=>{
+ const source={data:{revision:10},pending:[]};
+ const proof={plan:2,revision:10};
+ const status=(change={},online=true,stamp=proof)=>stationStatus({...source,...change},online,2,stamp);
+ assert.equal(status(),'Server confirmed');
+ assert.equal(status({},true,null),'Run a server check');
+ assert.equal(status({},false),'Offline');
+ assert.equal(status({cached:true}),'Waiting for live board');
+ assert.equal(status({pending:[shot]}),'Waiting for uploads');
+ assert.equal(status({busy:1}),'Waiting for uploads');
+ assert.equal(status({failed:true}),'Review sync warnings');
+ assert.equal(status({data:{revision:11}}),'Board changed');
+ assert.equal(status({},true,{...proof,plan:3}),'Assignments changed');
+});
