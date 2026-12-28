@@ -27,13 +27,16 @@ Only after release approval, from foundation set RELEASE to the printed folder n
 (
   set -eu
   cli="$PWD/node_modules/.bin/firebase"
-  cd "${RELEASE:?select the reviewed release folder}"
+  node verify-release.js "$PROJECT" "${RELEASE:?select the reviewed release folder}"
+  cd "$RELEASE"
   test "$(node -p "JSON.parse(require('fs').readFileSync('.firebaserc')).projects.default")" = "${PROJECT:?select the approved project}"
   "$cli" deploy --project "$PROJECT" --only firestore:rules,hosting
+  cd ..
+  node verify-release.js "$PROJECT" "$RELEASE" --hosted
 )
 ```
 
-Verify LIVE 14 and the project ID in Settings. Use fictional accounts first. Test password reset, email verification, denied access, manager pairing, offline queue replay, staff revocation and the full two-iPad scrimmage against a paper book. Check a cold restart after all tabs close. On a regression, pause entry and preserve unsynced devices. Roll Hosting back to a known compatible release and review rules compatibility separately. Never relax access to recover availability.
+Verify LIVE 14B and the project ID in Settings. Use fictional accounts first. Test password reset, email verification, denied access, manager pairing, offline queue replay, staff revocation and the full two-iPad scrimmage against a paper book. Check a cold restart after all tabs close. On a regression, pause entry and preserve unsynced devices. Roll Hosting back to a known compatible release and review rules compatibility separately. Never relax access to recover availability.
 
 ## Your program
 

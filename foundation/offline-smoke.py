@@ -917,6 +917,18 @@ with sync_playwright() as pw:
     secondary.get_by_text('Box score',exact=True).tap()
     expect(secondary.locator('.box-scroll').first).to_contain_text('#00')
     expect(secondary.locator('.box-scroll').first).to_contain_text('#7')
+    primary.get_by_text('Compare scorebook',exact=True).tap()
+    book=primary.locator('.book-sheet')
+    for key,value in [('Period 1 Us','3'),('Period 1 Opponent','0'),('Score Us','2'),('Score Opponent','0')]:
+        book.get_by_label(key,exact=True).fill(value)
+    expect(book).to_contain_text('Book 3 / App 2')
+    book.get_by_label('Period 1 Us',exact=True).fill('2')
+    expect(book).to_contain_text('4 values match this board')
+    with page.expect_download() as slip:
+        book.get_by_text('Download comparison',exact=True).tap()
+    check_text=slip.value.path().read_text()
+    assert 'Score · 2 / 0 vs 2 / 0' in check_text and 'Crew Test' not in check_text
+    book.get_by_text('Done',exact=True).tap()
     with page.expect_download() as report_file:
         primary.get_by_text('Export box score CSV',exact=True).tap()
     assert '"#00","2"' in report_file.value.path().read_text()

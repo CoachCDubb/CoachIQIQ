@@ -55,3 +55,16 @@ test('sign out checks pending plays beyond the selected program without mixing u
  assert.deepEqual([...pendingCounts(storage,null,'staff').keys()],['g','h']);
  assert.deepEqual([...pendingCounts(storage,'p','staff').keys()],['g']);
 });
+
+import {verifySite} from './verify-release.js';
+test('hosted check reads the site root and rejects wrong bytes and unavailable assets',async()=>{
+ const assets=new Map([['index.html',Buffer.from('ok')],['sw.js',Buffer.from('worker')]]);
+ const urls=[];
+ await verifySite('school-123',assets,async url=>{
+  urls.push(url);
+  return new Response(url.endsWith('/')?'ok':'worker');
+ });
+ assert.deepEqual(urls,['https://school-123.web.app/','https://school-123.web.app/sw.js']);
+ await assert.rejects(verifySite('school-123',assets,async()=>new Response('ok')),/sw.js/);
+ await assert.rejects(verifySite('school-123',assets,async()=>new Response('',{status:403})));
+});

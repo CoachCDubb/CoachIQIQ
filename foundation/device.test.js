@@ -343,3 +343,42 @@ test('log shortcuts and deferred locations retain side and period and exclude vo
  assert.deepEqual(logSlice(state,'Voided','a',false),[log[1]]);
  assert.deepEqual(logSlice(state,'Fouls','a',true),[]);
 });
+
+import {bookRows,compareBook,bookStatus} from './book.js';
+test('four-period scrimmage agrees with the independent book after delayed replay and undo',()=>{
+ const events={};
+ let n=0;
+ for(const [i,pair] of [[[2,3],[2,1]],[[1,2],[3]],[[3,1],[2,2]],[[2,2],[3,1]]].entries()){
+  function play(kind,side,extra={}){
+   const id=String(++n);
+   events[id]={id,kind,side,period:i+1,time:n,...extra};
+   return events[id];
+  }
+  if(i)play('period',0);
+  pair.forEach((shots,side)=>shots.forEach(value=>play(value===1?'ft':'fg',side,{value,made:true})));
+  play('dreb',0);
+  play('foul',1);
+  if(i===2)play('dreb',0,{void:true});
+ }
+ const late=Object.values(events).find(e=>e.period===2&&e.kind==='dreb');
+ delete events[late.id];
+ const expected=[[5,3],[3,3],[4,4],[4,4],[16,14],[0,4],[4,0],[0,0],[2,2]];
+ const rows=bookRows(summarize(events));
+ const inputs=new Map(rows.map((r,i)=>[r.label,expected[i].map(String)]));
+ assert.deepEqual(compareBook(rows,inputs).differences,['Rebounds · Us · Book 4 / App 3']);
+ const state=summarize({...events,[late.id]:late});
+ assert.equal(compareBook(bookRows(state),inputs).checked.length,18);
+ const game={crew:{},us:16,them:14,revision:20},source={pending:[],data:{revision:20}};
+ assert.equal(bookStatus(state,game,source,true),'');
+ for(const change of [{cached:true},{pending:[late]},{data:{revision:21}},{failed:true},{busy:1}])
+  assert.ok(bookStatus(state,game,{...source,...change},true));
+ assert.ok(bookStatus(state,{...game,us:15},source,true));
+ assert.ok(bookStatus(state,game,source,false));
+});
+test('book comparison requires explicit zeros and both values of optional rows',()=>{
+ const rows=bookRows(summarize([]));
+ const inputs=new Map([['Fouls',['0','']],['Score',['','0']]]);
+ assert.equal(compareBook(rows,inputs).missing.length,4);
+ inputs.set('Fouls',['','']);
+ assert.equal(compareBook(rows,inputs).missing.length,3);
+});

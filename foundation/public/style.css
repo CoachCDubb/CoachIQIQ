@@ -1388,3 +1388,14 @@ dialog.watch.center{width:min(620px,96vw);overflow-wrap:anywhere}
 .onboarding .setup-review td{overflow-wrap:anywhere}
 .onboarding [role=status]:not(:empty){background:var(--secondary);padding:12px;border-radius:12px}
 .first-program button.primary{background:#9cf3d4;color:#0c263d;margin-top:12px}
+
+dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-radius:20px;padding:0 18px 16px;background:var(--surface);color:var(--ink)}
+.book-sheet::backdrop{background:#071929ba}
+.book-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:var(--surface);padding:12px 0;gap:10px}
+.book-head button{width:auto;margin:0}
+.book-sheet p{font-size:15px;line-height:1.45;margin:10px 0}
+.book-grid{display:grid;grid-template-columns:1.1fr repeat(2,minmax(0,1fr));gap:8px;align-items:center;font-size:15px;overflow-wrap:anywhere}
+.book-grid strong{color:var(--muted)}
+.book-grid input{margin:0;width:100%;min-width:0;min-height:44px;text-align:center;font-weight:750;font-size:18px}
+.book-result{padding:14px;background:#ffedd1;color:#643806;font-weight:750;margin:15px 0 10px;border-radius:12px}
+.book-result[data-match=true]{background:#b6f6db;color:#104837}
