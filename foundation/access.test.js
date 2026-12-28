@@ -431,3 +431,55 @@ test('anonymous station must be paired, stays in scope, cannot replay a code or 
  await assertFails(write('goal0','No'));
  await assertFails(getDoc(board(a)));
 });
+
+import assert from 'node:assert/strict';
+import {getDocFromServer} from 'firebase/firestore';
+import {summarize} from './shared-data.js';
+test('four concurrent stations converge through four periods, retries, a late correction and the final lock',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const ids=['lead','glass','defense','passing'];
+ const db=ids.map(id=>env.authenticatedContext(id,{email_verified:true}).firestore());
+ const root='programs/stress',p=doc(db[0],root),fixture=doc(p,'games','four'),plan=doc(p,'devicePlans','four');
+ const refs=db.map(d=>doc(d,root,'statBoards','four'));
+ await setDoc(p,{owner:'lead',members:['lead'],name:'School',teams:['West']});
+ await updateDoc(p,{members:ids,staff:Object.fromEntries(ids.slice(1).map(id=>[id,{role:'Statistician'}]))});
+ await setDoc(fixture,{team:'West',opponent:'East',site:'Home',day:'2027-01-05',us:null,them:null,by:'lead',at:serverTimestamp()});
+ const batch=writeBatch(db[0]);
+ batch.set(plan,{version:1,at:serverTimestamp(),payload:'[]'});
+ batch.update(fixture,{crew:{version:1,period:'lead',fg:'lead',ft:'lead',dreb:'glass',foul:'defense',ast:'passing'}});
+ batch.set(refs[0],{version:1,events:{},revision:0});
+ await batch.commit();
+ let count=0,period=1;
+ function entry(station,kind,side,extra={}){
+  const id=String(++count).padStart(36,'0');
+  return {id,time:1000+count,period,side,by:ids[station],kind,player:station?'0':'00',void:false,...extra};
+ }
+ const send=(station,e)=>updateDoc(refs[station],{last:e.id,version:1,revision:increment(1),['events.'+e.id]:e});
+ let last;
+ for(;period<=4;period++){
+  if(period>1)await send(0,entry(0,'period',0,{player:''}));
+  for(let i=0;i<6;i++){
+   const side=i%2;
+   const plays=[entry(0,'fg',side,{value:side?2:3,made:true}),entry(1,'dreb',side),entry(2,'foul',side),entry(3,'ast',side)];
+   await Promise.all(plays.map((e,j)=>send(j,e)));
+   last=plays;
+  }
+ }
+ const revision=count;
+ await assertFails(send(0,last[0]));
+ await updateDoc(refs[0],{last:last[2].id,version:1,revision:increment(1),['events.'+last[2].id+'.void']:true});
+ const score={us:36,them:24,revision,at:serverTimestamp(),by:'lead'};
+ await assertFails(updateDoc(fixture,score));
+ const boards=await Promise.all(refs.map(ref=>getDocFromServer(ref).then(s=>s.data())));
+ for(const b of boards){
+  assert.deepEqual(b,boards[0]);
+  assert.equal(b.revision,revision+1);
+  assert.equal(Object.keys(b.events).length,count);
+  const state=summarize(b.events);
+  assert.equal(state.period,4);
+  assert.deepEqual(state.teams.map(t=>[t.total.pts,t.total.dreb,t.total.foul,t.total.ast]),[[36,12,12,12],[24,12,11,12]]);
+ }
+ await updateDoc(fixture,{...score,revision:revision+1});
+ await assertFails(send(1,entry(1,'dreb',0)));
+});

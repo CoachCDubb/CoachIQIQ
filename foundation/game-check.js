@@ -1,0 +1,62 @@
+import {needsLocation} from './bench.js';
+import {rotation} from './rotation.js';
+import {describe} from './shared-data.js';
+
+// Count each live scoring event directly, without using the box-score counters.
+// Team-only baskets are legitimate and stay visible as a separate subtotal.
+export function gameCheck(state,crew){
+ const issues=[],notes=[];
+ const active=state.log.filter(e=>!e.void);
+ const sides=state.teams.map((t,side)=>{
+  const plays=active.filter(e=>e.side===side);
+  const baskets=plays.filter(e=>e.made&&(e.kind==='fg'||e.kind==='ft'));
+  const points=list=>list.reduce((sum,e)=>sum+e.value,0);
+  const score=points(baskets),teamOnly=points(baskets.filter(e=>!e.player));
+  const periods=Array.from({length:state.period},(_,i)=>points(baskets.filter(e=>e.period===i+1)));
+  const credited=[...t.players.values()].reduce((sum,p)=>sum+p.pts,0);
+  const v=t.total;
+  if(score!==v.pts||score!==v.fg*2+v.three+v.ft||score!==credited+teamOnly||
+     periods.some((n,i)=>n!==(t.periods[i+1]||0)))issues.push('Scoring totals disagree');
+  if(plays.some(e=>e.period>state.period))issues.push('Plays beyond the current period');
+  if(v.fg>v.fga||v.ft>v.fta||v.three>v.threes||v.threes>v.fga)issues.push('Invalid attempt counts');
+  if(v.foul+v.teamFoul!==Object.values(t.fouls).reduce((n,m)=>n+m,0))issues.push('Foul totals disagree');
+  if(teamOnly)notes.push((side?'Opponent':'Our team')+' · '+teamOnly+' points without a jersey');
+  if(v.ast>v.fg)notes.push((side?'Opponent':'Our team')+' · more assists than baskets');
+  if(t.five.size>5)notes.push((side?'Opponent':'Our team')+' · check lineup changes');
+  return {score,teamOnly,credited,periods};
+ });
+ const missing=needsLocation(state).length;
+ if(crew.spot&&missing)notes.push(missing+' shots awaiting locations');
+ return {sides,issues:[...new Set(issues)],notes,running:rotation(state.log).running};
+}
+
+export function checkPanel(parent,add){
+ const box=add(parent,'div',null,'game-check');
+ const title=add(box,'strong');
+ const status=add(box,'small');
+ const lines=add(box,'div',null,'check-periods');
+ const review=add(box,'div',null,'check-notes');
+ add(box,'small','Compare with the official scorebook. Confirm every iPad shows Synced before posting.');
+ return (audit,names,source)=>{
+  const {sides,issues,notes,running}=audit;
+  title.textContent='Score check · '+sides.map(s=>s.score).join(' – ');
+  status.textContent=source.failed?'Review sync on this device':source.pending.length?source.pending.length+' pending on this device':
+   source.cached||!navigator.onLine?'Offline on this device':issues.length?'Review totals':'Totals agree · revision '+source.data.revision;
+  lines.replaceChildren();review.replaceChildren();
+  for(const [i,s] of sides.entries()){
+   const row=add(lines,'div');
+   add(row,'b',names[i]);add(row,'span',s.periods.map((v,j)=>'P'+(j+1)+'  '+v).join('   /   '));
+  }
+  for(const text of [...issues,...notes,...(running?['Pause the game clock before posting.']:[])])add(review,'div',text);
+ };
+}
+
+export function pendingSummary(game,items){
+ const name=[game.team,game.opponent];
+ return ['GameDay · Pending on this device · '+game.day, name.join(' vs '),
+  'Compare with the live play log before making corrections. These entries may already have arrived.',
+  ...items.map(({entry:e,undo,version})=>[
+   'Setup '+version,'P'+e.period,name[e.side],undo?'Undo':'Entry',describe(e),
+   e.kind==='spot'?'Shot '+e.shot+' · '+e.x+', '+e.y:'',new Date(e.time).toLocaleTimeString(),'ID '+e.id
+  ].filter(Boolean).join(' · '))].join('\n');
+}
