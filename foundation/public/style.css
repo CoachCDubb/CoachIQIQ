@@ -1377,3 +1377,5 @@ dialog.watch.center{width:min(620px,96vw);overflow-wrap:anywhere}
 .center-row :is(select,input,button){min-height:46px;max-width:100%;min-width:0;white-space:normal}
 .center-row :is(select,input){width:100%}
 .center-check h3{margin-top:18px}
+.privacy-note summary{cursor:pointer;font-weight:700;padding:12px 0}
+.center .bar{justify-content:space-between}

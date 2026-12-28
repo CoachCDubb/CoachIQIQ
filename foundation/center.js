@@ -70,7 +70,8 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
    return selected?'Default saved. Staff links still open their own game.':'Default removed.';
   });
   const teams=p.teams||[];
-  const info=card(teams.length+' teams · '+games.length+' scheduled games',teams.join(' · ')||'Start with your first team.');
+  const count=(n,word)=>n+' '+word+(n===1?'':'s');
+  const info=card(count(teams.length,'team')+' · '+count(games.length,'game'),teams.join(' · ')||'Start with your first team.');
   if(owner){
    const team=actions(info);
    link(team,'Add team','team',null,!teams.length);
@@ -85,7 +86,7 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
     template.href='/CoachIQ-Roster.xlsx';template.download='CoachIQ-Roster.xlsx';
    }
    const review=audit(p).filter(a=>a.review).length;
-   link(card('Staff access',p.members.length+' members · '+review+' access records flagged for review'),'Manage staff','nav','Staff');
+   link(card('Staff access',count(p.members.length,'member')+' · '+review+' flagged for review'),'Manage staff','nav','Staff');
   }
   link(card('Before tipoff','Check storage, access and offline reopening on each device.'),'Run device checks','pilot');
  }else{

@@ -236,7 +236,25 @@ with sync_playwright() as pw:
     page.tap('[data-act=backups]')
     center.locator('input[type=file]').set_input_files(copy.value.path())
     expect(center).to_contain_text('Matches posted score')
-    center.get_by_text('Close',exact=True).tap()
+    # Damage the latest payload in the isolated emulator only. Earlier slots
+    # must still be downloadable, and the latest must never offer takeover.
+    program_id,game_id=link.split('#game=')[1].split('/')
+    endpoint=f'http://127.0.0.1:8080/v1/projects/demo-coachiq/databases/(default)/documents/programs/{program_id}/recovery/{game_id}'
+    headers={'Authorization':'Bearer owner','Content-Type':'application/json'}
+    original=json.load(urlopen(Request(endpoint,headers=headers)))['fields']['payload']
+    def patch_payload(payload):
+        body=json.dumps({'fields':{'payload':payload}}).encode()
+        urlopen(Request(endpoint+'?updateMask.fieldPaths=payload',body,headers,method='PATCH')).close()
+    patch_payload({'stringValue':'invalid'})
+    try:
+        center.get_by_text('Review cloud copies',exact=True).tap()
+        expect(recovery).to_contain_text('Latest save unavailable')
+        recovery.get_by_text('Previous cloud copies').tap()
+        expect(recovery).to_contain_text('Varsity 6 – 2 East')
+        expect(recovery.get_by_text('Take over on this device')).to_have_count(0)
+        recovery.get_by_text('Close',exact=True).tap()
+    finally:
+        patch_payload(original)
     page.tap('[data-act=homebase]')
     center.get_by_text('Open this program by default',exact=True).tap()
     expect(center).to_contain_text('Default saved')

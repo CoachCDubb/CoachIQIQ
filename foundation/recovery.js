@@ -174,10 +174,10 @@ export async function recover(db,m,uid,open){
  const note=dlg.querySelector('p'),list=dlg.querySelector('div');
  dlg.showModal();
  try{
-  function summary(copy,g){
+  function summary(copy,g,target=list){
    const row=document.createElement('p');
-   row.textContent=scoreReview(g,m)+' · '+copy.at.toDate().toLocaleString();
-   list.append(row);
+   row.textContent=(target===list?'Latest · ':'Earlier · ')+scoreReview(g,m)+' · '+copy.at.toDate().toLocaleString();
+   target.append(row);
    const download=document.createElement('button');
    download.textContent='Download revision '+copy.revision;
    download.onclick=()=>{
@@ -186,9 +186,9 @@ export async function recover(db,m,uid,open){
     a.download='CoachIQ-'+m.id+'-'+copy.revision+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    };
-   list.append(download);
+   target.append(download);
   }
-  const history=document.createElement('button');
+  const history=document.createElement('button'),earlier=document.createElement('div');
   history.textContent='Previous cloud copies';
   history.onclick=async()=>{
    history.disabled=true;
@@ -204,11 +204,11 @@ export async function recover(db,m,uid,open){
     }catch{failed++;}
    }
    for(const entry of rows.sort((a,b)=>b.copy.revision-a.copy.revision)){
-    try{summary(entry.copy,entry.game);}catch{failed++;}
+    try{summary(entry.copy,entry.game,earlier);}catch{failed++;}
    }
    history.textContent=failed?failed+' earlier slots unavailable or invalid':rows.length?'Earlier saves · download only':'No earlier copies yet';
   };
-  dlg.insertBefore(history,list.nextSibling);
+  list.after(history,earlier);
   const saved=(await getDocFromServer(ref)).data();
   if(!dlg.open)return;
   if(!saved){note.textContent='No latest cloud copy. Check earlier saves or the original device.';return;}
