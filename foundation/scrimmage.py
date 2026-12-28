@@ -78,7 +78,7 @@ def full_game(browser, url, provision, compare_station):
             lead.get_by_label('Incoming jersey').fill('5')
             tap(lead, 'Confirm · #4 out / #5 in')
             helper.locator('.credit-controls button').first.tap()
-            expect(helper.locator('.stat-picks')).to_contain_text('#5', timeout=15000)
+            expect(helper.locator('.stat-picks > div').first).to_contain_text('Varsity · On court · #00 #1 #2 #3 #5', timeout=15000)
             tablet.context.set_offline(True)
             expect(helper.locator('.device-feed')).to_have_text('Offline')
         for side in (0, 1):
@@ -87,15 +87,31 @@ def full_game(browser, url, provision, compare_station):
             credit(helper, side, 'Turnovers')
             credit(helper, 1-side, 'Steals')
             credit(helper if q <= 2 else lead, side, 'Personal fouls')
+        lineups = [five if q == 1 else five[:4]+['5'], ['7','8','9','10','11']]
         for i in range(max(len(us), len(them))):
             for side, shots in enumerate((us, them)):
+                if i < 6:
+                    credit(lead, side, 'Miss 2 PT', lineups[side][(i+1)%5])
+                    rebounder = side if i < 2 else 1-side
+                    credit(helper, rebounder, 'Offensive rebounds' if i < 2 else 'Defensive rebounds',
+                           lineups[rebounder][(i+2)%5])
                 if i < len(shots):
-                    credit(lead, side, 'Make '+{'1':'FT','2':'2 PT','3':'3 PT'}[shots[i]])
-                    if i == 0:
-                        credit(helper, side, 'Assists', '8' if side else '2')
+                    credit(lead, side, 'Make '+{'1':'FT','2':'2 PT','3':'3 PT'}[shots[i]], lineups[side][i%5])
+                    if i < 3:
+                        credit(helper, side, 'Assists', lineups[side][i+1])
             if q == 2 and i == 1:
+                expect(helper.locator('.device-feed')).to_have_text('Offline · 16 pending')
                 tablet.context.set_offline(False)
                 synced(helper)
+        if q == 1:
+            queue = helper.locator('.shot-queue')
+            expect(queue).to_contain_text('0 of 27 marked', timeout=15000)
+            expect(queue.locator('button:visible')).to_have_count(1)
+            queue.locator('summary').tap()
+            queue.locator('details button').last.tap()
+            helper.locator('.spot-picker svg').tap(position={'x':110, 'y':90})
+            expect(queue).to_contain_text('1 of 27 marked')
+            queue.locator('summary').tap()
         if q == 3:
             credit(helper, 0, 'Offensive rebounds')
             synced(helper)
@@ -128,7 +144,7 @@ def full_game(browser, url, provision, compare_station):
     book = lead.locator('.book-sheet')
     for label, pair in [('Period 1',(17,15)), ('Period 2',(14,17)), ('Period 3',(20,12)),
                         ('Period 4',(17,16)), ('Score',(68,60)), ('Fouls',(4,4)),
-                        ('Rebounds',(4,4)), ('Turnovers',(4,4)), ('FT made',(4,4))]:
+                        ('Rebounds',(28,28)), ('Turnovers',(4,4)), ('FT made',(4,4))]:
         for side, value in zip(('Us','Opponent'), pair):
             book.get_by_label(label+' '+side, exact=True).fill(str(value))
     expect(book.locator('.book-result')).to_have_text('18 values match this board')
@@ -150,10 +166,13 @@ def full_game(browser, url, provision, compare_station):
     rows = list(csv.DictReader(result.value.path().read_text(encoding='utf-8-sig').splitlines()))
     totals = [r for r in rows if r['Player']=='Total']
     assert len(totals)==2
-    for row, pts, shooter in zip(totals, ('68','60'), ('#00','#7')):
-        assert row['PTS']==pts and row['ORB']=='0', row
-        assert all(row[k]=='4' for k in ('FTM','FTA','DRB','PF','AST','TO','STL')), row
-        assert any(r['Player']==shooter and r['PTS']==pts for r in rows)
+    lines = [({'#00':18,'#1':21,'#2':14,'#3':7,'#4':2,'#5':6}, (68,28,56,8,12)),
+             ({'#7':17,'#8':19,'#9':12,'#10':4,'#11':8}, (60,25,53,6,10))]
+    for row, (players, shooting) in zip(totals, lines):
+        assert tuple(int(row[k]) for k in ('PTS','FGM','FGA','3PM','3PA')) == shooting, row
+        assert tuple(int(row[k]) for k in ('FTM','FTA','ORB','DRB','PF','AST','TO','STL')) == (4,4,8,20,4,12,4,4), row
+        credits = {r['Player']:int(r['PTS']) for r in rows if r['Team']==row['Team'] and r['Player']!='Total'}
+        assert credits == players, credits
     assert not errors, errors
     print('FULL GAME final 68-60, 18 book values, player credits and exported totals verified')
     for tab in (page, tablet):

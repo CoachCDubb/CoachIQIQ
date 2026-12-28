@@ -1,6 +1,18 @@
-# Phase 15 · School branding
+# Phase 15B · Two-iPad game rehearsal
 
 **Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15B**.
+
+## Courtside changes
+
+The on-court line names the selected team. Each iPad keeps its own selection. The latest unmarked shot stays visible and **Earlier attempts** holds the rest. A different jersey can receive the same stat immediately. A second tap with no new selection within 400 ms is ignored.
+
+Pause the lead clock and check **Synced** on each device before advancing. The lead checks its own connection and queue. It cannot detect an offline manager's unsent plays. An accidental period can be undone before any subsequent active play. Under **Box score → Compare scorebook**, numbers stay in memory while you visit Play log on the same board. **Clear entries** resets the comparison. Closing the board, refreshing or republishing assignments ends the draft. If an entered book differs, the final confirmation points back to Box score.
+
+## Automated rehearsal
+
+The Firebase workflow runs `scrimmage.py` from `offline-smoke.py`. Two isolated 1024 × 768 Chromium touch contexts use demo Auth and Firestore. The coach pairs an anonymous manager, starts and pauses the clock each period, swaps #4 for #5, moves foul duty at halftime and posts the final. The test covers a shot location, offline entries during live scoring, a corrected rebound, four server comparisons, 18 book values, 11 player scoring lines, exported team totals and manager access ending. Expected cumulative scores are 17–15, 31–32, 51–44 and 68–60. The clock runs at real speed during accelerated entry. Use the gym check for Safari, battery, sleep and actual Wi-Fi.
+
+## School branding
 
 Open your existing program and choose **Settings → School branding** as the owner. Pick a palette or use the color swatches and hex fields. Enter a short monogram or upload a square PNG, JPEG or WebP under 5 MB. The logo takes priority. Preview changes, then save. Other staff receive the saved identity with their program. Reopen an existing player profile, tracker or report to refresh its artwork. No roster import or migration is required. Publish assignments to send colors to paired managers. The palette travels with the game, so a manager needs no access to the private program record.
 

@@ -225,6 +225,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  if(out)out.oninput=highlight;
  const actions=add(entry,'div',null,'stat-actions');
  const scoring=can('fg')||can('ft')?add(actions,'div',null,'scoring-pad'):null;
+ let locationKey='',expandedShots=false;
  const locations=add(entry,'div',null,'shot-queue');
  if(!can('fg'))tools.after(locations);
  locations.hidden=!can('spot');
@@ -482,7 +483,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(fingerprint!==lastLineup){
    lastLineup=fingerprint;
    picks.replaceChildren();
-   add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
+   add(picks,'div',names[side]+' · On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
    const bench=five.size===5&&numbers.size>5?add(picks,'details',null,'bench-list'):null;
    if(bench){
     add(bench,'summary','Bench · '+(numbers.size-five.size));
@@ -501,17 +502,35 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    }
   }
   highlight();
-  locations.replaceChildren();
   if(can('spot')){
    const missing=needsLocation(state);
-   if(backlog){
-    backlog.disabled=!missing.length;
-    backlog.textContent='Locations · '+missing.length;
-   }
    const count=state.log.filter(e=>!e.void&&e.kind==='fg').length;
-   add(locations,'h3','Shot locations · '+(count-missing.length)+' of '+count+' marked');
-   if(!missing.length)add(locations,'small',can('fg')?(defer?'Map later is on. Tap Locations after recording a shot.':'Tap Make or Miss for a 2 or 3. The court opens automatically.'):'Waiting for the field-goal iPad to record a make or miss. Both teams appear here.');
-   for(const e of missing)tap(locations,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>pickShot(e),'primary');
+   const key=JSON.stringify([count,defer,...missing.map(e=>e.id)]);
+   if(locationKey!==key){
+    locationKey=key;
+    locations.replaceChildren();
+    if(backlog){
+     backlog.disabled=!missing.length;
+     backlog.textContent='Locations · '+missing.length;
+    }
+    add(locations,'h3','Shot locations · '+(count-missing.length)+' of '+count+' marked');
+    if(!missing.length)add(locations,'small',can('fg')?(defer?'Map later is on. Tap Locations after recording a shot.':'Tap Make or Miss for a 2 or 3. The court opens automatically.'):'Waiting for the field-goal iPad to record a make or miss. Both teams appear here.');
+    // Keep live credits within reach even after a quarter of unmarked shots.
+    const mark=(parent,e)=>tap(parent,'P'+e.period+' · '+names[e.side]+' · '+describe(e),()=>pickShot(e),'primary');
+    if(missing.length)mark(locations,missing[0]);
+    if(missing.length>1){
+     const more=add(locations,'details');
+     add(more,'summary','Earlier attempts · '+(missing.length-1));
+     const show=()=>{
+      if(!more.isConnected)return;
+      expandedShots=more.open;
+      if(more.open&&more.childElementCount===1)for(const e of missing.slice(1))mark(more,e);
+     };
+     more.ontoggle=show;
+     more.open=expandedShots;
+     show();
+    }else expandedShots=false;
+   }
   }
   if(grades.length){
    add(feed,'h3','Timeout · Game plan');
