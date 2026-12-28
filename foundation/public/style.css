@@ -557,3 +557,29 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .clock-choice [hidden],.live-preferences[hidden],.live-preferences [hidden],.shared-board .device-tools button[hidden]{display:none}
 .live-preferences .device-tools{margin:10px 0}
 .shared-board button[aria-expanded=true]{background:#13548c;color:white}
+
+/* Coach view */
+.coach-scope select{margin:0;width:auto;max-width:100%;margin-left:auto}
+.coach-top{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:14px;margin:12px 0}
+.coach-pulse{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:20px;background:linear-gradient(135deg,#0d2340,#124b53);border-radius:18px;color:white}
+.coach-pulse small,.coach-cue small{text-transform:uppercase;letter-spacing:.08em;font-weight:750;font-size:12px}
+.shared-board .coach-pulse small{color:#b7f7e5}
+.coach-pulse strong{font-size:clamp(24px,3vw,36px);font-variant-numeric:tabular-nums}
+.coach-plot svg{display:block;width:100%}
+.coach-cues{display:grid;gap:8px}
+.coach-cue{padding:12px 16px;border:1px solid var(--line);border-left:5px solid #078466;background:var(--surface);border-radius:12px;font-size:15px;overflow-wrap:anywhere}
+.coach-cue.fix{border-left-color:#e87745}
+.coach-cue.watch{border-left-color:#4795d7}
+.coach-cue b{margin-left:12px;font-size:17px}
+.coach-marker{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 16px;background:var(--secondary);border-radius:12px}
+.coach-marker span{color:inherit}
+.coach-more{margin:6px 0;padding:0;border-color:var(--line)}
+.coach-more summary{padding:13px 6px}
+.coach-more .intel-grid{margin:0}
+@media(max-width:700px){
+ .coach-top{grid-template-columns:1fr}
+ .coach-pulse{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:2px 8px;padding:14px}
+ .coach-plot{grid-column:2;grid-row:1/4}
+ .coach-cue b{display:block;margin:0}
+ .coach-scope select{margin-left:0}
+}

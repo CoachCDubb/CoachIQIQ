@@ -416,6 +416,7 @@ test('anonymous station must be paired, stays in scope, cannot replay a code or 
  await assertFails(write('sub','',{five:['0','0','3','4','5']}));
  await assertFails(write('sub','',{five:['2','3','4','5']}));
  await assertFails(write('clock','',{action:'start'}));
+ await assertFails(write('timeout','',{label:'Attack the rim'}));
  await assertSucceeds(write('playClock','',{action:'reset',seconds:14}));
  await assertFails(write('playClock','',{action:'reset',seconds:100}));
  await assertFails(write('playClock','',{action:'start'}));

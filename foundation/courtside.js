@@ -1,9 +1,10 @@
+import {coachView} from './coach-view.js';
 import {rotation,duration,signed,tags} from './rotation.js';
 
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
 
-export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,names,submit,render,note,panel,nav}){
+export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,names,submit,render,note,panel,nav}){
  let side=0,base='',draft=null,manual=[new Set(),new Set()],state,timers=[],tick;
  const inputs=new Map();
  function field(parent,title,number=true){
@@ -123,44 +124,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,names,
    });
   }
  }
- function coach(parent,r,roster){
-  const grid=add(parent,'div',null,'intel-grid');
-  const section=title=>{
-   const card=add(grid,'div',null,'court-panel');add(card,'h3',title);return card;
-  };
-  const line=(card,label,value)=>{
-   const row=add(card,'div',null,'intel-line');add(row,'b',label);return add(row,'small',value);
-  };
-  const recent=state.log.filter(e=>!e.void&&e.made);
-  let run=0;
-  for(const e of recent){if(e.side!==recent[0].side)break;run+=e.value;}
-  const pulse=section(run?names[recent[0].side]+' · '+run+'–0 run':'Game pulse');
-  for(const [i,t] of state.teams.entries()){
-   line(pulse,names[i],t.total.to+' TO · '+t.total.oreb+' ORB · '+(t.fouls[state.period]||0)+' PF this period');
-   for(const [j,p] of t.players)if(p.foul>=3)line(pulse,names[i]+' #'+j,p.foul+' fouls · '+(t.five.has(j)?'on court':'off court'));
-  }
-  const floor=section('Live five · '+names[0]);
-  for(const j of r.teams[0].floor){
-   time(line(floor,'#'+j+' '+(roster.find(p=>p.jersey===j)?.name||'')),x=>{
-    const p=x.teams[0].players.get(j);
-    return duration(p.ms)+' · '+signed(p.net)+' ± · '+(state.teams[0].players.get(j)?.foul||0)+' PF';
-   });
-  }
-  if(r.teams[0].floor.size!==5)add(floor,'p','Confirm five in Rotation for lineup ±.');
-  r.teams.forEach((t,i)=>{
-   const card=section(names[i]+' · lineup results');
-   if(!t.units.size)add(card,'p','Waiting for minutes or scoring with five on court.');
-   for(const [key,u] of [...t.units].sort((a,b)=>b[1].for-b[1].against-a[1].for+a[1].against)){
-    time(line(card,key),x=>duration(x.teams[i].units.get(key).ms)+' · '+u.for+'–'+u.against+' · '+signed(u.for-u.against));
-   }
-  });
-  for(const [kind,map] of Object.entries(r.scouting)){
-   const card=section(tags[kind]+(kind==='call'?' · scored':' · allowed'));
-   if(!map.size)add(card,'small','No tagged possessions');
-   for(const [label,v] of [...map].sort((a,b)=>(kind==='call'?-1:1)*(a[1].points/a[1].count-b[1].points/b[1].count)))
-    line(card,label,v.points+' pts / '+v.count+' poss · '+(v.points/v.count).toFixed(2)+' PPP · '+Math.round(100*v.scores/v.count)+'% scored');
-  }
- }
+ const coach=coachView({add,tap,names,crew,lead,submit,render});
  function draw(parent,tab,next,roster,final){
   strip.hidden=false;state=next;timers=[];
   shot.hidden=!playClock||final;
@@ -169,7 +133,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,names,
   const r=rotation(state.log);
   if(tab==='Rotation')rotationView(parent,r,roster,final);
   if(tab==='Tactics'&&!final)scouting(parent);
-  if(tab==='Coach')coach(parent,r,roster);
+  if(tab==='Coach')coach(parent,state,r,roster,final,time);
   const update=x=>{
    clock.textContent=duration(Math.ceil(x.left/1000)*1000)+' · '+(x.running?'LIVE':x.left?'PAUSED':'END');
    const remaining=Math.ceil(x.shotLeft/1000);

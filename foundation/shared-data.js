@@ -42,6 +42,7 @@ export function splitIssue(rows,p){
 export function describe(e){
  const who=e.player?'#'+e.player+' · ':'';
  if(e.kind.startsWith('goal'))return 'Objective '+(Number(e.kind.slice(4))+1)+' · '+e.answer;
+ if(e.kind==='timeout')return 'Timeout · '+e.label;
  if(e.kind==='period')return 'Period '+e.period;
  if(e.kind==='playClock')return 'Shot clock · '+e.action+(e.seconds!=null?' '+e.seconds+'s':'');
  if(e.kind==='clock')return 'Clock · '+e.action+(e.seconds!=null?' '+duration(e.seconds*1000):'');
@@ -60,7 +61,7 @@ export function summarize(events){
  const spots=new Map();
  let period=1;
  for(const e of log){
-  if(e.void||e.kind==='playClock'||e.kind==='clock'||tags[e.kind]||e.kind.startsWith('goal'))continue;
+  if(e.void||e.kind==='timeout'||e.kind==='playClock'||e.kind==='clock'||tags[e.kind]||e.kind.startsWith('goal'))continue;
   if(e.kind==='period'){period=e.period;continue;}
   if(e.kind==='spot'){spots.set(e.shot,e);continue;}
   const t=teams[e.side];

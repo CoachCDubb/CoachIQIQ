@@ -752,10 +752,14 @@ function showPulse(scope='recent',side='offense'){
  const [fg,two,three,ft]=shootingSplits(events);
  const counts=teams.map((t,i)=>`<article><b>${names[i]}</b><div>${t.points} pts · ${t.n} trips</div>
  <small>${t.empty} empty · ${t.turnovers} TO · ${t.n?(t.points/t.n).toFixed(2):'—'} PPP</small></article>`).join('');
+ const cues=B.benchCues(trips);
+ const since=!pending&&scope==='recent'?B.sinceTimeout(g):null;
  modal('Coach',`<div class="pulse">
  <div class="actions">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}</div>
  <h3>Game pulse</h3>
  ${choices('window',[['recent','Last 10 trips'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All trips']],scope)}
+ ${cues.length?'<div class="bench-cues">'+cues.map(([title,evidence])=>'<article><b>'+esc(title)+'</b><div>'+esc(evidence)+'</div></article>').join('')+'</div>':''}
+ ${since&&!since.gap?'<p><b>Since timeout report</b> · '+since.us+'–'+since.them+(since.theirs?' · '+since.stops+'/'+since.theirs+' stops':'')+(since.ppp?' · Defensive PPP, five before → five after '+since.ppp.map(x=>x.toFixed(2)).join(' → '):'')+'</p>':''}
  <p class="field-note">Completed trips across both teams. Excludes technical free throws and score corrections.${afterGap?' Starts after the latest open gap.':''}${pending?' Rebound pending.':''}</p>
  ${trips.length?`<div class="pulse-grid"><div><div class="pulse-chart"><small>OUR MARGIN · ${trips.length} ${trips.length===1?'TRIP':'TRIPS'}</small><b>${diff>0?'+':''}${diff}</b>${pulseGraph(margins)}</div>
  <div class="pulse-comparison">${counts}</div>
