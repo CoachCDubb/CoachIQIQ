@@ -1,3 +1,5 @@
+import {gameCheck} from './game-check.js';
+import {restoreWrites,disposition} from './outbox.js';
 import {evaluate} from './objectives.js';
 import {doc,onSnapshot,increment,updateDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {summarize} from './shared-data.js';
@@ -8,25 +10,25 @@ export function connectBoard(db,program,game,uid,changed){
  const ref=doc(db,'programs',program,'statBoards',game.id);
  const fixture=doc(db,'programs',program,'games',game.id);
  const prefix='shared-stat:'+JSON.stringify([program,game.id,uid])+':';
- const queue=new Map(),sending=new Set();
- let data,cached=true,failed=false,disposed=false;
- try{
-  for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){
-   const item=JSON.parse(localStorage.getItem(key));
-   if(item?.entry?.by===uid&&key===prefix+item.id)queue.set(item.id,item);
-  }
- }catch{failed=true;}
+ const sending=new Set(),rejected=new Set();
+ let queue=new Map(),unreadable=0;
+ let data,cached=true,listenerFailed=false,disposed=false;
+ try{({queue,unreadable}=restoreWrites(localStorage,prefix,uid));}
+ catch{unreadable=1;}
+ const failed=()=>listenerFailed||unreadable>0||rejected.size>0;
  function clear(id){
-  queue.delete(id);
+  queue.delete(id);rejected.delete(id);
   try{localStorage.removeItem(prefix+id);}catch{}
  }
  function notify(){
-  if(!disposed)changed({data,cached,failed,pending:[...queue.values()],busy:sending.size});
+  if(!disposed)changed({data,cached,failed:failed(),unreadable,listenerFailed,rejected:new Set(rejected),pending:[...queue.values()],busy:sending.size});
  }
  async function send(item){
   const {id,entry,version,undo}=item;
-  if(sending.has(id)||disposed||!data||cached||!navigator.onLine||game.us!=null)return;
-  if(version!==game.crew.version){failed=true;notify();return;}
+  if(sending.has(id)||disposed||!data||cached||!navigator.onLine||listenerFailed||rejected.has(id))return;
+  const action=disposition(item,data.events,game);
+  if(action==='confirmed'){clear(id);return;}
+  if(action==='review'){rejected.add(id);return;}
   sending.add(id);
   try{
    await updateDoc(ref,{version,last:entry.id,revision:increment(1),
@@ -34,11 +36,11 @@ export function connectBoard(db,program,game,uid,changed){
    // Keep the optimistic overlay until the server snapshot includes this action.
    // Another pending write can delay that snapshot past the write response.
   }catch{
-   failed=true;
+   if(queue.has(id))rejected.add(id);
   }finally{sending.delete(id);notify();}
  }
  function retry(){
-  failed=false;
+  rejected.clear();
   for(const item of queue.values())send(item);
   notify();
  }
@@ -47,14 +49,12 @@ export function connectBoard(db,program,game,uid,changed){
   data=snap.data();cached=snap.metadata.fromCache;
   if(!cached&&data){
    for(const [id,item] of queue){
-    const saved=data.events[item.entry.id];
-    if(saved&&(!item.undo||saved.void))clear(id);
-    else if(!failed)send(item);
+    if(disposition(item,data.events,game)==='confirmed')clear(id);
+    else send(item);
    }
   }
-  if(!queue.size)failed=false;
   notify();
- },()=>{failed=true;cached=true;notify();});
+ },()=>{listenerFailed=true;cached=true;notify();});
  window.addEventListener('online',retry);
  window.addEventListener('offline',notify);
  return {
@@ -65,15 +65,17 @@ export function connectBoard(db,program,game,uid,changed){
    queue.set(id,item);send(item);notify();
   },
   retry,
-  discard(id){if(!sending.has(id))clear(id);if(!queue.size)failed=false;notify();},
+  discard(id){if(!sending.has(id))clear(id);notify();},
   async finish(revision){
-   if(queue.size||cached||!navigator.onLine)throw Error('Wait for sync.');
+   if(queue.size||failed()||cached||!navigator.onLine)throw Error('Wait for sync.');
    await runTransaction(db,async tx=>{
     const g=(await tx.get(fixture)).data(),board=(await tx.get(ref)).data();
     if(g.us!=null||g.crew.version!==game.crew.version||revision!==board.revision)
      throw Error('Game changed');
     const stats=summarize(board.events);
-    const [us,them]=stats.teams.map(t=>t.total.pts);
+    const audit=gameCheck(stats,g.crew);
+    if(audit.issues.length||audit.running||queue.size||failed())throw Error('Review final before posting.');
+    const [us,them]=audit.sides.map(s=>s.score);
     const grades=evaluate(g.crew,stats).map(({met,value})=>({met,value}));
     tx.update(fixture,{us,them,revision,grades,by:uid,at:serverTimestamp()});
     if(g.crew.managers)tx.delete(doc(db,'programs',program,'managerAccess',game.id));

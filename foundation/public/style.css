@@ -1149,3 +1149,15 @@ dialog.season{width:min(100%,1050px);font-variant-numeric:tabular-nums}
  .court>div{flex-wrap:nowrap;overflow-x:auto;padding:4px 6px}
  .court>div small{min-width:144px;font-size:12px;line-height:1.25}
 }
+
+/* Shared score reconciliation */
+.game-check{margin:12px 0;border-radius:14px;padding:14px 16px;background:var(--secondary);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.game-check strong{display:block;color:var(--link);font-size:21px}
+.game-check small{display:block;letter-spacing:0;color:var(--muted)}
+.check-periods{display:grid;gap:5px;margin:10px 0}
+.check-periods>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid var(--line)}
+.check-periods span{color:inherit;font-weight:650;font-size:15px}
+.check-notes:not(:empty){padding:9px 12px;margin:8px 0;background:#fff0d9;color:#78400e;border-radius:10px;font-size:15px}
+.shared-board .pending-link{padding:6px 12px;margin:0;min-height:44px;background:#ffe7bb;color:#653506;border:0;border-radius:0;font-size:15px}
+.pending-sheet{width:min(92vw,640px);max-height:90dvh}
+.pending-sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.55 system-ui}

@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {summarize} from './shared-data.js';
+import {gameCheck,pendingSummary} from './game-check.js';
+import {rotation} from './rotation.js';
+import {restoreWrites,projectedEvents,disposition} from './outbox.js';
+import {sharedData} from './shared-recap.js';
+import {sharedFinal,combine} from './growth.js';
+import {seasonShots} from './shot-data.js';
+import {evaluate} from './objectives.js';
+
+const id=n=>String(n).padStart(36,'0');
+const game={id:'sim',team:'West',opponent:'East',day:'2027-02-04',crew:{version:1,fg:'lead',ft:'lead',spot:'map',
+ goals:[{label:'Stops',metric:'Execution %',direction:'At least',target:70},{label:'Score',metric:'Points scored',direction:'At least',target:50}]}};
+const shot={id:id(1),by:'lead',time:100,side:0,kind:'fg',value:2,made:true,period:1,player:'00',void:false};
+const write=(entry,undo=false)=>({entry,undo,id:entry.id+(undo?'-undo':''),version:1});
+
+// Scorekeeper's ledger built independently of the application's reducers.
+function simulate(seed,periods,minutes){
+ let serial=0,time=1000,period=1;
+ function random(n){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return Math.floor(seed*n/4294967296);
+ }
+ const log=[];
+ function play(by,kind,side,player,extra={}){
+  const e={id:id(++serial),time:time++,by,kind,period,side,player,void:false,...extra};
+  log.push(e);return e;
+ }
+ const book=[0,1].map(()=>({score:0,periods:{},players:{},fg:0,fga:0,ft:0,fta:0,reb:0,fouls:0}));
+ let yes=0,answers=0,mapped=0,elapsed=0;
+ const five=['00','0','2','3','4'];
+ for(;period<=periods;period++){
+  if(period>1)play('lead','period',0,'');
+  const seconds=(period>4?5:minutes)*60;
+  play('lead','clock',0,'',{action:'length',seconds});
+  for(const side of [0,1])play('subs','sub',side,'',{five});
+  const start=time;
+  play('lead','clock',0,'',{action:'start'});
+  // Paired scoring sequences guarantee a tie after regulation and again
+  // before double overtime. The deciding period uses independent attempts.
+  const tied=periods>4&&period<periods;
+  const trips=period>4?20:40;
+  let previousShot,previousFree;
+  for(let k=0;k<trips;k++){
+   time=start+(k+1)*Math.floor(seconds*1000/(trips+2));
+   const side=k%2,t=book[side];
+   if(k===20)for(const s of [0,1])play('subs','sub',s,'5',{out:'4'});
+   const jersey=random(10)?(k<20?five:['00','0','2','3','5'])[random(5)]:'';
+   if(!tied||!side)previousShot={made:random(100)<47,value:random(3)?2:3};
+   const {made,value}=previousShot;
+   if(k%11===0)play('lead','fg',side,jersey,{made:true,value:3,void:true});
+   const attempt=play('lead','fg',side,jersey,{value,made});
+   t.fga++;if(made)t.fg++;
+   if(k%7){
+    play('map','spot',side,'',{shot:attempt.id,x:random(101),y:random(101)});mapped++;
+   }
+   if(!made){
+    const rebound=random(4)?1-side:side;
+    play('glass',rebound===side?'oreb':'dreb',rebound,'2');book[rebound].reb++;
+   }else if(k%3)play('stats','ast',side,'3');
+   let pts=made?value:0;
+   if(tied?k%10<2:k%5===0){
+    play('glass','foul',1-side,'0');book[1-side].fouls++;
+    if(!tied||!side)previousFree=[random(100)<73,random(100)<73];
+    for(const good of previousFree){
+     play('lead','ft',side,jersey,{made:good,value:1});
+     t.fta++;if(good){t.ft++;pts++;}
+    }
+   }
+   if(pts){
+    t.score+=pts;t.periods[period]=(t.periods[period]||0)+pts;
+    if(jersey)t.players[jersey]=(t.players[jersey]||0)+pts;
+   }
+   if(side===1){
+    const answer=['Yes','No','N/A'][random(3)];
+    play('coach','goal0',0,'',{answer});
+    if(answer!=='N/A'){answers++;if(answer==='Yes')yes++;}
+   }
+  }
+  if(tied)assert.equal(book[0].score,book[1].score);
+  if(period===periods&&book[0].score===book[1].score){
+   play('lead','ft',0,'00',{made:true,value:1});
+   const t=book[0];t.fta++;t.ft++;t.score++;t.periods[period]=(t.periods[period]||0)+1;
+   t.players['00']=(t.players['00']||0)+1;
+  }
+  time=start+seconds*1000;elapsed+=seconds*1000;
+  play('lead','clock',0,'',{action:'pause'});
+ }
+ // Replay station bursts in different orders with repeated delivery of the same IDs.
+ const events={};
+ for(const e of [...log].reverse().concat(log.slice(0,50)))events[e.id]=e;
+ const state=summarize(events),audit=gameCheck(state,game.crew);
+ assert.deepEqual(audit.issues,[]);
+ assert.equal(state.log.length,serial);
+ assert.equal(state.period,periods);
+ assert.equal(audit.running,false);
+ const timing=rotation(state.log,time);
+ assert.equal(timing.elapsed,elapsed);
+ for(const [side,expected] of book.entries()){
+  const {total,players,periods:actual}=state.teams[side];
+  assert.equal(total.pts,expected.score);
+  assert.deepEqual(actual,expected.periods);
+  for(const key of ['fg','ft','fga','fta'])assert.equal(total[key],expected[key]);
+  assert.equal(total.oreb+total.dreb,expected.reb);
+  assert.equal(total.foul,expected.fouls);
+  assert.deepEqual(Object.fromEntries([...players].filter(([,p])=>p.pts).map(([j,p])=>[j,p.pts])),expected.players);
+  const floor=[...timing.teams[side].players.values()];
+  assert.equal(floor.reduce((n,p)=>n+p.ms,0),elapsed*5);
+  assert.equal(floor.reduce((n,p)=>n+p.net,0),5*(expected.score-book[1-side].score));
+ }
+ const grades=evaluate(game.crew,state);
+ assert.equal(grades[0].value,Math.round(10000*yes/answers)/100);
+ assert.equal(grades[1].value,book[0].score);
+ const final={...game,us:book[0].score,them:book[1].score,revision:serial};
+ const recap=sharedData(final,state);
+ assert.equal(recap.events.reduce((n,e)=>n+e.points,0),final.us+final.them);
+ const board=sharedFinal(final,{revision:serial,events});
+ const shots=seasonShots(combine([final],[],new Map([[game.id,board]])));
+ assert.equal(shots.filter(s=>s.spot).length,mapped);
+ assert.equal(shots.length,Math.min(4,periods)*40+Math.max(0,periods-4)*20);
+ return serial;
+}
+for(const [periods,minutes] of [[2,20],[4,8],[4,10],[4,12],[5,8],[6,10]]){
+ test('six-station full game · '+periods+' periods · '+minutes+' minute regulation periods',t=>{
+  let count=0;
+  for(let seed=1;seed<=10;seed++)count+=simulate(seed,periods,minutes);
+  t.diagnostic('10 games · '+count+' unique events');
+ });
+}
+test('reopening preserves a lead correction of another operator and isolates damaged storage',()=>{
+ const prefix='scoped:',undo=write({...shot,by:'other'},true);
+ const storage={unrelated:'x',[prefix+'bad']:'{',[prefix+undo.id]:JSON.stringify(undo),[prefix+shot.id]:JSON.stringify(write(shot))};
+ Object.defineProperty(storage,'getItem',{value:k=>storage[k]});
+ const {queue,unreadable}=restoreWrites(storage,prefix,'lead');
+ assert.equal(unreadable,1);assert.equal(queue.size,2);
+ assert.equal(disposition(undo,{[shot.id]:undo.entry},game),'send');
+ assert.equal(disposition(undo,{[shot.id]:{...undo.entry,void:true}},game),'confirmed');
+ assert.equal(disposition(undo,{},game),'review');
+ assert.match(pendingSummary(game,[undo]),/Undo.*#00/);
+});
+test('rejected writes do not remove unrelated pending stats, and assignment changes quarantine old entries',()=>{
+ const a=write(shot),b=write({...shot,id:id(2),value:3});
+ const source={data:{events:{}},pending:[a,b],rejected:new Set([b.id])};
+ const points=g=>summarize(projectedEvents(source,g)).teams[0].total.pts;
+ assert.equal(points(game),2);
+ assert.equal(points({...game,crew:{version:2}}),0);
+ assert.equal(points({...game,us:0}),0);
+ source.data.events[a.id]=shot;
+ assert.equal(points(game),2);
+ assert.equal(disposition(a,source.data.events,game),'confirmed');
+});
+test('reconciliation distinguishes missing credits from conflicting totals and orphan periods',()=>{
+ const state=summarize([{...shot,player:''}]);
+ const check=()=>gameCheck(state,game.crew);
+ assert.equal(check().sides[0].teamOnly,2);assert.deepEqual(check().issues,[]);
+ state.teams[0].total.pts++;
+ assert.ok(check().issues.length);
+ assert.ok(gameCheck(summarize([{...shot,period:2}]),game.crew).issues.length);
+});

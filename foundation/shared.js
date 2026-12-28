@@ -1,3 +1,5 @@
+import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
+import {projectedEvents} from './outbox.js';
 import {screenControl} from './screen.js';
 import {logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
@@ -80,6 +82,24 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
  const sync=add(top,'strong','Connecting…','device-feed');
+ const pendingLink=tap(panel,'Review pending plays',()=>{
+  if(!source?.pending.length)return;
+  const dlg=add(panel,'dialog',null,'pending-sheet');
+  dlg.setAttribute('aria-label','Pending plays');
+  const items=source.pending;
+  const text=pendingSummary(game,items);
+  tap(dlg,'Back to game',()=>dlg.close());
+  add(dlg,'h3','Pending snapshot · '+items.length);
+  tap(dlg,'Save pending list',()=>{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+   a.download='GameDay-pending-'+game.day+'.txt';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  },'primary');
+  add(dlg,'pre',text);
+  dlg.onclose=()=>dlg.remove();dlg.showModal();
+ },'pending-link');
+ pendingLink.hidden=true;
  const receipt=add(panel,'div',null,'play-receipt');
  const warning=add(receipt,'div',null,'stat-warning');
  warning.setAttribute('role','status');
@@ -132,7 +152,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(updated.us!==game.us){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
  };
  tap(top,'Close',()=>{
-  if(!source?.pending.length||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
+  if(!source?.pending.length&&!source?.failed||confirm('Unsynced entries remain on this browser. Reopen Shared stats here to sync them. Close?'))panel.close();
  });
  panel.onclose=()=>{store.close();panel.remove();};
  panel.showModal();
@@ -142,12 +162,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   gameSettings.hidden=!gameSettings.hidden;
   config.setAttribute('aria-expanded',String(!gameSettings.hidden));
   content.scrollTop=0;
+  if(!gameSettings.hidden&&state&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
  });
  let stopScreen=game.us==null?screenControl(panel,gameSettings):null;
  config.hidden=!(stopScreen||lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
  config.setAttribute('aria-expanded','false');
  if(assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
-  if(source?.pending.length){note('Wait for pending entries to sync before reassigning stats.');return;}
+  if(source?.pending.length||source?.failed){note('Wait for pending entries to sync before reassigning stats.');return;}
   panel.close();assign();
  }).dataset.assign='yes';
 
@@ -200,6 +221,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const locations=add(entry,'div',null,'shot-queue');
  if(!can('fg'))tools.after(locations);
  locations.hidden=!can('spot');
+ const reviewScore=lead()?checkPanel(gameSettings,add):null;
  const periodBar=add(gameSettings,'div',null,'device-tools');
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
@@ -274,10 +296,12 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  if(lead()){
   tap(periodBar,'Next period',()=>{if(state.period<30&&confirm('Start period '+(state.period+1)+' on every station?'))submit('period',{period:state.period+1});});
   tap(periodBar,'Post final',async()=>{
-   if(source.pending.length||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
-   if(rotation(state.log).running)return note('Pause the game clock before posting the final.');
+   if(source.pending.length||source.failed||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
+   const audit=gameCheck(state,crew);
+   if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
+   if(audit.running)return note('Pause the game clock before posting the final.');
    const revision=source.data.revision;
-   if(!confirm('Confirm every station shows Synced. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
+   if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
    locked=true;entry.inert=true;
    try{await store.finish(revision);note('Final posted.');}
    catch{note('Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
@@ -314,19 +338,15 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
  }
  function render(){
+  pendingLink.hidden=!source?.pending.length||(!source.failed&&!source.cached&&navigator.onLine&&game.us==null&&source.pending.every(q=>q.version===crew.version));
   if(!source?.data){
    undoLast.hidden=true;receipt.hidden=true;
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
   }
   const {pending,data,cached,failed}=source;
-  const events={...data.events};
-  for(const q of pending){
-   if(q.version!==crew.version||game.us!=null||failed)continue;
-   if(q.undo&&events[q.entry.id])events[q.entry.id]={...events[q.entry.id],void:true};
-   if(!q.undo&&!events[q.entry.id])events[q.entry.id]=q.entry;
-  }
-  state=summarize(events);
+  state=summarize(projectedEvents(source,game));
   const final=game.us!=null;
+  if(!gameSettings.hidden&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
   const target=undoTarget(state,lastPlay,pending,uid,can);
   undoLast.hidden=!target||final||failed;
   if(target)undoLast.title=describePlay(target)+' · '+names[target.side];
@@ -338,7 +358,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    receipt.hidden=false;
    if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
   }else if(warning.textContent===hint)receipt.hidden=true;
-  if(final)for(const modal of panel.querySelectorAll('dialog[open]'))modal.close();
+  if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();
@@ -353,10 +373,12 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   entry.hidden=tab!=='Entry'||final;
   const focus=document.activeElement;
   info.replaceChildren();feed.replaceChildren();
+  if(source.unreadable)add(feed,'p','Local storage needs review. A saved entry could not be read. Keep this browser open, compare the play log with the scorebook and contact the lead.');
+  if(source.listenerFailed)add(feed,'p','Board connection stopped. Check your access and reopen this board online.');
   if(pending.length&&(failed||final||pending.some(q=>q.version!==crew.version))){
    add(feed,'p','Review unsynced entries. Assignments may have changed. Confirm the play log before discarding.');
-   tap(feed,'Retry sync',store.retry);
-   for(const q of pending)tap(feed,'Discard local '+(q.undo?'undo · ':'')+describe(q.entry),()=>{
+   if(!final&&!source.listenerFailed)tap(feed,'Retry sync',store.retry);
+   for(const q of pending.filter(q=>final||q.version!==crew.version||source.rejected.has(q.id)))tap(feed,'Discard local '+(q.undo?'undo · ':'')+describe(q.entry),()=>{
     if(confirm('Discard this unsynced change from this browser?'))store.discard(q.id);
    });
   }
