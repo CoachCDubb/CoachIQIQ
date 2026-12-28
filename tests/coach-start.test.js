@@ -39,7 +39,7 @@ test('limited coaches cannot create or move players beyond their assignment',()=
  assert.doesNotThrow(()=>ctx.requireRosterDestination_(ctx.requireStaffCapability_(),{...p,position:'Guard'}));
 });
 test('installation check reads the current templates and identifies an outdated one',()=>{
- const c=vm.createContext({acceptStaffInvitation(){},validateGameDayRoster_(){},checkGameDayInstall:()=>'GameDay ready · 2026.10.30.63',
+ const c=vm.createContext({acceptStaffInvitation(){},validateGameDayRoster_(){},checkGameDayInstall:()=>'GameDay ready · 2026.10.30.64',
    HtmlService:{createTemplateFromFile:name=>({getRawContent:()=>fs.readFileSync(name+'.html','utf8')})}});
  vm.runInContext(fs.readFileSync('OnboardingService.gs','utf8'),c);
  assert.match(c.checkCoachIQSetup(),/CoachIQ 7.3/);

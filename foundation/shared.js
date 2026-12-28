@@ -105,13 +105,22 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  });
  panel.onclose=()=>{store.close();panel.remove();};
  panel.showModal();
- if(assign&&p.owner===uid&&game.us==null)tap(nav,'Assign stats',()=>{
+ const gameSettings=add(content,'div',null,'live-preferences');
+ nav.after(gameSettings);gameSettings.hidden=true;
+ const config=tap(nav,'Game settings',()=>{
+  gameSettings.hidden=!gameSettings.hidden;
+  config.setAttribute('aria-expanded',String(!gameSettings.hidden));
+  content.scrollTop=0;
+ });
+ config.hidden=!(lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
+ config.setAttribute('aria-expanded','false');
+ if(assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
   if(source?.pending.length){note('Wait for pending entries to sync before reassigning stats.');return;}
   panel.close();assign();
  }).dataset.assign='yes';
 
- const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{tab=t;render();}));
- const drawCourt=courtside({add,tap,jersey,can,lead,playClock:!!crew.playClock,names,submit,render,note,panel,nav});
+ const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();}));
+ const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,names,submit,render,note,panel,nav});
  const summary=add(entry,'div',null,'my-stats');
  summary.textContent='My assignments · '+[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)].join(' · ');
  if(can('sub'))tap(entry,'Manage rotation',()=>{tab='Rotation';render();content.scrollTop=0;});
@@ -127,7 +136,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const locations=add(entry,'div',null,'shot-queue');
  summary.after(locations);
  locations.hidden=!can('spot');
- const periodBar=add(entry,'div',null,'device-tools');
+ const periodBar=add(gameSettings,'div',null,'device-tools');
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
  }
@@ -219,6 +228,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   state=summarize(events);
   const final=game.us!=null;
+  if(final){config.hidden=true;gameSettings.hidden=true;}
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();
   add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);

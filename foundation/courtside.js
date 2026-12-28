@@ -3,7 +3,7 @@ import {rotation,duration,signed,tags} from './rotation.js';
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
 
-export function courtside({add,tap,jersey,can,lead,playClock,names,submit,render,note,panel,nav}){
+export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,names,submit,render,note,panel,nav}){
  let side=0,base='',draft=null,manual=[new Set(),new Set()],state,timers=[],tick;
  const inputs=new Map();
  function field(parent,title,number=true){
@@ -26,15 +26,15 @@ export function courtside({add,tap,jersey,can,lead,playClock,names,submit,render
   if(!r.left)return note('Set the clock or advance the period first.');
   submit('clock',{action:r.running?'pause':'start'});
  },'primary');
- const edit=add(controls,'details');
- add(edit,'summary','Adjust clock');
+ const edit=add(gameSettings,'div',null,'device-tools');
+ edit.hidden=!lead();add(edit,'b','Game clock');
  const input=field(edit,'mm:ss',false);
  const apply=action=>{
   const parts=/^(\d{1,2}):([0-5]\d)$/.exec(input.value.trim());
   const seconds=parts&&Number(parts[1])*60+Number(parts[2]);
   if(!parts||seconds>3600||(!seconds&&action==='length'))return note('Enter mm:ss up to 60:00. Period length must be positive.');
   if(!confirm('Pause and change '+(action==='length'?'this clock and future period lengths':'this clock only')+'? Logged minutes stay unchanged.'))return;
-  submit('clock',{action,seconds});edit.open=false;
+  submit('clock',{action,seconds});
  };
  tap(edit,'Set remaining',()=>apply('set'));
  tap(edit,'Set period length',()=>apply('length'));
@@ -45,14 +45,14 @@ export function courtside({add,tap,jersey,can,lead,playClock,names,submit,render
  const full=tap(tools,'Full reset',()=>reset(rotation(state.log).shotLength/1000),'primary');
  for(const seconds of [14,20])tap(tools,'Reset '+seconds,()=>reset(seconds));
  const hold=tap(tools,'Hold',()=>submit('playClock',{action:rotation(state.log).held?'resume':'hold'}));
- const settings=add(tools,'details');
- add(settings,'summary','Set seconds');
+ const settings=add(gameSettings,'div',null,'device-tools');
+ settings.hidden=!can('playClock');add(settings,'b','Play clock');
  const seconds=field(settings,'Seconds');
  seconds.value='30';seconds.maxLength=2;
  function setShot(action){
   const n=Number(seconds.value);
   if(!/^\d{1,2}$/.test(seconds.value)||!n)return note('Enter 1–99 seconds.');
-  submit('playClock',{action,seconds:n});settings.open=false;
+  submit('playClock',{action,seconds:n});
  }
  tap(settings,'Set now',()=>setShot('reset'));
  tap(settings,'Set full reset',()=>setShot('length'));

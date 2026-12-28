@@ -147,7 +147,7 @@ function checkCoachIQSetup() {
   if (typeof checkGameDayInstall !== "function") missing.push("OfflineGameService.gs");
   if (missing.length) throw new Error("Missing or outdated CoachIQ files. Check " + missing.join(", "));
   const build = checkGameDayInstall();
-  if (!build.endsWith("2026.10.30.63")) throw new Error("This pilot expects GameDay 2026.10.30.63. Check the release before changing OfflineGameService.gs.");
+  if (!build.endsWith("2026.10.30.64")) throw new Error("This pilot expects GameDay 2026.10.30.64. Check the release before changing OfflineGameService.gs.");
   const message = "CoachIQ 7.3 setup files found · " + build;
   console.log(message);
   return message;

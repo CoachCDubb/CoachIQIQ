@@ -549,3 +549,11 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
  .shared-content>.clock-strip{position:sticky;top:0;z-index:2}
  .shared-content{scroll-padding-top:162px}
 }
+.clock-choice,.live-preferences{grid-column:1/-1;background:var(--secondary);padding:14px;border-radius:14px;margin:10px 0}
+.clock-choice{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.clock-choice label{margin:0;font-weight:700}
+.clock-choice select{width:auto;max-width:100%}
+.clock-choice input{min-height:22px;width:22px;height:22px;vertical-align:middle;accent-color:#007657}
+.clock-choice [hidden],.live-preferences[hidden],.live-preferences [hidden],.shared-board .device-tools button[hidden]{display:none}
+.live-preferences .device-tools{margin:10px 0}
+.shared-board button[aria-expanded=true]{background:#13548c;color:white}
