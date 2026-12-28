@@ -86,7 +86,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const describePlay=e=>e.kind.startsWith('goal')?(goals[Number(e.kind.slice(4))]?.label||'Objective')+' · '+e.answer:describe(e);
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
- const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify),'device-feed');
+ const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties),'device-feed');
  sync.title='Compare iPads and check server';
  sync.setAttribute('aria-haspopup','dialog');
  const pendingLink=tap(panel,'Review pending plays',()=>{
@@ -427,11 +427,12 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(pending.length||failed||cached)backOnline=false;
   connection.hidden=final||!recovering&&!failed&&!backOnline;
   connection.dataset.ready=String(backOnline);
-  connection.textContent=failed?'Check sync · Review the play log and pending entries before leaving.':
+  const message=failed?'Check sync · Review the play log and pending entries before leaving.':
    backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
    navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
    'Offline · Keep this tab open. Wait to change periods or assignments.';
-  if(backOnline){
+  if(connection.firstChild?.textContent!==message)connection.textContent=message;
+  if(backOnline&&!connection.querySelector('button')){
    const done=tap(connection,'Dismiss',()=>{backOnline=false;connection.hidden=true;});
    done.setAttribute('aria-label','Dismiss sync message');
   }

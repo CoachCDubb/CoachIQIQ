@@ -24,3 +24,20 @@ export function checkVersion(local,hosted,waiting){
  if(!installed||!remote)return null;
  return {installed,remote,current:installed===remote&&!waiting};
 }
+
+// Test the exact local mechanism used to persist plays, without touching a game.
+export function probeQueue(storage,key){
+ try{
+  storage.setItem(key,'ok');
+  return storage.getItem(key)==='ok';
+ }catch{return false;}
+ finally{try{storage.removeItem(key);}catch{}}
+}
+
+// Intentionally omit matchup, scores, roster, game identifiers and operator details.
+export function stationReport({release,plan,revision,pending,status,local,online}){
+ return ['CoachIQ · Device check',new Date().toISOString(),release,
+  'Plan '+plan+' · Revision '+(revision??'unknown'),'Pending entries · '+pending,
+  'Network · '+(online?'Online':'Offline'),'Local saving · '+(local?'Passed':'Check storage'),
+  'Server · '+status,'This check covers only one browser. Compare all devices before posting.'].join('\n');
+}

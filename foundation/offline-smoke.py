@@ -871,6 +871,7 @@ with sync_playwright() as pw:
         sheet=board.locator('.station-check')
         expect(sheet.locator('.station-result')).to_contain_text('Server confirmed',timeout=12000)
         expect(sheet.locator('.station-stamp')).to_contain_text('0 pending')
+        expect(sheet.locator('.station-local')).to_contain_text('Local saving passed')
         assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
         stamp=sheet.locator('.station-card').inner_text()
         sheet.get_by_text('Done',exact=True).tap()
@@ -884,12 +885,20 @@ with sync_playwright() as pw:
     expect(secondary.locator('.clock-strip')).to_contain_text('PAUSED',timeout=15000)
     secondary.get_by_text('Check again',exact=True).tap()
     expect(secondary.locator('.station-result')).to_contain_text('Server confirmed')
+    secondary.locator('.station-check summary').first.tap()
+    with review.expect_download() as device_check:
+        secondary.get_by_text('Save device check',exact=True).tap()
+    report_text=device_check.value.path().read_text()
+    assert 'Local saving · Passed' in report_text and 'Crew Test' not in report_text
     reader.set_offline(True)
     expect(secondary.locator('.station-result')).to_have_text('Offline')
     secondary.locator('.station-check').get_by_text('Done',exact=True).tap()
     expect(secondary.locator('.device-feed')).to_contain_text('Offline')
     secondary.get_by_text('Defensive rebounds',exact=True).tap()
     expect(secondary.locator('.device-feed')).to_contain_text('pending')
+    review.once('dialog',lambda d:d.dismiss())
+    review.keyboard.press('Escape')
+    expect(secondary).to_be_visible()
     secondary.get_by_text('Review pending plays',exact=True).tap()
     expect(secondary.locator('.pending-sheet')).to_contain_text('Defensive rebounds')
     with review.expect_download() as emergency:

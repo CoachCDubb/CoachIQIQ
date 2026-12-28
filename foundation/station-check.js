@@ -1,3 +1,5 @@
+import {probeQueue,stationReport} from './court-status.js';
+
 // Only a live server read may verify a station. A listener can still be
 // displaying a cached snapshot when Safari returns to the foreground.
 export function stationStatus(source,online,plan,proof){
@@ -11,7 +13,7 @@ export function stationStatus(source,online,plan,proof){
  return 'Server confirmed';
 }
 
-export function openStationCheck(panel,add,tap,game,read,verify){
+export function openStationCheck(panel,add,tap,game,read,verify,duties){
  const sheet=add(panel,'dialog',null,'station-check');
  sheet.setAttribute('aria-label','Compare iPads');
  const head=add(sheet,'div',null,'station-head');
@@ -26,6 +28,25 @@ export function openStationCheck(panel,add,tap,game,read,verify){
  status.setAttribute('role','status');
  const message=add(sheet,'p');
  const check=tap(sheet,'Check again',run,'primary');
+ const release=document.querySelector('header small')?.textContent.match(/(?:LIVE|PILOT) [0-9]+[A-Z]*/)?.[0]||'Version unknown';
+ const device=add(sheet,'div',null,'station-local');
+ add(device,'strong',release);
+ const storage=add(device,'span');
+ const stats=add(sheet,'details');
+ add(stats,'summary','This iPad · '+duties.length+' assignments');
+ add(stats,'p',duties.join(' · ')||'View only');
+ let local=false;
+ tap(stats,'Save device check',()=>{
+  refresh();
+  const {source}=read();
+  const report=stationReport({release,plan,revision:source?.data?.revision,pending:source?.pending.length||0,
+   status:status.textContent,local,online:navigator.onLine});
+  const a=add(stats,'a');
+  const url=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
+  a.href=url;a.download='CoachIQ-station.txt';a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ });
+ add(stats,'p','Includes sync and storage status. Excludes names, game IDs, scores and play details.');
  add(sheet,'p','Pause entry. Check each iPad and compare game, score, plan and revision. A server check covers only this iPad. Other tablets may still have unsent plays.');
  const details=add(sheet,'details');
  add(details,'summary','Two-iPad rehearsal');
@@ -60,6 +81,9 @@ export function openStationCheck(panel,add,tap,game,read,verify){
  }
  async function run(){
   reset();
+  try{local=probeQueue(localStorage,'station-probe:'+crypto.randomUUID());}catch{local=false;}
+  storage.textContent=local?'Local saving passed':'Storage unavailable · Stop entry';
+  storage.dataset.ready=String(local);
   const current=epoch;
   const {source}=read();
   if(stationStatus(source,navigator.onLine,plan,null)!=='Run a server check'){render();return;}

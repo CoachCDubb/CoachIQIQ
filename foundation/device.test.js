@@ -444,3 +444,16 @@ test('device checks distinguish waiting workers, stale releases and unknown resp
  assert.equal(checkVersion('LIVE 15C','LIVE 15C',true).current,false);
  assert.equal(checkVersion('LIVE 15C','Sign in to Wi-Fi'),null);
 });
+import {probeQueue,stationReport} from './court-status.js';
+test('station probe cleans up on read failures and report omits private game data',()=>{
+ const map=new Map([['game','keep']]);
+ const test={getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v),removeItem:key=>map.delete(key)};
+ assert.ok(probeQueue(test,'tmp'));
+ assert.equal(probeQueue({...test,getItem(){throw Error();}},'tmp'),false);
+ assert.equal(probeQueue({...test,setItem(){throw Error();}},'tmp'),false);
+ assert.deepEqual([...map],[['game','keep']]);
+ const report=stationReport({release:'LIVE 15C',plan:2,revision:36,pending:5,status:'Waiting for uploads',
+  local:true,online:true,game:'test-game',email:'test@example.org',player:'Casey'});
+ assert.match(report,/Pending entries · 5/);
+ assert.doesNotMatch(report,/Casey|@|test-game/);
+});

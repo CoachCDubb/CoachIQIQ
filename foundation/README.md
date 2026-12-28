@@ -1,6 +1,16 @@
-# Phase 15B · Two-iPad game rehearsal
+# Phase 15C · Courtside entry and release checks
 
-**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15C**.
+**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Follow the school deployment steps. No new rule or data migration is required from 15B. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15C**.
+
+## Before tipoff
+
+1. Open **Settings → Device checks → Run checks** online. Compare This screen and Hosting. A waiting browser update can also require all synced tabs to close. Never refresh a tab holding unsent plays.
+2. Pair the second iPad and tap **Synced** on each. Verify Local saving passed, Server confirmed, matching game, plan, revision and no pending plays. **This iPad** lists duties and offers a device report without player, score or game identifiers. Successful local writes do not guarantee future storage availability.
+3. **Focus** widens the entry pad and puts recent plays below it. Select a jersey to see points, rebounds, assists, individual fouls and turnovers. Four or more personal fouls get an amber flag. This is a reminder, never a disqualification rule. Clear the jersey for team totals.
+4. A manager with shot locations and other stats can use **Map latest**. The full queue is under the stat buttons. A location-only station can map directly from the queue.
+5. Keep the tab open during outages. Review pending plays, reconnect and compare both stations before changing assignments or quarters. The close warning is best effort. Safari may suspend or close a tab without asking. After a warning, verify the play log before re-entering anything.
+
+Period changes and empty-period undo now check the plan, revision, game status and clock in a Firestore transaction. An intervening write cancels a stale request. Wait for the next period to appear on both screens before resuming. The UI cannot see another device's offline queue.
 
 ## Courtside changes
 

@@ -1513,3 +1513,10 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
  .shared-board.court-focus .stat-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
  .shared-board.court-focus .stat-actions>button{font-size:15px}
 }
+.station-check .station-card{background:var(--club-banner,linear-gradient(120deg,#0a1e36,#0f504d))}
+.station-check .station-card small{color:#fff}
+.station-check .station-local{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;background:#edf3f9;color:#233c56;border-radius:10px;padding:12px;margin:8px 0;font-size:14px;font-weight:700}
+.station-local [data-ready=true]{color:#00644b}
+.station-local [data-ready=false]{color:#a43110}
+.station-check details{border:0;padding:0;margin:10px 0}
+.station-check .primary{background:var(--club-action,#085f59);color:white}
