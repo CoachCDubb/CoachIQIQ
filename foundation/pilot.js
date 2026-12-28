@@ -43,12 +43,12 @@ async function storageTest(){
 export function openPilot(auth,db,id,p,games,refresh){
  const uid=auth.currentUser.uid,owner=p.owner===uid;
  const panel=add(document.body,'dialog',null,'watch practice pilot');
- panel.setAttribute('aria-label','Pilot checks');
+ panel.setAttribute('aria-label','Device checks');
  panel.games=games;
  panel.context=JSON.stringify([p.staff,p.members,p.teams,p.season]);
  const bar=group(panel,'bar');
  button(bar,'Close',()=>panel.close());
- add(bar,'strong','Pilot checks · '+release.replace('PILOT · ',''));
+ add(bar,'strong','Device checks · '+release.replace('PILOT · ',''));
  panel.onclose=()=>panel.remove();
  panel.showModal();
  const banner=group(panel,'pilot-banner');

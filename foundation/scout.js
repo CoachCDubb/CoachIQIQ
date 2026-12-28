@@ -1,3 +1,4 @@
+import {brand,crest} from './branding.js';
 import {gamePlans,completeStrategy} from './scout-patterns.js';
 import {allowed} from './pilot-data.js';
 import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
@@ -153,6 +154,7 @@ function brief(ctx,record){
  const {data,version,by}=record;
  const sheet=group(root,'p-sheet');
  const mast=group(sheet,'scout-mast');
+ crest(group(mast,'club-badge'),ctx.identity);
  add(mast,'small','TEAM BRIEF  /  '+ctx.name+' · '+game.day+' · '+game.site);
  add(mast,'h2',game.team+' vs '+game.opponent);
  if(game.us!=null)add(sheet,'strong','Final · '+game.us+'–'+game.them);
@@ -223,7 +225,7 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice,a
  let ordered=order(games);
  const path=id=>doc(db,'programs',program,'scouts',id);
  let stop,editing=false,busy=false,latest=null,game,rows;
- const ctx={root,panel,teams:p.teams,startPractice,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
+ const ctx={identity:brand(p),root,panel,teams:p.teams,startPractice,db,program,name:p.name,uid,results,coach,staff,status,save,show,edit};
  panel.context=JSON.stringify([p.staff,p.members,p.teams,p.season]);
  // A score arriving on a different device should not discard a draft.
  panel.updateSchedule=list=>{

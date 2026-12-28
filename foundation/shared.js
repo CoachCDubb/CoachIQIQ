@@ -1,3 +1,4 @@
+import {brand} from './branding.js';
 import {openBook} from './book.js';
 import {openStationCheck} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
@@ -417,7 +418,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Report'&&final&&reports){
    if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
-   else mountRecap(info,sharedData(game,state));
+   else mountRecap(info,sharedData(game,state),brand(p));
   }
   if(tab==='Box score'){
    if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source})));

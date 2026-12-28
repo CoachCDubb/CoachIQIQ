@@ -89,3 +89,21 @@ test('school check reads only the approved app and native database, rejects pilo
   assert.throws(()=>schoolConfig(project,(id,cmd,key)=>key==='WEB'?{sdkConfig}:{...db,...change}));
  assert.throws(()=>schoolConfig('other-school',read));
 });
+
+import {brand,contrast,palettes} from './branding.js';
+test('school colors remain readable across palette extremes and light and dark surfaces',()=>{
+ for(const [color,secondary,accent] of [...Object.values(palettes),['#ffffff','#000000','#ffffff'],['#000000','#ffffff','#000000'],['#ff0fff','#757575','#dddddd']]){
+  const t=brand({color,secondary,accent});
+  for(const [a,b] of [[t.action,'#ffffff'],[t.ink,'#ffffff'],[t.light,t.deep],[t.night,'#182D41'],[t.secondary,t.onSecondary]])
+   assert.ok(contrast(a,b)>=4.5,a+' on '+b);
+ }
+});
+test('legacy programs retain their school color and branding ignores unsafe values',()=>{
+ const p=brand({name:'West',color:'#abcDEF',secondary:'red',accent:'url(x)',logo:'https://example.org/badge'});
+ assert.equal(p.primary,'#ABCDEF');
+ assert.equal(p.mark,'WE');
+ assert.equal(p.secondary,'#FFFFFF');
+ assert.equal(p.accent,'#102942');
+ assert.equal(p.logo,'');
+ assert.equal(brand({monogram:'mhs'}).mark,'MHS');
+});

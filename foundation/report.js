@@ -104,7 +104,7 @@ function render(body,match,data){
  const nav=add(body,'nav'),content=add(body,'div');
  const tabs={
   'Final report'(){
-   mountRecap(content,singleData(game,data.log,changed?'The posted score changed to '+match.us+'–'+match.them+'. This report uses the original tracked final.':''));
+   mountRecap(content,singleData(game,data.log,changed?'The posted score changed to '+match.us+'–'+match.them+'. This report uses the original tracked final.':''),match.branding);
   },
   Overview(){
    const strip=add(content,'div');

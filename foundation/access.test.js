@@ -20,6 +20,11 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertFails(updateDoc(p,{owner:'other',members:['other']}));
  await assertSucceeds(updateDoc(p,{members:['head','assistant']}));
  await assertSucceeds(getDoc(program(assistant)));
+ await assertSucceeds(updateDoc(p,{color:'#4169E1',secondary:'#FFFFFF',accent:'#383E42',monogram:'MHS'}));
+ await assertFails(updateDoc(program(assistant),{secondary:'#101010'}));
+ await assertFails(updateDoc(p,{accent:'red'}));
+ await assertFails(updateDoc(p,{monogram:'ABCDE'}));
+ await assertFails(updateDoc(p,{secondary:'url(abc)'}));
  await assertSucceeds(getDocs(query(collection(assistant,'programs'),where('members','array-contains','assistant'))));
  await assertFails(updateDoc(program(assistant),{members:['head','assistant','other']}));
  await assertFails(deleteDoc(program(assistant)));

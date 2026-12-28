@@ -1,3 +1,4 @@
+import {brand,crest} from './branding.js';
 import {previewRoster} from './roster-import.js';
 import {template,readRoster,downloadRoster} from './roster-workbook.js';
 import {readFinal,applyLinks,saveLinks,planSeason,rollSeason,archives} from './continuity.js';
@@ -42,9 +43,10 @@ const badge=p=>p.name+' · '+shirts(p)+' · '+p.id.slice(0,8);
 function profile(body,person,program,{games,issues},school){
  const rows=career(games,program,person.id);
  const title=add(body,'div');
- title.className='hero';
+ title.className='hero club-profile';
+ const badge=add(title,'div');badge.className='club-badge';crest(badge,brand(school));
  const bio=add(title,'div');
- add(bio,'small',school+' · '+person.status+' · ID '+person.id.slice(0,8));
+ add(bio,'small',school.name+' · '+person.status+' · ID '+person.id.slice(0,8));
  add(bio,'h2',person.name);
  add(bio,'div',[shirts(person),person.position,person.year&&'Class of '+person.year].filter(Boolean).join(' · '));
  add(body,'p',rows.length+(rows.length===1?' linked roster entry':' linked roster entries')+' across '+games.length+' usable '+(games.length===1?'final':'finals')+'. Only exact player IDs count. Older unlinked games stay separate.');
@@ -132,7 +134,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     loaded=result;
    }
    message.remove();
-   if(person)profile(body,person,program,loaded,p.name);
+   if(person)profile(body,person,program,loaded,p);
    else reviewLinks();
   }catch{
    if(active())message.textContent='Unable to load the profile. Check results access and connectivity.';
