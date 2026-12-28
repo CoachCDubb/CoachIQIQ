@@ -196,3 +196,72 @@ test('optional shot clock follows game time, handles holds, resets, undo and exp
  assert.equal(replay(20000).running,false);
  assert.equal(summarize(log).teams[0].total.pts,0);
 });
+
+import {liveRead} from './live-read.js';
+function readGame(entries,scope='game',crew={to:true,oreb:true,dreb:true}){
+ const events=entries.map((e,i)=>({time:i+1,side:0,id:String(i),period:1,...e}));
+ const state=summarize(events);
+ return liveRead(state,crew,rotation(state.log,events.at(-1)?.time||0),scope);
+}
+test('timeout split replays corrections, avoids counting tags, and preserves leading zero scorers',()=>{
+ const shot={kind:'fg',side:1,player:'00',value:3,made:true};
+ const marker={kind:'timeout',label:'Deny the three'};
+ const log=[...Array(5).fill(shot),marker,{kind:'call',label:'Horns',points:3},...Array(5).fill({...shot,side:0,value:2})];
+ const read=readGame(log);
+ assert.equal(read.fixes[0].title,'Deny the catch for #00');
+ assert.deepEqual(read.timeout.previous,[0,15]);assert.deepEqual(read.timeout.next,[10,0]);
+ assert.equal(read.timeout.ready,true);
+ assert.equal(read.score.run,10);
+ assert.deepEqual(readGame(log,'timeout').score.points,[10,0]);
+ log[8]={...shot,void:true};
+ assert.equal(readGame(log).timeout.ready,false);
+ assert.deepEqual(readGame(log,'timeout').score.points,[8,0]);
+ marker.void=true;
+ assert.equal(readGame(log).timeout,null);
+});
+test('location is attached to the shot window, not the timestamp of the marker',()=>{
+ const log=[...Array(4).fill({kind:'fg',value:2,made:true,side:1}),{kind:'period',period:2},
+ ...Array.from({length:4},(_,i)=>({kind:'spot',shot:String(i),period:2,x:50,y:20}))];
+ assert.equal(readGame(log).theirs.mapped,4);
+ assert.match(readGame(log).fixes[0].title,/help earlier/);
+ assert.equal(readGame(log,'period').theirs.mapped,0);
+ log[1]={...log[1],void:true};
+ assert.equal(readGame(log).theirs.mapped,3);
+ assert.equal(readGame(log).fixes.some(v=>v.title.includes("help earlier")),false);
+});
+test('tactical rates need samples, undo removes cue and unassigned stats cannot create rebound advice',()=>{
+ const call={kind:'call',points:2,label:'Horns'};
+ assert.equal(readGame([call,call,call]).keeps.length,0);
+ const log=[call,call,call,call,...Array(5).fill({kind:'oreb',side:1})];
+ const read=readGame(log);
+ assert.match(read.keeps[0].title,/Horns/);
+ assert.equal(read.score.points[0],0);
+ assert.match(read.fixes[0].title,/Hit first/);
+ assert.equal(readGame(log,'game',{}).fixes.length,0);
+ log[0]={...call,void:true};
+ assert.equal(readGame(log).keeps.length,0);
+});
+test('rotation suggestion needs a complete current five and a proven one-player alternative',()=>{
+ const five=['00','1','2','3','4'];
+ const log=[{kind:'sub',five,time:1},{kind:'clock',action:'start',time:2},
+ {kind:'fg',value:2,made:true,time:1000},{kind:'fg',value:2,made:true,time:2000},
+ {kind:'sub',five:['5',...five.slice(1)],time:125000},
+ ...[1,2,3].map(i=>({kind:'foul',player:'5',time:125000+i}))];
+ assert.match(readGame(log).bench.detail,/#00 for #5/);
+ log[4].time=90000;
+ assert.doesNotMatch(readGame(log).bench.detail,/Consider/);
+ log[4].void=true;
+ assert.equal(readGame(log).bench,null);
+});
+
+test('timeout focus respects missing rebound assignments and unlocated shots',()=>{
+ const marker={kind:'timeout',label:'Finish the stop'};
+ const log=[marker,{kind:'dreb'},{kind:'oreb',side:1}];
+ assert.match(readGame(log).timeout.result,/1 of 2/);
+ assert.match(readGame(log,'game',{}).timeout.result,/Need both/);
+ marker.label='Protect the paint';
+ log.push({kind:'fg',side:1,value:2,made:true});
+ assert.match(readGame(log).timeout.result,/1 unlocated/);
+ log.push({kind:'spot',shot:'3',x:50,y:15});
+ assert.match(readGame(log).timeout.result,/1\/1 opponent paint/);
+});

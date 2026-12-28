@@ -34,3 +34,15 @@ test('quick scoring accepts only single unmodified shortcuts',()=>{
   assert.equal(quickKey({key:'2',[guard]:true}),undefined);
  assert.equal(quickKey({key:'Enter'}),undefined);
 });
+
+import {benchCues} from '../dist/basketball.js';
+test('coach uses recent completed trips on each side and ignores small samples',()=>{
+ const log=possessions.slice(0,10).map((p,i)=>({...p,points:i%2?2:0,turnover:i===2||i===4}));
+ assert.deepEqual(benchCues(log.slice(0,4)),[]);
+ const cues=benchCues(log);
+ assert.match(cues[0][1],/2 turnovers/);
+ assert.match(cues[1][1],/all 5/);
+ assert.deepEqual(benchCues(pulseWindow({...game,possessions:log,trackingGaps:[{boundarySequence:8}]},'recent').trips),[]);
+ const shots=log.map(p=>({...p,playEvents:[{type:'made2',jersey:'11'}]}));
+ assert.match(benchCues(shots)[1][0],/#11/);
+});

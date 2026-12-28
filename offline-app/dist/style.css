@@ -660,3 +660,6 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .timer-form label[hidden]{display:none}
 .timer-form input[type=checkbox]{width:24px;height:24px;vertical-align:middle}
 .timer-form input[type=number]{max-width:95px;display:block}
+.bench-cues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:12px 0}
+.bench-cues article{padding:12px 14px;border-radius:12px;background:var(--bg);border-left:4px solid #11957e;font-size:15px}
+.bench-cues b{font-size:17px}

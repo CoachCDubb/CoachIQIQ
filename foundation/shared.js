@@ -67,7 +67,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const panel=add(document.body,'dialog',null,'shared-board');
  panel.setAttribute('aria-label','Shared stats');
  const names=[game.team,game.opponent],crew=game.crew;
- const can=key=>game.us==null&&crew[key==='clock'?'period':key]===uid&&contributor(p,uid);
+ const can=key=>game.us==null&&crew[['clock','timeout'].includes(key)?'period':key]===uid&&contributor(p,uid);
  const lead=()=>can('period')&&allowed(p,uid,'results');
  const keys=Object.keys(categories).filter(can);
  const goals=crew.goals||[],mine=goals.filter((g,i)=>can('goal'+i));
@@ -120,7 +120,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }).dataset.assign='yes';
 
  const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();}));
- const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,names,submit,render,note,panel,nav});
+ const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  const summary=add(entry,'div',null,'my-stats');
  summary.textContent='My assignments · '+[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)].join(' · ');
  if(can('sub'))tap(entry,'Manage rotation',()=>{tab='Rotation';render();content.scrollTop=0;});
@@ -143,7 +143,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  if(!keys.some(k=>!tags[k]&&!["spot","playClock"].includes(k)))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
  function submit(kind,extra={}){
   if(!state||!can(kind)||locked)return;
-  const number=extra.answer||extra.five||tags[kind]||['clock','playClock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
+  const number=extra.answer||extra.five||tags[kind]||['timeout','clock','playClock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
   if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
   if(kind==='sub'&&!extra.five){
    const five=state.teams[side].five,off=out.value.trim();
@@ -156,8 +156,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const e={id:crypto.randomUUID(),by:uid,time:now,period:state.period,kind,side,player:number,void:false,...extra};
   try{store.submit(e);}catch{return note('Local storage unavailable. Entry was not saved.');}
   last=signature;when=now;
-  if(!['clock','playClock','spot'].includes(kind)&&!extra.answer){player.value='';if(out)out.value='';render();}
-  note(describePlay(e)+(e.answer||['clock','playClock'].includes(kind)?'':' · '+names[e.side]));
+  if(!['timeout','clock','playClock','spot'].includes(kind)&&!extra.answer){player.value='';if(out)out.value='';render();}
+  note(describePlay(e)+(e.answer||['timeout','clock','playClock'].includes(kind)?'':' · '+names[e.side]));
   if(kind==='fg'&&can('spot'))pickShot(e);
  }
  for(const k of keys){
@@ -207,7 +207,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const author=crew.managers?.[e.by]||(e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff');
    const text=add(row,'div');
    add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
-   add(text,'div','P'+e.period+' · '+(e.kind==='period'||e.answer?'':names[e.side]+' · ')+author);
+   add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
    if(!e.void&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
     tap(row,'Undo',()=>{
      if(!confirm('Undo '+describePlay(e)+' for every station?'))return;
@@ -250,7 +250,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const grades=evaluate(crew,state);
   assigned.replaceChildren();
   if(mine.length&&!final)cards(assigned,grades.filter(g=>can(g.key)),(kind,answer)=>submit(kind,{answer}));
-  if(tab==='Coach'&&grades.length)huddle(info,grades,final);
+
   if(tab==='Game plan'){
    const controls=add(info,'div',null,'device-tools');
    for(const [label,n] of [[final?'Final':'Timeout',0],['Halftime · 2 quarters',2],['Halftime · 1 half',1]]){
