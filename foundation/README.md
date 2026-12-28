@@ -1,4 +1,4 @@
-# Phase 9F · Opponent scouting and game preparation
+# Phase 10 · GameDay redesign
 
 **One-time pairing setup.** In [Firebase Authentication](https://console.firebase.google.com/project/coachiq-development-c5e14/authentication/providers), open **Sign-in method → Add new provider → Anonymous → Enable → Save**. Keep existing sign-in providers enabled. Managers do not type credentials. Firebase creates an anonymous session for the manager’s browser. Standard staff sign-in and email invitations work independently.
 
@@ -11,6 +11,15 @@ cd "$workdir/coach/foundation" &&
 npm ci && npm run build &&
 npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,hosting
 ```
+
+## Find your way around GameDay
+
+- **Home** leads with the next scheduled game for the selected team. Start or resume, open shared stats, assign iPads or check the game plan from the matchup. Tap a point on the scoring trend or use the game picker to review a result.
+- **Game Day** shows the full schedule. Open **More** on a game for secondary actions such as score corrections and cloud recovery. **History** filters finals by team, opponent or date.
+- On smaller screens, **More** in the navigation opens the program tools. **Teams** shows each team’s record and next matchup. **Settings** includes game and iPad setup, appearance, pilot checks, program creation and staff access. Tap the program name to switch between programs.
+- In **Shared stats**, expand **My assignments** to check duties. Select a jersey before recording a play. With five players on the court, expand **Bench** to see substitutes. Use **Rotation** for lineup management and **Game settings** for in-game adjustments. Available controls depend on access and assignments.
+
+Phase 10 requires one Hosting update. The deployment block above also reapplies the existing rules. Already paired devices keep their assignments.
 
 ## Prepare for a game
 
@@ -228,7 +237,7 @@ On the viewing device use Test alert to check the pinned banner without adding p
 ## 8C.3 · Device handoff rehearsal
 
 1. On device A, create a program and wait for Connected. Schedule a game, choose Start / resume and enable automatic backup only with school approval. Staff with results permission can read and download the full game, including player names and notes. Trusted sign-in and Share live are separate options.
-2. Record a 6–2 score. Stop entering plays and wait for Synced. On device B, sign in online, select Cloud recovery on the same scheduled game and check the score, period, revision and save time. Download a copy if needed.
+2. Record a 6–2 score. Stop entering plays and wait for Synced. On device B, sign in online, select More → Cloud recovery on the same scheduled game and check the score, period, revision and save time. Download a copy if needed.
 3. Choose Take over on this device and open the recovered game. Check the score before continuing. Restart Share live if needed. Unsent changes on A stay there. If A reconnects with additional plays, stop and reconcile them manually. Never run both trackers for a real game.
 4. On B, go offline, score to 8–2 and send the final. Reconnect and verify the posted score and the final cloud copy. Previous cloud copies can contain up to three older revisions. A posted game no longer offers takeover. Removing a game deletes its cloud copies.
 

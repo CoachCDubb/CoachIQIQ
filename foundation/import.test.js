@@ -47,3 +47,38 @@ test('dashboard uses newest posted games, includes ties and scopes rematches to 
  assert.deepEqual(headToHead(finals,{team:'A',day:'2026-01-04',opponent:'Blue'}),{count:4,last:finals[2],record:'1–2–1'});
  assert.equal(coachHome([],'all',String),'');
 });
+
+import {fixture,gameDate,navigation,nextGame} from './workspace.js';
+const match={id:'g1',day:'2028-02-29',team:'Varsity',site:'Home',opponent:'East <A>'};
+const workspace={page:'Home',can:()=>true,head:true,basketball:true,today:match.day,
+ btn:(label,key,id)=>`[${key}|${id}|${label}]`,safe:text=>text.replaceAll('<','&lt;')};
+
+test('featured game preserves local dates, escapes names and separates recovery from the primary action',()=>{
+ assert.equal(gameDate(match.day,'2028-02-28').long,'Tuesday · February 29, 2028');
+ const html=nextGame(match,[{...match,day:'2028-01-02',us:62,them:59}],workspace);
+ assert.match(html,/Today · February 29, 2028/);
+ assert.doesNotMatch(html,/<A>/);
+ assert.match(html,/East &lt;A>/);
+ assert.match(html,/Start \/ resume.*Assign stats.*Game plan.*<details.*Cloud recovery/);
+ assert.match(html,/Previous meetings · 1–0/);
+ assert.doesNotMatch(html,/Remove/);
+});
+test('match controls follow access, assignment mode and final status',()=>{
+ const limited={...workspace,head:false,can:()=>false};
+ const watch=fixture(match,limited);
+ assert.match(watch,/Watch live.*My iPad/);
+ assert.doesNotMatch(watch,/recover|track|scout|delete|score\|/);
+ const shared=fixture({...match,crew:{}},workspace);
+ assert.match(shared,/Shared stats/);
+ assert.doesNotMatch(shared,/Start|Cloud recovery|Enter score/);
+ const final=fixture({...match,crew:{},us:51,them:56},{...workspace,page:'History'});
+ assert.match(final,/mark-L.*51–56/);
+ assert.match(final,/Box score/);
+ assert.doesNotMatch(final,/Assign stats|<details|Remove/);
+ assert.match(fixture(match,{...workspace,page:'Game Day'}),/Remove/);
+});
+test('compact navigation keeps the three main pages first and respects staff permissions',()=>{
+ const html=navigation('Home',()=>false,[{}],workspace.btn);
+ assert.match(html,/Home.*Game Day.*History.*Teams.*Staff \(1\).*Settings.*aria-expanded="false"/);
+ assert.doesNotMatch(html,/Scouting|Players|Practice/);
+});

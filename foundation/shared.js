@@ -81,14 +81,17 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const warning=add(panel,'div',null,'stat-warning');
  warning.setAttribute('role','status');
  const content=add(panel,'div',null,'shared-content');
- const nav=add(content,'div',null,'device-tools');
+ const nav=add(content,'div',null,'device-tools board-nav');
+ nav.setAttribute('role','group');nav.setAttribute('aria-label','Game views');
  const entry=add(content,'div',null,'shared-entry');
  const feed=add(content,'div',null,'shared-feed');
  const info=add(content,'div');
  const reports=allowed(p,uid,'results');
  const completed=reports?'Report':'Box score';
  const tabs=[...(reports?['Report']:[]),'Entry','Rotation',...(keys.some(k=>tags[k])?['Tactics']:[]),'Coach',...(goals.length?['Game plan']:[]),'Box score','Shot charts','Play log'];
- let side=initialSide,tab=game.us!=null?completed:operator?'Entry':'Box score',state,source,roster=crew.roster||[],locked=false;
+ const tacticsOnly=keys.length&&keys.every(k=>tags[k])&&!lead()&&!mine.length;
+ const initialTab=tacticsOnly?'Tactics':operator?'Entry':'Box score';
+ let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
  let last='',when=0,half=0;
  function note(text){warning.textContent=text;}
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
@@ -123,22 +126,36 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   panel.close();assign();
  }).dataset.assign='yes';
 
- const buttons=tabs.filter(t=>t!=='Entry'||operator).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();}));
+ const buttons=tabs.filter(t=>t!=='Entry'||operator&&!tacticsOnly).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;}));
+ nav.append(config);
  const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
- const summary=add(entry,'div',null,'my-stats');
- summary.textContent='My assignments · '+[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)].join(' · ');
- if(can('sub'))tap(entry,'Manage rotation',()=>{tab='Rotation';render();content.scrollTop=0;});
- if(keys.some(k=>tags[k]))tap(entry,'Tag possessions',()=>{tab='Tactics';render();content.scrollTop=0;});
+ const summary=add(entry,'details',null,'my-stats');
+ const duties=[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)];
+ add(summary,'summary','My assignments · '+duties.length);
+ add(summary,'div',duties.join(' · '));
  const assigned=add(entry,'div');
- const teamBar=add(entry,'div',null,'device-tools');
+ const controls=add(entry,'div',null,'credit-controls');
+ const teamBar=add(controls,'div',null,'device-tools');
  const teams=names.map((n,i)=>tap(teamBar,n,()=>{side=i;player.value='';if(out)out.value='';render();}));
- const fields=add(entry,'div',null,'stat-fields');
+ const fields=add(controls,'div',null,'stat-fields');
  const player=jersey(fields,'Jersey #');
  const out=can('sub')?jersey(fields,'Sub out #'):null;
+ const benchVisible=[false,false];
  const picks=add(entry,'div',null,'stat-picks');
+ function highlight(){
+  for(const button of picks.querySelectorAll('button')){
+   const number=button.closest('.sub-out')?out.value:player.value;
+   const selected=button.textContent.split(' ')[0]==='#'+number;
+   button.classList.toggle('selected',selected);
+   button.setAttribute('aria-pressed',String(selected));
+  }
+ }
+ player.oninput=highlight;
+ if(out)out.oninput=highlight;
  const actions=add(entry,'div',null,'stat-actions');
+ const scoring=can('fg')||can('ft')?add(actions,'div',null,'scoring-pad'):null;
  const locations=add(entry,'div',null,'shot-queue');
- summary.after(locations);
+ if(!can('fg'))summary.after(locations);
  locations.hidden=!can('spot');
  const periodBar=add(gameSettings,'div',null,'device-tools');
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
@@ -169,7 +186,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    for(const value of k==='fg'?[2,3]:[1]){
     for(const made of [true,false]){
      const label=value===1?'FT':value+' PT';
-     tap(actions,(made?'Make ':'Miss ')+label,()=>submit(k,{value,made}),made?'stat-make':'');
+     const shot=tap(scoring,(made?'Make ':'Miss ')+label,()=>submit(k,{value,made}),made?'stat-make':'stat-miss');
+     shot.style.gridRow=made?'1':'2';
     }
    }
   }else if(!['spot','playClock'].includes(k)&&!tags[k])tap(actions,categories[k],()=>submit(k));
@@ -236,9 +254,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
   score.replaceChildren();
   add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);
-  add(score,'div',names[0]+'  '+state.teams[0].total.pts+' – '+state.teams[1].total.pts+'  '+names[1]);
+  const line=add(score,'div',null,'score-line');
+  add(line,'b',names[0]);
+  add(line,'strong',state.teams[0].total.pts+' – '+state.teams[1].total.pts);
+  add(line,'b',names[1]);
+  sync.dataset.synced=String(sync.textContent==='Synced');
   add(score,'small','Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
-  buttons.forEach(b=>{b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Report'?!final:['Entry','Tactics'].includes(b.textContent)&&final;});
+  buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.textContent===tab));b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Report'?!final:['Entry','Tactics'].includes(b.textContent)&&final;});
   entry.hidden=tab!=='Entry'||final;
   const focus=document.activeElement;
   info.replaceChildren();feed.replaceChildren();
@@ -253,7 +275,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(focus?.isConnected&&focus.tagName==='INPUT')focus.focus({preventScroll:true});
   const grades=evaluate(crew,state);
   assigned.replaceChildren();
-  if(mine.length&&!final)cards(assigned,grades.filter(g=>can(g.key)),(kind,answer)=>submit(kind,{answer}));
+  if(mine.length&&!entry.hidden){
+   if(scoring)feed.append(assigned);
+   cards(assigned,grades.filter(g=>can(g.key)),(kind,answer)=>submit(kind,{answer}));
+  }
 
   if(tab==='Game plan'){
    const controls=add(info,'div',null,'device-tools');
@@ -296,19 +321,28 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Play log')showLog(info,state.log);
   if(entry.hidden)return;
-  teams.forEach((b,i)=>b.className=i===side?'primary':'');
+  teams.forEach((b,i)=>{b.className=i===side?'primary':'';b.setAttribute('aria-pressed',String(i===side));});
   picks.replaceChildren();
   const five=state.teams[side].five;
   add(picks,'div','On court · '+([...five].map(n=>'#'+n).join('  ')||'No starters recorded'));
   const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
-  for(const n of numbers)tap(picks,'#'+n+(side?'':' '+(roster.find(r=>r.jersey===n)?.name||'')),()=>{
-   player.value=player.value===n?'':n;
-   for(const button of picks.querySelectorAll('button'))button.classList.toggle('selected',button.textContent.split(' ')[0]==='#'+player.value);
-  },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
-  if(out&&five.size){
-   const off=add(picks,'div','Sub out ');
-   for(const n of five)tap(off,'#'+n,()=>{out.value=out.value===n?'':n;});
+  const bench=five.size===5&&numbers.size>5?add(picks,'details',null,'bench-list'):null;
+  if(bench){
+   add(bench,'summary','Bench · '+(numbers.size-five.size));
+   bench.open=benchVisible[side]||numbers.has(player.value)&&!five.has(player.value);
+   const team=side;
+   bench.ontoggle=()=>{if(bench.isConnected)benchVisible[team]=bench.open;};
   }
+  for(const n of numbers)tap(bench&&!five.has(n)?bench:picks,'#'+n+(side?'':' '+(roster.find(r=>r.jersey===n)?.name||'')),()=>{
+   player.value=player.value===n?'':n;
+   highlight();
+  },(five.has(n)?'on-floor ':'')+(player.value===n?'selected':''));
+  if(bench)picks.append(bench);
+  if(out&&five.size){
+   const off=add(bench||picks,'div','Sub out ','sub-out');
+   for(const n of five)tap(off,'#'+n,()=>{out.value=out.value===n?'':n;highlight();});
+  }
+  highlight();
   locations.replaceChildren();
   if(can('spot')){
    const missing=state.log.filter(e=>!e.void&&e.kind==='fg'&&!state.spots.has(e.id));

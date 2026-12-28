@@ -151,6 +151,7 @@ with sync_playwright() as pw:
     page.fill('#email','owner@example.org')
     page.fill('#password','demo-secret-123')
     page.click('#credentials button')
+    page.locator('.fixture .match-more summary').first.tap()
     page.tap('[data-act=recover]')
     expect(page.locator('dialog[open]')).to_contain_text('Varsity 6 – 2 East')
     page.once('dialog',lambda d:d.accept())
@@ -181,6 +182,7 @@ with sync_playwright() as pw:
     expect(page.locator('.row')).to_contain_text('W 8–2',timeout=25000)
     expect(viewer.locator('.watch .bar')).to_contain_text('Final',timeout=25000)
     page.tap('.court > div > button:first-child')
+    page.locator('.fixture .match-more summary').first.tap()
     page.tap('[data-act=recover]')
     recovery=page.locator('dialog[open]')
     expect(recovery).to_contain_text('Varsity 8 – 2 East')
@@ -190,6 +192,11 @@ with sync_playwright() as pw:
     # A clean third browser has no local games or device token.
     reader=browser.new_context(has_touch=True,viewport={'width':390,'height':844})
     review=reader.new_page()
+    def mobile_nav(name):
+        target=review.locator('nav [data-id="'+name+'"]')
+        if not target.is_visible():
+            review.tap('.nav-toggle')
+        target.tap()
     review.on('pageerror',lambda e:print('Browser error',str(e)[:140]))
     review.set_default_timeout(15000)
     recovery.get_by_text('Close',exact=True).tap()
@@ -223,7 +230,7 @@ with sync_playwright() as pw:
     expect(page.locator('#editor')).not_to_be_visible()
     review.select_option('#formWindow','5')
     expect(review.locator('#scoreRead')).to_contain_text('Varsity 8 – 2 East')
-    review.tap('[data-id=Players]')
+    mobile_nav('Players')
     players=review.locator('.directory')
     expect(players).to_contain_text('Graduated')
     expect(players.get_by_text('Review game links',exact=True)).to_have_count(0)
@@ -329,7 +336,7 @@ with sync_playwright() as pw:
     expect(directory.locator('table')).to_contain_text('Varsity #7')
     directory.get_by_text('Archive and start season',exact=True).tap()
     expect(directory).to_have_count(0)
-    expect(page.locator('.hero')).to_contain_text('2027')
+    expect(page.locator('.program-name')).to_contain_text('2027')
     page.tap('[data-id=Players]')
     expect(directory).to_contain_text('Varsity #7')
     directory.get_by_text('Roster archives',exact=True).tap()
@@ -344,7 +351,7 @@ with sync_playwright() as pw:
         page.tap('#editor form button')
         expect(page.locator('#editor')).not_to_be_visible()
     permissions('practice',True)
-    review.tap('[data-id=Practice]')
+    mobile_nav('Practice')
     practice=review.locator('dialog.practice')
     def tap(name):
         practice.get_by_role('button',name=name,exact=True).tap()
@@ -408,7 +415,7 @@ with sync_playwright() as pw:
     expect(practice.locator('.p-sheet')).to_contain_text('Main gym')
     permissions('development',True)
     expect(practice).to_have_count(0)
-    review.tap('[data-id=Practice]')
+    mobile_nav('Practice')
     tap('Development')
     def taylor():
         player=practice.locator('[name=player]')
@@ -441,7 +448,7 @@ with sync_playwright() as pw:
     # The scouting grant works independently of Practice and Results.
     expect(review.locator('[data-id=Scouting]')).to_have_count(0)
     permissions('scout',True)
-    review.tap('[data-id=Scouting]')
+    mobile_nav('Scouting')
     scout=review.locator('dialog.scout')
     owner_scout=page.locator('dialog.scout')
     def scout_tap(name,scope=scout):
@@ -511,7 +518,7 @@ with sync_playwright() as pw:
     draft.get_by_role('button',name='Save practice',exact=True).tap()
     expect(draft.locator('.p-sheet')).to_contain_text('Game prep · East')
     draft.get_by_role('button',name='Close',exact=True).tap()
-    review.tap('[data-id=Scouting]')
+    mobile_nav('Scouting')
     expect(scout).to_contain_text('Sprint back')
     expect(scout.get_by_text('Analyze opponent',exact=True)).to_have_count(0)
     page.tap('[data-id=Staff]')
@@ -519,6 +526,7 @@ with sync_playwright() as pw:
     expect(scout).to_have_count(0)
     expect(review.locator('[data-id=Scouting]')).to_have_count(0)
     # Pilot review stays scoped to the user, program and device.
+    page.tap('[data-id=Settings]')
     page.tap('[data-act=pilot]')
     checks=page.locator('dialog.pilot')
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
@@ -537,9 +545,13 @@ with sync_playwright() as pw:
     assert 'Manual checks · 1 of 7' in report_text
     assert all(word not in report_text for word in ('East','Taylor','Assistant','owner@example.org',program))
     checks.get_by_text('Close',exact=True).tap()
+    page.tap('[data-id=Settings]')
     page.tap('[data-act=pilot]')
     expect(checks.locator('input').first).to_be_checked()
     checks.get_by_text('Close',exact=True).tap()
+    mobile_nav('Settings')
+    expect(review.locator('.settings-grid')).to_contain_text('This device')
+    assert review.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     review.tap('[data-act=pilot]')
     mobile=review.locator('dialog.pilot')
     expect(mobile.locator('input')).to_have_count(4)
@@ -547,6 +559,7 @@ with sync_playwright() as pw:
     expect(mobile.get_by_text('Count program records',exact=True)).to_have_count(0)
     assert mobile.evaluate('el=>el.scrollWidth <= el.clientWidth+1')
     mobile.get_by_text('Close',exact=True).tap()
+    page.locator('nav [data-id=Staff]').tap()
     # A saved personal shortcut must not outlive confirmed results revocation.
     permissions('results',True)
     review.tap('[data-id=Home]')
@@ -580,6 +593,9 @@ with sync_playwright() as pw:
     expect(review.locator('[data-act=resume]')).to_have_count(0)
     assert not review.evaluate("Object.keys(localStorage).some(k=>k.startsWith('hq-court-1:'))")
     # Revocation removes the shortcut but does not change the sign-in preference.
+    mobile_nav('Settings')
+    expect(review.locator('.settings-grid')).to_contain_text('This device')
+    assert review.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     review.tap('[data-act=pilot]')
     review.once('dialog',lambda d:d.accept())
     mobile.get_by_text('Switch to tab-only sign-in',exact=True).tap()
