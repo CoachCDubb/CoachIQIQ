@@ -160,6 +160,7 @@ export function courtside({add,tap,jersey,can,lead,names,submit,render,note,pane
   if(r.running&&!final)tick=setInterval(()=>{
    const x=rotation(state.log);update(x);if(!x.running)clearInterval(tick);
   },500);
+  return fn=>{timers.push(fn);fn(r);};
  }
  panel.addEventListener('close',()=>clearInterval(tick));
  return draw;

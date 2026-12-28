@@ -1,8 +1,8 @@
 import {courtside} from './courtside.js';
-import {rotation,tags} from './rotation.js';
+import {rotation,tags,duration,signed} from './rotation.js';
 import {evaluate} from './objectives.js';
 import {cards,huddle} from './objective-view.js';
-import {categories,contributor,describe,summarize} from './shared-data.js';
+import {counters,categories,contributor,describe,summarize} from './shared-data.js';
 import {connectBoard} from './shared-store.js';
 import {court} from '../offline-app/dist/court.js';
 import {allowed} from './pilot-data.js';
@@ -25,20 +25,32 @@ function jersey(parent,title){
  input.setAttribute('aria-label',title);
  return input;
 }
-function box(parent,state,names){
- const headings=['Player','PTS','FG','3PT','FT','OR','DR','PF','AST','TO','STL','BLK','DEF','CHG','LB','Paint'];
+function players(team,tracked){
+ const rows=new Map(team.players);
+ for(const j of tracked.keys())if(!rows.has(j))rows.set(j,counters());
+ return [...rows].sort(([a],[b])=>Number(a)-Number(b));
+}
+function box(parent,state,names,roster,live){
+ const tracked=rotation(state.log);
+ const headings=['Player','MIN','±','PTS','FG','3PT','FT','OR','DR','PF','AST','TO','STL','BLK','DEF','CHG','LB','Paint'];
  for(const [side,t] of state.teams.entries()){
   add(parent,'h3',names[side]);
   const scroll=add(parent,'div',null,'box-scroll');
   const table=add(scroll,'table'),head=add(table,'tr');
   for(const h of headings)add(head,'th',h);
-  function line(label,c){
+  function line(label,c,j){
    const row=add(table,'tr');
-   for(const v of [label,c.pts,c.fg+'/'+c.fga,c.three+'/'+c.threes,c.ft+'/'+c.fta,c.oreb,c.dreb,c.foul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint])
+   add(row,'td',label);
+   const minutes=add(row,'td','—'),net=add(row,'td','—');
+   if(j)live(r=>{
+    const p=r.teams[side].players.get(j);
+    if(p){minutes.textContent=duration(p.ms);net.textContent=signed(p.net);}
+   });
+   for(const v of [c.pts,c.fg+'/'+c.fga,c.three+'/'+c.threes,c.ft+'/'+c.fta,c.oreb,c.dreb,c.foul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint])
     add(row,'td',v);
   }
   line('Team',t.total);
-  for(const [j,c] of [...t.players].sort(([a],[b])=>Number(a)-Number(b)))line('#'+j,c);
+  for(const [j,c] of players(t,tracked.teams[side].players))line('#'+j+(side?'':' '+(roster.find(p=>p.jersey===j)?.name||'')),c,j);
   add(parent,'p','Team fouls '+(t.total.teamFoul+t.total.foul)+' · Rebounds '+(t.total.oreb+t.total.dreb)+' · By period '+Array.from({length:Math.max(state.period,...Object.keys(t.periods).map(Number))},(_,i)=>t.periods[i+1]||0).join(' / '));
  }
  add(parent,'small','DEF · Deflections    CHG · Charges taken    LB · Loose balls');
@@ -102,6 +114,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const drawCourt=courtside({add,tap,jersey,can,lead,names,submit,render,note,panel,nav});
  const summary=add(entry,'div',null,'my-stats');
  summary.textContent='My assignments · '+[...(lead()?['Clock, period and final']:[]),...keys.map(k=>categories[k]),...mine.map(g=>g.label)].join(' · ');
+ if(can('sub'))tap(entry,'Manage rotation',()=>{tab='Rotation';render();content.scrollTop=0;});
+ if(keys.some(k=>tags[k]))tap(entry,'Tag possessions',()=>{tab='Tactics';render();content.scrollTop=0;});
  const assigned=add(entry,'div');
  const teamBar=add(entry,'div',null,'device-tools');
  const teams=names.map((n,i)=>tap(teamBar,n,()=>{side=i;player.value='';if(out)out.value='';render();}));
@@ -115,7 +129,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
  }
- if(!keys.length)for(const el of [teamBar,fields,picks,actions])el.hidden=true;
+ if(!keys.some(k=>!tags[k]))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
  function submit(kind,extra={}){
   if(!state||!can(kind)||locked)return;
   const number=extra.answer||extra.five||tags[kind]||['clock','teamFoul','period','spot'].includes(kind)?'':player.value.trim();
@@ -200,7 +214,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     if(confirm('Discard this unsynced change from this browser?'))store.discard(q.id);
    });
   }
-  drawCourt(info,tab,state,roster,final);
+  const live=drawCourt(info,tab,state,roster,final);
   if(focus?.isConnected&&focus.tagName==='INPUT')focus.focus({preventScroll:true});
   const grades=evaluate(crew,state);
   assigned.replaceChildren();
@@ -219,12 +233,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Box score'){
    if(final&&grades.length)huddle(info,grades,true);
-   box(info,state,names);
+   box(info,state,names,roster,live);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
-    const rows=[['Team','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','ORB','DRB','PF','Team only','AST','TO','STL','BLK','DEF','CHG','LB','Paint']];
+    const tracked=rotation(state.log);
+    const rows=[['Team','Player','PTS','FGM','FGA','3PM','3PA','FTM','FTA','ORB','DRB','PF','Team only','AST','TO','STL','BLK','DEF','CHG','LB','Paint','MIN','PlusMinus']];
     for(const [side,t] of state.teams.entries()){
-     for(const [j,c] of [['Total',t.total],...t.players]){
-      rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint]);
+     for(const [j,c] of [['Total',t.total],...players(t,tracked.teams[side].players)]){
+      const stats=tracked.teams[side].players.get(j);
+      rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint,stats?duration(stats.ms):'',stats?.net??'']);
      }
     }
     const quote=v=>'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';

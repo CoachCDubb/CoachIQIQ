@@ -531,3 +531,6 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .athlete small{display:block;font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}
 .shared-board .athlete.caution{border:2px solid #e99032}
 .intel-line{border-radius:0;border-top:1px solid var(--line);padding:9px 0;font-variant-numeric:tabular-nums}
+.clock-strip details{margin:0;padding:0;border:0}
+.shared-board .playing small{color:#d1f5ee}
+.shared-board .athlete:focus-visible{outline-offset:2px}

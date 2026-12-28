@@ -4,7 +4,8 @@ export const signed=n=>n>0?'+'+n:String(n);
 export function gameRoster(players){
  return players.map(({jersey,name})=>{
   const parts=name.trim().split(/\s+/);
-  return {jersey,name:parts.length>1?Array.from(parts[0])[0]+'. '+parts.at(-1):parts[0]};
+  const suffix=/^(jr|sr|ii|iii|iv)\.?$/i.test(parts.at(-1))&&parts.length>2;
+  return {jersey,name:parts.length>1?Array.from(parts[0])[0]+'. '+parts.slice(suffix?-2:-1).join(' '):parts[0]};
  });
 }
 export function substitute(floor,e){
@@ -51,6 +52,7 @@ export function rotation(log,now=Date.now()){
    for(const j of t.floor)if(!next.has(j))player(t,j).since=elapsed;
    for(const j of next)player(t,j).since=null;
    t.floor=next;
+   if(next.size===5)unit(t);
   }
   if(e.made)teams.forEach((t,s)=>{
    if(t.floor.size!==5)return;

@@ -50,7 +50,7 @@ export function describe(e){
  if(e.kind==='fg'||e.kind==='ft')return who+(e.made?'Made ':'Missed ')+e.value+' PT';
  return who+categories[e.kind];
 }
-function counters(){
+export function counters(){
  return {pts:0,fg:0,fga:0,three:0,threes:0,ft:0,fta:0,oreb:0,dreb:0,foul:0,teamFoul:0,ast:0,to:0,stl:0,blk:0,deflection:0,charge:0,loose:0,paint:0};
 }
 export function summarize(events){
