@@ -2,11 +2,12 @@ import {probeQueue,stationReport} from './court-status.js';
 
 // Only a live server read may verify a station. A listener can still be
 // displaying a cached snapshot when Safari returns to the foreground.
-export function stationStatus(source,online,plan,proof){
+export function stationStatus(source,online,plan,proof,local=true){
  if(source?.failed)return 'Review sync warnings';
  if(!online)return 'Offline';
  if(source?.pending.length||source?.busy)return 'Waiting for uploads';
  if(!source?.data||source.cached)return 'Waiting for live board';
+ if(!local)return 'Check local saving';
  if(!proof)return 'Run a server check';
  if(proof.otherTab)return 'Check other tabs';
  if(proof.plan!==plan)return 'Assignments changed';
@@ -64,7 +65,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
  function render(){
   const {source,state}=read();
   const pending=source?.pending.length||0;
-  const result=stationStatus(source,navigator.onLine,plan,proof);
+  const result=stationStatus(source,navigator.onLine,plan,proof,local);
   score.textContent=state?'P'+state.period+'  ·  '+state.teams.map(t=>t.total.pts).join(' – '):'Loading board';
   stamp.textContent='Plan '+plan+'  /  Revision '+(source?.data?.revision??'—')+'  /  '+pending+' pending';
   const ready=result==='Server confirmed';
@@ -87,6 +88,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
   try{local=probeQueue(localStorage,'station-probe:'+crypto.randomUUID());}catch{local=false;}
   storage.textContent=local?'Local saving passed':'Storage unavailable · Stop entry';
   storage.dataset.ready=String(local);
+  if(!local){render();return;}
   const current=epoch;
   const {source}=read();
   if(stationStatus(source,navigator.onLine,plan,null)!=='Run a server check'){render();return;}
@@ -94,7 +96,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
   try{
    const result=await Promise.race([verify(),new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('timeout')),8000);})]);
    if(epoch!==current)return;
-   if(stationStatus(read().source,navigator.onLine,plan,result)==='Server confirmed')confirmed?.();
+   if(stationStatus(read().source,navigator.onLine,plan,result,local)==='Server confirmed')confirmed?.();
    proof={...result,at:new Date().toLocaleTimeString()};
    expiry=setTimeout(()=>{reset();render();},30000);
   }catch{if(epoch===current)error='Server not verified';}
