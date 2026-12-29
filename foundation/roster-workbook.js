@@ -12,7 +12,7 @@ function xml(bytes){
  if(doc.querySelector('parsererror'))throw Error('Unreadable worksheet. Save a new Excel copy.');
  return doc;
 }
-export async function readRoster(file){
+export async function readRoster(file,detect=false){
  if(!file||!file.name.toLowerCase().endsWith('.xlsx')||file.size>2097152)
   throw Error('Choose a CoachIQ .xlsx file under 2 MB.');
  let files,budget=5*1024*1024;
@@ -27,6 +27,13 @@ export async function readRoster(file){
  }catch{throw Error('Unable to open this workbook. Use a fresh copy of the template.');}
  const shared=files[strings]?nodes(xml(files[strings]),'si').map(content):[];
  const doc=xml(files[sheet]);
+ if(detect){
+  const header=nodes(doc,'c').filter(c=>/^[A-G]5$/.test(c.getAttribute('r'))).map(c=>{
+   const v=nodes(c,'v')[0]?.textContent;
+   return c.getAttribute('t')==='s'?shared[Number(v)]:content(c)||v;
+  });
+  if(!header.includes('Player ID')&&!header.includes('Grad year'))return null;
+ }
  const rows=new Map();
  for(const cell of nodes(doc,'c')){
   const ref=cell.getAttribute('r'),coord=/^([A-Z]+)(\d+)$/.exec(ref);

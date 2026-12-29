@@ -1,3 +1,4 @@
+import {readDocument,formats,help,pasteBox,pasted} from './document-import.js';
 import {brand} from './branding.js';
 import {tip,byTip} from './tip.js';
 import {scheduleRows} from './season-setup.js';
@@ -107,17 +108,23 @@ export function programLaunch(p,store,go,today,waiting){
  function upload(existing){
   body.replaceChildren();note.textContent='';
   button(body,'Back to teams',load);
-  const file=field(body,'CoachIQ schedule (.json)','schedule-file','','file');
-  file.accept='.json,application/json';
+  const file=field(body,'Schedule document or CoachIQ JSON','schedule-file','','file');
+  file.accept=formats+',.json,application/json';
+  add(body,'p',help);
+  const paste=pasteBox(body,file);
+  const use=button(paste.parentElement.parentElement,'Read pasted schedule',()=>file.onchange());
   const review=group(body,'launch-review');
+  file.addEventListener('pastechange',()=>{review.replaceChildren();note.textContent='';});
   file.onchange=async()=>{
    review.replaceChildren();note.textContent='';
-   const chosen=file.files[0];
+   const chosen=file.files[0]||(paste.value.trim()?pasted(paste.value):null);
    if(!chosen)return;
-   file.disabled=true;
+   use.disabled=paste.disabled=file.disabled=true;
    try{
-    if(chosen.size>80000)throw Error('Choose a schedule under 80 KB.');
-    const pack=readPack(await chosen.text());
+    const json=/\.json$/i.test(chosen.name);
+    if(json&&chosen.size>80000)throw Error('Choose a JSON schedule under 80 KB.');
+    const pack=readPack(json?await chosen.text():JSON.stringify({format:'CoachIQ schedule 1',program:p.name,season:p.season,
+     games:await readDocument(chosen,'schedule',p,p.teams?.[0],dlg)}));
     add(review,'h3',pack.program+' · '+pack.season);
     add(review,'p','Match each level to your team. Add missing teams from Back to teams first. Times are local to the gym. Notes stay in the file.');
     const mapping=new Map();
@@ -153,7 +160,7 @@ export function programLaunch(p,store,go,today,waiting){
      const save=button(list,'Add games',async()=>{
       const games=selected();
       if(!confirm.checked||!games.length||games.some(g=>g.day<today())){render();return;}
-      const inputs=[file,...review.querySelectorAll('input,button,select'),body.querySelector('button'),close].filter(el=>!el.disabled);
+      const inputs=[file,use,paste,...review.querySelectorAll('input,button,select'),body.querySelector('button'),close].filter(el=>!el.disabled);
       inputs.forEach(el=>el.disabled=true);
       dlg.oncancel=e=>e.preventDefault();
       save.textContent='Saving…';
@@ -179,7 +186,7 @@ export function programLaunch(p,store,go,today,waiting){
     }
     render();
    }catch(e){note.textContent=e instanceof SyntaxError||e instanceof TypeError?'Check the schedule file format.':e.message;}
-   finally{file.disabled=false;}
+   finally{use.disabled=paste.disabled=file.disabled=false;}
   };
  }
  load();

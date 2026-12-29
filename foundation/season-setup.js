@@ -1,11 +1,22 @@
 import {doc,runTransaction,serverTimestamp,collection,getDocsFromServer} from 'firebase/firestore';
 import {lineup,readDirectory} from './roster-data.js';
 import {previewRoster} from './roster-import.js';
-import {readRoster} from './roster-workbook.js';
+import {readDocument,formats,help,pasteBox,pasted} from './document-import.js';
+
 import {add,group,actions,button,field,table} from './practice-ui.js';
 
 const key=value=>value.trim().replace(/\s+/g,' ').toLowerCase();
 const identity=g=>JSON.stringify([key(g.team),g.day,key(g.opponent)]);
+export function checkSchedule(rows,existing){
+ const saved=new Set(existing.map(identity)),seen=new Set(),games=[],skipped=[];
+ for(const game of rows){
+  const id=identity(game);
+  if(seen.has(id))throw Error('Duplicate matchup on '+game.day+' vs '+game.opponent+'. Review your selection.');
+  seen.add(id);
+  (saved.has(id)?skipped:games).push(game);
+ }
+ return {games,skipped};
+}
 export function scheduleRows(text,team,existing){
  if(text.length>20000)throw Error('Paste up to 60 games at a time.');
  const saved=new Map(existing.map(g=>[identity(g),g])),seen=new Set(),games=[],skipped=[];
@@ -101,32 +112,43 @@ export function seasonSetup(p,initial,store,go,live){
   team.onchange=refresh;refresh();
   const roster=add(form,'section',null,'center-row');
   add(roster,'h3','01   Roster');
-  add(roster,'p','Optional. Enter names and jerseys from row 6. Teams in the file override the default. Omitted players stay on your roster.');
+  add(roster,'p','Choose a file or paste a table. Omitted players stay on your roster.');
   const link=add(roster,'a','Download roster template ↓');
   link.href='/CoachIQ-Roster.xlsx';link.download='CoachIQ-Roster.xlsx';
-  const file=field(roster,'Excel roster','setup-roster','','file');
-  file.accept='.xlsx';
+  const file=field(roster,'Roster file','setup-roster','','file');
+  file.accept=formats;
+  const rosterPaste=pasteBox(roster,file);
+  add(roster,'p',help);
   const schedule=add(form,'section',null,'center-row');
   add(schedule,'h3','02   Schedule');
-  add(schedule,'p','Optional. Paste up to 60 spreadsheet rows or separate columns with commas. Use Home, Away or Neutral.');
+  const scheduleFile=field(schedule,'Schedule file','setup-schedule','','file');
+  scheduleFile.accept=formats;
+  add(schedule,'p','Upload a document or paste cells with headings. For CoachIQ JSON use Competition setup.');
   const text=field(schedule,'Date, opponent, site','setup-rows','','textarea',20000);
   text.placeholder='11/12/2027, East, Home\n11/15/2027, Central, Away';
   text.rows=4;
+  scheduleFile.onchange=()=>{text.value='';};
+  text.oninput=()=>{scheduleFile.value='';};
   const review=group(content,'setup-review');
   const preview=button(form,'Review changes',async()=>{
    preview.disabled=true;note.textContent='';
-   const selected=team.value,chosen=file.files[0],raw=text.value;
+   const selected=team.value,chosen=file.files[0],raw=text.value,rosterText=rosterPaste.value,doc=scheduleFile.files[0];
+   const rosterFile=chosen||(rosterText.trim()?pasted(rosterText):null);
+   note.textContent='Reading entries…';
    try{
-    const {games:added,skipped}=scheduleRows(raw,selected,games);
-    const {players,changes}=chosen?previewRoster(await readRoster(chosen),directory.players,p.teams,selected):{players:directory.players,changes:[]};
-    if(!dlg.open||team.value!==selected||chosen!==file.files[0]||raw!==text.value)return;
+    const simple=raw.trim().split(/\r?\n/).every(line=>!line.trim()||/^\s*(?:20\d\d-\d\d-\d\d|\d{1,2}\/\d{1,2}\/20\d\d)[,\t]/.test(line)&&line.split(/[,\t]/).length===3&&/[,\t]\s*(home|away|neutral)\s*$/i.test(line));
+    const source=doc||(!simple?pasted(raw):null);
+    const {games:added,skipped}=source?checkSchedule(await readDocument(source,'schedule',p,selected,dlg),games):scheduleRows(raw,selected,games);
+    const {players,changes}=rosterFile?previewRoster(await readDocument(rosterFile,'roster',p,selected,dlg),directory.players,p.teams,selected):{players:directory.players,changes:[]};
+    if(!dlg.open||team.value!==selected||chosen!==file.files[0]||raw!==text.value||doc!==scheduleFile.files[0]||rosterText!==rosterPaste.value)return;
+    note.textContent='';
     const edits=changes.filter(c=>c.action!=='Keep');
     if(!edits.length&&!added.length)throw Error(skipped.length||changes.length?'Everything already matches. No changes needed.':'Choose a roster or paste a schedule first.');
     form.hidden=true;review.replaceChildren();
     add(review,'h2','Review changes');
     add(review,'p',edits.length+' player changes · '+added.length+' new '+(added.length===1?'game':'games')+' · '+skipped.length+' already scheduled');
     if(changes.length)table(review,['Action','Player','Team','Position','Year','Status'],changes.map(c=>[c.action,'#'+c.next.jersey+' '+c.next.name,c.next.team,c.next.position,c.next.year,c.next.status]));
-    if(added.length||skipped.length)table(review,['Action','Date',selected,'Site'],[...added,...skipped].map(g=>[skipped.includes(g)?'Keep':'Add',g.day,g.opponent,g.site]));
+    if(added.length||skipped.length)table(review,['Action','Date','Team','Opponent','Site','Time'],[...added,...skipped].map(g=>[skipped.includes(g)?'Keep':'Add',g.day,g.team,g.opponent,g.site,g.time||'—']));
     add(review,'p','Existing games and scores stay unchanged. Confirm all teams and player details before saving.');
     const row=actions(review);
     const back=button(row,'Edit',()=>{form.hidden=false;review.replaceChildren();note.textContent='';});

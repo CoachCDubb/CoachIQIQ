@@ -3,7 +3,7 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {pilot} from './release.js';
 
-const files=['CoachIQ-Roster.xlsx','app.js','court-lines.svg','index.html','ipad-check.html','style.css','sw.js'];
+const files=['CoachIQ-Roster.xlsx','app.js','court-lines.svg','documents.js','index.html','ipad-check.html','style.css','sw.js'];
 export function inspectRelease(project,root){
  const live=project!==pilot.projectId;
  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||'')||project.startsWith('demo-'))throw Error('Check the project ID.');
@@ -18,7 +18,7 @@ export function inspectRelease(project,root){
  const base=JSON.parse(readFileSync('firebase.json'));
  if(hosting.public!=='public'||firestore.rules!=='firestore.rules'||JSON.stringify(hosting)!==JSON.stringify(base.hosting))throw Error('Check the deployment configuration.');
  const assets=new Map(files.map(name=>[name,read('public/'+name)]));
- const label=live?'LIVE 18C':'PILOT 18C';
+ const label=live?'LIVE 18D':'PILOT 18D';
  for(const name of ['index.html','ipad-check.html'])if(!assets.get(name).includes(label))throw Error('Wrong build label in '+name);
  if(!assets.get('app.js').includes(project+'.firebaseapp.com')||!assets.get('ipad-check.html').includes('https://'+project+'.web.app/')||
    live&&[...assets.values()].some(bytes=>bytes.includes(pilot.projectId)))throw Error('Firebase project mismatch.');
