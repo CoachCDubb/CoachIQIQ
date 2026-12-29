@@ -541,13 +541,13 @@ function workspace(user){
    if(page==='Settings'){
     const available=options.basketball?gameGroups([...games].sort((a,b)=>a.day.localeCompare(b.day)),date):null;
     const pending=available?[...available.future,...available.past]:[];
-    html+='<h2>Settings</h2><div class="settings-grid">';
+    html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
-    html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
+    html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
+    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
     html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
     html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
@@ -562,6 +562,9 @@ function workspace(user){
   }
   if(p)html+='</div></div>';
   // A live schedule or media snapshot should not silently change the coach's target.
+  const oldSettings=el('settings-filter')?.value||'';
+  const previousFocus=['settings-filter','search'].includes(document.activeElement?.id)?document.activeElement.id:'';
+  const cursor=previousFocus?document.activeElement.selectionStart:null;
   const chosenGame=el('setup-game')?.value;
   const chosenScore=el('scorePick')?.value;
   const openMatch=view.querySelector('[data-match-id]:has(.match-more[open])')?.dataset.matchId;
@@ -598,6 +601,27 @@ function workspace(user){
    toggle.onclick=()=>expand(!nav.classList.contains('expanded'));
   }
   bindHistory?.();
+  const settingsFilter=el('settings-filter');
+  if(settingsFilter){
+   settingsFilter.value=oldSettings;
+   settingsFilter.oninput=()=>{
+    const words=settingsFilter.value.trim().toLowerCase().split(/\s+/);
+    let count=0;
+    for(const item of view.querySelectorAll('.settings-grid article')){
+     const terms=[...item.querySelectorAll('h3,p,button')].map(n=>n.textContent).join(' ').toLowerCase();
+     item.hidden=!words.every(word=>terms.includes(word));
+     if(!item.hidden)count++;
+    }
+    el('settings-hint').textContent=count?'':'No matching settings. Try “roster”, “branding” or “iPad”.';
+   };
+   settingsFilter.oninput();
+  }
+  if(previousFocus&&el(previousFocus)){
+   const target=el(previousFocus);
+   target.focus({preventScroll:true});
+   if(cursor!=null)target.setSelectionRange(cursor,cursor);
+  }
+
   for(const el of view.querySelectorAll('.match-more'))el.ontoggle=()=>{
    if(el.open)for(const other of view.querySelectorAll('.match-more[open]'))if(other!==el)other.open=false;
   };
@@ -633,6 +657,8 @@ function workspace(user){
  view.onclick=async e=>{
   const button=e.target.closest('[data-act]');
   if(!button)return;
+  const menu=button.closest('.match-more');
+  if(menu)menu.open=false;
   return perform(button.dataset);
  };
  async function perform({act,id,live=false}){
