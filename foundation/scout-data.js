@@ -33,7 +33,7 @@ const required=(v,max)=>str(v,max)&&v.trim().length>0;
 const score=v=>Number.isInteger(v)&&Math.abs(v)<=999;
 export function validate(data){
  if(!data||!required(data.focus)||!Object.keys(blank()).every(k=>Array.isArray(blank()[k])?
-   Array.isArray(data[k])&&data[k].length<=12:str(data[k])))throw Error('Enter keys to the game and limit each section to 800 characters and 12 rows.');
+   Array.isArray(data[k])&&data[k].length<=(k==='matchups'?20:12):str(data[k])))throw Error('Enter keys to the game and limit each section to 800 characters, 20 matchups and 12 objectives or tasks.');
  for(const m of data.matchups)if(!required(m.player,80)||!str(m.defender,80)||!required(m.coverage,240))
   throw Error('Add the opponent and coverage for each matchup.');
  for(const t of data.tasks)if(!required(t.task,160)||!str(t.lead,128)||typeof t.done!=='boolean')

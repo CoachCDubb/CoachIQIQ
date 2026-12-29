@@ -1,3 +1,4 @@
+import {matchupPanel} from './matchup-prep.js';
 import {patternBoard,reportPreview} from './scout-board.js';
 import {add,button,group,field,table} from './practice-ui.js';
 import {court} from '../offline-app/dist/court.js';
@@ -127,6 +128,7 @@ export function opponentReport(root,rows,record,edit,game){
   add(banner,'h2',r.rows[0].match.opponent);
   add(banner,'div',r.stats.record+' W–L–T · We scored '+r.stats.us+' per game · They scored '+r.stats.them);
   add(output,'p',r.usable.length+' of '+r.rows.length+' usable backups or shared logs. Score-only results count toward averages. '+(r.usable.length<3?'Small sample. Verify on film.':''),'p-muted');
+  matchupPanel(output,r);
   patternBoard(output,r);
   reportPreview(output,r,game);
   if(game.us==null)choices(output,r,record,edit);

@@ -445,7 +445,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(draft)editor(card,r,i);else assigned(card,r,i);
   });
   if(draft){
-   if(shared(rows))add(body,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
+   if(shared(rows))add(body,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' of 20 players':'Up to 20 players per team · Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
    const actions=add(body,'div',null,'device-tools device-save');
    if(rows.length<limit)button(actions,'+ Add iPad',()=>{
     let n=rows.length;

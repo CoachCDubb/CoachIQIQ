@@ -1,3 +1,4 @@
+import {practiceBridge} from './matchup-prep.js';
 import {mast as printMast} from './identity.js';
 import {brand,crest} from './branding.js';
 import {gamePlans,completeStrategy} from './scout-patterns.js';
@@ -56,7 +57,7 @@ function editor(ctx,data,version){
    const read=build(box,row);
    reads.set(box,read);
    button(box,'Remove '+singular,()=>{reads.delete(box);box.remove();more.disabled=false;});
-   more.disabled=reads.size>=12;
+   more.disabled=reads.size>=(key==='matchups'?20:12);
    return box;
   }
   const more=button(form,'Add '+singular,()=>append(initial).querySelector('input').focus());
@@ -75,7 +76,7 @@ function editor(ctx,data,version){
   roster=lineup(directory.players,game.team).map(p=>('#'+p.jersey+' '+p.name).slice(0,80));
   for(const defender of form.querySelectorAll('[name=defender]'))rosterPicker(defender.closest('.p-grid'),defender);
  }).catch(()=>{ /* Manual entry is always available. */ });
- const matchups=rows('matchups','Personnel and coverage','matchup',{},(box,r)=>{
+ const matchups=rows('matchups','Personnel and coverage · Up to 20 matchups','matchup',{},(box,r)=>{
   const grid=group(box);
   const player=field(grid,'Opponent name or number','player',r.player,'text',80);
   const defender=field(grid,'Our defender','defender',r.defender,'text',80);
@@ -186,6 +187,7 @@ function brief(ctx,record){
  button(ops,'Print team brief',()=>window.print());
  button(ops,'View team brief',()=>sheet.scrollIntoView({block:'start'}));
  if(ctx.startPractice&&game.us==null){
+  practiceBridge(root,ctx,data);
   add(root,'p','Draft practice copies the five strategy sections into an editable agenda. Check the date and wording before sharing with all practice staff.','p-muted');
   button(root,'Draft practice',()=>{
    ctx.panel.close();
