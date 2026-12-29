@@ -791,3 +791,9 @@ test('Solo plays use possession timestamps and never infer time for recovered tr
  assert.deepEqual(timeline(plays,100,{anchors,pins:{two:20}}).map(p=>p.at),[0,20]);
  assert.equal(selectPlays(plays,{player:'0/00',group:'Makes'}).length,2);
 });
+
+import {reelFor} from './film-data.js';
+test('Film list groups nearby actions only within one period, orders pins and skips missing footage',()=>{
+ const rows=[{period:1,at:12},{period:1,at:10},{period:1,at:null},{period:2,at:13},{period:2,at:20}];
+ assert.deepEqual(reelFor(rows).map(({first,last})=>[first.at,last.at]),[[10,12],[13,13],[20,20]]);
+});

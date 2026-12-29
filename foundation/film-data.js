@@ -73,3 +73,15 @@ export function selectPlays(rows,{period='',side='',player='',group=''},stars=[]
 export function clipRange(at,duration,lead,tail){
  return [Math.max(0,at-lead),Math.min(duration,at+tail)];
 }
+
+// Group closely recorded actions during continuous playback only. A basket and its
+// assist can share one clip while each row still has an independent replay.
+export function reelFor(rows){
+ const clips=[];
+ for(const p of rows.filter(p=>p.at!==null).sort((a,b)=>a.at-b.at)){
+  const prev=clips.at(-1);
+  if(prev&&p.period===prev.first.period&&p.at-prev.first.at<=3)prev.last=p;
+  else clips.push({first:p,last:p});
+ }
+ return clips;
+}

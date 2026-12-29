@@ -1,4 +1,4 @@
-import {sharedPlays,soloPlays,selectPlays,stamp,timeline,clipRange} from './film-data.js';
+import {sharedPlays,soloPlays,selectPlays,stamp,timeline,clipRange,reelFor} from './film-data.js';
 import {court} from '../offline-app/dist/court.js';
 import {lockedGame} from './report.js';
 import {doc,getDocFromServer} from 'firebase/firestore';
@@ -75,14 +75,22 @@ export function mountFilm(panel,match,plays,scope){
  const replay=button(strip,'Replay',()=>watch(current()));
  const pin=button(strip,'Pin only this play',()=>align(true));
  const star=button(strip,'☆ Save play',()=>{
+  if(queue.length)cancel();
   if(sync.stars.includes(selected))sync.stars=sync.stars.filter(id=>id!==selected);
   else sync.stars.push(selected);
   save();render();
  });
+ const checkPeriod=button(card,'',()=>{
+  const n=checkPeriod.dataset.period;
+  for(const s of filters.children)s.value='';
+  period.value=n;filterChanged();
+  const best=visible.find(p=>p.groups.includes('Makes')&&Number.isFinite(p.time))||visible[0];
+  if(best)focus(best);
+ },'film-check');
  const msg=add(card,'p');msg.setAttribute('role','status');
  const settings=add(left,'details',null,'film-options');
  add(settings,'summary','Sync, clip length & privacy');
- add(settings,'p','For continuous video, sync one known play. Check the first basket of each period. If recording stopped, match a play in the new period. A new match replaces that period’s offset and carries forward until the next match. A pin fixes only one late entry.');
+ add(settings,'p','For continuous video, sync one known play. ≈ marks a period using another period’s timing. Play list groups actions within three seconds. Check the first basket of each period. If recording stopped, match a play in the new period. A new match replaces that period’s offset and carries forward until the next match. A pin fixes only one late entry.');
  add(settings,'p',solo?'Solo games use possession end times. Several shots may share a clip. Recovered trips need a manual pin.':'Estimates use stat entry times. Device clock differences, edits and delayed taps can shift clips.');
  function check(text,fn){
   const label=add(settings,'label'),input=add(label,'input');input.type='checkbox';input.onchange=fn;
@@ -93,6 +101,7 @@ export function mountFilm(panel,match,plays,scope){
   if(remember.checked)save();
   else try{localStorage.removeItem(key);}catch{msg.textContent='Could not clear browser storage.';}
  });
+ remember.disabled=true;
  const lengths=add(settings,'div',null,'film-tools');
  const lead=choose(lengths,'Seconds before',[4,8,12,20].map(n=>[n,n+'s before']),cancel);lead.value=solo?'12':'8';
  const tail=choose(lengths,'Seconds after',[4,8,12].map(n=>[n,n+'s after']),cancel);
@@ -118,13 +127,17 @@ export function mountFilm(panel,match,plays,scope){
   if(j)players.set(p.side+'/'+j,names[p.side]+' · #'+j);
  }
  const player=choose(filters,'Player',[['','All players'],...players],()=>{if(player.value)side.value=player.value[0];filterChanged();});
+ const breakdown=add(right,'div',null,'film-breakdown');
  const tools=add(right,'div',null,'film-tools');
  const reel=button(tools,'Play list',()=>{
   if(queue.length){cancel();return;}
-  queue=visible.filter(p=>p.at!==null);
-  watch(queue[0],true);
+  queue=reelFor(visible);
+  if(queue.length)watch(queue[0].first,true);
  },'film-main');
- const mapButton=button(tools,'Shot map',()=>{map.hidden=!map.hidden;mapButton.textContent=map.hidden?'Shot map':'Hide map';});
+ const mapButton=button(tools,'Shot map',()=>{
+  map.hidden=!map.hidden;mapButton.textContent=map.hidden?'Shot map':'Hide map';
+  if(!map.hidden)map.scrollIntoView({block:'nearest'});
+ });
  button(tools,'All plays',()=>{for(const s of filters.children)s.value='';filterChanged();});
  const map=add(right,'div',null,'film-map');map.hidden=true;
  const list=add(right,'div',null,'film-list');
@@ -151,6 +164,8 @@ export function mountFilm(panel,match,plays,scope){
  function align(one){
   const p=current();if(!ready||!p)return;
   const at=v.currentTime;cancel();
+  if(!one&&sync.anchors[p.period]&&p.at!==null&&Math.abs(p.at-at)>4&&
+   !confirm('Shift timing for this period and following unmatched periods? To change only this play, cancel and use Pin only this play.'))return;
   if(one)sync.pins[p.id]=at;
   else{
    if(!Number.isFinite(p.time))return;
@@ -163,26 +178,32 @@ export function mountFilm(panel,match,plays,scope){
   save();render();
  }
  function focus(p){
-  cancel();selected=p.id;update();
+  cancel();selected=p.id;update();panel.scrollTop=0;
   msg.textContent='Find this play in your video. Pause at the action, then tap '+(Number.isFinite(p.time)?'Sync here.':'Pin only this play.');
  }
  function watch(p,continuous=false){
   if(!p||p.at===null)return;
   if(!continuous)cancel();
   selected=p.id;drawMode(false);
-  const [start,end]=clipRange(p.at,v.duration,+lead.value,+tail.value);
+  const last=continuous?queue[0].last:p;
+  const [start,end]=clipRange(p.at,v.duration,+lead.value,+tail.value+last.at-p.at);
   stop=end;v.currentTime=start;
   msg.textContent='Clip '+stamp(start)+' – '+stamp(end)+' · '+p.status;
   update();
-  if(continuous)list.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+  panel.scrollTop=0;
+  if(continuous){
+   const item=list.querySelector('[aria-current=true]');
+   if(item)list.scrollTop+=item.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  }
   v.play().catch(err=>{if(err.name!=='AbortError'){cancel();msg.textContent='Tap play on the video to continue.';}});
  }
  function next(){
   if(stop===null)return;
   stop=null;v.pause();
-  if(queue.length>1){queue.shift();watch(queue[0],true);}
+  if(queue.length>1){queue.shift();watch(queue[0].first,true);}
   else{cancel();msg.textContent='Playback complete.';}
  }
+ v.onpointerdown=()=>{stop=null;queue=[];reel.textContent='Play list';};
  v.ontimeupdate=()=>{
   clock.textContent=stamp(v.currentTime)+' / '+stamp(v.duration);
   if(stop!==null&&v.currentTime>=stop&&!v.seeking)next();
@@ -192,6 +213,12 @@ export function mountFilm(panel,match,plays,scope){
  v.onseeking=()=>{if(drawing)drawMode(false);};
  function update(){
   const p=current(),on=!!p&&ready;
+  const unchecked=rows.find(r=>Number.isFinite(r.time)&&!sync.anchors[r.period]);
+  checkPeriod.hidden=!ready||!unchecked||!Object.keys(sync.anchors).length;
+  if(unchecked){
+   checkPeriod.textContent='Check period '+unchecked.period+' →';
+   checkPeriod.dataset.period=unchecked.period;
+  }
   eyebrow.textContent=p?'P'+p.period+'   /   '+names[p.side]+'   ·   '+(ready?p.status+'   '+stamp(p.at):'SELECTED PLAY'):'PLAYLIST';
   playTitle.textContent=p?.label||'No matching plays';
   matchButton.disabled=!on||!Number.isFinite(p.time);pin.disabled=star.disabled=!on;
@@ -204,7 +231,17 @@ export function mountFilm(panel,match,plays,scope){
  function render(chooseFirst=false){
   rows=timeline(plays,ready?v.duration:0,sync);
   visible=selectPlays(rows,{side:side.value,period:period.value,group:group.value,player:player.value},sync.stars);
-  if(chooseFirst||!visible.some(p=>p.id===selected))selected=visible[0]?.id;
+  if(!visible.some(p=>p.id===selected))selected=visible[0]?.id;
+  const sample=selectPlays(rows,{side:side.value,period:period.value,player:player.value});
+  breakdown.replaceChildren();
+  for(const [name,label] of [['Makes','Makes'],['Misses','Misses'],['Turnovers','TO'],['Teaching tape','★ Tape']]){
+   if(!groups.includes(name)&&name!=='Teaching tape')continue;
+   const total=selectPlays(sample,{group:name},sync.stars).length;
+   const quick=button(breakdown,'',()=>{group.value=group.value===name?'':name;filterChanged();});
+   quick.setAttribute('aria-pressed',String(name===group.value));
+   add(quick,'b',total);add(quick,'small',label);
+  }
+  breakdown.title=solo?'Possessions with each result':'Recorded plays for this team, player and period';
   const timed=visible.filter(p=>p.at!==null).length;
   count.textContent=ready?timed+' / '+visible.length+' IN RANGE':visible.length+' PLAYS';
   reel.disabled=!ready||!timed;
@@ -216,7 +253,7 @@ export function mountFilm(panel,match,plays,scope){
    row.dataset.id=p.id;
    add(row,'small','P'+p.period+'  ·  '+names[p.side]+(sync.stars.includes(p.id)?'  ★':''));
    add(row,'b',p.label);
-   add(row,'span',ready?(p.at===null?p.status:stamp(p.at)):'Select');
+   add(row,'span',ready?(p.at===null?p.status:(p.status==='Check period'?'≈ ':'')+stamp(p.at)):'Select');
    for(const d of p.dots){
     if(!Number.isFinite(d.x)||!Number.isFinite(d.y)||player.value&&d.jersey&&p.side+'/'+d.jersey!==player.value)continue;
     const mark=document.createElementNS(svg.namespaceURI,'circle');
@@ -228,7 +265,7 @@ export function mountFilm(panel,match,plays,scope){
   if(!plotted)map.replaceChildren();
   add(map,'small',plotted?'Green make · Red miss · Select a dot or play below':'No mapped attempts in this selection.');
   if(!visible.length)add(list,'p',group.value==='Teaching tape'?'Save a play with the star to build your teaching tape.':'No matches. Try All plays.');
-  if(chooseFirst)msg.textContent='';
+  if(chooseFirst)msg.textContent=ready&&current()?'Select a play to replay it. Pause at the action to adjust timing.':'';
   update();
  }
  function release(){
@@ -242,7 +279,7 @@ export function mountFilm(panel,match,plays,scope){
   for(const s of filters.children)s.value='';
   selected=target.id;
   intro.hidden=true;v.hidden=false;controls.hidden=true;
-  msg.textContent='Reading video…';render();
+  key='';remember.disabled=true;msg.textContent='Reading video…';render();
   url=URL.createObjectURL(f);
   v.onloadedmetadata=()=>{
    if(!url||v.currentSrc!==url)return;
@@ -250,11 +287,11 @@ export function mountFilm(panel,match,plays,scope){
    key='film19:'+JSON.stringify([...scope,f.size,f.lastModified,v.duration]);
    try{
     const saved=JSON.parse(localStorage.getItem(key));
-    if(saved?.anchors&&saved.pins&&Array.isArray(saved.stars)){
+    if(saved?.anchors&&typeof saved.anchors==='object'&&saved.pins&&typeof saved.pins==='object'&&Array.isArray(saved.stars)){
      sync=saved;remember.checked=true;separate.checked=!!sync.separate;
     }
    }catch{}
-   ready=true;controls.hidden=false;v.playbackRate=1;
+   ready=true;remember.disabled=false;controls.hidden=false;v.playbackRate=1;
    msg.textContent=remember.checked?'Restored timing. Verify a play against this recording.':'Pause at the selected play and tap Sync here. Select another row to change the match.';
    render();
   };
