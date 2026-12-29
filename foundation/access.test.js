@@ -21,8 +21,25 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertSucceeds(updateDoc(p,{members:['head','assistant']}));
  await assertSucceeds(getDoc(program(assistant)));
  const identity=db=>doc(program(db),'identity','current');
+ const reader=env.unauthenticatedContext().firestore();
+ const link=db=>doc(program(db),'athletePages','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+ const page={name:'Varsity',team:'JV',color:'#4169E1',monogram:'V',message:'Bring both jerseys',reminder:'',day:'',site:'',opponent:'',motto:'',at:serverTimestamp()};
+ await assertSucceeds(updateDoc(p,{teams:['JV']}));
+ await assertFails(setDoc(link(assistant),page));
+ await assertFails(setDoc(link(head),{...page,players:[]}));
+ await assertSucceeds(setDoc(link(head),page));
+ await assertSucceeds(getDoc(link(reader)));
+ await assertFails(getDocs(collection(program(reader),'athletePages')));
+ await assertFails(getDoc(program(reader)));
+ await assertFails(getDoc(identity(reader)));
+ await assertFails(deleteDoc(link(assistant)));
+ await assertSucceeds(updateDoc(link(head),{message:'Updated',at:serverTimestamp()}));
+ await env.withSecurityRulesDisabled(c=>updateDoc(link(c.firestore()),{at:new Date(0)}));
+ await assertFails(getDoc(link(reader)));
+ await assertSucceeds(deleteDoc(link(head)));
+ await assertFails(getDoc(link(reader)));
  const profile=db=>doc(program(db),'portraits','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
- const info={version:1,motto:'Own the glass',values:'',standards:'',message:'',staff:'',focus:'',offense:'',defense:'',language:'',
+ const info={version:1,motto:'Own the glass',
   start:'',end:'',goal1:'',goal2:'',goal3:'',goal1Done:false,goal2Done:false,goal3Done:false};
  await assertSucceeds(setDoc(identity(head),info));
  await assertSucceeds(getDoc(identity(assistant)));

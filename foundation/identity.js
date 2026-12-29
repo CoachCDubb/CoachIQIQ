@@ -3,10 +3,7 @@ import {brand} from './branding.js';
 import {formStrip} from './dashboard.js';
 
 export const fields={
- motto:['Team motto',80],message:['Message from the coach',240],focus:['Daily emphasis',120],
- values:['Core values',180],standards:['Team standards',240],offense:['Offensive identity',160],
- defense:['Defensive identity',160],language:['Play calls and terminology',240],
- staff:['Coaching staff and titles',160],start:['Season start',10],end:['Season end',10],
+ motto:['Team motto',80],start:['Season start',10],end:['Season end',10],
  goal1:['Season goal 1',100],goal2:['Season goal 2',100],goal3:['Season goal 3',100]
 };
 export const quickLinks={
@@ -45,13 +42,13 @@ export function editIdentity({info,owner,prefs,links,save}){
  const add=(root,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;root.append(node);return node;};
  const form=add(panel,'form');
  add(form,'h2','Make it yours');
- add(form,'p',owner?'Your program message and play terminology are visible to all program members. Keep player notes in development.':'Personalize Home on this device.');
+ add(form,'p',owner?'Your motto appears with your school name. Season dates filter the Home record strip.':'Personalize Home on this device.');
  const controls={};
  if(owner){
   let group=form;
   for(const [key,[title,max]] of Object.entries(fields)){
-   if(['values','start'].includes(key)){
-    group=add(form,'details');add(group,'summary',key==='values'?'Culture, systems & staff':'Season dates & goals');
+   if(key==='start'){
+    group=add(form,'details');add(group,'summary','Season dates & goals');
    }
    const label=add(group,'label',title);
    const input=controls[key]=add(label,max>120?'textarea':'input');
@@ -73,7 +70,7 @@ export function editIdentity({info,owner,prefs,links,save}){
   select.value=prefs.pins[i]||'';return select;
  });
  const hide={};
- for(const [key,text] of Object.entries({records:'Team records',culture:'Culture & season goals',overview:'Team overview',activity:'Latest activity'})){
+ for(const [key,text] of Object.entries({records:'Team records',culture:'Season goals',overview:'Team overview',activity:'Latest activity'})){
   const check=hide[key]=add(add(prefsBox,'label','Hide '+text+' '),'input');
   check.type='checkbox';check.checked=prefs.hidden.includes(key);
  }
@@ -108,19 +105,17 @@ export function headquarters({info,teams,finals,plans,today,filter,prefs,safe}){
  const bits=[];
  const selected=filter?[filter]:teams;
  const scheduled=plans.filter(d=>d.day===today&&selected.includes(d.team)&&d.state==='Scheduled');
- if(info.message||info.focus||scheduled.length){
+ if(scheduled.length){
   const note=(title,text)=>'<div><small>'+title+'</small><strong>'+safe(text)+'</strong></div>';
-  bits.push('<div class="hq-note">'+(info.message?note('Coach’s message',info.message):'')+
-   (info.focus?note('Today’s emphasis',info.focus):'')+
+  bits.push('<div class="hq-note">'+
    scheduled.map(d=>note('Practice today',[d.start,d.team,d.title,d.location].filter(Boolean).join(' · '))).join('')+'</div>');
  }
  const goals=['goal1','goal2','goal3'].filter(k=>info[k]);
- const culture=['values','standards','offense','defense','language','staff'].filter(k=>info[k]);
- if(!prefs.hidden.includes('culture')&&(goals.length||culture.length)){
+ if(!prefs.hidden.includes('culture')&&goals.length){
   const done=goals.filter(k=>info[k+'Done']).length;
-  bits.push('<details class="hq-culture"><summary>Program identity'+(goals.length?' · '+done+' of '+goals.length+' goals met':'')+'</summary>'+
+  bits.push('<details class="hq-culture"><summary>Season goals · '+done+' of '+goals.length+' met'+'</summary>'+
    goals.map(k=>'<p>'+(info[k+'Done']?'✓ ':'○ ')+safe(info[k])+'</p>').join('')+
-   culture.map(k=>'<p><b>'+fields[k][0]+'</b> '+safe(info[k])+'</p>').join('')+'</details>');
+'</details>');
  }
  if(!prefs.hidden.includes('records')&&teams.length&&finals.length){
   const range=info.start||info.end?[info.start||'First game',info.end||'Latest final'].join(' – '):'All seasons';
@@ -154,10 +149,5 @@ export function mast(root,team='',mode=''){
  if(src){const img=new Image();img.alt='';img.src=src;header.append(img);}
  const text=document.createElement('div');
  const title=document.createElement('strong');title.textContent=[p.name,p.season,info.motto].filter(Boolean).join('  ·  ');text.append(title);
- const keys=mode==='practice'?['focus','standards','language']:mode==='scout'?['offense','defense','language']:[];
- for(const key of keys)if(info[key]){
-  const line=document.createElement('div');line.textContent=fields[key][0]+' · '+info[key];text.append(line);
- }
- if(info.staff){const staff=document.createElement('small');staff.textContent=info.staff;text.append(staff);}
  header.append(text);root.prepend(header);
 }

@@ -632,7 +632,7 @@ test('HQ counts only posted scores for the selected level and inclusive local da
  const html=headquarters({info:{message:'<test>',goal1:'District',goal1Done:true},teams:['JV','Varsity'],filter:'JV',finals,
   plans:['JV','Varsity'].map(team=>({team,state:'Scheduled',day:'2026-02-03'})),today:'2026-02-03',
   prefs:{hidden:['records']},safe:s=>s.replaceAll('<','&lt;')});
- assert.match(html,/&lt;test>/);assert.match(html,/1 of 1 goals met/);assert.match(html,/Practice today/);
+ assert.doesNotMatch(html,/test>|Coach’s message/);assert.match(html,/1 of 1 met/);assert.match(html,/Practice today/);
  assert.doesNotMatch(html,/Varsity|hq-records/);
 });
 
@@ -647,4 +647,13 @@ test('score graphic accepts only posted public scoreboard fields',()=>{
  const game={us:0,them:15,day:'2026-02-03',team:'JV',opponent:'West'};
  assert.deepEqual(scoreLine({...game,crew:{},notes:'private',players:['student']},'East'),{...game,name:'East'});
  assert.throws(()=>scoreLine({...game,us:null},'East'));
+});
+
+import {athleteCard,athleteRoute} from './athletes.js';
+test('athlete links contain no message or account details and previews omit staff fields',()=>{
+ const route=['a'.repeat(20),'b'.repeat(36)];
+ assert.deepEqual(athleteRoute('#athletes='+route.join('.')),route);
+ assert.equal(athleteRoute('#athletes='+route.join('.')+'/staff'),undefined);
+ const card=athleteCard({name:'School',staff:['secret'],logo:'private'},'JV','Together','Bring jerseys','', {opponent:'East',crew:{},plan:'private',site:'Home',day:'2027-01-08'});
+ assert.deepEqual(Object.keys(card).sort(),'name monogram color team motto message reminder opponent day site'.split(' ').sort());
 });

@@ -1799,3 +1799,17 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
  .club-mast small{color:#222}
  .player-portrait{print-color-adjust:exact}
 }
+.athlete-editor>div{padding:20px}
+.athlete-editor>div>button:first-child{width:auto;float:right}
+.athlete-editor form{padding:0}
+.athlete-editor textarea{min-height:82px}
+.athlete-card{overflow-wrap:anywhere;text-align:left}
+.athlete-card>div{padding:20px 0;border-bottom:1px solid var(--line)}
+.athlete-card .athlete-hero{padding:24px 20px;background:linear-gradient(125deg,var(--club-deep),var(--club-action));color:white;border-radius:16px}
+.athlete-hero b{float:right;background:white;color:var(--club-action);padding:9px;border-radius:12px;font-size:23px;margin-left:8px}
+.athlete-card .athlete-hero h2{margin:10px 0;font-size:clamp(26px,5vw,36px);line-height:1.1;color:white}
+.athlete-card small{letter-spacing:1.4px;text-transform:uppercase;color:var(--club-action)}
+.athlete-card .athlete-hero small{color:white}
+.athlete-card strong{display:block;font-size:20px;white-space:pre-line;margin-top:5px}
+.athlete-card p{margin:8px 0 0;font-size:15px}
+.athlete-reader{background:white;color:#112f49;border-radius:20px;padding:18px;box-shadow:0 10px 36px #10233b12}

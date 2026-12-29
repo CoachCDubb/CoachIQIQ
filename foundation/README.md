@@ -2,7 +2,9 @@
 
 **Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 17** on every device. No data migration is required.
 
-**Home → Customize Home** is the program identity editor. The owner can add a motto, a coaching message, an emphasis, staff names and titles, standards, terminology and up to three goals. Everyone in the program can read those fields. Keep sensitive notes out. Mark goals achieved manually. Set season dates to limit the Home record strip. Without dates it counts all posted finals. Clear the emphasis when it changes.
+**Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
+
+**Settings → Athlete page** lets the owner choose a team, write an update, add a reminder and optionally include one game. Review the preview and confirm before sharing. Anyone with the link can read and forward it without an account. Use only school-approved information. Never include private details. Updating renews the same link for seven days. Schedule changes require a manual update. Players should refresh the page. Revoke a link to block new reads. Saved copies and already open pages may remain. Expired records stay in Firestore until the owner removes them.
 
 **My Home & shortcuts** saves up to four favorites and optional hidden sections per account, program and browser on this device. Restore them under **Settings → Customize Home**. Leave all four shortcuts empty for the default row. Staff only see features they have permission to use.
 

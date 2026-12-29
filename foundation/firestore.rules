@@ -52,19 +52,30 @@ service cloud.firestore {
       function member() {
         return coach() && request.auth.uid in parent().members;
       }
+      match /athletePages/{token} {
+        function owner() {
+          return member() && request.auth.uid == parent().owner;
+        }
+        function validPage(d) {
+          return token.matches('[a-f0-9-]{36}')
+            && d.keys().hasOnly(['name','monogram','team','color','motto','message','reminder','day','opponent','site','at'])
+            && d.at == request.time && d.name == parent().name && d.team in parent().teams
+            && d.monogram is string && d.monogram.size() <= 4
+            && d.color.matches('#[a-fA-F0-9]{6}') && d.motto is string && d.motto.size() <= 80
+            && d.message is string && d.message.size() <= 320 && d.reminder is string && d.reminder.size() <= 180
+            && d.day is string && d.day.size() <= 10 && d.opponent is string && d.opponent.size() <= 80
+            && d.site is string && d.site.size() <= 40;
+        }
+        allow get: if (request.time < resource.data.at + duration.value(7,'d') && exists(/databases/$(database)/documents/programs/$(program))) || owner();
+        allow list, delete: if owner();
+        allow create: if owner() && validPage(request.resource.data);
+        allow update: if owner() && validPage(request.resource.data) && request.resource.data.team == resource.data.team
+          && request.time < resource.data.at + duration.value(7,'d');
+      }
       match /identity/current {
         function validIdentity(d) {
-          return d.keys().hasOnly(['version','motto','values','standards','message','staff','focus',
-              'offense','defense','language','start','end','goal1','goal2','goal3','goal1Done','goal2Done','goal3Done'])
+          return d.keys().hasOnly(['version','motto','start','end','goal1','goal2','goal3','goal1Done','goal2Done','goal3Done'])
             && d.version is int && d.motto is string && d.motto.size() <= 80
-            && d.values is string && d.values.size() <= 180
-            && d.standards is string && d.standards.size() <= 240
-            && d.message is string && d.message.size() <= 240
-            && d.staff is string && d.staff.size() <= 160
-            && d.focus is string && d.focus.size() <= 120
-            && d.offense is string && d.offense.size() <= 160
-            && d.defense is string && d.defense.size() <= 160
-            && d.language is string && d.language.size() <= 240
             && d.start is string && d.start.size() <= 10 && d.end is string && d.end.size() <= 10
             && d.goal1 is string && d.goal1.size() <= 100 && d.goal1Done is bool
             && d.goal2 is string && d.goal2.size() <= 100 && d.goal2Done is bool
