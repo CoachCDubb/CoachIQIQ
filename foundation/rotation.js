@@ -50,7 +50,7 @@ export function rotationClock(log){
   const e=log[i];
   if(e.void)continue;
   advance(e.time);
-  if(e.kind==='period'){left=length;running=false;shotLeft=shotLength;held=false;}
+  if(e.kind==='period'){left=e.action==='overtime'?e.seconds*1000:length;running=false;shotLeft=shotLength;held=false;}
   if(e.kind==='playClock'){
    if(e.action==='length')shotLength=e.seconds*1000;
    if(['length','reset'].includes(e.action))shotLeft=e.seconds*1000;

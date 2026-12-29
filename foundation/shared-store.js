@@ -1,3 +1,4 @@
+import {corrected} from './correction.js';
 import {periodAllowed} from './court-status.js';
 import {gameCheck} from './game-check.js';
 import {restoreWrites,disposition,archiveDamaged} from './outbox.js';
@@ -32,8 +33,16 @@ export function connectBoard(db,program,game,uid,changed){
   if(action==='review'){rejected.add(id);return;}
   sending.add(id);
   try{
-   await updateDoc(ref,{version,last:entry.id,revision:increment(1),
-    ['events.'+entry.id+(undo?'.void':'')]:undo?true:entry});
+   if(undo){
+    // Do not erase a correction made while the undo was waiting offline.
+    await runTransaction(db,async tx=>{
+     const board=(await tx.get(ref)).data();
+     const action=disposition(item,board.events,game);
+     if(action==='confirmed')return;
+     if(action!=='send'||board.version>version)throw Error('Review undo');
+     tx.update(ref,{version,last:entry.id,revision:increment(1),['events.'+entry.id+'.void']:true});
+    });
+   }else await updateDoc(ref,{version,last:entry.id,revision:increment(1),['events.'+entry.id]:entry});
    // Keep the optimistic overlay until the server snapshot includes this action.
    // Another pending write can delay that snapshot past the write response.
   }catch{
@@ -77,6 +86,18 @@ export function connectBoard(db,program,game,uid,changed){
    return !unreadable;
   },
   discard(id){if(!sending.has(id))clear(id);notify();},
+  async correct(id,patch,revision){
+   const version=game.crew.version;
+   await runTransaction(db,async tx=>{
+    const g=(await tx.get(fixture)).data(),board=(await tx.get(ref)).data();
+    if(disposed||queue.size||sending.size||failed()||cached||!navigator.onLine||
+       g.us!=null||g.crew.period!==uid||g.crew.version!==version||board.revision!==revision)
+     throw Error('Board changed');
+    const entry=corrected(board.events[id],patch,uid);
+    if(!entry)throw Error('Invalid correction');
+    tx.update(ref,{version,last:id,revision:increment(1),['events.'+id]:entry});
+   });
+  },
   async period(entry,undo,revision){
    const version=game.crew.version;
    await runTransaction(db,async tx=>{
@@ -96,7 +117,7 @@ export function connectBoard(db,program,game,uid,changed){
      throw Error('Game changed');
     const stats=summarize(board.events);
     const audit=gameCheck(stats,g.crew);
-    if(audit.issues.length||audit.running||queue.size||failed())throw Error('Review final before posting.');
+    if(disposed||cached||!navigator.onLine||audit.issues.length||audit.running||queue.size||failed())throw Error('Review final before posting.');
     const [us,them]=audit.sides.map(s=>s.score);
     const grades=evaluate(g.crew,stats).map(({met,value})=>({met,value}));
     tx.update(fixture,{us,them,revision,grades,by:uid,at:serverTimestamp()});

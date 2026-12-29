@@ -292,6 +292,7 @@ test('scouting is opt-in, isolated by program and tied to a scheduled game',asyn
 });
 
 import {increment} from 'firebase/firestore';
+import {corrected} from './correction.js';
 test('shared stat grants, concurrent writes, duplicate protection, revocation and final lock',async t=>{
  const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
  t.after(()=>env.cleanup());
@@ -324,12 +325,25 @@ test('shared stat grants, concurrent writes, duplicate protection, revocation an
  await assertFails(updateDoc(board(a),undo(shot)));
  await assertSucceeds(updateDoc(board(a),undo(foul)));
  await assertFails(updateDoc(board(a),undo(foul)));
+ const fixed=corrected(shot,{player:'00',side:1,made:true,value:3},'h');
+ await assertFails(write(a,corrected(shot,fixed,'a')));
+ await assertFails(write(h,{...fixed,time:2222}));
+ await assertFails(write(h,{...fixed,period:2}));
+ await assertFails(write(h,{...fixed,value:4}));
+ await assertFails(write(h,{...fixed,edits:[]}));
+ await assertFails(write(h,{...fixed,id:event(8).id}));
+ await assertFails(write(h,{...foul,player:'4'}));
+ await assertSucceeds(write(h,fixed));
+ const restored=corrected(fixed,shot,'h');
+ await assertFails(write(h,{...restored,edits:restored.edits.slice(1)}));
+ await assertSucceeds(write(h,restored));
  await updateDoc(p,{members:['h','v']});
  await assertFails(write(a,event(3,'oreb','a')));
  const result={by:'h',at:serverTimestamp(),us:2,them:0};
  await assertFails(updateDoc(g,result));
  await assertFails(updateDoc(g,{...result,revision:2}));
- await assertSucceeds(updateDoc(g,{...result,revision:3}));
+ await assertSucceeds(updateDoc(g,{...result,revision:5}));
+ await assertFails(write(h,corrected(restored,fixed,'h')));
  await assertFails(write(h,{...shot,id:event(5).id}));
  await assertFails(deleteDoc(board(h)));
  const clean=writeBatch(h);

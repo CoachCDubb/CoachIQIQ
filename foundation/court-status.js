@@ -1,3 +1,4 @@
+import {overtime} from './correction.js';
 import {canUndoPeriod} from './bench.js';
 import {rotation} from './rotation.js';
 
@@ -5,7 +6,7 @@ import {rotation} from './rotation.js';
 export function periodAllowed(state,entry,undo,expected,current,plan,match){
  if(!match||match.us!=null||match.crew?.version!==plan||expected!==current||
     rotation(state.log).running)return false;
- if(!undo)return entry.period===state.period+1&&entry.period<=30;
+ if(!undo)return entry.period===state.period+1&&entry.period<=30&&(!entry.action||entry.action==='overtime'&&overtime(state,entry.seconds));
  const saved=state.log.find(e=>e.id===entry.id);
  return !!saved&&!saved.void&&saved.kind==='period'&&saved.period===state.period&&canUndoPeriod(state,saved);
 }

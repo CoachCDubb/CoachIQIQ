@@ -13,7 +13,7 @@ export function stationStatus(source,online,plan,proof){
  return 'Server confirmed';
 }
 
-export function openStationCheck(panel,add,tap,game,read,verify,duties){
+export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed){
  const sheet=add(panel,'dialog',null,'station-check');
  sheet.setAttribute('aria-label','Compare iPads');
  const head=add(sheet,'div',null,'station-head');
@@ -91,6 +91,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties){
   try{
    const result=await Promise.race([verify(),new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('timeout')),8000);})]);
    if(epoch!==current)return;
+   if(stationStatus(read().source,navigator.onLine,plan,result)==='Server confirmed')confirmed?.();
    proof={...result,at:new Date().toLocaleTimeString()};
    expiry=setTimeout(()=>{reset();render();},30000);
   }catch{if(epoch===current)error='Server not verified';}
@@ -115,4 +116,35 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties){
  sheet.onclose=clean;
  sheet.refresh=refresh;
  sheet.showModal();run();
+}
+
+// Keep the touch layout fixed while Safari restores a suspended page.
+// A late reply from a previous wake must never clear a newer warning.
+export function watchWake(panel,read,verify,plan,display){
+ let epoch=0,deadline;
+ function reset(){epoch++;clearTimeout(deadline);}
+ async function wake(){
+  reset();
+  if(document.hidden)return;
+  const token=epoch;
+  display('Checking…');
+  try{
+   if(!navigator.onLine)throw Error('Offline');
+   const proof=await Promise.race([verify(),new Promise((_,reject)=>{
+    deadline=setTimeout(()=>reject(Error('Timeout')),8000);
+   })]);
+   if(token!==epoch)return;
+   const status=stationStatus(read(),navigator.onLine,plan,proof);
+   display(status==='Server confirmed'?'':'Check sync');
+  }catch{if(token===epoch)display('Check sync');}
+  finally{if(token===epoch)clearTimeout(deadline);}
+ }
+ function restore(e){if(e.persisted)wake();}
+ document.addEventListener('visibilitychange',wake);
+ window.addEventListener('pageshow',restore);
+ panel.addEventListener('close',()=>{
+  reset();
+  document.removeEventListener('visibilitychange',wake);
+  window.removeEventListener('pageshow',restore);
+ },{once:true});
 }

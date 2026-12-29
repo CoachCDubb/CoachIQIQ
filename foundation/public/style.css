@@ -1570,3 +1570,20 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 .tour .tour-hero small{color:#fff}
 .shared-board .station-tips{font-size:14px;line-height:1.5;padding:12px 12px 12px 30px;background:var(--secondary);border-radius:12px}
 .shared-board .station-tips li+li{margin-top:8px}
+
+/* Competition · book corrections and overtime */
+.shared-board .repair-sheet{width:min(480px,94vw);max-height:92dvh;border:0;border-radius:20px;padding:22px;background:var(--surface);color:inherit;overflow:auto}
+.repair-sheet::backdrop{background:#061c32b8}
+.repair-sheet h2{margin:6px 0;letter-spacing:-.7px}
+.repair-sheet small,.edit-history summary{color:var(--link);font-weight:750}
+.repair-sheet label{display:block;font-size:14px;font-weight:700}
+.repair-sheet input,.repair-sheet select{display:block;width:100%;margin:4px 0 10px;min-height:48px;font-size:17px}
+.repair-sheet p,.edit-history p{font-size:14px;line-height:1.4;color:var(--muted)}
+.repair-preview,.extra-time{padding:14px;border-radius:14px;margin:10px 0}
+.repair-preview{background:var(--club-banner,#123456);color:white;font-size:17px;font-weight:750}
+.extra-time{background:var(--secondary);border:1px solid var(--line)}
+.extra-time .device-tools{margin-top:8px}
+.shared-board .edit-history{font-size:14px;margin:0;padding:0;border:0}
+.edit-history summary{padding:10px 0}
+.shared-board .stat-line>div:first-child{flex:1}
+@media(max-width:540px){.shared-board .stat-line{flex-wrap:wrap}.shared-board .stat-line>div:first-child{flex:1 0 100%}}

@@ -1,8 +1,9 @@
+import {editable,editPlay,periodName,overtime} from './correction.js';
 import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
 import {openBook,bookReminder} from './book.js';
-import {openStationCheck} from './station-check.js';
+import {openStationCheck,watchWake} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {boardReader} from './outbox.js';
 import {screenControl} from './screen.js';
@@ -87,7 +88,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const describePlay=e=>e.kind.startsWith('goal')?(goals[Number(e.kind.slice(4))]?.label||'Objective')+' · '+e.answer:describe(e);
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
- const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties),'device-feed');
+ let wakeStatus='';
+ const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties,()=>{wakeStatus='';paintSync();}),'device-feed');
  sync.title='Compare iPads and check server';
  sync.setAttribute('aria-haspopup','dialog');
  const pendingLink=tap(panel,'Review pending plays',()=>{
@@ -166,6 +168,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }
  const readBoard=boardReader(summarize);
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
+ function paintSync(){
+  if(!source?.data)return;
+  const {failed,cached,pending}=source;
+  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  sync.dataset.synced=String(sync.textContent==='Synced');
+ }
+ watchWake(panel,()=>source,store.verify,crew.version,status=>{wakeStatus=status;paintSync();});
  panel.refreshMatch=(next,games)=>{
   const updated=games.find(g=>g.id===game.id);
   if(!next||!updated||!updated.crew||
@@ -358,19 +367,30 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    submit(k);
   });
  }
+ let extraTime;
  if(lead()){
-  tap(periodBar,'Next period',()=>{
+  function advance(seconds){
+   if(seconds&&!overtime(state,seconds))return note('Check the current score and period first.');
    if(!state||!source?.data||source.pending.length||source.failed||source.cached||!navigator.onLine||locked)
     return note('Reconnect and finish syncing before changing periods.');
    if(rotation(state.log).running)return note('Pause the game clock before changing periods.');
    if(state.period>=30)return note('Period limit reached.');
    const score=state.teams.map(t=>t.total.pts).join(' – ');
-   if(confirm('End period '+state.period+' at '+score+'? Check that every iPad shows Synced before starting period '+(state.period+1)+'.'))
-    changePeriod({id:crypto.randomUUID(),by:uid,time:Date.now(),period:state.period+1,kind:'period',side,player:'',void:false});
-  });
+   const target=seconds?seconds/60+' minute overtime':'period '+(state.period+1);
+   if(confirm('End period '+state.period+' at '+score+'? Check that every iPad shows Synced before starting '+target+'.'))
+    changePeriod({id:crypto.randomUUID(),by:uid,time:Date.now(),period:state.period+1,kind:'period',side,player:'',void:false,
+     ...(seconds?{action:'overtime',seconds}:{})});
+  }
+  tap(periodBar,'Next period',()=>advance());
+  extraTime=add(gameSettings,'div',null,'extra-time');
+  periodBar.before(extraTime);extraTime.hidden=true;
+  add(extraTime,'strong','Tied · If regulation has ended, choose overtime');
+  const options=add(extraTime,'div',null,'device-tools');
+  for(const n of [4,5])tap(options,n+' min OT',()=>advance(n*60));
   tap(periodBar,'Post final',async()=>{
    if(source.pending.length||source.failed||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
    const audit=gameCheck(state,crew);
+   if(audit.sides[0].score===audit.sides[1].score)audit.notes.unshift('Tied score. Cancel if overtime is required.');
    if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
    if(audit.running)return note('Pause the game clock before posting the final.');
    const reminder=bookReminder(state,draftBook);
@@ -393,7 +413,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   svg.onclick=ev=>{
    const rect=svg.getBoundingClientRect();
    const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
-   if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void)){
+   if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void&&row.side===e.side&&row.edits?.length===e.edits?.length)){
     submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
    }else note('Shot changed on another station. Review the play log.');
    picker.close();
@@ -408,6 +428,22 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const text=add(row,'div');
    add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
    add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
+   if(e.edits?.length){
+    const trail=add(text,'details',null,'edit-history');
+    add(trail,'summary','Corrected · '+e.edits.length);
+    for(const old of e.edits)add(trail,'p','Previous · '+names[old.side]+' · '+describe({...e,...old}));
+   }
+   if(tab==='Play log'&&lead()&&editable(e))tap(row,'Correct',()=>{
+    if(locked||source.failed||source.cached||source.pending.length||!navigator.onLine)
+     return note('Reconnect and finish syncing before correcting a play.');
+    const revision=source.data.revision;
+    editPlay({panel,add,tap,event:e,state,names,describe,uid,save:async patch=>{
+     if(locked||game.us!=null||source.data.revision!==revision)throw Error('Game changed');
+     locked=true;
+     try{await store.correct(e.id,patch,revision);last=null;note('Corrected · P'+e.period+' · '+describe(patch));}
+     finally{locked=false;}
+    }});
+   });
    if(!e.void&&canUndoPeriod(state,e)&&(can(e.kind)||lead())&&!source.pending.some(q=>q.entry.id===e.id))
     tap(row,'Undo',()=>undo(e));
   }
@@ -425,6 +461,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   panel.querySelector('.station-check')?.refresh();
   panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
+  if(extraTime)extraTime.hidden=final||!overtime(state,240);
   if(!navigator.onLine||cached&&pending.length){recovering=true;backOnline=false;}
   const recovered=recovering&&navigator.onLine&&!cached&&!failed&&!pending.length&&!source.busy;
   if(recovered){recovering=false;backOnline=true;}
@@ -432,6 +469,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   connection.hidden=final||!recovering&&!failed&&!backOnline;
   connection.dataset.ready=String(backOnline);
   const message=failed?'Check sync · Review the play log and pending entries before leaving.':
+   backOnline&&wakeStatus?'Back online · Tap the sync badge to compare iPads.':
    backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
    navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
    'Offline · Keep this tab open. Wait to change periods or assignments.';
@@ -455,9 +493,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }else if(warning.textContent===hint)receipt.hidden=true;
   if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
-  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  paintSync();
   score.replaceChildren();
-  add(score,'small',final?'FINAL':'SHARED STATS  /  PERIOD '+state.period);
+  add(score,'small',final?'FINAL':'SHARED STATS  /  '+periodName(state));
   const line=add(score,'div',null,'score-line');
   add(line,'b',names[0]);
   add(line,'strong',state.teams[0].total.pts+' – '+state.teams[1].total.pts);
@@ -540,7 +578,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     },active?'primary':'');
     b.setAttribute('aria-pressed',String(active));
    }
-   for(const name of ['All','Mine','Shots','Fouls','Subs','Voided'])choice(name,filter===name,()=>{filter=name;});
+   for(const name of ['All','Mine','Shots','Fouls','Subs','Corrected','Voided'])choice(name,filter===name,()=>{filter=name;});
    choice('This period',periodOnly,()=>{periodOnly=!periodOnly;});
    const rows=logSlice(state,filter,uid,periodOnly);
    add(info,'p',rows.length?Math.min(rows.length,logLimit)+' of '+rows.length+' plays · Newest first':'No plays match these filters.');

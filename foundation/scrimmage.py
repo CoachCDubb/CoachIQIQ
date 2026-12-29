@@ -3,7 +3,7 @@ import csv
 from playwright.sync_api import expect
 
 
-def full_game(browser, url, provision, compare_station):
+def full_game(browser, url, provision, compare_station, overtime=False):
     errors = []
 
     def station():
@@ -23,7 +23,7 @@ def full_game(browser, url, provision, compare_station):
         tab.once('dialog', lambda d: d.accept())
 
     page, tablet = station(), station()
-    provision(page, 'fullgame@example.org')
+    provision(page, 'overtime@example.org' if overtime else 'fullgame@example.org')
     page.tap('[data-id="Game Day"]')
     tap(page.locator('.fixture', has_text='East'), 'Assign stats')
     setup = page.locator('.devices')
@@ -163,24 +163,88 @@ def full_game(browser, url, provision, compare_station):
             synced(helper)
             synced(lead)
 
+    if overtime:
+        # Stay in Q4. A late opponent run and an overturned two tie regulation.
+        tablet.set_viewport_size({'width':768,'height':1024})
+        tablet.reload()
+        synced(helper)
+        # Simulate a page restored from Safari's back-forward cache.
+        assert tablet.evaluate("""() => {
+            window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+            return document.querySelector('.device-feed').textContent;
+        }""") == 'Checking…'
+        synced(helper)
+        expect(helper.locator('.score-line strong')).to_have_text('68 – 60')
+        for points, jersey in [(3,'10'),(2,'11'),(2,'7')]:
+            credit(lead, 1, 'Make '+str(points)+' PT', jersey)
+        expect(helper.locator('.score-line strong')).to_have_text('68 – 67', timeout=15000)
+        helper.get_by_text('Map latest · ',exact=False).first.tap()
+        helper.locator('.spot-picker svg').tap(position={'x':110,'y':90})
+        synced(helper)
+        synced(lead)
+        tap(lead, 'Play log')
+        row = lead.locator('.stat-line', has_text='#7 · Made 2 PT').first
+        tap(row, 'Correct')
+        edit = lead.locator('.repair-sheet')
+        edit.get_by_label('Shot value').select_option('3')
+        edit.get_by_label('Corrected jersey').fill('8')
+        expect(edit.locator('.repair-preview')).to_contain_text('68 – 68')
+        tap(edit, 'Save correction')
+        expect(edit).to_have_count(0,timeout=15000)
+        expect(helper.locator('.score-line strong')).to_have_text('68 – 68',timeout=15000)
+        tap(lead, 'Entry')
+        assert compare_station(lead)==compare_station(helper)
+        print('FULL GAME tied regulation 68-68 after review, manager session restored',flush=True)
+        for n, minutes, points, total in [(1,4,2,'70 – 70'),(2,5,3,'73 – 72')]:
+            tap(lead, 'Game settings')
+            confirm(page)
+            tap(lead, str(minutes)+' min OT')
+            tap(lead, 'Game settings')
+            for board in (lead,helper):
+                expect(board.locator('.shared-score')).to_contain_text('OT '+str(n),timeout=15000)
+                expect(board.locator('.clock-strip')).to_contain_text('0'+str(minutes)+':00')
+            tap(lead, 'Start clock')
+            credit(lead, 0, 'Make '+str(points)+' PT')
+            credit(lead, 1, 'Make 2 PT')
+            tap(lead, 'Pause clock')
+            synced(lead)
+            expect(helper.locator('.score-line strong')).to_have_text(total,timeout=15000)
+            assert compare_station(lead)==compare_station(helper)
+            if n==1:
+                tap(lead, 'Play log')
+                tap(lead.locator('.log-options'), 'Corrected')
+                expect(lead.locator('.stat-line')).to_have_count(1)
+                tap(lead.locator('.stat-line'), 'Correct')
+                edit.get_by_label('Corrected jersey').fill('9')
+                tap(edit, 'Save correction')
+                expect(edit).to_have_count(0, timeout=15000)
+                expect(lead.locator('.edit-history')).to_contain_text('Corrected · 2')
+                expect(lead.locator('.stat-line')).to_contain_text('P4')
+                tap(lead, 'Entry')
+                synced(lead)
+            print('FULL GAME OT',n,total,'both server confirmed',flush=True)
+
     lead.locator('.credit-controls button').first.tap()
     lead.get_by_label('Jersey #', exact=True).fill('00')
-    expect(lead.locator('.credit-line')).to_contain_text('PTS 18')
+    expect(lead.locator('.credit-line')).to_contain_text('PTS 23' if overtime else 'PTS 18')
     expect(lead.locator('.foul-alert')).to_have_text('PF 4')
     tap(lead, 'Box score')
     tap(lead, 'Compare scorebook')
     book = lead.locator('.book-sheet')
-    for label, pair in [('Period 1',(17,15)), ('Period 2',(14,17)), ('Period 3',(20,12)),
+    sheet = [('Period 1',(17,15)), ('Period 2',(14,17)), ('Period 3',(20,12)),
                         ('Period 4',(17,16)), ('Score',(68,60)), ('Fouls',(4,4)),
-                        ('Rebounds',(28,28)), ('Turnovers',(4,4)), ('FT made',(4,4))]:
+                        ('Rebounds',(28,28)), ('Turnovers',(4,4)), ('FT made',(4,4))]
+    if overtime:
+        sheet[3:5]=[('Period 4',(17,24)),('Period 5',(2,2)),('Period 6',(3,2)),('Score',(73,72))]
+    for label, pair in sheet:
         for side, value in zip(('Us','Opponent'), pair):
             book.get_by_label(label+' '+side, exact=True).fill(str(value))
-    expect(book.locator('.book-result')).to_have_text('18 values match this board')
+    expect(book.locator('.book-result')).to_have_text(str(len(sheet)*2)+' values match this board')
     tap(book, 'Done')
     tap(lead, 'Play log')
     tap(lead, 'Box score')
     tap(lead, 'Compare scorebook')
-    expect(book.locator('.book-result')).to_have_text('18 values match this board')
+    expect(book.locator('.book-result')).to_have_text(str(len(sheet)*2)+' values match this board')
     tap(book, 'Done')
     tap(lead, 'Entry')
     tap(lead, 'Game settings')
@@ -196,12 +260,15 @@ def full_game(browser, url, provision, compare_station):
     assert len(totals)==2
     lines = [({'#00':18,'#1':21,'#2':14,'#3':7,'#4':2,'#5':6}, (68,28,56,8,12)),
              ({'#7':17,'#8':21,'#9':10,'#10':4,'#11':8}, (60,25,53,6,10))]
+    if overtime:
+        lines=[({'#00':23,'#1':21,'#2':14,'#3':7,'#4':2,'#5':6},(73,30,58,9,13)),
+               ({'#7':21,'#8':21,'#9':13,'#10':7,'#11':10},(72,30,58,8,12))]
     for row, (players, shooting) in zip(totals, lines):
         assert tuple(int(row[k]) for k in ('PTS','FGM','FGA','3PM','3PA')) == shooting, row
         assert tuple(int(row[k]) for k in ('FTM','FTA','ORB','DRB','PF','AST','TO','STL')) == (4,4,8,20,4,12,4,4), row
         credits = {r['Player']:int(r['PTS']) for r in rows if r['Team']==row['Team'] and r['Player']!='Total'}
         assert credits == players, credits
     assert not errors, errors
-    print('FULL GAME final 68-60, 18 book values, player credits and exported totals verified')
+    print('FULL GAME final', '73-72 double OT' if overtime else '68-60', len(sheet)*2, 'book values, player credits and exported totals verified')
     for tab in (page, tablet):
         tab.context.close()
