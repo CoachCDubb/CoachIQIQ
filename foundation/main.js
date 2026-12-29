@@ -147,7 +147,7 @@ function show(user){
  }
  stop=workspace(user);
 }
-import {asset,mediaId,mediaEditor} from './team-media.js';
+import {asset,mediaId,mediaEditor,showPhoto,mediaUrl} from './team-media.js';
 import {getDoc,doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${act==='nav'?icon(id):['season','trends','upload'].includes(act)?icon(act):''}${safe(text)}</button>`;
@@ -299,6 +299,7 @@ function workspace(user){
  }
  function clear(){
   document.querySelector('dialog.team-media[open]')?.close();
+  document.querySelector('dialog.full-photo[open]')?.close();
   for(const off of covers.values())off();
   covers.clear();media.clear();
   applyBrand(document.body,null);
@@ -420,7 +421,7 @@ function workspace(user){
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
    html+=`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
-   ${cover?'<img alt="" class="team-photo" src="'+cover+'">':''}
+   ${cover?'<img alt="" class="team-photo" src="'+cover+'"><button type="button" class="show-photo" aria-label="View full team photo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>':''}
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
    <div class="program-name"><small>${filter?safe(filter)+' · ':''}${safe(p.season||'Season not set')} · ${safe(role)}</small>
    <h1>${safe(p.name)}</h1><select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
@@ -544,6 +545,8 @@ function workspace(user){
   for(const el of view.querySelectorAll('.match-more'))el.ontoggle=()=>{
    if(el.open)for(const other of view.querySelectorAll('.match-more[open]'))if(other!==el)other.open=false;
   };
+  const expandPhoto=view.querySelector('.show-photo');
+  if(expandPhoto)expandPhoto.onclick=()=>showPhoto(asset(media,'photo',filter),p.name);
   const picker=el('scorePick');
   if(picker){
    const plot=el('trendPlot');
@@ -581,7 +584,9 @@ function workspace(user){
     const target=k=>doc(ref,'teamMedia',k);
     return mediaEditor({teams:p.teams||[],games,initial:filter,media,
      load:async k=>(await getDoc(target(k))).data(),
-     save:(k,item)=>runTransaction(db,async tx=>{
+     save:(k,item,expected)=>runTransaction(db,async tx=>{
+      const prior=await tx.get(target(k));
+      if(mediaUrl(prior.data())!==expected)throw Error('Image changed');
       if(closed||active?.id!==ref.id)throw Error('Program changed');
       if(item)tx.set(target(k),item);else tx.delete(target(k));
      })});

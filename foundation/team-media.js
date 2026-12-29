@@ -108,10 +108,10 @@ export function mediaEditor({teams,games,initial,media,load,save}){
   busy=true;status.textContent='Saving…';
   for(const el of [done,kind,level,opponent,file,submit,remove])el.disabled=true;
   try{
-   await save(id(),deleting?null:item);
+   await save(id(),deleting?null:item,current);
    if(!panel.open)return;
    library();await reset();status.textContent=deleting?'Image removed.':'Image saved.';
-  }catch{submit.disabled=!src;status.textContent='Could not save. Check your connection and program permissions.';}
+  }catch(e){submit.disabled=!src;status.textContent=e.message==='Image changed'?'Image changed. Reopen the editor and review before replacing it.':'Could not save. Check your connection and program permissions.';}
   finally{busy=false;for(const el of [done,kind,level,opponent,file,remove])el.disabled=false;}
  }
  done.onclick=()=>panel.close();
@@ -121,4 +121,20 @@ export function mediaEditor({teams,games,initial,media,load,save}){
  panel.refresh=library;
  library();reset();panel.showModal();
  return panel;
+}
+
+export function showPhoto(src,name){
+ const panel=document.createElement('dialog');
+ panel.className='full-photo';
+ panel.setAttribute('aria-label','Team photo');
+ const img=new Image();
+ img.alt=name+' team photo';
+ img.src=src;
+ const close=document.createElement('button');
+ close.textContent='Close';
+ close.onclick=()=>panel.close();
+ panel.append(img,close);
+ document.body.append(panel);
+ panel.onclose=()=>panel.remove();
+ panel.showModal();
 }
