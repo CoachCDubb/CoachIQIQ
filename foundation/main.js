@@ -510,7 +510,7 @@ function workspace(user){
       const avg=key=>(rows.reduce((sum,g)=>sum+g[key],0)/rows.length).toFixed(1);
       el('historyRows').innerHTML=rows.length?
        `<div class="counts"><div>Games<b>${rows.length}</b></div><div>Avg scored<b>${avg('us')}</b></div><div>Avg allowed<b>${avg('them')}</b></div></div>`+batch(rows,'history'):
-       '<p>No finals found. Clear the opponent or date and choose All teams. For unposted games, open Game Day.</p>';
+       '<p>No results match these filters. Clear the opponent or date and choose All teams. For unposted games, open Game Day.</p>';
      }
      el('search').oninput=e=>{search=e.target.value;sizes.history=16;update();};
      update();
