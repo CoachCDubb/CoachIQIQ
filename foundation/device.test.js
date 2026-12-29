@@ -583,3 +583,38 @@ test('team page scopes marks by opponent and level and rejects remote assets',()
  for(const url of ['https://example.com','data:image/svg+xml;base64,AAAA',src+'" onerror="x',src+'A'.repeat(90000)])
   assert.equal(mediaUrl({kind:'logo',src:url}),'');
 });
+
+import {candidate,findLogos,relevantFile,readLogo} from './logo-search.js';
+test('school logo search filters non-marks, rejects third-party files and deduplicates wiki results',async t=>{
+ const title='File:Lake Ridge High School Logo.svg';
+ const src='https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/example.svg/330px-example.svg.png';
+ const page={title,imageinfo:[{thumburl:src}]};
+ assert.ok(relevantFile(title,'Lake Ridge'));
+ assert.ok(!relevantFile('File:Lake Ridge campus.jpg','Lake Ridge'));
+ assert.ok(!relevantFile('File:West High School logo.png','Lake Ridge High School'));
+ assert.equal(candidate({title,imageinfo:[{url:'https://other.example/logo.png'}]},'https://en.wikipedia.org','Lake Ridge'),null);
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  calls.push(url);
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.referrerPolicy,'no-referrer');
+  const params=new URL(url).searchParams;
+  if(params.get('prop')==='images')return Response.json({query:{pages:[{images:[{title}]}]}});
+  return Response.json({query:{pages:[page]}});
+ });
+ const logos=await findLogos(' Lake Ridge ');
+ assert.equal(logos.length,1);
+ assert.equal(logos[0].src,src);
+ assert.equal(calls.length,4);
+ assert.ok(calls.some(url=>new URL(url).searchParams.get('titles')===title));
+ await assert.rejects(readLogo(logos[0]),/Invalid logo/);
+});
+test('lookup failures allow a second source, with an explicit error when both are unavailable',async t=>{
+ const mock=t.mock.method(globalThis,'fetch',async url=>{
+  if(url.startsWith('https://commons.wikimedia.org/'))return Response.json({query:{pages:[]}});
+  throw Error('Offline');
+ });
+ assert.deepEqual(await findLogos('East'),[]);
+ mock.mock.mockImplementation(async()=>{throw Error('Offline');});
+ await assert.rejects(findLogos('East'),/Search unavailable/);
+});

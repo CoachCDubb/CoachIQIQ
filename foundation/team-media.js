@@ -1,3 +1,4 @@
+import {logoPicker} from './logo-search.js';
 // One asset per document. Empty level is the program-wide default.
 const clean=s=>s.trim().replace(/\s+/g,' ');
 export function mediaId(kind,team='',opponent=''){
@@ -34,7 +35,7 @@ export async function prepareImage(file,photo){
  }finally{img.close();}
 }
 
-export function mediaEditor({teams,games,initial,media,load,save}){
+export function mediaEditor({teams,games,initial,media,load,save,school,lookup,read}){
  const panel=document.createElement('dialog');
  panel.className='team-media';
  panel.setAttribute('aria-label','Team photos and logos');
@@ -43,7 +44,9 @@ export function mediaEditor({teams,games,initial,media,load,save}){
  <div class="media-grid"><label>Image<select name="kind"><option value="photo">Team photo</option><option value="logo">Our logo</option><option value="opponent">Opponent logo</option></select></label>
  <label>Level<select name="level"><option value="">All levels</option></select></label></div>
  <label hidden>Opponent<input maxlength="80" list="opponent-options" placeholder="Use the name on your schedule"><datalist id="opponent-options"></datalist></label>
+ <div class="logo-search" hidden></div>
  <div class="media-preview"><img hidden alt="Image preview"><span></span></div>
+ <div class="review-logo" hidden></div>
  <label>Choose image<input type="file" accept="image/jpeg,image/png,image/webp"></label>
  <small>Use a wide photo or a transparent logo. JPEG, PNG or WebP up to 16 MB. All levels applies unless a level has its own image.</small>
  <p role="status"></p><div class="media-buttons"><button disabled class="primary">Save image</button><button hidden>Remove</button></div>
@@ -58,6 +61,24 @@ export function mediaEditor({teams,games,initial,media,load,save}){
  let token=0,src='',busy=false,current='';
  const name=()=>kind.value==='opponent'?clean(opponent.value):'';
  const id=()=>mediaId(kind.value,level.value,name());
+ const search=panel.querySelector('.logo-search'),review=panel.querySelector('.review-logo');
+ const picker=logoPicker(search,prepareImage,item=>{
+  if(busy)return;
+  token++;file.value='';show(src=item.image);
+  search.hidden=true;review.hidden=false;
+  const link=document.createElement('a'),back=document.createElement('button');
+  link.textContent=item.title+' ↗';link.href=item.source;link.target='_blank';link.rel='noopener noreferrer';
+  back.textContent='Choose another';back.onclick=()=>{if(!busy)reset();};
+  review.replaceChildren(link,back);
+  status.textContent='Confirm you can use this logo for '+(name()||school)+' · '+(level.value||'All levels')+'.'+(current?' Replaces the saved logo.':'');
+  submit.textContent='Approve & save logo';submit.disabled=false;
+  submit.scrollIntoView({block:'nearest'});
+ },lookup,read);
+ function resetSearch(){
+  picker.reset(kind.value==='logo'?school||'':name());
+  search.hidden=kind.value==='photo'||(kind.value==='opponent'&&!name());
+  review.hidden=true;review.replaceChildren();submit.textContent='Save image';
+ }
  function show(url){
   preview.hidden=!url;
   if(url)preview.src=url;else preview.removeAttribute('src');
@@ -77,6 +98,7 @@ export function mediaEditor({teams,games,initial,media,load,save}){
  }
  async function reset(){
   const seq=++token;
+  resetSearch();
   opponent.parentElement.hidden=kind.value!=='opponent';
   file.value='';src=current='';submit.disabled=true;remove.hidden=true;status.textContent='';
   show('');
@@ -89,8 +111,17 @@ export function mediaEditor({teams,games,initial,media,load,save}){
    if(!current&&level.value)status.textContent='No level override. The program default applies.';
   }catch{if(seq===token)status.textContent='Could not check this image. Reconnect and reopen.';}
  }
- kind.onchange=level.onchange=opponent.oninput=reset;
+ kind.onchange=()=>{
+  if(kind.value==='opponent'&&!opponent.value){
+   const matches=games.filter(g=>!level.value||g.team===level.value);
+   const next=matches.filter(g=>g.us==null).sort((a,b)=>a.day.localeCompare(b.day));
+   opponent.value=(next.find(g=>!asset(media,'opponent',level.value,g.opponent))||next[0]||matches[0])?.opponent||'';
+  }
+  reset();
+ };
+ level.onchange=opponent.oninput=reset;
  file.onchange=async()=>{
+  resetSearch();
   const seq=++token;
   src='';submit.disabled=true;status.textContent='Preparing preview…';
   try{
@@ -105,18 +136,18 @@ export function mediaEditor({teams,games,initial,media,load,save}){
   if(busy||(!deleting&&!src))return;
   if(deleting&&!confirm('Remove this image for the selected level?'))return;
   const item={kind:kind.value,team:level.value,opponent:name(),src};
-  busy=true;status.textContent='Saving…';
+  picker.clear();search.inert=true;busy=true;status.textContent='Saving…';
   for(const el of [done,kind,level,opponent,file,submit,remove])el.disabled=true;
   try{
    await save(id(),deleting?null:item,current);
    if(!panel.open)return;
    library();await reset();status.textContent=deleting?'Image removed.':'Image saved.';
   }catch(e){submit.disabled=!src;status.textContent=e.message==='Image changed'?'Image changed. Reopen the editor and review before replacing it.':'Could not save. Check your connection and program permissions.';}
-  finally{busy=false;for(const el of [done,kind,level,opponent,file,remove])el.disabled=false;}
+  finally{search.inert=false;busy=false;for(const el of [done,kind,level,opponent,file,remove])el.disabled=false;}
  }
  done.onclick=()=>panel.close();
  panel.oncancel=e=>{if(busy)e.preventDefault();};
- panel.onclose=()=>{token++;panel.remove();};
+ panel.onclose=()=>{picker.clear();token++;panel.remove();};
  submit.onclick=()=>commit(false);remove.onclick=()=>commit(true);
  panel.refresh=library;
  library();reset();panel.showModal();

@@ -82,6 +82,31 @@ with sync_playwright() as pw:
             'name':'sample.png','mimeType':'image/png','buffer':base64.b64decode(picture)})
         media.get_by_text('Save image',exact=True).tap()
         expect(media.get_by_role('status')).to_have_text('Image saved.',timeout=12000)
+    # No public network in CI. Exercise the real selection, conversion and Firestore save.
+    hits=[]
+    def wiki(route):
+        hits.append(route.request.url)
+        route.fulfill(json={'query':{'pages':[{'title':'File:East Eagles Logo.png',
+           'imageinfo':[{'url':'https://upload.wikimedia.org/wikipedia/en/e/ee/East.png'}]}]}},
+           headers={'Access-Control-Allow-Origin':'*'})
+    for host in ['en.wikipedia.org','commons.wikimedia.org']:
+        page.route('https://'+host+'/**',wiki)
+    page.route('https://upload.wikimedia.org/**',lambda route:route.fulfill(
+        content_type='image/png',body=base64.b64decode(picture),headers={'Access-Control-Allow-Origin':'*'}))
+    media.locator('[name=level]').select_option('JV')
+    media.locator('input[list]').fill('East Eagles')
+    assert not hits
+    media.get_by_text('Find logos',exact=True).tap()
+    expect(media.locator('.logo-options button')).to_have_count(1)
+    media.locator('.logo-options button').tap()
+    expect(media.locator('.mark-list button')).to_have_count(1)
+    media.locator('[name=level]').select_option('Varsity')
+    expect(media.get_by_text('Save image',exact=True)).to_be_disabled()
+    media.get_by_text('Find logos',exact=True).tap()
+    media.locator('.logo-options button').tap()
+    media.get_by_text('Approve & save logo',exact=True).tap()
+    expect(media.get_by_role('status')).to_have_text('Image saved.',timeout=12000)
+    expect(media.locator('.mark-list button')).to_have_count(2)
     media.get_by_text('Done',exact=True).tap()
     page.select_option('#filter','Varsity')
     expect(page.locator('.team-photo')).to_have_count(1)

@@ -582,7 +582,7 @@ function workspace(user){
   try{
    if(act==='media'&&p?.owner===uid){
     const target=k=>doc(ref,'teamMedia',k);
-    return mediaEditor({teams:p.teams||[],games,initial:filter,media,
+    return mediaEditor({school:p.name,teams:p.teams||[],games,initial:filter,media,
      load:async k=>(await getDoc(target(k))).data(),
      save:(k,item,expected)=>runTransaction(db,async tx=>{
       const prior=await tx.get(target(k));

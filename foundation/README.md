@@ -4,6 +4,8 @@
 
 Open **Home → Photos & logos** as the program owner. Choose a wide school-approved team photo, your logo or an opponent logo. All levels supplies a default. A selected level overrides it. Opponent names match the schedule ignoring case and repeated spaces. Members can view images and only the owner can change them. The private teamMedia subcollection is part of Firestore backups. Downloaded game reports are not media backups. Remove outdated photos in the same editor.
 
+For online suggestions choose Our logo or Opponent logo. The search starts only on Find logos. Refine the name with a city or state without editing the schedule. The browser makes anonymous requests directly to English Wikipedia, Wikimedia Commons and Wikimedia image hosting. Inspect the source and confirm permission before choosing Approve & save logo. A result is a candidate, not proof of school identity or licensing. Upload a file if the sources have no matching art or are blocked. Approved images use the same private storage as uploads. No API key is required.
+
 ## Shared game day
 
 - **Play log → Correct** lets the active lead with results access fix team, jersey, shot result or value before posting. Review the projected score. Saving needs a current online board. If another entry arrives, reopen the play. The original period, time, shot pin and author stay attached. Use **Corrected** to review prior credits. Use Undo for duplicates.

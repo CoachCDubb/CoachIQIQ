@@ -1658,9 +1658,9 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 }
 .team-photo,.team-page.has-photo::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 40%;z-index:-2}
 .team-page.has-photo::before{content:'';z-index:-1;background:linear-gradient(90deg,#061024f5,#071329b8 34%,transparent 80%),linear-gradient(0deg,#02102d88,transparent)}
-#view .team-page .crest{margin:24px 0 24px 28px;width:104px;height:104px;border-radius:22px;box-shadow:0 5px 18px #0003}
-#view .team-page .crest img{width:94px;height:94px;object-fit:contain}
-#view .team-page .crest b{font-size:30px;font-weight:900}
+#view .team-page .crest{margin:20px 0 20px 28px;width:152px;height:152px;border-radius:22px;box-shadow:0 5px 18px #0003}
+#view .team-page .crest img{width:140px;height:140px;object-fit:contain}
+#view .team-page .crest b{font-size:42px;font-weight:900}
 #view .team-page .program-name{padding:24px 16px 24px 0;max-width:680px;text-shadow:0 2px 12px #020918b0}
 #view .team-page.has-photo .program-name{min-height:clamp(180px,18vw,252px);display:flex;flex-direction:column;justify-content:center}
 #view .team-page .program-name small{color:white;font-size:12px;letter-spacing:2px}
@@ -1670,7 +1670,8 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 #view .team-page .program-tools button{margin-block:0;width:auto}
 #view .team-page .program-tools [data-act=media]{color:var(--link);background:var(--club-tint);border-color:transparent}
 .rival-crest{position:absolute;inset:0 0 0 auto;width:38%;display:grid;place-items:center;z-index:-1;background:repeating-linear-gradient(115deg,transparent 0 12px,#ffffff09 12px 14px)}
-.rival-crest img{width:clamp(105px,13vw,170px);aspect-ratio:1;object-fit:contain;background:white;border-radius:50%;padding:10px;box-sizing:border-box;max-width:50%;box-shadow:0 0 0 7px #ffffff28,0 14px 30px #00153940}
+.rival-crest img{width:clamp(78px,8vw,102px);aspect-ratio:1;object-fit:contain;background:white;border-radius:50%;padding:6px;box-sizing:border-box;max-width:50%;box-shadow:0 0 0 7px #ffffff28,0 14px 30px #00153940}
+.fixture .level-mark{width:36px;height:36px}
 .level-mark{width:50px;height:50px;object-fit:contain;background:white;padding:3px;border-radius:10px;flex:none}
 .team-media{width:min(590px,96vw);max-height:92dvh;padding:22px;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:22px;overflow:auto}
 .team-media::backdrop{background:#031329bb}
@@ -1692,15 +1693,15 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 .mark-list img{width:46px;height:46px;object-fit:contain;background:white;border-radius:8px}
 @media(max-width:850px){
  .rival-crest{width:31%;height:140px}
- .rival-crest img{padding:8%;max-width:65%}
+ .rival-crest img{width:72px;padding:5px;max-width:65%}
  #view .team-page .program-tools{padding:9px;gap:6px}
  #view .team-page .program-tools>*{flex:auto}
  #view .team-page .program-tools #filter{width:135px}
 }
 @media(max-width:600px){
  #view.signed .program-bar.team-page{gap:0 12px;margin:12px 0}
- #view .team-page .crest{margin:16px 0 16px 12px;width:68px;height:68px;border-radius:14px}
- #view .team-page .crest img{width:60px;height:60px}
+ #view .team-page .crest{margin:16px 0 16px 12px;width:86px;height:86px;border-radius:14px}
+ #view .team-page .crest img{width:80px;height:80px}
  #view .team-page .crest b{font-size:20px}
  #view .team-page h1{font-size:28px}
  #view .team-page .program-name small{font-size:10px;letter-spacing:1px}
@@ -1709,11 +1710,31 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
  #view .team-page .program-tools>*{flex:1 1 44%;font-size:14px}
  .team-media{padding:14px}
  .mark-list{grid-template-columns:1fr}
- .fixture:not(.featured) .level-mark{width:32px;height:32px}
+ .fixture:not(.featured) .level-mark{width:28px;height:28px}
  .rival-crest{height:122px}
+ .rival-crest img{width:56px;box-shadow:0 0 0 4px #ffffff28}
 }
 #view .team-page .show-photo{position:absolute;top:10px;right:10px;display:grid;place-items:center;color:white;background:#06102499;border:1px solid #ffffff66;border-radius:12px;width:44px;height:44px;padding:0;margin:0;z-index:1}
 .full-photo{padding:0;background:#08172b;border:0;border-radius:16px;max-width:95vw;max-height:95dvh}
 .full-photo::backdrop{background:#010917dc}
 .full-photo img{display:block;max-width:94vw;max-height:calc(94dvh - 58px);object-fit:contain}
 .full-photo button{display:block;margin:6px auto;min-height:44px;width:auto;background:white;color:#10223c}
+.logo-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;padding:12px;background:var(--club-tint,var(--secondary));border-radius:14px;margin:8px 0 14px}
+.team-media .logo-search input{margin-bottom:0;height:46px}
+.team-media .logo-search>button{background:var(--club-action,#185098);color:white;height:46px;font-size:14px}
+.logo-search small,.logo-search div{grid-column:1/-1}
+.logo-search [aria-live]{font-size:14px;font-weight:650}
+.logo-search div:empty{display:none}
+.logo-options{display:flex;flex-wrap:wrap;gap:8px}
+.logo-options>div{flex:1 1 120px;min-width:0;text-align:center}
+.logo-options button{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;width:100%;overflow-wrap:anywhere}
+.logo-options button:hover{outline:2px solid var(--link)}
+.logo-options img{width:80px;height:80px;object-fit:contain;background:white;border-radius:10px;padding:4px}
+.team-media a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--link);overflow-wrap:anywhere}
+.review-logo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.review-logo button{flex:none;font-size:14px}
+@media(max-width:500px){
+ .logo-search{grid-template-columns:1fr}
+ .media-buttons{flex-wrap:wrap}
+ .review-logo{flex-wrap:wrap}
+}
