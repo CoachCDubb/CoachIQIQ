@@ -20,6 +20,21 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertFails(updateDoc(p,{owner:'other',members:['other']}));
  await assertSucceeds(updateDoc(p,{members:['head','assistant']}));
  await assertSucceeds(getDoc(program(assistant)));
+ const cover=db=>doc(program(db),'teamMedia','photo::');
+ const image={kind:'photo',team:'',opponent:'',src:'data:image/jpeg;base64,AAAA'};
+ await assertSucceeds(setDoc(cover(head),image));
+ await assertSucceeds(getDoc(cover(assistant)));
+ await assertFails(getDoc(cover(other)));
+ await assertFails(setDoc(cover(assistant),image));
+ await assertFails(deleteDoc(cover(assistant)));
+ await assertFails(updateDoc(cover(head),{src:'https://example.org/photo.jpg'}));
+ await assertFails(updateDoc(cover(head),{team:'Unlisted'}));
+ await assertFails(updateDoc(cover(head),{src:image.src+'A'.repeat(360000)}));
+ const mark=doc(p,'teamMedia','opponent::east');
+ await assertSucceeds(setDoc(mark,{kind:'opponent',team:'',opponent:'East',src:'data:image/png;base64,AAAA'}));
+ await assertFails(updateDoc(mark,{opponent:''}));
+ await assertFails(updateDoc(mark,{src:image.src}));
+ await assertSucceeds(deleteDoc(mark));
  await assertSucceeds(updateDoc(p,{color:'#4169E1',secondary:'#FFFFFF',accent:'#383E42',monogram:'MHS'}));
  await assertFails(updateDoc(program(assistant),{secondary:'#101010'}));
  await assertFails(updateDoc(p,{accent:'red'}));
@@ -30,6 +45,8 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertFails(deleteDoc(program(assistant)));
  await assertSucceeds(updateDoc(p,{members:['head']}));
  await assertFails(getDoc(program(assistant)));
+ await assertFails(getDoc(cover(assistant)));
+ await assertSucceeds(deleteDoc(cover(head)));
 });
 
 import {serverTimestamp} from 'firebase/firestore';

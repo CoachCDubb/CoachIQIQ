@@ -567,3 +567,19 @@ test('overtime requires a tie and excludes undone periods',()=>{
  s.teams[1].total.pts++;
  assert.equal(overtime(s,240),false);
 });
+
+import {asset,mediaId,mediaUrl} from './team-media.js';
+test('team page scopes marks by opponent and level and rejects remote assets',()=>{
+ const media=new Map();
+ const src='data:image/png;base64,AAAA';
+ media.set(mediaId('opponent','','Lake Ridge'),{kind:'opponent',src});
+ media.set(mediaId('opponent','JV','Lake Ridge'),{kind:'opponent',src:src+'AAAA'});
+ assert.equal(asset(media,'opponent','Varsity','  lake   RIDGE '),src);
+ assert.equal(asset(media,'opponent','JV','Lake Ridge'),src+'AAAA');
+ assert.equal(asset(media,'opponent','JV','Lake Ridge Prep'),'');
+ assert.equal(asset(media,'logo','JV'),'');
+ assert.ok(!mediaId('opponent','A/B','C:D').includes('/'));
+ assert.notEqual(mediaId('opponent','A:B','C'),mediaId('opponent','A','B:C'));
+ for(const url of ['https://example.com','data:image/svg+xml;base64,AAAA',src+'" onerror="x',src+'A'.repeat(90000)])
+  assert.equal(mediaUrl({kind:'logo',src:url}),'');
+});

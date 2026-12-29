@@ -52,6 +52,25 @@ service cloud.firestore {
       function member() {
         return coach() && request.auth.uid in parent().members;
       }
+      match /teamMedia/{asset} {
+        function ownsMedia() {
+          return member() && request.auth.uid == parent().owner;
+        }
+        function validMedia(d) {
+          return d.keys().hasOnly(['kind','team','opponent','src'])
+            && d.team is string && (d.team == '' || d.team in parent().teams)
+            && d.opponent is string && d.opponent.size() <= 80
+            && (d.kind == 'opponent' ? d.opponent.size() > 0 : d.opponent == '')
+            && d.src is string
+            && (d.kind == 'photo'
+              ? d.src.size() <= 360000 && d.src.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+')
+              : d.kind in ['logo','opponent'] && d.src.size() <= 90000
+                && d.src.matches('data:image/png;base64,[a-zA-Z0-9+/=]+'));
+        }
+        allow read: if member();
+        allow create,update: if ownsMedia() && validMedia(request.resource.data);
+        allow delete: if ownsMedia();
+      }
       function permits(key) {
         let uid = request.auth.uid;
         let info = parent().get('staff',{}).get(uid,{});

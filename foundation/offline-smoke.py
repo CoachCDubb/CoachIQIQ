@@ -69,6 +69,24 @@ with sync_playwright() as pw:
     provision(page)
     expect(page.locator("#status")).to_contain_text("Connected")
     expect(page.locator('.row')).to_contain_text('East')
+    # Round trip approved media in the demo project, including level fallback.
+    import base64
+    picture=page.evaluate("document.createElement('canvas').toDataURL().split(',')[1]")
+    page.tap('[data-act=media]')
+    media=page.locator('dialog.team-media')
+    for kind in ('photo','opponent'):
+        media.locator('[name=kind]').select_option(kind)
+        if kind=='opponent':
+            media.locator('input[list]').fill('East')
+        media.locator('input[type=file]').set_input_files({
+            'name':'sample.png','mimeType':'image/png','buffer':base64.b64decode(picture)})
+        media.get_by_text('Save image',exact=True).tap()
+        expect(media.get_by_role('status')).to_have_text('Image saved.',timeout=12000)
+    media.get_by_text('Done',exact=True).tap()
+    page.select_option('#filter','Varsity')
+    expect(page.locator('.team-photo')).to_have_count(1)
+    expect(page.locator('.fixture img')).to_have_count(1)
+    page.select_option('#filter','')
     page.tap('[data-act=walkthrough]')
     tour=page.locator('dialog.tour')
     expect(tour).to_contain_text('Single tracker')

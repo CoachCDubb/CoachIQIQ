@@ -1,6 +1,8 @@
 # Phase 17 · Program and courtside design
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. From verified LIVE 16, update Hosting only. Earlier versions also need the Phase 16 Firestore rules, then reopen online and check **LIVE 17** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 17** on every device. No data migration is required.
+
+Open **Home → Photos & logos** as the program owner. Choose a wide school-approved team photo, your logo or an opponent logo. All levels supplies a default. A selected level overrides it. Opponent names match the schedule ignoring case and repeated spaces. Members can view images and only the owner can change them. The private teamMedia subcollection is part of Firestore backups. Downloaded game reports are not media backups. Remove outdated photos in the same editor.
 
 ## Shared game day
 
