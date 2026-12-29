@@ -793,7 +793,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 17')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 17B')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1193,7 +1193,11 @@ with sync_playwright() as pw:
     scout_tap('Assign stats & objectives',owner_scout)
     shared_setup.get_by_text('+ Add manager',exact=True).tap()
     shared_setup.get_by_label('Manager name').fill('Avery')
-    shared_setup.locator('.stat-choices').last.get_by_label('Substitutions',exact=True).check()
+    shared_setup.locator('.assignment-list button').last.tap()
+    duties=shared_setup.locator('.individual-stats')
+    duties.get_by_label('Substitutions').check()
+    expect(duties.locator('.duty-summary')).to_contain_text('Substitutions')
+    duties.get_by_text('Apply assignments',exact=True).tap()
     shared_setup.get_by_label('Track Sprint back').select_option('1')
     page.once('dialog',lambda d:d.accept())
     shared_setup.get_by_text('Publish setup',exact=True).tap()
@@ -1293,6 +1297,9 @@ with sync_playwright() as pw:
     expect(setup).to_contain_text('Changes saved',timeout=15000)
     setup.get_by_text('Open Game Day',exact=True).tap()
     expect(page.locator('.fixture',has_text='North').first).to_be_visible()
+    from scrimmage import station_matrix
+    for count in (1,3,5):
+        station_matrix(browser,url,provision,compare_station,count)
     from scrimmage import full_game
     full_game(browser,url,provision,compare_station)
     full_game(browser,url,provision,compare_station,overtime=True)

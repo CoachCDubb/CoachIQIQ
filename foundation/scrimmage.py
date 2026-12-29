@@ -272,3 +272,98 @@ def full_game(browser, url, provision, compare_station, overtime=False):
     print('FULL GAME final', '73-72 double OT' if overtime else '68-60', len(sheet)*2, 'book values, player credits and exported totals verified')
     for tab in (page, tablet):
         tab.context.close()
+
+
+def station_matrix(browser, url, provision, compare_station, count):
+    """Exercise real published assignments with independent browser sessions."""
+    errors = []
+    clients = []
+    for i in range(count):
+        tab = browser.new_context(has_touch=True, viewport={'width':1024,'height':768}).new_page()
+        tab.set_default_timeout(18000)
+        tab.on('pageerror', lambda err: errors.append(str(err)))
+        tab.goto(url)
+        clients.append(tab)
+    lead = clients[0]
+    provision(lead, f'matrix{count}@example.org')
+    lead.tap('[data-id="Game Day"]')
+    lead.tap('[data-act=devices]')
+    setup = lead.locator('.devices')
+
+    def tap(root, name):
+        root.get_by_text(name, exact=True).tap()
+
+    duties = ['Field goals','Defensive rebounds','Assists','Steals','Blocks']
+    if count==1:
+        setup.locator('.assignment-list button').first.tap()
+        picker=setup.locator('.individual-stats')
+        picker.get_by_label('Shot locations').uncheck()
+        tap(picker,'Apply assignments')
+    for i in range(1,count):
+        tap(setup,'+ Add manager')
+        setup.get_by_label('Manager name',exact=True).last.fill('Helper '+str(i))
+        if i>1:
+            setup.locator('.assignment-list button').nth(i).tap()
+            picker=setup.locator('.individual-stats')
+            for label in (duties[i:] if i==count-1 else [duties[i]]):
+                picker.get_by_label(label).check()
+            tap(picker,'Apply assignments')
+    lead.once('dialog',lambda d:d.accept())
+    tap(setup,'Publish setup')
+    expect(setup).to_contain_text('Published',timeout=18000)
+    for i,tab in enumerate(clients[1:],1):
+        tab.tap('#pairBench')
+        code=tab.locator('#content code')
+        expect(code).not_to_have_text('',timeout=15000)
+        setup.get_by_label('Pairing code for Helper '+str(i)).fill(code.inner_text())
+        setup.get_by_role('button',name='Pair iPad',exact=True).first.tap()
+        expect(setup).to_contain_text('Paired · Helper '+str(i),timeout=15000)
+    tap(setup,'Close')
+    lead.tap('[data-act=shared]')
+    boards=[tab.locator('.shared-board') for tab in clients]
+    def synced(board):
+        expect(board.locator('.device-feed')).to_have_text('Synced',timeout=25000)
+    for b in boards: synced(b)
+    def record(b,side,stat,number):
+        b.locator('.credit-controls button').nth(side).tap()
+        b.get_by_label('Jersey #',exact=True).fill(number)
+        b.get_by_role('button',name=stat,exact=True).tap()
+    for q in range(1,5):
+        if q>1:
+            tap(boards[0],'Game settings')
+            lead.once('dialog',lambda d:d.accept())
+            tap(boards[0],'Next period')
+            tap(boards[0],'Game settings')
+            for b in boards: expect(b.locator('.shared-score')).to_contain_text('PERIOD '+str(q),timeout=15000)
+        if q==2 and count>1:
+            clients[-1].context.set_offline(True)
+            expect(boards[-1].locator('.device-feed')).to_have_text('Offline')
+        for n in range(4):
+            record(boards[0],0,'Make 3 PT',str(n))
+            record(boards[0],1,'Make 2 PT','9')
+            record(boards[0],1,'Miss 2 PT','7')
+            for i in range(1,5):
+                record(boards[min(i,count-1)],0,duties[i],str(n+1))
+        if q==2 and count>1:
+            expect(boards[-1].locator('.device-feed')).to_contain_text('pending')
+            clients[-1].context.set_offline(False)
+        for b in boards:
+            synced(b)
+            expect(b.locator('.score-line strong')).to_have_text(f'{12*q} – {8*q}',timeout=15000)
+        stamps=[compare_station(b) for b in boards]
+        assert len(set(stamps))==1, stamps
+    tap(boards[0],'Game settings')
+    lead.once('dialog',lambda d:d.accept())
+    tap(boards[0],'Post final')
+    expect(boards[0].locator('.game-recap')).to_be_visible(timeout=15000)
+    for b in boards[1:]: expect(b).to_have_count(0,timeout=15000)
+    tap(boards[0],'Box score')
+    with lead.expect_download() as result:
+        tap(boards[0],'Export box score CSV')
+    rows=list(csv.DictReader(result.value.path().read_text(encoding='utf-8-sig').splitlines()))
+    home,away=[r for r in rows if r['Player']=='Total']
+    assert [int(home[key]) for key in ('PTS','3PM','DRB','AST','STL','BLK')]==[48,16,16,16,16,16],home
+    assert [int(away[key]) for key in ('PTS','FGM','FGA')]==[32,16,32],away
+    for tab in clients: tab.context.close()
+    assert not errors,errors
+    print('FULL GAME',count,'touch clients · four quarters · 48-32 · server stamps matched',flush=True)

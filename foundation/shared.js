@@ -9,7 +9,7 @@ import {openStationCheck,watchWake} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {boardReader} from './outbox.js';
 import {screenControl} from './screen.js';
-import {rapidRepeat,canUndoPeriod,logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
+import {locationQueueKey,rapidRepeat,canUndoPeriod,logSlice,lineupKey,swapAllowed,needsLocation,undoTarget,quickSwap} from './bench.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
 import {sharedData} from './shared-recap.js';
 import {courtside} from './courtside.js';
@@ -90,6 +90,30 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const describePlay=e=>e.kind.startsWith('goal')?(goals[Number(e.kind.slice(4))]?.label||'Objective')+' · '+e.answer:describe(e);
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
+ const heading=add(score,'small');
+ const line=add(score,'div',null,'score-line');
+ function badge(i){
+  const node=add(line,'b',names[i]);node.title=names[i];
+  const img=new Image();img.alt='';img.hidden=true;node.prepend(img);
+  return img;
+ }
+ const first=badge(0);
+ const points=add(line,'strong');
+ points.setAttribute('aria-live','polite');points.setAttribute('aria-atomic','true');
+ const second=badge(1);
+ const fouls=add(score,'small');
+ function scoreboard(final,data){
+  const text=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+  text(heading,(final?'FINAL':'SHARED STATS  /  '+periodName(state))+'   ·   Plan '+crew.version+'   ·   Rev '+data.revision);
+  const marks=p.owner?clubMarks(game.team,game.opponent):[];
+  for(const [i,img] of [first,second].entries()){
+   if(!marks[i]){img.hidden=true;img.removeAttribute('src');}
+   else if(img.getAttribute('src')!==marks[i]){img.src=marks[i];img.hidden=false;}
+  }
+  text(points,state.teams.map(t=>t.total.pts).join(' – '));
+  text(fouls,'Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
+ }
+
  let wakeStatus='';
  const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties,()=>{wakeStatus='';paintSync();}),'device-feed');
  sync.title='Compare iPads and check server';
@@ -173,8 +197,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  function paintSync(){
   if(!source?.data)return;
   const {failed,cached,pending}=source;
-  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length||source.busy?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
   sync.dataset.synced=String(sync.textContent==='Synced');
+  sync.dataset.health=failed||wakeStatus==='Check sync'?'review':cached||!navigator.onLine?'offline':pending.length||source.busy?'pending':'ready';
  }
  watchWake(panel,()=>source,store.verify,crew.version,status=>{wakeStatus=status;paintSync();});
  panel.refreshMatch=(next,games)=>{
@@ -187,9 +212,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    panel.close();
    return openShared(db,program,updated,next,uid,assign,side);
   }
-  if(updated.us!==game.us){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
+  if(updated.us!==game.us||updated.them!==game.them||updated.revision!==game.revision){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
  };
- const atRisk=()=>locked||source?.pending.length||source?.failed;
+ const atRisk=()=>locked||source?.pending.length||source?.busy||source?.failed;
  const mayClose=()=>!atRisk()||confirm('This board has unfinished changes. Keep it open until synced whenever possible. Close anyway?');
  tap(top,'Close',()=>{if(mayClose())panel.close();});
  panel.oncancel=e=>{if(!mayClose())e.preventDefault();};
@@ -390,7 +415,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const options=add(extraTime,'div',null,'device-tools');
   for(const n of [4,5])tap(options,n+' min OT',()=>advance(n*60));
   tap(periodBar,'Post final',async()=>{
-   if(source.pending.length||source.failed||source.cached||!navigator.onLine||locked)return note('Reconnect and finish syncing first.');
+   if(source.pending.length||source.busy||source.failed||source.cached||!navigator.onLine||locked||wakeStatus)return note('Tap the sync badge and confirm the server before posting.');
    const audit=gameCheck(state,crew);
    if(audit.sides[0].score===audit.sides[1].score)audit.notes.unshift('Tied score. Cancel if overtime is required.');
    if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
@@ -398,10 +423,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const reminder=bookReminder(state,draftBook);
    if(reminder)audit.notes.unshift(reminder);
    const revision=source.data.revision;
-   if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
+   if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced · Plan '+crew.version+' · Revision '+revision+'. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
    locked=true;entry.inert=true;
    try{await store.finish(revision);note('Final posted.');}
-   catch{note('Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
+   catch(error){note(error.message==='Other tab'?'Check other tabs for pending plays. Reopen this game online before posting.':'Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
    finally{locked=false;entry.inert=false;}
   });
  }
@@ -469,7 +494,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
   if(extraTime)extraTime.hidden=final||!overtime(state,240);
-  if(!navigator.onLine||cached&&pending.length){recovering=true;backOnline=false;}
+  if(!navigator.onLine||cached){recovering=true;backOnline=false;}
   const recovered=recovering&&navigator.onLine&&!cached&&!failed&&!pending.length&&!source.busy;
   if(recovered){recovering=false;backOnline=true;}
   if(pending.length||failed||cached)backOnline=false;
@@ -501,19 +526,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
   paintSync();
-  score.replaceChildren();
-  add(score,'small',final?'FINAL':'SHARED STATS  /  '+periodName(state));
-  const line=add(score,'div',null,'score-line');
-  const marks=p.owner?clubMarks(game.team,game.opponent):[];
-  function teamBadge(i){
-   const el=add(line,'b',names[i]);
-   if(marks[i]){const logo=new Image();logo.alt='';logo.src=marks[i];el.prepend(logo);}
-  }
-  teamBadge(0);
-  add(line,'strong',state.teams[0].total.pts+' – '+state.teams[1].total.pts);
-  teamBadge(1);
-  sync.dataset.synced=String(sync.textContent==='Synced');
-  add(score,'small','Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
+  scoreboard(final,data);
   buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.textContent===tab));b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Report'?!final:['Entry','Tactics'].includes(b.textContent)&&final;});
   entry.hidden=tab!=='Entry'||final;
   const focus=document.activeElement;
@@ -554,6 +567,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Report'&&final&&reports){
    if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
+   else if(state.teams[0].total.pts!==game.us||state.teams[1].total.pts!==game.them)
+    add(info,'p','Posted score differs from the play log. Compare the official book in Box score before sharing.','connection-note');
    else {
     mountRecap(info,sharedData(game,state),brand(p));
     if(p.owner)tap(info,'Score graphic',()=>finalArt(game,p));
@@ -572,7 +587,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
       rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint,stats?duration(stats.ms):'',stats?.net??'']);
      }
     }
-    const quote=v=>'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
+    const quote=v=>typeof v==='number'?'"'+v+'"':'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
     const csv=rows.map(r=>r.map(quote).join(',')).join('\r\n');
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));
@@ -635,7 +650,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(can('spot')){
    const missing=needsLocation(state);
    const count=state.log.filter(e=>!e.void&&e.kind==='fg').length;
-   const key=JSON.stringify([count,defer,...missing.map(e=>e.id)]);
+   const key=locationQueueKey(count,defer,missing);
    if(locationKey!==key){
     locationKey=key;
     locations.replaceChildren();

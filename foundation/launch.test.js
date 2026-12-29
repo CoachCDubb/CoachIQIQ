@@ -193,3 +193,82 @@ test('station confirmation needs a matching server revision, plan and clean onli
  assert.equal(status({data:{revision:11}}),'Board changed');
  assert.equal(status({},true,{...proof,plan:3}),'Assignments changed');
 });
+test('damaged offline values cannot inflate a score or break a lineup on reload',()=>{
+ const storage={getItem(k){return this[k];}};
+ const bad=[{kind:'bogus'},{value:4},{made:'false'},{period:0},{time:-1},{player:'A'},
+  {kind:'sub',five:['1','1','2','3','4'],value:undefined,made:undefined}];
+ bad.forEach((patch,i)=>{const item=write({...shot,id:id(i),...patch});storage['p:'+item.id]=JSON.stringify(item);});
+ const result=restoreWrites(storage,'p:','lead');
+ assert.equal(result.unreadable,bad.length);assert.equal(result.queue.size,0);
+});
+test('balanced scores cannot conceal incorrect non-scoring player credits',()=>{
+ for(const kind of ['oreb','dreb','foul','ast','stl','blk','to','charge','loose','deflection','paint']){
+  const state=summarize(['0','00'].map((player,i)=>({id:id(i),kind,player,side:0,period:1,time:i})));
+  assert.deepEqual(gameCheck(state,{}).issues,[]);
+  state.teams[0].players.get('0')[kind]--;
+  state.teams[0].players.get('00')[kind]++;
+  assert.equal(gameCheck(state,{}).issues.length,2);
+ }
+});
+
+import {locationQueueKey} from './bench.js';
+test('shot queue refreshes when a correction retains the original attempt ID',()=>{
+ const key=s=>locationQueueKey(1,false,[s]);
+ assert.equal(key(shot),key({...shot}));
+ for(const patch of [{side:1},{player:'4'},{made:false},{value:3},{edits:[{}]}])
+  assert.notEqual(key(shot),key({...shot,...patch}));
+});
+
+import {localClear} from './outbox.js';
+import {grantMap,split} from './shared-data.js';
+test('another tab can block a false clean check until its durable play is confirmed',()=>{
+ const storage={getItem(k){return this[k];},['p:'+shot.id]:JSON.stringify(write(shot))};
+ assert.equal(localClear(storage,'p:','lead',{},game),false);
+ assert.equal(localClear(storage,'other:','lead',{},game),true);
+ assert.equal(localClear(storage,'p:','lead',{[shot.id]:shot},game),true);
+ assert.equal(localClear(storage,'p:','lead',{[shot.id]:{...shot,value:3}},game),false);
+ storage['p:bad']='{';
+ assert.equal(localClear(storage,'p:','lead',{[shot.id]:shot},game),false);
+});
+for(const count of [1,2,3,5]){
+ test(count+' stations · cold reload with lost ACKs and repeated delivery across four periods',()=>{
+  const crew=grantMap(split(Array.from({length:count},(_,i)=>({user:'staff'+i,role:i?'stats':'scorer'}))),1);
+  const match={...game,crew},events={},stores=new Map();
+  const keys=['fg','ft','oreb','dreb','ast','to','foul','teamFoul','stl','blk','deflection','charge','loose','paint'];
+  let serial=0;
+  for(let period=1;period<=4;period++){
+   if(period>1)events[id(++serial)]={kind:'period',period,id:id(serial),time:serial,side:0};
+   for(let trip=0;trip<12;trip++){
+    let basket;
+    for(const kind of [...keys,'spot']){
+     const uid=crew[kind];
+     assert.ok(uid);
+     if(!stores.has(uid))stores.set(uid,{getItem(k){return this[k];}});
+     const e={kind,id:id(++serial),time:serial,period,by:uid,player:String(trip),side:trip%2,void:false};
+     if(kind==='fg'){basket=e;Object.assign(e,{value:trip%2?2:3,made:true});}
+     if(kind==='ft')Object.assign(e,{value:1,made:trip<8});
+     if(kind==='spot')Object.assign(e,{shot:basket.id,x:20,y:60,player:''});
+     if(kind==='teamFoul')e.player='';
+     stores.get(uid)['pending:'+e.id]=JSON.stringify(write(e));
+     if(serial%3===0)events[e.id]=e;
+    }
+   }
+   for(const [uid,store] of [...stores].reverse()){
+    const {queue,unreadable}=restoreWrites(store,'pending:',uid);
+    assert.equal(unreadable,0);
+    for(const item of [...queue.values()].reverse()){
+     if(disposition(item,events,match)==='send')events[item.id]=item.entry;
+     assert.equal(disposition(item,events,match),'confirmed');
+    }
+    assert.ok(localClear(store,'pending:',uid,events,match));
+   }
+   const state=summarize(events);
+   assert.equal(state.log.length,serial);assert.equal(state.spots.size,period*12);
+   assert.deepEqual(gameCheck(state,crew).issues,[]);
+   for(const [side,team] of state.teams.entries()){
+    assert.equal(team.total.pts,period*(side?16:22));
+    for(const k of keys.slice(2))assert.equal(team.total[k],6*period);
+   }
+  }
+ });
+}

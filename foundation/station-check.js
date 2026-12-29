@@ -8,6 +8,7 @@ export function stationStatus(source,online,plan,proof){
  if(source?.pending.length||source?.busy)return 'Waiting for uploads';
  if(!source?.data||source.cached)return 'Waiting for live board';
  if(!proof)return 'Run a server check';
+ if(proof.otherTab)return 'Check other tabs';
  if(proof.plan!==plan)return 'Assignments changed';
  if(proof.revision!==source.data.revision)return 'Board changed';
  return 'Server confirmed';
@@ -69,7 +70,9 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
   const ready=result==='Server confirmed';
   status.dataset.ready=String(ready);
   status.textContent=ready?result+' · '+proof.at:result==='Run a server check'?(running?'Checking server…':error||result):result;
-  message.textContent=ready?'No pending plays here. Recheck after a change or interruption.':
+  message.textContent=local===false?'Local saving failed. Pause entry and check available storage.':
+   result==='Check other tabs'?'Another tab may have unsent plays for this account. Open the game there and wait for Synced.':
+   ready?'No pending plays here. Recheck after a change or interruption.':
    pending?'Keep this tab open. Review pending plays and reconnect before posting.':
    source?.failed?'Check the play log and sync warnings before posting.':
    'Wait for a connection and check again. If the plan differs, reopen the board online.';

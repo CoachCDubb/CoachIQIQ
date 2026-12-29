@@ -18,18 +18,29 @@ export function inspectRelease(project,root){
  const base=JSON.parse(readFileSync('firebase.json'));
  if(hosting.public!=='public'||firestore.rules!=='firestore.rules'||JSON.stringify(hosting)!==JSON.stringify(base.hosting))throw Error('Check the deployment configuration.');
  const assets=new Map(files.map(name=>[name,read('public/'+name)]));
- const label=live?'LIVE 17':'PILOT 17';
+ const label=live?'LIVE 17B':'PILOT 17B';
  for(const name of ['index.html','ipad-check.html'])if(!assets.get(name).includes(label))throw Error('Wrong build label in '+name);
  if(!assets.get('app.js').includes(project+'.firebaseapp.com')||!assets.get('ipad-check.html').includes('https://'+project+'.web.app/')||
    live&&[...assets.values()].some(bytes=>bytes.includes(pilot.projectId)))throw Error('Firebase project mismatch.');
  return assets;
 }
-export async function verifySite(project,assets,request=fetch){
+export async function verifySite(project,assets,request=fetch,delays=[]){
  const site='https://'+project+'.web.app/';
- await Promise.all([...assets].map(async([name,bytes])=>{
-  const response=await request(site+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
-  if(!response.ok||!Buffer.from(await response.arrayBuffer()).equals(bytes))throw Error('Hosted file differs or is unavailable: '+name);
- }));
+ let failures=new Map(assets);
+ for(let attempt=0;failures.size;attempt++){
+  const errors=[];
+  await Promise.all([...failures].map(async([name,bytes])=>{
+   try{
+    const response=await request(site+(name==='index.html'?'':name),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    if(!Buffer.from(await response.arrayBuffer()).equals(bytes))throw Error('different bytes');
+    failures.delete(name);
+   }catch(e){errors.push(name+' ('+e.message+')');}
+  }));
+  if(!errors.length)return;
+  if(attempt>=delays.length)throw Error('Hosted file differs or is unavailable: '+errors.sort().join(', '));
+  await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
+ }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [project,root='.',mode]=process.argv.slice(2);
@@ -37,7 +48,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
  const assets=inspectRelease(project,root);
  console.log('Local build checked for '+project);
  if(mode){
-  await verifySite(project,assets);
+  await verifySite(project,assets,fetch,[1500,3000,6000]);
   console.log('All '+assets.size+' hosted files match at https://'+project+'.web.app/ · Check login, permissions and devices separately.');
  }
 }

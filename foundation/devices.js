@@ -73,9 +73,16 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
  function operator(r){
   return isManager(r.user)?r.manager||'New manager':r.user?person(r.user):r.name;
  }
+ function stationTile(b,r){
+  b.replaceChildren();
+  add(b,'small',r.name+'   /   '+(r.role==='scorer'?'Game lead':r.stats.length?'Stat entry':'Viewer'));
+  add(b,'strong',operator(r));
+  add(b,'span',r.stats.map(k=>categories[k]).join(' · ')||'No stats assigned');
+  add(b,'b',r.stats.length?'Edit assignments →':'Choose stats →');
+ }
  function change(){
   body.querySelectorAll('.assignment-list button').forEach((b,i)=>{
-   b.textContent=draft[i].name+' · '+operator(draft[i])+' · '+draft[i].stats.length+' stats';
+   stationTile(b,draft[i]);
   });
   const operators=body.querySelector('.clock-owner');
   if(operators)draft.forEach((r,i)=>operators.options[i].textContent=r.name+' · '+operator(r));
@@ -225,6 +232,15 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(other)add(title,'small','From '+operator(other));
    input.onchange=()=>input.checked?selection.add(key):selection.delete(key);
   }
+  const summary=add(picker,'div',null,'duty-summary');
+  summary.setAttribute('role','status');
+  const review=()=>{
+   const moved=[...selection].filter(k=>draft.some(row=>row!==r&&row.stats.includes(k)));
+   const missing=['fg','ft'].filter(k=>!selection.has(k)&&!draft.some(row=>row!==r&&row.stats.includes(k)));
+   summary.textContent=selection.size+' selected'+(moved.length?' · Moving here: '+moved.map(k=>categories[k]).join(', '):'')+
+    (missing.length?' · Assign '+missing.map(k=>categories[k]).join(' and ')+' before publishing.':'');
+  };
+  area.addEventListener('change',review);review();
   const buttons=add(picker,'div',null,'device-tools');
   button(buttons,'Cancel',()=>picker.close());
   button(buttons,'Apply assignments',()=>{
@@ -284,20 +300,10 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    const tools=add(card,'div',null,'stat-tools');
    button(tools,'Pick stats · '+r.stats.length,()=>pickStats(r),'primary');
    if(r.stats.length)button(tools,'Clear stats',()=>{
+    if(!confirm('Clear stat duties for '+operator(r)+' in this draft?'))return;
     const scroll=body.scrollTop;r.stats=[];dirty=true;draw();body.scrollTop=scroll;
    });
-   const choices=add(card,'div',null,'stat-choices');
-   for(const [key,label] of Object.entries(categories)){
-   if(key==='playClock')continue;
-    const field=add(choices,'label'),box=add(field,'input');
-    box.type='checkbox';box.checked=r.stats.includes(key);
-    field.append(label);
-    box.onchange=()=>{
-     for(const other of draft)other.stats=other.stats.filter(k=>k!==key);
-     if(box.checked)r.stats.push(key);
-     const scroll=body.scrollTop;dirty=true;draw();body.scrollTop=scroll;
-    };
-   }
+   add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||'No stats assigned. This station can follow the game.','duty-list');
   }else add(card,'p',duties[r.role][1]);
   if(draft.length>1)button(card,'Remove '+(i+1),()=>{draft.splice(i,1);dirty=true;draw();},'device-remove');
  }
@@ -424,9 +430,9 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(draft){
     clockChoice(rows);
     const choices=add(body,'div',null,'assignment-list');
-    draft.forEach(r=>button(choices,r.name+' · '+operator(r)+' · '+r.stats.length+' stats',()=>pickStats(r)));
+    draft.forEach(r=>stationTile(button(choices,'',()=>pickStats(r)),r));
    }
-   add(body,'p',draft?'Tap an iPad to assign stats, then publish once. Shot locations follow field goals.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   add(body,'p',draft?'Tap a station to move stats. Publish the setup when every role is ready.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
    if(draft)goalEditor();
    const unused=Object.keys(categories).filter(k=>k!=='playClock'&&!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
@@ -439,6 +445,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(draft)editor(card,r,i);else assigned(card,r,i);
   });
   if(draft){
+   if(shared(rows))add(body,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
    const actions=add(body,'div',null,'device-tools device-save');
    if(rows.length<limit)button(actions,'+ Add iPad',()=>{
     let n=rows.length;
@@ -447,7 +454,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     body.querySelector('.device-card:last-child input').focus();
    });
    if(version)button(actions,'Cancel',()=>{if(!warn())begin(null);});
-   if(shared(rows))add(actions,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
+
    button(actions,'Publish setup',publish,'primary');
    message.textContent=issue(rows,p)||'Ready to publish · '+countLabel(rows);
   }else message.textContent=issue(rows,p)||'Published · '+countLabel(rows)+' · Plan '+version;

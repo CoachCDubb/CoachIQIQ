@@ -2,6 +2,39 @@ import {needsLocation} from './bench.js';
 import {rotation} from './rotation.js';
 import {describe} from './shared-data.js';
 
+// Independently replay the credit ledger, including team-only plays. Check
+// both directions so a missing row cannot hide behind a balanced team total.
+const counts=['oreb','dreb','ast','to','foul','teamFoul','stl','blk','deflection','charge','loose','paint'];
+const fields=[...counts,'pts','fg','fga','three','threes','ft','fta'];
+function reconcile(plays,team,side,issues){
+ const ledger=new Map();
+ const name=side?'Opponent':'Our team';
+ function add(key,field,n=1){
+  if(!ledger.has(key))ledger.set(key,{});
+  const row=ledger.get(key);
+  row[field]=(row[field]||0)+n;
+ }
+ for(const e of plays){
+  if(!counts.includes(e.kind)&&e.kind!=='fg'&&e.kind!=='ft')continue;
+  for(const key of e.player?['',e.player]:['']){
+   if(counts.includes(e.kind)){add(key,e.kind);continue;}
+   const free=e.kind==='ft';
+   if(typeof e.made!=='boolean'||!(free?[1]:[2,3]).includes(e.value))issues.push(name+' · invalid shot value');
+   add(key,free?'fta':'fga');
+   if(e.value===3)add(key,'threes');
+   if(e.made){
+    add(key,'pts',e.value);add(key,free?'ft':'fg');
+    if(e.value===3)add(key,'three');
+   }
+  }
+ }
+ for(const key of new Set(['',...ledger.keys(),...team.players.keys()])){
+  const actual=key?team.players.get(key):team.total;
+  const wrong=fields.filter(k=>actual?.[k] !== (ledger.get(key)?.[k]??0));
+  if(wrong.length)issues.push(name+(key?' #'+key:'')+' · check '+wrong.join(', ').toUpperCase());
+ }
+}
+
 // Count each live scoring event directly, without using the box-score counters.
 // Team-only baskets are legitimate and stay visible as a separate subtotal.
 export function gameCheck(state,crew){
@@ -9,6 +42,7 @@ export function gameCheck(state,crew){
  const active=state.log.filter(e=>!e.void);
  const sides=state.teams.map((t,side)=>{
   const plays=active.filter(e=>e.side===side);
+  reconcile(plays,t,side,issues);
   const baskets=plays.filter(e=>e.made&&(e.kind==='fg'||e.kind==='ft'));
   const points=list=>list.reduce((sum,e)=>sum+e.value,0);
   const score=points(baskets),teamOnly=points(baskets.filter(e=>!e.player));
@@ -21,6 +55,8 @@ export function gameCheck(state,crew){
   if(v.fg>v.fga||v.ft>v.fta||v.three>v.threes||v.threes>v.fga)issues.push('Invalid attempt counts');
   if(v.foul+v.teamFoul!==Object.values(t.fouls).reduce((n,m)=>n+m,0))issues.push('Foul totals disagree');
   if(teamOnly)notes.push((side?'Opponent':'Our team')+' · '+teamOnly+' points without a jersey');
+  const fouled=[...t.players].filter(([,p])=>p.foul>=5).map(([n,p])=>'#'+n+' ('+p.foul+')');
+  if(fouled.length)notes.push((side?'Opponent':'Our team')+' · check foul limit for '+fouled.join(', '));
   if(v.ast>v.fg)notes.push((side?'Opponent':'Our team')+' · more assists than baskets');
   if(t.five.size>5)notes.push((side?'Opponent':'Our team')+' · check lineup changes');
   return {score,teamOnly,credited,periods};
@@ -41,7 +77,7 @@ export function checkPanel(parent,add){
   const {sides,issues,notes,running}=audit;
   title.textContent='Score check · '+sides.map(s=>s.score).join(' – ');
   status.textContent=source.failed?'Review sync on this device':source.pending.length?source.pending.length+' pending on this device':
-   source.cached||!navigator.onLine?'Offline on this device':issues.length?'Review totals':'Totals agree · revision '+source.data.revision;
+   source.cached||!navigator.onLine?'Offline on this device':source.busy?'Confirming uploads':issues.length?'Review totals':'Totals agree · revision '+source.data.revision;
   lines.replaceChildren();review.replaceChildren();
   for(const [i,s] of sides.entries()){
    const row=add(lines,'div');

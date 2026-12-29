@@ -1,3 +1,25 @@
+import {categories} from './shared-data.js';
+
+// Corrupt browser storage must never become an optimistic basket or lineup.
+function validPlay(e){
+ const jersey=n=>typeof n==='string'&&/^\d{1,3}$/.test(n);
+ if(!Number.isSafeInteger(e.time)||e.time<=0||e.period<1||e.period>30||e.void!==false||
+    typeof e.by!=='string'||!e.by||e.player!==''&&!jersey(e.player))return false;
+ if(e.kind==='fg'||e.kind==='ft')return typeof e.made==='boolean'&&(e.kind==='fg'?[2,3]:[1]).includes(e.value);
+ if('made' in e||'value' in e)return false;
+ if(e.kind==='sub')return e.five!=null?Array.isArray(e.five)&&e.five.length===5&&new Set(e.five).size===5&&e.five.every(jersey):
+  jersey(e.player)&&(e.out===''||jersey(e.out)&&e.out!==e.player);
+ if('five' in e)return false;
+ if(e.kind==='spot')return /^[a-zA-Z0-9-]{36}$/.test(e.shot)&&[e.x,e.y].every(x=>Number.isInteger(x)&&x>=0&&x<=100);
+ if(e.kind==='clock'||e.kind==='playClock'){
+  const shot=e.kind==='playClock';
+  if((shot?['hold','resume']:['start','pause']).includes(e.action))return true;
+  return ['length',shot?'reset':'set'].includes(e.action)&&Number.isInteger(e.seconds)&&e.seconds>=(e.action==='set'?0:1)&&e.seconds<=(shot?99:3600);
+ }
+ if(e.kind.startsWith('goal'))return /^goal([0-9]|1[01])$/.test(e.kind)&&['Yes','No','N/A'].includes(e.answer);
+ return Object.hasOwn(categories,e.kind)||e.kind==='timeout';
+}
+
 // Keys are scoped to this operator, program and game. On a correction, the
 // original play still belongs to its author, even when the lead undoes it.
 export function restoreWrites(storage,prefix,uid){
@@ -13,7 +35,7 @@ export function restoreWrites(storage,prefix,uid){
       !/^[a-zA-Z0-9-]{36}$/.test(entry.id)||id!==entry.id+(undo?'-undo':'')||
       prefix+id!==key||(!undo&&entry.by!==uid)||typeof entry.kind!=='string'||
       ![0,1].includes(entry.side)||!Number.isInteger(entry.period)||!Number.isFinite(entry.time)||
-      (entry.five!=null&&!Array.isArray(entry.five)))throw Error('Invalid pending play');
+      version<1||!validPlay(entry))throw Error('Invalid pending play');
    queue.set(id,item);
   }catch{damaged.set(key,raw);}
  }
@@ -80,4 +102,11 @@ export function boardReader(summarize){
   previous=source;plan=game.crew.version;final=game.us;
   return state;
  };
+}
+
+// A second tab may have queued a play since this tab opened. Check the same
+// account's durable queue again against the authoritative board at handoff.
+export function localClear(storage,prefix,uid,events,game){
+ const {queue,unreadable}=restoreWrites(storage,prefix,uid);
+ return !unreadable&&[...queue.values()].every(item=>disposition(item,events,game)==='confirmed');
 }
