@@ -43,7 +43,7 @@ export function describe(e){
  const who=e.player?'#'+e.player+' · ':'';
  if(e.kind.startsWith('goal'))return 'Objective '+(Number(e.kind.slice(4))+1)+' · '+e.answer;
  if(e.kind==='timeout')return 'Timeout · '+e.label;
- if(e.kind==='period')return 'Period '+e.period;
+ if(e.kind==='period')return e.action==='overtime'?'Overtime · '+duration(e.seconds*1000):'Period '+e.period;
  if(e.kind==='playClock')return 'Shot clock · '+e.action+(e.seconds!=null?' '+e.seconds+'s':'');
  if(e.kind==='clock')return 'Clock · '+e.action+(e.seconds!=null?' '+duration(e.seconds*1000):'');
  if(tags[e.kind])return (e.label||who+'vs #'+e.rival)+' · '+e.points+' pts · '+tags[e.kind];

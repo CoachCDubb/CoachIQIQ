@@ -59,6 +59,7 @@ export function logSlice(state,filter,uid,periodOnly){
    case 'Shots':return ['fg','ft','spot'].includes(e.kind);
    case 'Fouls':return ['foul','teamFoul'].includes(e.kind);
    case 'Subs':return e.kind==='sub';
+   case 'Corrected':return !!e.edits?.length;
    case 'Voided':return e.void;
    default:return true;
   }

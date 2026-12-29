@@ -337,7 +337,7 @@ service cloud.firestore {
             && f[2].matches('[0-9]{1,3}') && f[3].matches('[0-9]{1,3}') && f[4].matches('[0-9]{1,3}');
         }
         function validEntry(e) {
-          return e.keys().hasOnly(['id','by','time','kind','side','period','player','out','made','value','shot','x','y','void','answer','five','action','seconds','label','points','rival'])
+          return e.keys().hasOnly(['id','by','time','kind','side','period','player','out','made','value','shot','x','y','void','answer','five','action','seconds','label','points','rival','edits'])
             && e.time is int && e.time > 0
             && e.period is int && e.period >= 1 && e.period <= 30
             && e.side in [0,1] && e.player.matches('[0-9]{0,3}') && e.void == false
@@ -353,7 +353,8 @@ service cloud.firestore {
                   : (e.label is string && e.label.size() > 0 && e.label.size() <= 40)))
               || (e.kind.matches('goal([0-9]|1[01])') && e.answer in ['Yes','No','N/A']))
             && (!('five' in e) || e.kind == 'sub')
-            && (!('action' in e || 'seconds' in e) || e.kind in ['clock','playClock'])
+            && (!('action' in e || 'seconds' in e) || e.kind in ['clock','playClock']
+              || (e.kind == 'period' && e.action == 'overtime' && e.seconds in [240,300] && e.period >= 3))
             && (!('points' in e) || e.kind in ['call','coverage','matchup'])
             && (!('rival' in e) || e.kind == 'matchup')
             && (!('label' in e) || e.kind in ['call','coverage','timeout'])
@@ -370,6 +371,18 @@ service cloud.firestore {
             || (invited(game,g) && !(e.kind in ['period','clock','timeout']) && assigned == managerId(game)
               && (undo || e.by == assigned));
         }
+        // Only the active lead can repair a credit. Preserve the producer,
+        // original clock position and complete prior edit history.
+        function correction(g,prev,e) {
+          let changed=e.diff(prev).affectedKeys();
+          return request.auth.uid == g.crew.period && permits('results') && !prev.void
+            && prev.kind in ['fg','ft','foul','oreb','dreb','stl','blk','ast','to','deflection','charge','loose','paint']
+            && changed.hasOnly(['player','side','made','value','edits'])
+            && changed.hasAny(['player','side','made','value'])
+            && e.edits == prev.get('edits',[]).concat([{'editor':request.auth.uid,'side':prev.side,
+              'player':prev.player,'value':prev.get('value',0),'made':prev.get('made',false)}])
+            && validEntry(e);
+        }
         function change() {
           let g=getAfter(fixture()).data;
           let d=request.resource.data;
@@ -382,9 +395,10 @@ service cloud.firestore {
             && k.matches('[a-zA-Z0-9-]{36}') && e.id == k
             && d.events.diff(old).affectedKeys().hasOnly([k])
             && (k in old
-              ? (authorized(g,e,true)
-                && !old[k].void && e.void == true && e.diff(old[k]).affectedKeys().hasOnly(['void']))
-              : (authorized(g,e,false) && validEntry(e)));
+              ? (e.void == true
+                  ? (authorized(g,e,true) && !old[k].void && e.diff(old[k]).affectedKeys().hasOnly(['void']))
+                  : correction(g,old[k],e))
+              : (!('edits' in e) && authorized(g,e,false) && validEntry(e)));
         }
         allow get: if exists(fixture()) && (member() || invited(game,get(fixture()).data));
         allow create: if coach() && parent().owner == request.auth.uid
