@@ -21,19 +21,30 @@ export function connection(status,online){
  return {label:'Connected',note:''};
 }
 
-export function finder(program,rows,day,open){
+export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
  const modal=document.createElement('dialog');
  modal.className='game-finder';
  modal.setAttribute('aria-label','Find a game');
- modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Opponent, team, date or shared" autocomplete="off"><p role="status"></p><div class="finder-results"></div>';
+ modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Team, opponent, date or tool" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
  modal.querySelector('small').textContent=program+' · All teams';
  const input=modal.querySelector('input'),list=modal.querySelector('.finder-results');
  modal.querySelector('button').onclick=()=>modal.close();
+ const shortcuts=modal.querySelector('.finder-links');
+ let limit=16;
  function render(){
   const found=searchGames(rows(),input.value,day);
-  modal.querySelector('p').textContent=found.length?found.length+' games · Enter opens the first result':'No matches. Check your program or try another team.';
+  const words=input.value.toLowerCase().trim().split(/\s+/);
+  shortcuts.replaceChildren();
+  const tools=links().filter(([label,act,id,hints])=>input.value.trim()?
+   words.every(word=>(label+' '+hints).toLowerCase().includes(word)):
+   ['Players','Scouting','Practice','Settings','Device checks'].includes(label));
+  for(const [label,act,id] of tools){
+   const jump=document.createElement('button');jump.textContent=label;
+   jump.onclick=()=>{modal.close();go(act,id);};shortcuts.append(jump);
+  }
+  modal.querySelector('p').textContent=found.length?found.length+' games · Enter opens the first result':tools.length?'Enter opens '+tools[0][0]:'No matches. Check your program or try another team.';
   list.replaceChildren();
-  for(const g of found){
+  for(const g of found.slice(0,limit)){
    const button=document.createElement('button');
    const name=document.createElement('strong'),meta=document.createElement('small'),state=document.createElement('b');
    name.textContent=g.opponent;
@@ -43,9 +54,15 @@ export function finder(program,rows,day,open){
    button.onclick=()=>{modal.close();open(g.id);};
    list.append(button);
   }
+  if(found.length>limit){
+   const more=document.createElement('button');
+   more.textContent='Show more games · '+(found.length-limit)+' remaining';
+   more.onclick=()=>{const next=limit;limit+=16;render();list.children[next]?.focus();};
+   list.append(more);
+  }
  }
- input.oninput=render;
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)list.querySelector('button')?.click();};
+ input.oninput=()=>{limit=16;render();};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)(list.querySelector('button')||shortcuts.querySelector('button'))?.click();};
  modal.onclose=()=>modal.remove();
  document.body.append(modal);
  modal.refresh=render;render();modal.showModal();input.focus();

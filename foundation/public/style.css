@@ -2028,3 +2028,32 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
  .matchup-lane small{grid-column:2/4;font-size:12px;margin-top:-6px}
 }
 @media print{.scout .prep-builder,.scout .matchup-read{display:none!important}}
+
+/* Competition day */
+.tipoff,.staff-start>div,.access-summary{border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,var(--club-tint,var(--secondary)),var(--surface));padding:16px 18px;overflow-wrap:anywhere}
+.tipoff{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0;border-left:4px solid var(--club-primary,#096556)}
+.tipoff.review{border-left-color:#dd8626}
+.tipoff strong,.staff-start h2{display:block;font-size:19px;line-height:1.25;letter-spacing:-.4px;margin:4px 0}
+.tipoff small,.staff-start small{color:var(--link);text-transform:uppercase;font-weight:800;font-size:11px;letter-spacing:1.1px}
+.tipoff p,.staff-start p{font-size:14px;line-height:1.4;color:var(--muted);margin:4px 0}
+#view .tipoff button,#view .staff-start button{width:auto;min-height:46px;flex-shrink:0;margin:4px 6px 4px 0;border:1px solid var(--line);background:var(--surface);color:var(--link)}
+#view .staff-start button:first-of-type{background:var(--club-action,#096556);color:white;border-color:transparent}
+.staff-start{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.staff-start>div{min-width:0}
+.staff-start h3{margin:0 0 6px}
+.staff-start p{margin:8px 0 12px}
+#view .load-games{margin:10px 0;width:100%;background:var(--secondary);border:1px solid var(--line);color:var(--link)}
+.game-finder .finder-links{display:flex;gap:6px;flex-wrap:wrap}
+.game-finder .finder-links button{padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--secondary);color:var(--link);width:auto;font-size:14px;margin:0;min-height:44px}
+.game-finder .finder-links:empty{display:none}
+.access-summary{font-size:15px;color:var(--link);font-weight:650;margin:10px 0}
+.tipoff-steps{counter-reset:check;display:grid;gap:8px;margin:14px 0}
+.tour .tipoff-steps p{position:relative;padding:10px 12px 10px 42px;background:var(--secondary);border-radius:12px;margin:0;font-size:14px;line-height:1.5}
+.tipoff-steps p:before{counter-increment:check;content:counter(check);position:absolute;left:10px;top:10px;background:var(--club-action,#096556);color:white;border-radius:50%;width:22px;height:22px;text-align:center;font-weight:700}
+@media(max-width:760px){
+ .staff-start{grid-template-columns:1fr}
+ .tipoff{display:grid;gap:6px;padding:14px}
+ #view .tipoff button{width:100%;margin:4px 0 0}
+ .staff-start>div{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.tipoff,.staff-start,.finder-results button{transition:none}}
