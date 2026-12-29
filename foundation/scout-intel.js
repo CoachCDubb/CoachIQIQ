@@ -172,8 +172,8 @@ export function draftPlan(base=blank(),signals=[],players=[]){
  }
  for(const p of players)if(!next.matchups.some(m=>m.player===p.player))
   next.matchups.push({player:p.player,coverage:p.coverage,defender:''});
- if(next.focus.length>800||next.matchups.length>12||next.goals.length>12)
-  throw Error('Choose fewer items. Plans allow 800 characters in keys, 12 matchups and 12 objectives.');
+ if(next.focus.length>800||next.matchups.length>20||next.goals.length>12)
+  throw Error('Choose fewer items. Plans allow 800 characters in keys, 20 matchups and 12 objectives.');
  return next;
 }
 

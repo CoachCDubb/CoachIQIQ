@@ -7,7 +7,7 @@ import {readFinal,applyLinks,saveLinks,planSeason,rollSeason,archives} from './c
 import {roster} from '../offline-app/dist/model.js';
 import {court,plottedShots} from '../offline-app/dist/court.js';
 import {loadFinals,scheduleKey} from './season-data.js';
-import {assignments,readDirectory,saveDirectory,career,summary,statuses,positions} from './roster-data.js';
+import {lineup,assignments,readDirectory,saveDirectory,career,summary,statuses,positions} from './roster-data.js';
 
 function add(parent,tag,text){
  const el=document.createElement(tag);
@@ -148,16 +148,37 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
    if(active())message.textContent='Unable to load the profile. Check results access and connectivity.';
   }
  }
+ function capacity(root,players,selected){
+  root.replaceChildren();root.className='roster-capacity';
+  for(const name of selected?[selected]:teams){
+   const used=lineup(players,name).length;
+   const row=add(root,'div');
+   add(row,'strong',name);
+   add(row,'small',used+' / 20 active · '+(used===20?'Full':(20-used)+' open'));
+   const bar=add(row,'progress');bar.max=20;bar.value=used;
+   bar.setAttribute('aria-label',name+' active players');
+  }
+ }
  function edit(person,bulk=false){
   screen();
   add(body,'h2',bulk?'Paste team roster':person?'Edit player':'Add player');
   add(body,'p','Edit an existing player for promotions and number changes. Previous game rosters stay intact.');
   const form=add(body,'form');
-  input(form,'Team','team',person?.team||team||teams[0],teams);
+  const selectedTeam=input(form,'Team','team',person?.team||team||teams[0],teams);
+  const slots=add(form,'div');
+  selectedTeam.onchange=()=>capacity(slots,directory.players,selectedTeam.value);
+  selectedTeam.onchange();
   const extras=[];
   if(bulk){
    const box=add(add(form,'label','One new player per line, for example 12, Jordan Lee'),'textarea');
    box.name='rows';box.required=true;box.rows=8;
+   const tally=add(form,'small','');
+   box.oninput=()=>{
+    const n=box.value.split(/\r?\n/).filter(s=>s.trim()).length;
+    const open=20-lineup(directory.players,selectedTeam.value).length;
+    tally.textContent=n+' new players · '+(n>open?(n-open)+' over capacity':(open-n)+' remaining after paste');
+   };
+   selectedTeam.addEventListener('change',box.oninput);box.oninput();
   }else{
    const name=input(form,'Player name','name',person?.name||'');
    name.required=true;name.maxLength=80;
@@ -358,6 +379,9 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   });
   add(body,'p','Use the current roster to change names or numbers. Keep player IDs intact. Blank optional fields keep existing values. Secondary teams stay in place. Keep downloaded files private.');
   const group=input(body,'Default team','defaultTeam',team||teams[0],teams);
+  const slots=add(body,'div');
+  capacity(slots,directory.players,group.value);
+  group.addEventListener('change',()=>capacity(slots,directory.players,group.value));
   const picker=input(body,'Excel roster · .xlsx','workbook','');
   picker.type='file';picker.accept='.xlsx';
   const message=add(body,'p','The workbook stays on this device. Only confirmed player records are saved.');
@@ -374,6 +398,8 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     const {players,changes}=previewRoster(records,directory.players,teams,group.value);
     const count=action=>changes.filter(c=>c.action===action).length;
     message.textContent=count('Add')+' new · '+count('Update')+' updated · '+count('Keep')+' unchanged';
+    add(preview,'strong','After import');
+    capacity(add(preview,'div'),players,'');
     const describe=p=>[p.team,'#'+p.jersey,p.name,p.position,p.year,p.status].filter(Boolean).join(' · ');
     table(preview,['Row','Action','Roster entry','Before'],changes.map(c=>[c.line,c.action,describe(c.next),c.action==='Update'?describe(c.old):'—']));
     const n=changes.length-count('Keep');
@@ -418,12 +444,14 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   }
   const group=filter('Team','team',teams,team);
   const state=filter('Status','status',statuses,status);
+  const slots=add(body,'div');
   const query=input(body,'Find by name or number','query',search);
   query.type='search';
   const count=add(body,'strong');
-  add(body,'p','Active players fill new scheduled games. Opening a profile checks up to '+schedule.filter(g=>g.us!=null).length+' private finals across all teams once per visit.');
+  add(body,'p','Each team can carry 20 active players. Inactive and graduated players stay in the directory without taking a spot. New games use the active roster. Opening a profile checks up to '+schedule.filter(g=>g.us!=null).length+' private finals across all teams once per visit.');
   const rows=add(body,'div');
   function draw(){
+   if(!slots.childElementCount||group.value!==team)capacity(slots,directory.players,group.value);
    team=group.value;status=state.value;search=query.value;
    const jersey=p=>assignments(p).find(a=>a.team===team)?.jersey||p.jersey;
    const visible=directory.players.filter(x=>(!team||assignments(x).some(a=>a.team===team))&&(!status||x.status===status)&&

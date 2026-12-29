@@ -178,3 +178,36 @@ test('strategy templates fill only blanks without changing matchups, objectives 
  }
  assert.equal(base.offense,'   ');
 });
+
+import {prepOptions,timedPrep,matchupRead} from './matchup-prep.js';
+test('all 20 matchups can be drafted without raising objective and staff limits',()=>{
+ const players=Array.from({length:20},(_,i)=>({player:'#'+i,coverage:'Switch'}));
+ const plan=draftPlan({...blank(),focus:'Sprint back'},[],players);
+ assert.equal(validate(plan).matchups.length,20);
+ assert.throws(()=>draftPlan(plan,[],[{player:'#20',coverage:'Switch'}]),/20 matchups/);
+ assert.throws(()=>validate({...plan,matchups:players.concat(players)}));
+ assert.throws(()=>validate({...plan,goals:Array(13).fill(goal)}));
+});
+test('timed rehearsal uses only approved strategy and selected drills at every duration',()=>{
+ const data={...blank(),focus:'Talk early',defense:'Switch',goals:['Find shooters early','Cover the corners','Finish the stop','private'].map(label=>({label})),
+  notes:'private',tasks:[{task:'private'}],matchups:[{defender:'private'}],review:'private'};
+ const options=prepOptions(data);
+ assert.equal(options.length,2);
+ for(const n of [30,45,60,75,90,120]){
+  const draft=timedPrep(game,data,n,[options[1].title,'private']);
+  assert.equal(draft.blocks.reduce((s,b)=>s+b.minutes,0),n);
+  assert.equal(draft.blocks[1].title,'Box out and outlet');
+  assert.equal(draft.blocks.at(-1).cue,'Talk early');
+  assert.ok(!JSON.stringify(draft).includes('private'));
+ }
+ assert.equal(data.goals.length,4);
+});
+test('scoring matchup excludes stale boards and requires consistent evidence for a film cue',()=>{
+ const rows=['00','5','11'].map(j=>meeting(sharedMatch,null,board(j)));
+ rows.push(meeting({...sharedMatch,revision:9},null,board()));
+ const read=matchupRead(intelligence(rows));
+ assert.equal(read.risk.key,'three');assert.equal(read.perimeter,3);
+ assert.equal(read.lanes.reduce((s,l)=>s+l.gap,0),-16);
+ assert.equal(matchupRead(intelligence(rows.slice(1))).risk,undefined);
+ assert.equal(matchupRead(intelligence(rows.slice(3))).lanes[0].gap,null);
+});

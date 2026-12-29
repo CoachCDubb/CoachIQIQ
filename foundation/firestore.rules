@@ -378,7 +378,7 @@ service cloud.firestore {
             && textField(x.focus) && x.focus.size() > 0 && textField(x.offense)
             && textField(x.defense) && textField(x.transition) && textField(x.special)
             && textField(x.notes) && textField(x.review)
-            && x.matchups is list && x.matchups.size() <= 12
+            && x.matchups is list && x.matchups.size() <= 20
             && x.tasks is list && x.tasks.size() <= 12
             && x.goals is list && x.goals.size() <= 12;
         }

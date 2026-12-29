@@ -2000,3 +2000,31 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
  .school-theme .season .growth-title small{color:white}
  .school-theme .season .growth-tabs button[aria-pressed=true],.school-theme .season .growth-tools button[data-brief],.school-theme .season .growth:has(.staff-sheet) [data-print]{background:var(--club-action);color:white}
 }
+
+/* Game preparation and roster capacity */
+.directory .roster-capacity{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:8px;margin:12px 0}
+.roster-capacity>div,.matchup-read,.prep-builder{padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
+.roster-capacity small,.rep-pick small{display:block;letter-spacing:0;color:var(--muted);font-size:14px}
+.roster-capacity progress{display:block;margin-top:8px;height:9px;width:100%;accent-color:var(--link)}
+.scout .matchup-read,.scout .prep-builder{margin:14px 0;background:linear-gradient(120deg,#417aff0a,transparent),var(--surface)}
+.matchup-read>small,.film-read small{color:var(--link);font-weight:750}
+.scout .matchup-read h3{margin:2px 0 10px;font-size:22px;letter-spacing:-.6px}
+.matchup-lane{display:grid;align-items:center;grid-template-columns:105px 1fr 62px 120px;gap:10px;min-height:40px;font-variant-numeric:tabular-nums}
+.matchup-bars i{display:block;background:var(--link);height:7px;border-radius:6px}
+.matchup-bars i+i{background:#899bb5;margin-top:3px}
+.matchup-lane strong,.matchup-lane small{text-align:right;letter-spacing:0}
+.matchup-lane small{font-size:14px;color:var(--muted)}
+.matchup-read p,.scout .prep-builder p{font-size:14px;margin:6px 0 12px}
+.film-reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+.film-read{padding:14px;background:var(--secondary);border-radius:12px}
+.film-read strong{display:block;font-size:18px}
+.scout .rep-pick{display:flex;gap:12px;align-items:center;border-radius:12px;padding:10px;margin:5px 0;border:1px solid var(--line)}
+.scout .rep-pick:has(:checked){background:var(--secondary);border-color:var(--link)}
+.scout .rep-pick input{width:22px;height:22px;accent-color:var(--link);flex:none;margin:0}
+.scout .rep-pick span{color:inherit}
+.scout .rep-plan details{margin:0;padding:10px 0;border:0;border-bottom:1px solid var(--line);border-radius:0}
+@media(max-width:600px){
+ .matchup-lane{grid-template-columns:85px 1fr 52px;gap:4px;font-size:14px}
+ .matchup-lane small{grid-column:2/4;font-size:12px;margin-top:-6px}
+}
+@media print{.scout .prep-builder,.scout .matchup-read{display:none!important}}

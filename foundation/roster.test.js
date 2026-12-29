@@ -106,3 +106,25 @@ test('rollover validates before changes, retains IDs and releases graduate assig
  assert.equal(directory.players[0].team,'JV');
  assert.throws(()=>planSeason(directory,teams,'Fall',' Fall ',moves),/different season/);
 });
+
+import {previewRoster} from './roster-import.js';
+import {gameRoster,substitute} from './rotation.js';
+import {swapAllowed} from './bench.js';
+import {captureRoll} from './practice-data.js';
+import {roster as pasteRoster} from '../offline-app/dist/model.js';
+test('20 active players survive workbook import, paste, game setup, attendance and a deep bench substitution',()=>{
+ const rows=Array.from({length:20},(_,i)=>({line:6+i,values:[i===0?'00':String(i),'Player '+i,'JV','','','','']}));
+ const {players}=previewRoster(rows,[],teams,'JV');
+ const pasted=pasteRoster(rows.map(r=>r.values.slice(0,2).join(', ')).join('\n'));
+ assert.equal(pasted.length,20);
+ const lineup20=lineup(players,'JV'),board=gameRoster(lineup20);
+ assert.equal(board.length,20);assert.equal(board.at(-1).jersey,'19');
+ assert.equal(captureRoll(players,'JV').length,20);
+ const game=createGame({team:'JV',gameDate:'2027-01-02',opponent:'East',ourRoster:pasted,opponentRoster:pasted});
+ assert.equal(game.ourRoster.length,20);assert.equal(game.opponentRoster.length,20);
+ const five=new Set(board.slice(0,5).map(p=>p.jersey));
+ assert.ok(swapAllowed(five,'00','19'));
+ substitute(five,{out:'00',player:board.at(-1).jersey});
+ assert.equal(five.size,5);assert.ok(five.has('19'));
+ assert.throws(()=>previewRoster([{line:26,values:['20','Another','JV','','','','']}],players,teams,'JV'),/20 active/);
+});

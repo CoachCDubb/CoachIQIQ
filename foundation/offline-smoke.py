@@ -186,6 +186,7 @@ with sync_playwright() as pw:
     directory.get_by_text('Save player',exact=True).tap()
     expect(directory).to_contain_text('#00 · Jordan Lee')
     expect(directory).to_contain_text('JV #10')
+    expect(directory.locator('.roster-capacity')).to_contain_text('1 / 20 active')
     directory.get_by_text('Profile',exact=True).tap()
     directory.get_by_text('Edit player card',exact=True).tap()
     directory.locator('[name=role]').fill('Captain')
@@ -772,6 +773,9 @@ with sync_playwright() as pw:
     expect(owner_scout.locator('[name=lead]')).to_have_value('')
     scout_tap('Save game plan',owner_scout)
     expect(owner_scout).to_contain_text('0 of 1 assignments complete')
+    owner_scout.locator('.prep-builder summary').first.tap()
+    owner_scout.get_by_label('Practice length').select_option('45')
+    expect(owner_scout.locator('.rep-plan summary').last).to_contain_text('45 min · Live rehearsal')
     scout_tap('Draft practice',owner_scout)
     draft=page.locator('dialog.practice')
     expect(draft.locator('[name=title]')).to_have_value('Game prep · East')
@@ -793,7 +797,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 17C')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 17D')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -813,7 +817,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 17C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 17D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
     inputs.last.set_input_files(sample_stamp(5,11))

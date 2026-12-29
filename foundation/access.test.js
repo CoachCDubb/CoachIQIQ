@@ -332,7 +332,10 @@ test('scouting is opt-in, isolated by program and tied to a scheduled game',asyn
  const invalid=record(2);
  invalid.data.tasks=Array(13).fill({});
  await assertFails(setDoc(plan(assistant),invalid));
- await assertSucceeds(setDoc(plan(assistant),record(2)));
+ const full=record(2);
+ full.data.matchups=Array.from({length:20},(_,i)=>({player:'#'+i,defender:'',coverage:'Switch'}));
+ await assertFails(setDoc(plan(assistant),{...full,data:{...full.data,matchups:[...full.data.matchups,full.data.matchups[0]]}}));
+ await assertSucceeds(setDoc(plan(assistant),full));
  await assertFails(deleteDoc(plan(owner)));
  await updateDoc(p,{'staff.assistant.scout':false});
  await assertFails(getDoc(plan(assistant)));
