@@ -485,7 +485,7 @@ function workspace(user){
     html+='<div class="tour-open">'+btn('Program walkthrough','walkthrough')+'<small>Game prep · Staff roles · Recovery</small></div>';
    }
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
-    html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Upload your roster and paste your schedule together, or use + Game to add one matchup.</p>'+btn('Season setup','onboard','','primary')+'</div>';
+    html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Import your roster and schedule from documents or pasted cells, or use + Game to add one matchup.</p>'+btn('Season setup','onboard','','primary')+'</div>';
    }
    if(page==='Game Day'&&head&&teams.length)html+=btn('Season setup','onboard');
    if(page==='Game Day'&&options.basketball){

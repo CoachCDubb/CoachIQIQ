@@ -2,7 +2,8 @@ import {clubMarks} from './identity.js';
 import {playerIdentity} from './player-identity.js';
 import {brand,crest} from './branding.js';
 import {previewRoster} from './roster-import.js';
-import {template,readRoster,downloadRoster} from './roster-workbook.js';
+import {readDocument,formats,help,pasteBox,pasted} from './document-import.js';
+import {template,downloadRoster} from './roster-workbook.js';
 import {readFinal,applyLinks,saveLinks,planSeason,rollSeason,archives} from './continuity.js';
 import {roster} from '../offline-app/dist/model.js';
 import {court,plottedShots} from '../offline-app/dist/court.js';
@@ -369,7 +370,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   const active=()=>panel.open&&generation===token;
   const back=button(body,'Back to players',list);
   add(body,'h2','Import roster');
-  add(body,'p','Enter jerseys and names from row 6. Choose a default team here or enter teams in the workbook. Omitted players stay in the directory.');
+  add(body,'p','Choose your existing roster or paste a table. Use the current roster export for changes by player ID. Omitted players stay in the directory.');
   const tools=add(body,'div');tools.className='roster-grid';
   const blank=add(tools,'a','Download blank template');
   blank.href=template;blank.download=template;
@@ -382,8 +383,11 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   const slots=add(body,'div');
   capacity(slots,directory.players,group.value);
   group.addEventListener('change',()=>capacity(slots,directory.players,group.value));
-  const picker=input(body,'Excel roster · .xlsx','workbook','');
-  picker.type='file';picker.accept='.xlsx';
+  const picker=input(body,'Roster file','workbook','');
+  picker.type='file';picker.accept=formats;
+  add(body,'p',help);
+  const paste=pasteBox(body,picker);
+  const usePaste=button(paste.parentElement.parentElement,'Read pasted roster',()=>check());
   const message=add(body,'p','The workbook stays on this device. Only confirmed player records are saved.');
   message.setAttribute('role','status');
   const preview=add(body,'div');
@@ -391,9 +395,11 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   async function check(){
    const request=++run;
    preview.replaceChildren();message.textContent='';
-   if(!picker.files.length)return;
+   const chosen=picker.files[0]||(paste.value.trim()?pasted(paste.value):null);
+   if(!chosen)return;
+   message.textContent='Reading roster…';
    try{
-    const records=await readRoster(picker.files[0]);
+    const records=await readDocument(chosen,'roster',p,group.value,panel);
     if(!active()||request!==run)return;
     const {players,changes}=previewRoster(records,directory.players,teams,group.value);
     const count=action=>changes.filter(c=>c.action===action).length;
@@ -405,7 +411,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     const n=changes.length-count('Keep');
     if(!n){add(preview,'p','Roster already matches. Nothing to save.');return;}
     const save=button(preview,'Save roster changes',async()=>{
-     save.disabled=back.disabled=picker.disabled=group.disabled=true;
+     usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=true;
      message.textContent='Saving roster…';
      try{
       directory=await saveDirectory(db,program,teams,directory.version,players);
@@ -414,12 +420,13 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
       const done=add(body,'p','Saved '+n+' roster changes.');
       done.setAttribute('role','status');body.prepend(done);
      }catch(err){message.textContent=err.code?'Save failed. Check access and connection.':err.message;}
-     finally{save.disabled=back.disabled=picker.disabled=group.disabled=false;}
+     finally{usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=false;}
     });
     save.className='primary';
    }catch(err){if(request===run&&active())message.textContent=err.message;}
   }
   picker.onchange=group.onchange=check;
+  picker.addEventListener('pastechange',()=>{run++;preview.replaceChildren();message.textContent='';});
  }
  function list(){
   screen();

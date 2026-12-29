@@ -21,7 +21,7 @@ if(production){
  mkdirSync(out);
  for(const asset of assets){
   if(asset.endsWith('.html')){
-   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 18C','LIVE 18C')
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 18D','LIVE 18D')
     .replaceAll(pilot.projectId,project)
     .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
    writeFileSync(out+'/'+asset,html);
@@ -31,8 +31,9 @@ if(production){
 await build({entryPoints:['main.js'],bundle:true,minify:true,outfile:out+'/app.js',define:{
  GAME_DAY_HTML:JSON.stringify(tracker),FIREBASE_WEB:JSON.stringify(config),IS_PRODUCTION:String(production)
 }});
+await build({entryPoints:['document-worker.js'],bundle:true,minify:true,outfile:out+'/documents.js',format:'iife'});
 const hash=createHash('sha256');
-for(const file of ['app.js',...assets])hash.update(readFileSync(out+'/'+file));
+for(const file of ['app.js','documents.js',...assets])hash.update(readFileSync(out+'/'+file));
 const worker=readFileSync('worker.js','utf8');
 writeFileSync(out+'/sw.js',worker.replace('CACHE_VERSION',hash.update(worker).digest('hex').slice(0,16)));
 if(production){

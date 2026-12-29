@@ -2077,3 +2077,14 @@ dialog.watch.center.launch{width:min(900px,96vw)}
 .launch .launch-matches{max-height:42dvh;overflow:auto;border-block:1px solid var(--line);margin-bottom:14px}
 .launch .launch-line:last-child{border:0}
 .launch .launch-line:has(input:checked){background:color-mix(in srgb,var(--club-primary) 7%,transparent)}
+dialog.watch.center.doc-review{width:min(940px,96vw);max-height:94dvh;overflow:auto}
+.doc-review .doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
+.doc-review .doc-items{max-height:46dvh;overflow:auto;overscroll-behavior:contain}
+.doc-review .doc-row{padding:14px 10px;border-bottom:1px solid var(--line)}
+.doc-review .doc-row:has(input:checked){background:color-mix(in srgb,var(--club-primary,#4169e1) 6%,transparent)}
+.doc-review .doc-row small{display:block;font-weight:500;letter-spacing:0;overflow-wrap:anywhere}
+.doc-review .doc-grid label{display:block;min-width:0;font-size:14px}
+.doc-review :is(input,select),.document-paste textarea{width:100%;min-width:0;max-width:100%;font-size:16px;padding:9px}
+.doc-review input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin:8px}
+.doc-results>button,.document-paste button{width:100%;min-height:46px}
+.document-paste{padding:8px 0}

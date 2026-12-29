@@ -4,3 +4,4 @@ public/app.js
 .firebase/
 public/sw.js
 release-*/
+public/documents.js

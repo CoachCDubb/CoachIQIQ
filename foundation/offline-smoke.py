@@ -812,7 +812,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18C')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18D')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -832,7 +832,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 18C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 18D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1372,6 +1372,21 @@ with sync_playwright() as pw:
         else:
             expect(launch).to_contain_text('No games to add')
     launch.get_by_text('Close',exact=True).tap()
+    # Ordinary roster file and copied multi-team schedule use one reviewed save.
+    page.tap('nav [data-id="Game Day"]')
+    page.tap('[data-act=onboard]')
+    setup=page.locator('dialog.onboarding').first
+    setup.locator('[name=setup-roster]').set_input_files({
+        'name':'players.csv','mimeType':'text/csv','buffer':b'Jersey,First name,Last name,Team\n94,Avery,West,JV'})
+    setup.locator('[name=setup-rows]').fill('Date\tOpponent\tSite\tVarsity\tJV\n1/9/2099\tRidge\tHome\t8:00 PM\t5:00 PM')
+    setup.get_by_text('Review changes',exact=True).tap()
+    page.get_by_text('Continue with 2 selected',exact=True).tap()
+    page.get_by_text('Continue with 1 selected',exact=True).tap()
+    expect(setup).to_contain_text('1 player changes · 2 new games')
+    expect(setup).to_contain_text('20:00')
+    setup.get_by_text('Save changes',exact=True).tap()
+    expect(setup).to_contain_text('Changes saved',timeout=15000)
+    setup.get_by_text('Close',exact=True).tap()
     from scrimmage import station_matrix
     for count in (1,3,5):
         station_matrix(browser,url,provision,compare_station,count)

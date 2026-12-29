@@ -182,3 +182,49 @@ test('tip times use the gym clock, put unknown tips last and survive import with
  assert.equal(tip('12:00'),'12:00 PM');
  assert.equal(tip('00:30'),'12:30 AM');
 });
+
+import {candidates,gameDate as importDate,layout,localTip,prepareRows} from './document-data.js';
+import {checkSchedule} from './season-setup.js';
+const source=(kind,table)=>{
+ const rows=prepareRows(table,kind);
+ return candidates(rows,kind,layout(rows,kind),{teams:['Varsity','JV','Freshman'],season:'2026–27',fallback:'Varsity'});
+};
+test('flexible roster detects headings after a title and excludes extra fields',()=>{
+ const {found,ignored}=source('roster',[['School'],['Last Name','First name','No.','Phone','Level','Pos'],['Fox','Jordan','# 00','private','JV','PG'],['Staff']]);
+ assert.equal(ignored.length,1);
+ const {source:line,...record}=found[0];
+ assert.deepEqual(record,{jersey:'00',team:'JV',name:'Jordan Fox',position:'Guard',year:''});
+});
+test('side-by-side teams use neighboring jerseys, excluding an unnumbered manager',()=>{
+ const {found}=source('roster',[['','Freshman','','JV','Varsity'],['#0','A Lee','#2','B James','C Hall'],['Manager','Helper']]);
+ assert.deepEqual(found.map(x=>[x.team,x.name]),[['Freshman','A Lee'],['JV','B James']]);
+});
+test('district schedules expand times by level, keep venue and flag inferred dates',()=>{
+ const {found}=source('schedule',[['Date','Day','Opponent','Site','Varsity','JV','Freshman'],['1/05','Tue','East*','East HS (A)','8:00 PM','5:00 PM','6:30 PM'],['12/11','Fri','Tournament','Home','TBA','—','']]);
+ assert.deepEqual(found.map(x=>x.time),['20:00','17:00','18:30','']);
+ assert.equal(found[0].day,'2027-01-05');
+ assert.equal(found[0].site,'Away');
+ assert.equal(found[0].opponent,'East');
+ assert.ok(found.every(x=>x.issues.includes('Verify season year')));
+ assert.ok(found[3].issues.includes('Check tip time'));
+});
+test('calendar and clock parsing rejects impossible values and ambiguous years',()=>{
+ assert.equal(importDate('Jan 7, 2027',''),'2027-01-07');
+ assert.equal(importDate('11/12/26',''),'2026-11-12');
+ assert.equal(importDate('2/29/2027',''),'');
+ assert.equal(importDate('1/5','2026'),'');
+ assert.equal(localTip('12:00 AM'),'00:00');
+ assert.equal(localTip('6 pm'),'18:00');
+ assert.equal(localTip('24:10'),'');
+});
+test('plain lines, unknown destinations and unrecognized venues stay reviewable',()=>{
+ assert.equal(source('roster',[['#00 Alexis Lee']]).found[0].jersey,'00');
+ const game=source('schedule',[['1/10/2027 @ North 7:30 PM']]).found[0];
+ assert.equal(game.site,'Away');
+ assert.equal(game.time,'19:30');
+ const other=source('schedule',[['Date','Opponent','Level','Gym'],['1/5/27','West','9B','North gym']]).found[0];
+ assert.equal(other.team,'');
+ assert.ok(other.issues.includes('Choose site'));
+ assert.throws(()=>checkSchedule([game,game],[]));
+ assert.equal(checkSchedule([game],[{...game,us:20}]).games.length,0);
+});
