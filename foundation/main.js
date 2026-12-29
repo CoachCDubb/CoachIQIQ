@@ -1,3 +1,4 @@
+import {openFilm} from './film.js';
 import {byTip} from './tip.js';
 import {programLaunch} from './program-launch.js';
 import {scheduleBatch,pregame,staffGuide,accessLine,presets,setupAccess,destinations} from './competition-start.js';
@@ -258,7 +259,7 @@ function workspace(user){
   }
  }
  let formWindow='all';
- let report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
+ let filmPanel,report,seasonPanel,playersPanel,practicePanel,scoutPanel,search='';
  function waiting(){
   try{return pendingCounts(localStorage,active?.id,uid);}catch{return null;}
  }
@@ -347,7 +348,7 @@ function workspace(user){
   setupPanel?.close();
   settingsPanel?.close();
   pilotPanel?.close();
-  scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();report?.close();search='';
+  scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();filmPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
   subs=[];games=[];requests=[];filter='';page='Home';formWindow='all';
   dialog.close();
@@ -434,6 +435,7 @@ function workspace(user){
   if(practicePanel?.open&&(!can('practice')||practicePanel.context!==JSON.stringify([p.season,p.teams,p.staff,p.members])))practicePanel.close();
   if(playersPanel?.open&&(!can('results')||!playersPanel.matchesSchedule(games)))playersPanel.close();
   if(seasonPanel?.open&&(!can('results')||!seasonPanel.matchesSchedule(games)))seasonPanel.close();
+  if(filmPanel?.open&&(!can('results')||!games.some(g=>g.id===filmPanel.dataset.game&&g.us!=null&&g.revision===filmPanel.revision&&g.us===filmPanel.us&&g.them===filmPanel.them)))filmPanel.close();
   if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
   const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
   const role=head?'Head coach':info.role||'Assistant coach';
@@ -814,6 +816,15 @@ function workspace(user){
     const next=act==='rematch'?games.find(g=>g.id===id):null;
     seasonPanel=openSeason(db,active.id,games,next?.team||filter,p.season,next);
     seasonPanel.addEventListener('close',e=>{if(seasonPanel===e.target)seasonPanel=null;},{once:true});
+   }
+   if(act==='film'&&allowed(p,uid,'results')&&sportOf(p)==='basketball'){
+    const g=games.find(x=>x.id===id&&x.us!=null);
+    if(g){
+     filmPanel=openFilm(db,active.id,g,uid);
+     Object.assign(filmPanel,{revision:g.revision,us:g.us,them:g.them});
+     filmPanel.addEventListener('close',e=>{if(filmPanel===e.target)filmPanel=null;},{once:true});
+    }
+    return;
    }
    if(act==='report'){
     const g=games.find(x=>x.id===id);

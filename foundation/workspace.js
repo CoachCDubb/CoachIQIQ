@@ -81,7 +81,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   solo&&results?action(open?'Enter score':'Edit score','score'):'',
   head&&page==='Game Day'?action('Remove','delete'):''
  ].join('');
- const actions=primary+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
+ const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const mark=opponentLogo?.(g);
