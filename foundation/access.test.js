@@ -591,6 +591,13 @@ test('season setup commits together, rejects stale rosters, concurrent imports a
  await assert.rejects(timed('19:60'));
  await timed('19:30');
  assert.equal((await store.load()).games.find(g=>g.opponent==='East').time,'19:30');
+ const levels={...p,teams:['JV','Varsity','Freshman']};
+ await updateDoc(root,{teams:levels.teams});
+ const multi=setupStore(db,'setup','lead',levels);
+ const games=Array.from({length:39},(_,i)=>({...plan.games[0],team:levels.teams[i%3],opponent:'Opponent '+i,time:'17:00'}));
+ await save({games},multi);
+ assert.equal((await multi.load()).games.length,41);
+ await assert.rejects(save({games},multi));
 });
 
 import {writeBatch as iqBatch} from 'firebase/firestore';

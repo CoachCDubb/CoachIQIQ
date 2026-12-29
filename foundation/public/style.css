@@ -2072,3 +2072,8 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
 .launch label,.launch button{overflow-wrap:anywhere;white-space:normal}
 .launch :is(input,select){max-width:100%;min-width:0}
 .launch .launch-list>p{position:sticky;top:0;background:var(--surface);padding:10px 0;font-size:14px;font-weight:650}
+dialog.watch.center.launch{width:min(900px,96vw)}
+.launch .center-hero img{float:right;width:16%;max-width:82px;margin-left:10px}
+.launch .launch-matches{max-height:42dvh;overflow:auto;border-block:1px solid var(--line);margin-bottom:14px}
+.launch .launch-line:last-child{border:0}
+.launch .launch-line:has(input:checked){background:color-mix(in srgb,var(--club-primary) 7%,transparent)}

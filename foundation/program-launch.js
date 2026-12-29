@@ -1,3 +1,4 @@
+import {brand} from './branding.js';
 import {tip,byTip} from './tip.js';
 import {scheduleRows} from './season-setup.js';
 import {lineup} from './roster-data.js';
@@ -54,6 +55,11 @@ export function programLaunch(p,store,go,today,waiting){
  add(bar,'strong','Competition setup');
  const close=button(bar,'Close',()=>dlg.close());
  const hero=group(dlg,'center-hero');
+ const {logo}=brand(p);
+ if(logo){
+  const mark=add(hero,'img');
+  mark.src=logo;mark.alt='';
+ }
  add(hero,'small',p.season+'   /   BASKETBALL');
  add(hero,'h2',p.name);
  const summary=add(hero,'p','Checking saved rosters and games…');
@@ -68,7 +74,7 @@ export function programLaunch(p,store,go,today,waiting){
    const {directory,games}=await store.load();
    if(!dlg.open)return;
    const rows=launchRows(p.teams||[],directory.players,games,today());
-   summary.textContent=rows.length+' teams   ·   '+rows.filter(r=>r.count>=5).length+' with five or more players   ·   '+rows.filter(r=>r.next).length+' with upcoming games';
+   summary.textContent=rows.length?rows.length+' teams · '+rows.filter(r=>r.count>=5).length+' with 5+ players · '+rows.filter(r=>r.next).length+' with upcoming games':'Add your first team to start.';
    const tools=actions(body);
    button(tools,'Load schedule file',()=>upload(games),true);
    jump(tools,'Add team','team');
@@ -130,8 +136,11 @@ export function programLaunch(p,store,go,today,waiting){
      catch(e){note.textContent=e.message;return;}
      const choices=[];
      const info=add(list,'p');
+     const matchups=group(list,'launch-matches');
+     matchups.tabIndex=0;
+     matchups.setAttribute('aria-label','Games in the schedule file');
      for(const {game,source,time,blocked,caution} of rows){
-      const line=add(list,'label',null,'launch-line');
+      const line=add(matchups,'label',null,'launch-line');
       const box=add(line,'input');box.type='checkbox';box.disabled=!!blocked;box.checked=!blocked&&!caution;
       const copy=group(line,'launch-copy');
       add(copy,'strong',(game.team||source)+' · '+game.opponent);
@@ -161,7 +170,7 @@ export function programLaunch(p,store,go,today,waiting){
      },true);
      function refresh(){
       const n=selected().length;
-      info.textContent=n+' selected · '+(rows.length-choices.length)+' unavailable · Review unchecked games';
+      info.textContent=n+' of '+rows.length+' selected · '+(rows.length-choices.length)+' unavailable · Review unchecked games';
       save.textContent='Add '+n+(n===1?' game':' games');
       save.disabled=!n||!confirm.checked;
      }
