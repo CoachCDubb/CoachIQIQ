@@ -611,6 +611,9 @@ function workspace(user){
     nav.classList.toggle('expanded',value);
     toggle.setAttribute('aria-expanded',String(value));
     toggle.textContent=value?'Less':'More';
+    const selected=nav.querySelector('[data-act=nav].primary');
+    if(selected)selected.setAttribute('aria-current','page');
+    toggle.classList.toggle('active-section',!!selected&&[...nav.querySelectorAll('[data-act=nav]')].indexOf(selected)>=3);
    }
    expand(!!expanded);
    toggle.onclick=()=>expand(!nav.classList.contains('expanded'));

@@ -1,3 +1,4 @@
+import {openBrief,stint} from './bench-brief.js';
 import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
 import {editable,editPlay,periodName,overtime} from './correction.js';
@@ -157,8 +158,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
  const draftBook=new Map();
  let last=null,half=0,lastPlay='',lastLineup='',defer=false;
- let periodOnly=false,filter='All',logLimit=30;
- const hint='Tap a jersey to credit a player, or leave it blank for a team stat.';
+ let periodOnly=false,filter='All',logLimit=30,playerFilter='',focusMode=false;
+ const hint='Select a jersey, then a stat. Leave blank for team credit.';
  const undoLast=tap(receipt,'Undo last',()=>{
   const e=undoTarget(state,lastPlay,source.pending,uid,can);
   if(e)undo(e);
@@ -166,6 +167,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  undoLast.hidden=true;
  receipt.hidden=true;
  function note(text){
+  receipt.classList.remove('just-recorded');
   warning.textContent=text;
   receipt.hidden=!text&&undoLast.hidden;
   if(game.us!=null)receipt.hidden=true;
@@ -200,6 +202,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length||source.busy?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
   sync.dataset.synced=String(sync.textContent==='Synced');
   sync.dataset.health=failed||wakeStatus==='Check sync'?'review':cached||!navigator.onLine?'offline':pending.length||source.busy?'pending':'ready';
+  panel.querySelector('.bench-brief[open]')?.refresh();
  }
  watchWake(panel,()=>source,store.verify,crew.version,status=>{wakeStatus=status;paintSync();});
  panel.refreshMatch=(next,games)=>{
@@ -241,9 +244,38 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }).dataset.assign='yes';
 
  const buttons=tabs.filter(t=>t!=='Entry'||operator&&!tacticsOnly).map(t=>tap(nav,t,()=>{gameSettings.hidden=true;config.setAttribute('aria-expanded','false');tab=t;render();content.scrollTop=0;if(t===initialTab)nav.scrollLeft=0;}));
+ // Entry always leads, with coach information and scores beside it.
+ const priority=[initialTab,'Coach','Box score','Play log','Rotation','Shot charts','Game plan','Tactics'];
+ for(const label of new Set(priority)){
+  const view=buttons.find(b=>b.textContent===label);
+  if(view)nav.append(view);
+ }
  const returnButton=buttons.find(b=>b.textContent===initialTab);
  if(returnButton&&operator)returnButton.dataset.entry='true';
  nav.append(config);
+ const views=tap(nav,'Views',()=>{
+  const sheet=add(panel,'dialog',null,'view-picker');
+  sheet.setAttribute('aria-label','Game views');
+  tap(sheet,'Cancel',()=>sheet.close());
+  const grid=add(sheet,'div');
+  for(const item of nav.querySelectorAll('button')){
+   if(item.hidden||item===views)continue;
+   const b=tap(grid,item.textContent,()=>{sheet.close();item.click();item.focus({preventScroll:true});});
+   b.setAttribute('aria-pressed',String(item.textContent===tab));
+  }
+  sheet.onclose=()=>sheet.remove();sheet.showModal();
+ },'all-views');
+ views.setAttribute('aria-haspopup','dialog');
+ if(reports&&game.us==null){
+  const brief=tap(receipt,'Huddle',()=>{
+   if(!state||game.us!=null)return;
+   openBrief({panel,add,tap,names,crew,read:()=>({state,source,roster,wakeStatus}),go:label=>{
+    if(label==='Play log'){filter='All';periodOnly=false;playerFilter='';logLimit=30;}
+    buttons.find(b=>b.textContent===label)?.click();
+   }});
+  },'open-brief');
+  brief.setAttribute('aria-haspopup','dialog');
+ }
  const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  // Keep navigation accessible even far down the play log.
  panel.insertBefore(nav,receipt);
@@ -256,7 +288,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  for(const tip of stationTips(crew,uid))add(guide,'li',tip);
  const shortcuts=add(tools,'div',null,'entry-shortcuts');
  const focusButton=tap(shortcuts,'Focus',()=>{
-  const active=panel.classList.toggle('court-focus');
+  const active=panel.classList.toggle('court-focus');focusMode=active;
   focusButton.textContent=active?'Exit focus':'Focus';
   focusButton.setAttribute('aria-pressed',String(active));
   content.scrollTop=0;
@@ -291,14 +323,19 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(state&&!strip.hidden){
    const number=player.value.trim();
    const team=state.teams[side];
-   credit.textContent=names[side]+(number?' · #'+number:' · Team');
+   const off=number&&team.five.size===5&&!team.five.has(number);
+   credit.textContent=names[side]+(number?' · '+label(number)+(off?' · Off floor':''):' · Team');
+   strip.dataset.credit=off?'check':number?'player':'team';
    credit.title=credit.textContent;
    creditLine(team,number).forEach(([label,n],i)=>{
     figures[i].textContent=label+' '+n;
     figures[i].classList.toggle('foul-alert',label==='PF'&&n>=4);
    });
    for(const b of picks.querySelectorAll('[data-jersey]')){
-    const fouls=team.players.get(b.dataset.jersey)?.foul||0;
+    const stats=team.players.get(b.dataset.jersey);
+    const fouls=stats?.foul||0;
+    const line=(stats?.pts||0)+' PTS · '+fouls+' PF';
+    if(b.dataset.line!==line)b.dataset.line=line;
     if(fouls>=4)b.dataset.fouls=fouls;
     else delete b.dataset.fouls;
    }
@@ -377,6 +414,11 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    note('Location marked · '+names[e.side]+(shot?' · '+describePlay(shot):''));
   }
   else note(describePlay(e)+(e.answer||['timeout','clock','playClock'].includes(kind)?'':' · '+names[e.side]));
+  if(stat||extra.answer){
+   receipt.classList.add('just-recorded');
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    receipt.animate?.([{opacity:.65},{opacity:1}],{duration:190});
+  }
   if(kind==='fg'&&can('spot')&&!defer)pickShot(e);
   return true;
  }
@@ -484,6 +526,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   pendingLink.hidden=!source?.pending.length||(!source.failed&&!source.cached&&navigator.onLine&&game.us==null&&source.pending.every(q=>q.version===crew.version));
   if(!source?.data){
    panel.querySelector('.station-check')?.refresh();
+   panel.querySelector('.bench-brief[open]')?.close();
    panel.querySelector('.book-sheet')?.refresh();
    undoLast.hidden=true;receipt.hidden=true;
    sync.textContent=source?.failed?'Board unavailable':source?.cached?'Waiting for connection':'Connecting…';entry.hidden=true;return;
@@ -522,6 +565,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(tab==='Entry'&&operator&&!final){
    receipt.hidden=false;
    if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
+  }else if(reports&&!final&&(tab==='Box score'||(tacticsOnly&&tab==='Tactics'))){
+   if(warning.textContent===hint)warning.textContent='';
+   receipt.hidden=false;
   }else if(warning.textContent===hint)receipt.hidden=true;
   if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
@@ -610,19 +656,36 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    }
    for(const name of ['All','Mine','Shots','Fouls','Subs','Corrected','Voided'])choice(name,filter===name,()=>{filter=name;});
    choice('This period',periodOnly,()=>{periodOnly=!periodOnly;});
-   const rows=logSlice(state,filter,uid,periodOnly);
+   const who=add(options,'select');
+   who.setAttribute('aria-label','Filter plays by player');
+   who.add(new Option('All players',''));
+   const playersSeen=new Set();
+   for(const e of state.log){
+    if(!e.player)continue;
+    const key=e.side+'/'+e.player;
+    if(playersSeen.has(key))continue;
+    playersSeen.add(key);
+    const name=e.side?'':roster.find(x=>x.jersey===e.player)?.name;
+    who.add(new Option(names[e.side]+' · #'+e.player+(name?' '+name:''),key));
+   }
+   if(!playersSeen.has(playerFilter))playerFilter='';
+   who.value=playerFilter;
+   who.onchange=()=>{playerFilter=who.value;logLimit=30;render();content.scrollTop=0;};
+   const rows=logSlice(state,filter,uid,periodOnly).filter(e=>!playerFilter||e.side+'/'+e.player===playerFilter);
    add(info,'p',rows.length?Math.min(rows.length,logLimit)+' of '+rows.length+' plays · Newest first':'No plays match these filters.');
    showLog(info,rows.slice(0,logLimit));
    if(rows.length>logLimit)tap(info,'Show earlier plays',()=>{logLimit+=30;render();});
   }
   if(entry.hidden){
    panel.classList.remove('court-focus');
-   focusButton.setAttribute('aria-pressed','false');focusButton.textContent='Focus';
+
    return;
   }
+  panel.classList.toggle('court-focus',focusMode);
   teams.forEach((b,i)=>{b.className=i===side?'primary':'';b.setAttribute('aria-pressed',String(i===side));});
   const five=state.teams[side].five;
   if(swap)swap.hidden=five.size!==5;
+  picks.classList.toggle('five-set',five.size===5);
   const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
   const fingerprint=lineupKey(side,five,numbers,roster);
   if(fingerprint!==lastLineup){
@@ -687,6 +750,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    const focus=grades.filter(g=>g.met===false);
    review.textContent=focus.length?focus.length+' off target · Review plan':'Review all objectives';
    cards(feed,(focus.length?focus:grades).filter(g=>!can(g.key)).slice(0,2));
+  }
+  if(reports){
+   const unit=stint(state);
+   if(unit){
+    const marker=add(feed,'div',null,'unit-marker');
+    add(marker,'small','This stint');
+    add(marker,'strong',unit.points.join('–')+'  /  '+signed(unit.margin));
+   }
   }
   add(feed,'h3','Latest plays');
   showLog(feed,state.log.slice(0,6));

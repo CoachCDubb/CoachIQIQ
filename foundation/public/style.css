@@ -2088,3 +2088,78 @@ dialog.watch.center.doc-review{width:min(940px,96vw);max-height:94dvh;overflow:a
 .doc-review input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin:8px}
 .doc-results>button,.document-paste button{width:100%;min-height:46px}
 .document-paste{padding:8px 0}
+
+/* Courtside • readable at arm's length */
+#view nav small{letter-spacing:.14em;color:var(--muted)}
+#view nav button[aria-current=page],#view nav .active-section{background:var(--club-action,#075e51);color:white}
+#view nav button[aria-current=page] svg{color:inherit}
+.shared-board>.device-head{background:radial-gradient(ellipse at 48% 0%,#ffffff1a,transparent 64%),var(--club-banner,#102942);border-bottom:3px solid var(--club-primary,#00765a)}
+.shared-board .device-head .score-line strong{font-variant-numeric:tabular-nums;box-shadow:inset 0 1px #ffffff22,0 3px 10px #08142a30}
+.shared-board .board-nav button.all-views{display:none}
+.shared-board .play-receipt .stat-warning{flex:1;min-width:0;overflow-wrap:anywhere}
+.shared-board .play-receipt.just-recorded{box-shadow:inset 5px 0 #0ba577;background:color-mix(in srgb,#10b981 9%,var(--surface))}
+.shared-board .play-receipt .open-brief{background:var(--club-action,#075e51);color:white;font-weight:760;border-radius:10px;min-height:40px;padding:7px 16px;margin:3px 0}
+.shared-board .play-receipt button:not(.open-brief){text-decoration:underline;text-underline-offset:3px}
+.shared-board .credit-line[data-credit=player]{box-shadow:inset 4px 0 var(--club-primary,#00765a)}
+.shared-board .credit-line[data-credit=check]{background:#ffecbf;color:#603803}
+.shared-board .credit-line[data-credit=check] strong{color:#603803}
+.shared-board .stat-picks.five-set:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.shared-board .stat-picks.five-set>:not(.on-floor){grid-column:1/-1}
+.shared-board .stat-picks.five-set>button.on-floor{width:100%;min-width:0;min-height:58px;margin:0;padding:7px 3px;font-size:15px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.shared-board .stat-picks.five-set>button[data-line]::after{display:block;content:attr(data-line);letter-spacing:.02em;font-size:11px;line-height:1.4;margin:3px auto 0;font-weight:700}
+.shared-board .stat-picks.five-set>button[data-fouls]::after{padding:1px 2px}
+.shared-board .stat-picks.five-set>div:first-child{color:var(--muted);font-size:13px;font-weight:650}
+.shared-board .unit-marker{border-radius:12px;display:flex;align-items:center;justify-content:space-between;background:var(--secondary);padding:9px 12px;margin:0 0 8px}
+.shared-board .unit-marker small{text-transform:uppercase;color:var(--muted)}
+.shared-board .unit-marker strong{font-size:18px;font-variant-numeric:tabular-nums}
+.shared-board .log-options select{flex:1 0 165px;max-width:100%;min-width:0;padding:9px;min-height:46px;margin:0}
+.shared-board .stat-actions button{font-weight:750;touch-action:manipulation}
+.shared-board .scoring-pad button{font-size:clamp(17px,1.65vw,23px);font-weight:800;letter-spacing:-.03em}
+.shared-board .scoring-pad button.stat-make{background:linear-gradient(150deg,#087e67,#00634f);color:#fff;border:1px solid #086653;box-shadow:inset 0 -3px #062e282e}
+.shared-board .scoring-pad button.stat-miss{border:1px solid #e5ad92;background:#fff2eb;color:#92380f;box-shadow:inset 0 -2px #713d1812}
+.dark .shared-board .scoring-pad button.stat-miss{background:#412a25;color:#ffccad;border-color:#925844}
+.shared-board dialog:is(.bench-brief,.view-picker){width:min(720px,96vw);max-width:96vw;max-height:94dvh;background:var(--surface);color:inherit;overflow:auto;overscroll-behavior:contain;border:none;border-radius:20px;padding:0 18px 12px;box-shadow:0 26px 85px #04163466}
+.shared-board dialog.view-picker{width:min(440px,96vw);padding:14px}
+.view-picker>div,.brief-calls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.brief-calls>:only-child,.brief-calls>:last-child:nth-child(odd){grid-column:1/-1}
+.brief-bar,.brief-tabs,.brief-links{display:flex;align-items:center;gap:8px}
+.brief-bar{position:sticky;top:0;background:var(--surface);justify-content:space-between;padding:12px 0;z-index:1}
+.brief-bar strong{font-size:24px;letter-spacing:-.04em}
+.shared-board :is(.view-picker,.bench-brief) button{min-width:0;min-height:46px;font-size:15px;margin:0;padding:9px;white-space:normal;flex:1}
+.shared-board .view-picker>button{margin-bottom:12px}
+.shared-board .brief-bar button{flex:none;width:auto;padding:8px 17px}
+.shared-board :is(.view-picker,.bench-brief) button:is([aria-pressed=true],.primary){background:var(--club-action,#075e51);color:white}
+.brief-status{margin:0 0 12px;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.brief-status.incomplete{background:#ffecbf;color:#603803;padding:8px;border-radius:8px}
+.brief-hero{background:var(--club-banner,#102942);border-radius:15px;padding:14px 18px;margin:12px 0;color:#fff;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}
+.brief-hero strong{grid-column:2;grid-row:1/3;font-size:32px;letter-spacing:-.04em}
+.brief-hero small{color:white}
+.brief-hero>div{font-size:15px}
+.brief-calls .coach-cue{width:auto;max-height:none;padding:12px;font-size:15px}
+.brief-calls .coach-cue b,.brief-unit b{display:block;margin:4px 0;font-size:18px;line-height:1.25}
+.form-shots,.brief-unit{border:1px solid var(--line);border-radius:15px;margin:12px 0;padding:12px 15px;background:var(--surface)}
+.form-shots small,.brief-unit small{font-size:11px;color:var(--muted)}
+.form-shots>div{display:grid;grid-template-columns:minmax(0,1fr) 55px repeat(6,32px);gap:6px;align-items:center;margin-top:6px}
+.form-shots strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-shots span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;font-weight:780;background:var(--secondary);color:var(--muted);font-size:14px}
+.form-shots .hit{background:#c6f4df;color:#044f40}
+.form-shots .miss{background:#ffdfd2;color:#902e0d}
+.bench-brief>p{color:var(--muted);font-size:13px;margin:12px 0 0}
+@media(max-width:960px){
+ .shared-board .board-nav button.all-views{display:block;position:sticky;right:0;background:var(--surface);box-shadow:-5px 0 9px #04153415;color:var(--link);z-index:2;flex:0 0 auto}
+ .shared-board>.board-nav{scroll-padding-right:78px}
+}
+@media(max-width:640px){
+ .shared-board .stat-picks.five-set:not([hidden]){gap:4px}
+ .shared-board .stat-picks.five-set>button.on-floor{font-size:14px;padding:6px 2px}
+ .shared-board .stat-picks.five-set>button[data-line]::after{font-size:10px}
+ .shared-board .scoring-pad button{font-size:16px;padding-inline:3px}
+ .shared-board .play-receipt .open-brief{padding-inline:9px}
+ .shared-board dialog.bench-brief{padding-inline:12px}
+ .brief-calls{grid-template-columns:minmax(0,1fr)}
+ .brief-hero{display:block}
+ .brief-hero strong{display:block;font-size:26px}
+ .form-shots>div{grid-template-columns:minmax(0,1fr) 45px repeat(6,minmax(18px,24px));gap:3px;font-size:13px}
+ .form-shots span{font-size:11px}
+ .form-shots{padding:10px 7px}
+}
