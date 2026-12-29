@@ -2,6 +2,7 @@ import {openBrief,stint} from './bench-brief.js';
 import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
 import {editable,editPlay,periodName,overtime} from './correction.js';
+import {largeControls} from './coach-help.js';
 import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
@@ -286,6 +287,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  add(summary,'div',duties.join(' · '));
  const guide=add(summary,'ul',null,'station-tips');
  for(const tip of stationTips(crew,uid))add(guide,'li',tip);
+ add(guide,'li','A mistake? Use Undo last for your latest entry. For an older play, check Play log with the lead scorer.');
+ add(guide,'li','If an iPad goes offline, leave its board open. Tap the sync badge to check uploads before repeating a play.');
+ const size=tap(summary,'',()=>largeControls(!document.body.classList.contains('coach-large')));
+ size.dataset.coachSize='';
+ const large=document.body.classList.contains('coach-large');
+ size.textContent='Larger controls · '+(large?'On':'Off');
+ size.setAttribute('aria-pressed',String(large));
  const shortcuts=add(tools,'div',null,'entry-shortcuts');
  const focusButton=tap(shortcuts,'Focus',()=>{
   const active=panel.classList.toggle('court-focus');focusMode=active;

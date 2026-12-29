@@ -109,7 +109,7 @@ function login(create=false){
  <button type="button" id="reveal" aria-controls="password" aria-pressed="false">Show password</button>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
- <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>Stay signed out. Tap Pair iPad and show your coach the code.</p></div>
+ <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Stay signed out, tap Pair iPad and show your coach the code.</p></div>
  <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
  if(inviteId()){
   view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
@@ -695,6 +695,7 @@ function workspace(user){
    }
   }
   if(el('formWindow'))el('formWindow').onchange=e=>{formWindow=e.target.value;draw();el('formWindow')?.focus({preventScroll:true});};
+  view.querySelector('[data-act=larger]')?.setAttribute('aria-pressed',String(document.body.classList.contains('coach-large')));
   if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;highlight='';draw();};
  }
 
@@ -714,7 +715,7 @@ function workspace(user){
    if(act==='rehearse')return openHelp(2);
    if(act==='larger'){
     largeControls(!document.body.classList.contains('coach-large'));
-    draw();view.querySelector('[data-act=larger]')?.focus({preventScroll:true});return;
+    return;
    }
    if(act==='graphic'&&allowed(p,uid,'results')){
     const game=games.find(g=>g.id===id&&g.us!=null);

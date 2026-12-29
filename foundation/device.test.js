@@ -835,7 +835,7 @@ test('lesson chapters use unique local videos and searchable coach language',()=
   assert.equal(rows[0][1],0);
   assert.ok(rows.every(([,time],k)=>!k||time>rows[k-1][1]));
  }
- for(const [query,target] of [['subs','Make a substitution'],['WiFi','Handle lost Wi-Fi'],['pairing','Pair the manager iPad'],['undo','Correct a mistake'],['Excel','Bring in your documents']])
+ for(const [query,target] of [['How do I upload my roster?', 'Set up your season'],['connect my second iPad','Pair the manager iPad'],['fix the score','Correct a mistake'],['subs','Make a substitution'],['WiFi','Handle lost Wi-Fi'],['pairing','Pair the manager iPad'],['undo','Correct a mistake'],['Excel','Bring in your documents']])
   assert.ok(searchLessons(query).some(r=>r[2]===target),query);
  assert.deepEqual(searchLessons('nosuchlesson'),[]);
 });

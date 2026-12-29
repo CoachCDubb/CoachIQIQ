@@ -72,6 +72,10 @@ with sync_playwright() as pw:
     for step in ['#4 Reed','Make 2 PT','Undo last','#4 Reed','Make 3 PT','#12 Lee','Defensive rebounds','#23 Ellis','Personal fouls','Quick sub','Out #23 Ellis','In #15 Park','Reconnect','Box score','Game settings','Post final']:
         learn(step)
     expect(guide).to_contain_text('9 OF 9 COMPLETE')
+    learn('Try again without hints')
+    expect(guide).to_contain_text('What would you tap?')
+    learn('Show a hint')
+    expect(guide.locator('.lesson-feedback')).to_contain_text('Make 2 PT')
     learn('Leave practice')
     learn('Larger controls · Off')
     learn('Videos')
@@ -1315,6 +1319,11 @@ with sync_playwright() as pw:
     expect(shared_setup).to_contain_text('iPad paired',timeout=15000)
     guest=tablet.locator('.shared-board')
     expect(guest).not_to_contain_text('Staff-only notes')
+    guest.locator('.my-stats summary').tap()
+    guest.get_by_text('Larger controls · Off',exact=True).tap()
+    expect(guest.locator('[data-coach-size]')).to_have_attribute('aria-pressed','true')
+    guest.get_by_text('Larger controls · On',exact=True).tap()
+    guest.locator('.my-stats summary').tap()
     assert guest.evaluate("node=>node.style.getPropertyValue('--club-primary')")=='#4169E1'
     expect(guest.locator('.open-brief')).to_have_count(0)
     expect(guest.locator('.stat-picks')).to_contain_text('#00 L. Smith')
