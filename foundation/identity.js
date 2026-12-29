@@ -77,6 +77,12 @@ export function editIdentity({info,owner,prefs,links,save}){
   const check=hide[key]=add(add(prefsBox,'label','Hide '+text+' '),'input');
   check.type='checkbox';check.checked=prefs.hidden.includes(key);
  }
+ const nav=add(prefsBox,'details');add(nav,'summary','Simplify navigation');
+ add(nav,'p','Reopen Customize Home in Settings to restore hidden items. Pending staff requests always appear.');
+ for(const key of ['Teams','Players','Practice','Scouting','Staff'].filter(k=>links.includes(k))){
+  const check=hide['nav:'+key]=add(add(nav,'label','Hide '+key+' '),'input');
+  check.type='checkbox';check.checked=prefs.hidden.includes('nav:'+key);
+ }
  const bar=add(form,'div');bar.className='identity-actions';
  const status=add(bar,'span');status.setAttribute('role','status');
  const cancel=add(bar,'button','Cancel');cancel.type='button';cancel.onclick=()=>panel.close();
@@ -127,7 +133,7 @@ export function headquarters({info,teams,finals,plans,today,filter,prefs,safe}){
 // This context belongs to one signed-in workspace. Guest boards never load it.
 let current=null;
 export function setClub(p,info,media){
- current=p?{p,info,media,theme:brand(p)}:null;
+ current=p?{p,info,media,theme:brand(p),marks:new Map()}:null;
  const mark=p&&(asset(media,'logo','')||current.theme.logo);
  let icon=document.querySelector('link[data-club-icon]');
  if(!mark){icon?.remove();return;}
@@ -136,7 +142,9 @@ export function setClub(p,info,media){
 }
 export function clubMarks(team,opponent){
  if(!current)return [];
- return [asset(current.media,'logo',team)||current.theme.logo,opponent?asset(current.media,'opponent',team,opponent):''];
+ const key=JSON.stringify([team,opponent]);
+ if(!current.marks.has(key))current.marks.set(key,[asset(current.media,'logo',team)||current.theme.logo,opponent?asset(current.media,'opponent',team,opponent):'']);
+ return current.marks.get(key);
 }
 export function mast(root,team='',mode=''){
  if(!current)return;

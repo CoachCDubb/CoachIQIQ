@@ -1,3 +1,4 @@
+import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
 import {editable,editPlay,periodName,overtime} from './correction.js';
 import {stationTips} from './competition-data.js';
@@ -553,7 +554,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Report'&&final&&reports){
    if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
-   else mountRecap(info,sharedData(game,state),brand(p));
+   else {
+    mountRecap(info,sharedData(game,state),brand(p));
+    if(p.owner)tap(info,'Score graphic',()=>finalArt(game,p));
+   }
   }
   if(tab==='Box score'){
    if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source}),draftBook));

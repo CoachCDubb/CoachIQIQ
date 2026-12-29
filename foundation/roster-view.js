@@ -1,3 +1,4 @@
+import {clubMarks} from './identity.js';
 import {playerIdentity} from './player-identity.js';
 import {brand,crest} from './branding.js';
 import {previewRoster} from './roster-import.js';
@@ -45,7 +46,7 @@ function profile(body,person,program,{games,issues},school,db,owner){
  const rows=career(games,program,person.id);
  const title=add(body,'div');
  title.className='hero club-profile';
- const badge=add(title,'div');badge.className='club-badge';crest(badge,brand(school));
+ const badge=add(title,'div');badge.className='club-badge';crest(badge,{...brand(school),logo:clubMarks(person.team)[0]||brand(school).logo});
  const bio=add(title,'div');
  add(bio,'small',school.name+' · '+person.status+' · ID '+person.id.slice(0,8));
  add(bio,'h2',person.name);

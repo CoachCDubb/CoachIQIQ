@@ -2,6 +2,14 @@
 
 **Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 17** on every device. No data migration is required.
 
+**Home → Customize Home** is the program identity editor. The owner can add a motto, a coaching message, an emphasis, staff names and titles, standards, terminology and up to three goals. Everyone in the program can read those fields. Keep sensitive notes out. Mark goals achieved manually. Set season dates to limit the Home record strip. Without dates it counts all posted finals. Clear the emphasis when it changes.
+
+**My Home & shortcuts** saves up to four favorites and optional hidden sections per account, program and browser on this device. Restore them under **Settings → Customize Home**. Leave all four shortcuts empty for the default row. Staff only see features they have permission to use.
+
+**Players → open a profile → Edit player card** lets the owner add an approved headshot, height and role. Results staff can see and print these cards. Remove old headshots here before retiring a player. Identity and portraits are separate Firestore records. Include them in database backups.
+
+**History → Score graphic** previews a square PNG for a posted final. Check names, scores and image permissions before sharing. The image includes the score, date, team names, level and marks. It excludes player profiles, private notes and coaching messages. Downloading does not publish anything.
+
 Open **Home → Photos & logos** as the program owner. Choose a wide school-approved team photo, your logo or an opponent logo. All levels supplies a default. A selected level overrides it. Opponent names match the schedule ignoring case and repeated spaces. Members can view images and only the owner can change them. The private teamMedia subcollection is part of Firestore backups. Downloaded game reports are not media backups. Remove outdated photos in the same editor.
 
 For online suggestions choose Our logo or Opponent logo. The search starts only on Find logos. Refine the name with a city or state without editing the schedule. The browser makes anonymous requests directly to English Wikipedia, Wikimedia Commons and Wikimedia image hosting. Inspect the source and confirm permission before choosing Approve & save logo. A result is a candidate, not proof of school identity or licensing. Upload a file if the sources have no matching art or are blocked. Approved images use the same private storage as uploads. No API key is required.

@@ -618,3 +618,33 @@ test('lookup failures allow a second source, with an explicit error when both ar
  mock.mock.mockImplementation(async()=>{throw Error('Offline');});
  await assert.rejects(findLogos('East'),/Search unavailable/);
 });
+
+import {choices,daysOut,headquarters,seasonRecords} from './identity.js';
+import {navigation} from './workspace.js';
+import {scoreLine} from './final-art.js';
+
+test('HQ counts only posted scores for the selected level and inclusive local dates',()=>{
+ const finals=['2025-10-31','2025-11-01','2026-03-01','2026-03-02'].map(day=>({day,team:'JV',us:52,them:44}));
+ finals.push({...finals[2],us:null},{...finals[2],team:'Varsity',us:32});
+ const records=seasonRecords(['JV','Varsity','Freshman'],finals,{start:'2025-11-01',end:'2026-03-01'});
+ assert.deepEqual(records.map(r=>[r.count,r.record]),[[2,'2–0'],[1,'0–1'],[0,'0–0']]);
+ assert.equal(daysOut('2026-03-07','2026-03-09'),2);
+ const html=headquarters({info:{message:'<test>',goal1:'District',goal1Done:true},teams:['JV','Varsity'],filter:'JV',finals,
+  plans:['JV','Varsity'].map(team=>({team,state:'Scheduled',day:'2026-02-03'})),today:'2026-02-03',
+  prefs:{hidden:['records']},safe:s=>s.replaceAll('<','&lt;')});
+ assert.match(html,/&lt;test>/);assert.match(html,/1 of 1 goals met/);assert.match(html,/Practice today/);
+ assert.doesNotMatch(html,/Varsity|hq-records/);
+});
+
+test('personal layout preserves settings and pending requests and respects permissions',()=>{
+ const links=choices(()=>false,false);
+ for(const key of ['Players','Practice','Scouting','upload','season'])assert.ok(!links.includes(key));
+ const draw=requests=>navigation('Home',()=>true,requests,t=>t,['nav:Staff','nav:Teams','nav:Settings']);
+ assert.doesNotMatch(draw([]),/Staff|Teams/);assert.match(draw([]),/Settings/);assert.match(draw([{}]),/Staff \(1\)/);
+});
+
+test('score graphic accepts only posted public scoreboard fields',()=>{
+ const game={us:0,them:15,day:'2026-02-03',team:'JV',opponent:'West'};
+ assert.deepEqual(scoreLine({...game,crew:{},notes:'private',players:['student']},'East'),{...game,name:'East'});
+ assert.throws(()=>scoreLine({...game,us:null},'East'));
+});

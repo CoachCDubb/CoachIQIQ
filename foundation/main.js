@@ -453,7 +453,7 @@ function workspace(user){
    <div class="program-tools">${head&&page==='Home'?btn('Photos & logos','media'):''}${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
-   <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
+   <div class="workspace">${navigation(page,can,requests,btn,prefs.hidden)}<div class="desk">`;
    const walkthroughLink=options.basketball?btn('Program walkthrough','walkthrough'):'';
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
    if(options.basketball&&page==='Staff'){
@@ -620,7 +620,7 @@ function workspace(user){
     const owner=p.owner===uid,key=homeKey(),original=club;
     return editIdentity({info:club,owner,prefs:preferences(key),links:choices(k=>allowed(p,uid,k),owner),
      save:async(values,prefs)=>{
-      if(owner){
+      if(owner&&Object.entries(values).some(([k,v])=>v!==(original[k]??(typeof v==='boolean'?false:'')))){
        const path=doc(ref,'identity','current');
        try{
         await runTransaction(db,async tx=>{

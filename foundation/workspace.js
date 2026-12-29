@@ -13,9 +13,10 @@ export function gameDate(day,today){
   long:(day===today?'Today':weekday.format(date))+' · '+calendar.format(date)};
 }
 
-export function navigation(page,can,requests,btn){
+export function navigation(page,can,requests,btn,hidden=[]){
  const items=['Home','Game Day','History',...(can('scout')?['Scouting']:[]),...(can('practice')?['Practice']:[]),
-  'Teams',...(can('results')?['Players']:[]),'Staff','Settings'];
+  'Teams',...(can('results')?['Players']:[]),'Staff','Settings'].filter(t=>
+   t===page||!['Teams','Players','Practice','Scouting','Staff'].includes(t)||!hidden.includes('nav:'+t)||(t==='Staff'&&requests.length));
  return '<nav aria-label="Program">'+items.map(t=>
   (t==='Teams'?'<small>Program</small>':t==='Home'?'<small>Workspace</small>':'')+
   btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')+'<button type="button" class="nav-toggle" aria-label="All navigation" aria-expanded="false">More</button></nav>';
