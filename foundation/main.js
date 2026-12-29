@@ -1,3 +1,4 @@
+import {programLaunch} from './program-launch.js';
 import {scheduleBatch,pregame,staffGuide,accessLine,presets,setupAccess,destinations} from './competition-start.js';
 import {iqStore,inviteId,routeAccount} from './iq-store.js';
 import {coachIQ} from './iq-coach.js';
@@ -556,6 +557,7 @@ function workspace(user){
     html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
+    if(head&&options.basketball)html+=setting('Teams','Competition setup','Check every roster, load a schedule file and prepare your iPads.',btn('Competition setup','launch','','primary'));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
@@ -749,8 +751,10 @@ function workspace(user){
      connected:()=>navigator.onLine&&status.programs===''&&status.games===''});
     return;
    }
-   if(act==='onboard'&&p?.owner===uid&&p.teams?.length){
-    setupPanel=seasonSetup(p,filter,setupStore(db,active.id,uid,p),perform,IS_PRODUCTION);
+   if(p?.owner===uid&&((act==='launch'&&sportOf(p)==='basketball')||(act==='onboard'&&p.teams?.length))){
+    const store=setupStore(db,active.id,uid,p);
+    setupPanel=act==='launch'?programLaunch(p,store,perform,today,waiting):
+     seasonSetup(p,p.teams.includes(id)?id:filter,store,perform,IS_PRODUCTION);
     setupPanel.context=JSON.stringify([p.teams,p.season,p.name]);
     return;
    }

@@ -2057,3 +2057,18 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
  .staff-start>div{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){.tipoff,.staff-start,.finder-results button{transition:none}}
+
+/* Competition setup */
+.launch .center-hero{background:var(--club-banner,#10253e);border-bottom:5px solid var(--club-primary)}
+.launch .center-hero small{color:white}
+.launch .launch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:16px 0}
+.launch .launch-grid .center-row{margin:0;display:flex;flex-direction:column;padding:16px}
+.launch .launch-grid button:first-of-type{margin-top:auto}
+.launch .launch-grid button,.launch-list>button{width:100%}
+.launch .launch-line{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:12px 4px;cursor:pointer}
+.launch .launch-copy{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.launch .launch-copy strong{font-size:16px}
+.launch input[type=checkbox]{width:23px;height:23px;flex:none;margin:6px;vertical-align:middle;accent-color:var(--club-action)}
+.launch label,.launch button{overflow-wrap:anywhere;white-space:normal}
+.launch :is(input,select){max-width:100%;min-width:0}
+.launch .launch-list>p{position:sticky;top:0;background:var(--surface);padding:10px 0;font-size:14px;font-weight:650}
