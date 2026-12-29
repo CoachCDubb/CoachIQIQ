@@ -551,7 +551,8 @@ service cloud.firestore {
         function score(n) { return n is int && n >= 0 && n <= 999; }
         function validGame() {
           let g = request.resource.data;
-          return g.keys().hasOnly(['team','day','opponent','site','us','them','by','at','device'])
+          return g.keys().hasOnly(['team','day','opponent','site','us','them','by','at','device','time'])
+            && g.get('time','00:00').matches('([01][0-9]|2[0-3]):[0-5][0-9]')
             && g.team in parent().teams && g.team is string
             && g.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
             && g.opponent is string && g.opponent.size() > 0 && g.opponent.size() <= 80

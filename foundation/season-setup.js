@@ -38,7 +38,7 @@ export async function gameId(game){
 }
 export function setupStore(db,id,uid,p){
  const root=doc(db,'programs',id);
- const schedule=async()=>(await getDocsFromServer(collection(root,'games'))).docs.map(d=>d.data());
+ const schedule=async()=>(await getDocsFromServer(collection(root,'games'))).docs.map(d=>({...d.data(),id:d.id}));
  return {
   load:async()=>({directory:await readDirectory(db,id,p.teams),games:await schedule()}),
   async save(plan,stillOpen){
@@ -51,7 +51,7 @@ export function setupStore(db,id,uid,p){
    }
    await runTransaction(db,async tx=>{
     const now=(await tx.get(root)).data();
-    if(now?.owner!==uid||now.season!==p.season||JSON.stringify(now.teams)!==JSON.stringify(p.teams))changed();
+    if(now?.owner!==uid||now.name!==p.name||now.season!==p.season||JSON.stringify(now.teams)!==JSON.stringify(p.teams))changed();
     if(plan.players&&((await tx.get(roster)).data()?.version??0)!==plan.version)changed();
     const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
     if(snaps.some(s=>s.exists())||!stillOpen())changed();

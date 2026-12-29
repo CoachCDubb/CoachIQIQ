@@ -139,3 +139,46 @@ test('invalid dates, duplicates, oversized pastes and site conflicts block the e
  assert.throws(()=>scheduleRows(good,'JV',[{team:'JV',opponent:'East',site:'Away',day:'2027-02-28'}]),/different site/);
  assert.throws(()=>scheduleRows(Array.from({length:61},(_,i)=>'2/1/2027,East'+i+',Home').join('\n'),'JV',[]),/60 games/);
 });
+
+import {readPack,comparePack,launchRows} from './program-launch.js';
+const launchGame={team:'Varsity',day:'2027-01-01',opponent:'East',site:'Away'};
+const pack=games=>readPack(JSON.stringify({format:'CoachIQ schedule 1',program:'West',season:'2026',games}));
+test('schedule file enforces bounded, scheduled-only, unique matchups',()=>{
+ for(const change of [{day:'2027-02-29'},{time:'24:01'},{us:85},{site:'Unknown'},{opponent:'East\tWest'},{team:''}])
+  assert.throws(()=>pack([{...launchGame,...change}]));
+ assert.throws(()=>pack([launchGame,{...launchGame,opponent:' EAST '}]));
+ assert.throws(()=>pack([]));
+ assert.equal(pack([launchGame,{...launchGame,team:'JV'}]).teams.length,2);
+});
+test('mapping handles custom levels, skipped games, finals, doubleheaders and repeat uploads',()=>{
+ const file=pack([launchGame,{...launchGame,team:'JV'}]);
+ const map=new Map([['Varsity','Blue']]);
+ const compare=(games=[],date=launchGame.day)=>comparePack(file,map,games,date);
+ const [row,skip]=compare();
+ assert.equal(skip.blocked,'Team skipped');
+ assert.equal(row.game.team,'Blue');
+ assert.equal(row.blocked,'');
+ assert.equal(compare([row.game])[0].blocked,'Already scheduled');
+ assert.equal(compare([{...row.game,us:0}])[0].blocked,'Final on file');
+ assert.equal(compare([{...row.game,site:'Home'}])[0].blocked,'Site differs');
+ assert.ok(compare([{...row.game,opponent:'North'}])[0].caution);
+ assert.ok(compare([],'2027-01-02')[0].blocked);
+ map.set('JV','Blue');
+ assert.throws(()=>compare());
+});
+test('competition counts include secondary assignments and exclude inactive players and finals',()=>{
+ const players=[{team:'Varsity',status:'Active',extra:[{team:'JV',jersey:'1'}]},{team:'JV',status:'Inactive'}];
+ const rows=launchRows(['JV','Varsity'],players,[launchGame,{...launchGame,day:'2026-10-10'},{...launchGame,us:0,day:'2026-11-01'}],launchGame.day);
+ assert.deepEqual(rows.map(r=>[r.count,r.past,r.next?.opponent]),[[1,0,undefined],[1,1,'East']]);
+});
+
+import {tip,byTip} from './tip.js';
+test('tip times use the gym clock, put unknown tips last and survive import without review text',()=>{
+ const file=pack([{...launchGame,time:'19:30',review:'Verify'},{...launchGame,opponent:'West',time:'10:00'}]);
+ const rows=comparePack(file,new Map([['Varsity','V']]),[],launchGame.day);
+ assert.equal(rows[1].caution,'Verify');
+ assert.deepEqual(rows[1].game,{...launchGame,team:'V',time:'19:30'});
+ assert.deepEqual([launchGame,...rows.map(r=>r.game)].sort(byTip).map(g=>tip(g.time)),['10:00 AM','7:30 PM','']);
+ assert.equal(tip('12:00'),'12:00 PM');
+ assert.equal(tip('00:30'),'12:30 AM');
+});

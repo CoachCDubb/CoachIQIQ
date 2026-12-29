@@ -1,6 +1,6 @@
 # Phase 17 · Program and courtside design
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 18** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 18B** on every device. No data migration is required.
 
 **Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
 
@@ -103,7 +103,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 18**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 18B**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -131,7 +131,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 18** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 18B** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -535,3 +535,17 @@ Open Pregame check from the featured matchup or Staff to start the walkthrough o
 Find game or tool (Ctrl/Command + K) searches across teams and permitted tools. Games take priority on Enter. Game Day and History display 16 rows per section at first. Search and averages use the whole filtered schedule. Find game can surface an older result directly.
 
 For regular staff, use Staff → Review or Permissions. An access preset only fills the form. Verify the email, role and individual permissions before saving. Assign shared stat entry separately. For a game-only manager, pair the signed-out iPad from Assign stats instead.
+
+### Phase 18B · Competition setup
+
+Basketball owners can open Settings → Competition setup. Counts reflect active primary and secondary assignments. Five players is a useful minimum, not clearance to compete. Verify the actual game roster, duties and each device in Pregame check. The panel reads the directory and schedule from the server on demand. Close and reopen for changes made by other coaches.
+
+Load schedule file accepts a JSON object of up to 80 KB and 120 games. For example
+
+```json
+{"format":"CoachIQ schedule 1","program":"West","season":"2026–27","games":[
+ {"team":"Varsity","day":"2027-01-08","opponent":"East","site":"Away","time":"19:30","review":"Verify gym"}
+]}
+```
+
+Times and review notes are optional display hints. Team, date, opponent, site and optional 24-hour local tip time are saved as unscored games. Deploy matching Firestore rules before loading timed games. Add missing teams first or map levels to existing teams. Check the source and destination seasons before confirming. Past dates, existing matchups and finals are skipped. Review notes and potential same-day conflicts start unchecked. Repeating a file uses the same deterministic IDs as Season setup. Avoid concurrent manual schedule changes during import. No school data ships with the app.
