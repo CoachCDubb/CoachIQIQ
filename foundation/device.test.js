@@ -755,3 +755,39 @@ test('Current five starts at our last valid substitution and requires five jerse
  state.teams[0].five.pop();
  assert.equal(stint(state),null);
 });
+
+import {timeline,stamp,sharedPlays,soloPlays,clipRange,selectPlays} from './film-data.js';
+const log19=[1,1,2,3,3].map((period,i)=>({period,id:'p'+i,time:[1000,5000,9000,609000,614000][i]}));
+test('Film uses elapsed stat times with no clock events and resyncs after the break',()=>{
+ const anchors={1:{id:'p1',at:12}};
+ assert.deepEqual(timeline(log19,40,{anchors}).map(p=>p.at),[8,12,16,null,null]);
+ anchors[3]={id:'p3',at:24};
+ assert.deepEqual(timeline(log19,40,{anchors}).map(p=>p.at),[8,12,16,24,29]);
+ assert.deepEqual(timeline(log19,40,{anchors,separate:true,pins:{p4:26}}).map(p=>p.at),[8,12,null,24,26]);
+ assert.equal(timeline(log19,40,{anchors:{...anchors,3:{id:'p3',at:13}}})[2].status,'Check cut');
+ assert.deepEqual(clipRange(3,12,8,4),[0,7]);
+ assert.deepEqual(clipRange(11,12,8,4),[3,12]);
+ assert.equal(stamp(3672),'61:12');
+ assert.equal(stamp(null),'—');
+});
+test('Film isolates team and jersey credits, ignores voids, links shot location without duplicating plays',()=>{
+ const match={us:3,them:0,revision:8},fg={side:0,period:1,kind:'fg',time:2300,player:'00',value:3,made:true};
+ const board={revision:8,events:[{...fg,id:'a'},{...fg,id:'b',void:true},{...fg,id:'c',player:'0',made:false},
+  {...fg,id:'d',side:1,made:false},{id:'e',kind:'spot',time:2600,shot:'a',x:20,y:50},
+  {id:'f',kind:'clock',time:2700},{id:'g',kind:'playClock',time:2800}]};
+ const rows=sharedPlays(match,board);
+ assert.equal(rows.length,3);
+ assert.deepEqual(rows[0].dots,[{x:100,y:210,made:true}]);
+ assert.deepEqual(selectPlays(rows,{player:'0/00',group:'Threes'}).map(p=>p.id),['a']);
+ assert.deepEqual(selectPlays(rows,{side:'1',group:'Teaching tape'},['a','d']).map(p=>p.id),['d']);
+ assert.throws(()=>sharedPlays({...match,us:4},board));
+ assert.throws(()=>sharedPlays({...match,revision:7},board));
+});
+test('Solo plays use possession timestamps and never infer time for recovered trips',()=>{
+ const trip={timestamp:'2026-01-01T00:00:00Z',period:1,teamSide:'offense',playEvents:[{jersey:'00',type:'made3'}]};
+ const plays=soloPlays({possessions:[{...trip,possessionId:'one'},{...trip,possessionId:'two',recovered:true},{...trip,voided:true}]});
+ const anchors={1:{id:'one',at:0}};
+ assert.deepEqual(timeline(plays,100,{anchors}).map(p=>p.at),[0,null]);
+ assert.deepEqual(timeline(plays,100,{anchors,pins:{two:20}}).map(p=>p.at),[0,20]);
+ assert.equal(selectPlays(plays,{player:'0/00',group:'Makes'}).length,2);
+});

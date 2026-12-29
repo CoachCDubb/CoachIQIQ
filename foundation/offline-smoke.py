@@ -493,6 +493,10 @@ with sync_playwright() as pw:
     season.get_by_text('Clear filters',exact=True).tap()
     expect(season).to_contain_text('Opponent history')
     season.get_by_text('Close',exact=True).tap()
+    review.tap('[data-act=film]')
+    film=review.locator('.film-room')
+    expect(film.locator('.film-intro')).to_contain_text('POSSESSIONS',timeout=15000)
+    film.get_by_text('Close',exact=True).tap()
     review.tap('[data-act=report]')
     report=review.locator('.postgame')
     expect(report.locator('.hero')).to_contain_text('Varsity 8 – 2 East')
@@ -812,7 +816,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18E')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 19B')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -832,7 +836,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 18E\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 19B\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1178,6 +1182,12 @@ with sync_playwright() as pw:
     combined.locator('[data-profile]').tap()
     expect(combined.locator('[data-goal]')).to_have_value('2')
     combined.get_by_text('Close',exact=True).tap()
+    page.locator('.fixture',has_text='Crew Test').get_by_text('Film Room',exact=True).tap()
+    film=page.locator('.film-room')
+    expect(film.locator('.film-intro')).to_contain_text('PLAYS',timeout=15000)
+    film.get_by_label('Player',exact=True).select_option('0/00')
+    expect(film.locator('.film-list')).to_contain_text('#00')
+    film.get_by_text('Close',exact=True).tap()
     page.locator('.fixture',has_text='Crew Test').get_by_text('Box score',exact=True).tap()
     expect(primary.locator('.shared-score')).to_contain_text('FINAL')
     expect(primary.locator('.stat-actions button')).to_have_count(0)
