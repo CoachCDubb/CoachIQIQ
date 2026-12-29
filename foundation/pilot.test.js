@@ -112,3 +112,14 @@ test('paired stations receive only validated palette fields',()=>{
  const colors=gameColors({color:'#4169e1',secondary:'bad',accent:'#383E42',name:'private',staff:{team:'secret'},logo:'data:image/png;base64,AAAA'});
  assert.deepEqual(colors,{color:'#4169E1',secondary:'#FFFFFF',accent:'#383E42'});
 });
+test('Hosting propagation retries transient failures but never accepts stale data',async()=>{
+ const assets=new Map([['index.html',Buffer.from('ok')],['app.js',Buffer.from('new')]]);
+ let root=0,app=0;
+ await verifySite('school-123',assets,async url=>{
+  if(url.endsWith('/')){root++;return new Response('ok');}
+  if(++app===1)throw Error('temporary failure');
+  return new Response(app===2?'stale':'new');
+ },[0,0]);
+ assert.equal(app,3);assert.equal(root,1);
+ await assert.rejects(verifySite('school-123',assets,async()=>new Response('stale'),[0]),/app.js .*index.html/);
+});

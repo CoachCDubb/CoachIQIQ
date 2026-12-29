@@ -77,3 +77,9 @@ export function rapidRepeat(last,signature,number,time){
 export function canUndoPeriod(state,event){
  return event.kind!=='period'||state.log.find(e=>!e.void)?.id===event.id;
 }
+
+// Corrections preserve the event ID. An open queue must refresh its labels
+// and click handlers when the lead moves an attempt to another player.
+export function locationQueueKey(count,defer,shots){
+ return JSON.stringify([count,defer,shots.map(e=>[e.id,e.edits?.length||0,e.side,e.player,e.value,e.made])]);
+}

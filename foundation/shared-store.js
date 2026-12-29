@@ -110,14 +110,14 @@ export function connectBoard(db,program,game,uid,changed){
    });
   },
   async finish(revision){
-   if(queue.size||failed()||cached||!navigator.onLine)throw Error('Wait for sync.');
+   if(queue.size||sending.size||failed()||cached||!navigator.onLine)throw Error('Wait for sync.');
    await runTransaction(db,async tx=>{
     const g=(await tx.get(fixture)).data(),board=(await tx.get(ref)).data();
-    if(g.us!=null||g.crew.version!==game.crew.version||revision!==board.revision)
+    if(g.us!=null||g.crew.period!==uid||g.crew.version!==game.crew.version||revision!==board.revision)
      throw Error('Game changed');
     const stats=summarize(board.events);
     const audit=gameCheck(stats,g.crew);
-    if(disposed||cached||!navigator.onLine||audit.issues.length||audit.running||queue.size||failed())throw Error('Review final before posting.');
+    if(disposed||cached||!navigator.onLine||audit.issues.length||audit.running||queue.size||sending.size||failed())throw Error('Review final before posting.');
     const [us,them]=audit.sides.map(s=>s.score);
     const grades=evaluate(g.crew,stats).map(({met,value})=>({met,value}));
     tx.update(fixture,{us,them,revision,grades,by:uid,at:serverTimestamp()});

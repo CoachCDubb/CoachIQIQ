@@ -193,3 +193,28 @@ test('station confirmation needs a matching server revision, plan and clean onli
  assert.equal(status({data:{revision:11}}),'Board changed');
  assert.equal(status({},true,{...proof,plan:3}),'Assignments changed');
 });
+test('damaged offline values cannot inflate a score or break a lineup on reload',()=>{
+ const storage={getItem(k){return this[k];}};
+ const bad=[{kind:'bogus'},{value:4},{made:'false'},{period:0},{time:-1},{player:'A'},
+  {kind:'sub',five:['1','1','2','3','4'],value:undefined,made:undefined}];
+ bad.forEach((patch,i)=>{const item=write({...shot,id:id(i),...patch});storage['p:'+item.id]=JSON.stringify(item);});
+ const result=restoreWrites(storage,'p:','lead');
+ assert.equal(result.unreadable,bad.length);assert.equal(result.queue.size,0);
+});
+test('balanced scores cannot conceal incorrect non-scoring player credits',()=>{
+ for(const kind of ['oreb','dreb','foul','ast','stl','blk','to','charge','loose','deflection','paint']){
+  const state=summarize(['0','00'].map((player,i)=>({id:id(i),kind,player,side:0,period:1,time:i})));
+  assert.deepEqual(gameCheck(state,{}).issues,[]);
+  state.teams[0].players.get('0')[kind]--;
+  state.teams[0].players.get('00')[kind]++;
+  assert.equal(gameCheck(state,{}).issues.length,2);
+ }
+});
+
+import {locationQueueKey} from './bench.js';
+test('shot queue refreshes when a correction retains the original attempt ID',()=>{
+ const key=s=>locationQueueKey(1,false,[s]);
+ assert.equal(key(shot),key({...shot}));
+ for(const patch of [{side:1},{player:'4'},{made:false},{value:3},{edits:[{}]}])
+  assert.notEqual(key(shot),key({...shot,...patch}));
+});

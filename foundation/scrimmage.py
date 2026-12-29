@@ -305,7 +305,8 @@ def station_matrix(browser, url, provision, compare_station, count):
         if i>1:
             setup.locator('.assignment-list button').nth(i).tap()
             picker=setup.locator('.individual-stats')
-            picker.get_by_label(duties[i]).check()
+            for label in (duties[i:] if i==count-1 else [duties[i]]):
+                picker.get_by_label(label).check()
             tap(picker,'Apply assignments')
     lead.once('dialog',lambda d:d.accept())
     tap(setup,'Publish setup')
@@ -356,6 +357,13 @@ def station_matrix(browser, url, provision, compare_station, count):
     tap(boards[0],'Post final')
     expect(boards[0].locator('.game-recap')).to_be_visible(timeout=15000)
     for b in boards[1:]: expect(b).to_have_count(0,timeout=15000)
+    tap(boards[0],'Box score')
+    with lead.expect_download() as result:
+        tap(boards[0],'Export box score CSV')
+    rows=list(csv.DictReader(result.value.path().read_text(encoding='utf-8-sig').splitlines()))
+    home,away=[r for r in rows if r['Player']=='Total']
+    assert [int(home[key]) for key in ('PTS','3PM','DRB','AST','STL','BLK')]==[48,16,16,16,16,16],home
+    assert [int(away[key]) for key in ('PTS','FGM','FGA')]==[32,16,32],away
     for tab in clients: tab.context.close()
     assert not errors,errors
     print('FULL GAME',count,'touch clients · four quarters · 48-32 · server stamps matched',flush=True)

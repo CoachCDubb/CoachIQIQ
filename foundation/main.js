@@ -561,9 +561,26 @@ function workspace(user){
    }
   }
   if(p)html+='</div></div>';
+  // A live schedule or media snapshot should not silently change the coach's target.
+  const chosenGame=el('setup-game')?.value;
+  const chosenScore=el('scorePick')?.value;
+  const openMatch=view.querySelector('[data-match-id]:has(.match-more[open])')?.dataset.matchId;
   const navLeft=view.querySelector('nav')?.scrollLeft||0;
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
+  const setupGame=el('setup-game');
+  if(chosenGame!=null&&setupGame){
+   if([...setupGame.options].some(o=>o.value===chosenGame))setupGame.value=chosenGame;
+   else{
+    setupGame.add(new Option('Game changed · select another matchup','',true,true),0);
+    setupGame.firstElementChild.disabled=true;
+    const button=view.querySelector('[data-act=setup-game]');
+    button.disabled=true;setupGame.onchange=()=>button.disabled=false;
+   }
+  }
+  if(openMatch)for(const card of view.querySelectorAll('[data-match-id]')){
+   if(card.dataset.matchId===openMatch&&card.querySelector('.match-more'))card.querySelector('.match-more').open=true;
+  }
   refreshConnection();refreshPending();
   if(highlight)for(const card of view.querySelectorAll('[data-match-id]'))card.classList.toggle('found-game',card.dataset.matchId===highlight);
   if(el('program'))el('program').onchange=e=>{if(link)dismissLink();choose(all.find(d=>d.id===e.target.value));};
@@ -605,6 +622,9 @@ function workspace(user){
    const sample=games.find(g=>g.id===e.target.value);
    if(sample)el('scoreRead').textContent=sample.team+' '+sample.us+' – '+sample.them+' '+sample.opponent;
   };
+   if(chosenScore&&[...picker.options].some(o=>o.value===chosenScore)){
+    picker.value=chosenScore;picker.dispatchEvent(new Event('change'));
+   }
   }
   if(el('formWindow'))el('formWindow').onchange=e=>{formWindow=e.target.value;draw();el('formWindow')?.focus({preventScroll:true});};
   if(el('filter'))el('filter').onchange=e=>{filter=e.target.value;draw();};
