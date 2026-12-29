@@ -79,6 +79,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
    if(can('results'))action(box,'Check roster','tour-roster',game.id);
   }
   if(final&&crew)action(box,'Review box score','shared',game.id);
+  if(final&&can('results'))action(box,'Film Room','film',game.id);
   if(final)action(box,'Open history','all-finals');
   if(rows.length){
    const roster=add(box,'details');

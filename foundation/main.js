@@ -222,7 +222,7 @@ function workspace(user){
    notice='Game unavailable. Check the program or ask the coach for a current link.';
    draw();return;
   }
-  highlight=id;page='Game Day';filter='';draw();
+  highlight=id;page=games.find(g=>g.id===id).us!=null?'History':'Game Day';filter='';search='';draw();
   const card=[...view.querySelectorAll('[data-match-id]')].find(c=>c.dataset.matchId===id);
   if(card){
    card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center'});
@@ -510,12 +510,12 @@ function workspace(user){
       const avg=key=>(rows.reduce((sum,g)=>sum+g[key],0)/rows.length).toFixed(1);
       el('historyRows').innerHTML=rows.length?
        `<div class="counts"><div>Games<b>${rows.length}</b></div><div>Avg scored<b>${avg('us')}</b></div><div>Avg allowed<b>${avg('them')}</b></div></div>`+batch(rows,'history'):
-       '<p>No results match these filters.</p>';
+       '<p>No finals found. Clear the opponent or date and choose All teams. For unposted games, open Game Day.</p>';
      }
      el('search').oninput=e=>{search=e.target.value;sizes.history=16;update();};
      update();
     };
-    if(can('results'))html+='<p>Detailed reports require a final cloud backup. Score-only games stay in the record.</p>';
+    if(can('results')&&options.basketball)html+='<details class="bench-guide"><summary>How do I review a game or match film?</summary><p>Shared iPads · Open Box score for the report and play log. Single tracker · Game report needs a final cloud backup. Score-only games have no play times.</p><p>Film Room · Choose your local recording. Pause at the selected basket and tap Sync here. Check each period after a camera break. The clock is optional.</p></details>';
    }
    if(page==='Home'||page==='Game Day'){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
@@ -560,12 +560,13 @@ function workspace(user){
     html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
-    if(head&&options.basketball)html+=setting('Teams','Competition setup','Check every roster, load a schedule file and prepare your iPads.',btn('Competition setup','launch','','primary'));
+    if(head&&options.basketball)html+=setting('Teams','Competition setup','Check rosters and prepare iPads. Use Season setup to import roster and schedule documents.',btn('Competition setup','launch','','primary')+(teams.length?btn('Season setup','onboard'):''));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
-    html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock.',
+    html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
-    html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
+    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot'));
+    if(options.basketball)html+=setting('Game Day','Coach help','Start here for onboarding, pregame checks, manager training and a staff briefing.',btn('Program walkthrough','walkthrough'));
+    html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
     html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
@@ -909,6 +910,7 @@ function workspace(user){
     return;
    }
    if(act==='schedule-list'||act==='all-finals'){
+    if(act==='all-finals'&&id==='film'){filter='';highlight='';}
     page=act==='schedule-list'?'Game Day':'History';search='';draw();window.scrollTo(0,0);return;
    }
    if(act==='tour-roster'&&allowed(p,uid,'results')){
