@@ -42,7 +42,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
    const jump=document.createElement('button');jump.textContent=label;
    jump.onclick=()=>{modal.close();go(act,id);};shortcuts.append(jump);
   }
-  modal.querySelector('p').textContent=found.length?found.length+' games · Enter opens the first result':tools.length?'Enter opens '+tools[0][0]:'No matches. Check your program or try another team.';
+  modal.querySelector('p').textContent=found.length?found.length+' games · Enter opens the first result':tools.length?'Enter opens '+tools[0][0]:'No matches. Try a date, opponent or tool name. Your staff permissions control which tools appear.';
   list.replaceChildren();
   for(const g of found.slice(0,limit)){
    const button=document.createElement('button');

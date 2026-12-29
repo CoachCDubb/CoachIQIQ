@@ -797,3 +797,16 @@ test('Film list groups nearby actions only within one period, orders pins and sk
  const rows=[{period:1,at:12},{period:1,at:10},{period:1,at:null},{period:2,at:13},{period:2,at:20}];
  assert.deepEqual(reelFor(rows).map(({first,last})=>[first.at,last.at]),[[10,12],[13,13],[20,20]]);
 });
+
+test('coach searches lead to permitted film, setup and training tools',()=>{
+ const school={...p,teams:['Varsity']};
+ const find=(uid,query)=>destinations(school,uid,true).filter(([label,,,hints])=>
+  query.split(' ').every(word=>(label+' '+hints).toLowerCase().includes(word))).map(d=>d[1]);
+ assert.ok(find('head','import schedule').includes('onboard'));
+ assert.ok(find('head','pair ipad').includes('nav'));
+ assert.deepEqual(find('stat','video'),['all-finals']);
+ assert.deepEqual(find('viewer','film'),[]);
+ assert.deepEqual(find('stat','season setup'),[]);
+ assert.ok(find('viewer','help').includes('walkthrough'));
+ assert.deepEqual(find('former','settings'),[]);
+});

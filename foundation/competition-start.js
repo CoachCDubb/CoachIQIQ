@@ -12,15 +12,21 @@ export function scheduleBatch(rows,size,highlight){
 
 export function destinations(p,uid,basketball){
  if(!p?.members.includes(uid))return [];
- const entries=[['Home','nav','Home','program'],['Game Day','nav','Game Day','schedule games'],['History','nav','History','finals scores']];
+ const entries=[['Home','nav','Home','program'],['Game Day','nav','Game Day','schedule games calendar live scoreboard pregame check shared stats rotation substitutions huddle timeouts'],['History','nav','History','finals scores postgame results box score']];
+ if(p.owner===uid){
+  if(p.teams?.length)entries.push(['Season setup','onboard','','import upload roster schedule spreadsheet excel pdf sheets documents']);
+  entries.push(['Photos & logos','media','','school team picture opponent logo branding']);
+  if(basketball)entries.push(['Competition setup','launch','','roster schedule checklists']);
+ }
  if(allowed(p,uid,'results')){
   entries.push(['Players','nav','Players','roster profiles']);
-  if(basketball)entries.push(['Season analytics','season','','reports shooting charts'],['Backup & recovery','backups','','restore']);
+  if(basketball)entries.push(['Film Room in History','all-finals','film','video clips replay highlights teaching tape'],['Season analytics','season','','reports shooting shot charts trends lineup minutes statistics'],['Backup & recovery','backups','','restore']);
  }
  if(allowed(p,uid,'practice'))entries.push(['Practice','nav','Practice','attendance development drills']);
  if(allowed(p,uid,'scout'))entries.push(['Scouting','nav','Scouting','game plan opponent']);
- if(basketball)entries.push(['Device checks','pilot','','ipad storage sync'],['Program walkthrough','walkthrough','','onboarding training']);
- entries.push(['Teams','nav','Teams','levels'],['Staff','nav','Staff','invite permissions'],['Settings','nav','Settings','account branding']);
+ if(basketball)entries.push(['Device checks','pilot','','ipad storage sync offline network gym rehearsal'],['Program walkthrough','walkthrough','','onboarding training help getting started checklist manager briefing']);
+ entries.push(['Customize Home','identity','','shortcuts favorites layout'],['Account & privacy','privacy','','sign in password email account access sign out']);
+ entries.push(['Teams','nav','Teams','levels'],['Staff','nav','Staff','invite permissions'],['Settings','nav','Settings','account branding display dark mode pair ipad assign stats devices manager setup play clock shot clock']);
  return entries;
 }
 

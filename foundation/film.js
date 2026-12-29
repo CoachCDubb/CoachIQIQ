@@ -33,13 +33,13 @@ export function openFilm(db,program,match,uid){
  panel.showModal();
  getDocFromServer(doc(db,'programs',program,match.crew?'statBoards':'recovery',match.id)).then(s=>{
   if(!panel.open)return;
-  if(!s.exists()){loading.textContent='Score only. Film matching needs a final shared log or a locked solo backup.';return;}
+  if(!s.exists()){loading.textContent='No saved play log. Check the original scoring device and Backup & recovery in Settings. A score alone cannot be matched to film.';return;}
   const data=s.data();
   const rows=match.crew?sharedPlays(match,data):soloPlays(lockedGame(data,{...match,program}));
   if(!rows.length){loading.textContent='No recorded plays to match for this game.';return;}
   loading.remove();
   mountFilm(panel,match,rows,[uid,program,match.id,data.revision]);
- }).catch(()=>{loading.textContent='Could not verify the final log. Check your connection, results access and posted score, then reopen Film Room.';});
+ }).catch(()=>{loading.textContent='Could not verify this game. Reconnect and compare the posted score with the play log. Check results access and the final backup before reopening Film Room.';});
  return panel;
 }
 
@@ -54,8 +54,8 @@ export function mountFilm(panel,match,plays,scope){
  const stage=add(left,'div',null,'film-stage');
  const intro=add(stage,'div',null,'film-intro');
  add(intro,'small',plays.length+(solo?' POSSESSIONS':' PLAYS')+'   /   LOCAL VIDEO');
- add(intro,'h2','Bring the game back.');
- add(intro,'p','Choose the recording, find one play and match it. No game clock needed.');
+ add(intro,'h2','Match a play to your video');
+ add(intro,'p','Choose a video from this device. Pause at the selected play and tap Sync here. No game clock needed.');
  const file=add(left,'input');file.type='file';file.accept='video/*,.mov,.mp4,.m4v,.webm';file.hidden=true;
  button(intro,'Choose game film',()=>file.click(),'film-main');
  const v=add(stage,'video');v.playsInline=true;v.controls=true;v.preload='metadata';v.hidden=true;
