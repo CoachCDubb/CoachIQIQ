@@ -1,3 +1,5 @@
+import {iqStore,inviteId,routeAccount} from './iq-store.js';
+import {coachIQ} from './iq-coach.js';
 import {athleteRoute,athleteEditor,renderAthlete} from './athletes.js';
 import {getDocsFromServer,getDocFromServer} from 'firebase/firestore';
 import {setClub,headquarters,preferences,choices,quickLinks,editIdentity} from './identity.js';
@@ -99,6 +101,11 @@ function login(create=false){
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
  <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Get a code for your coach.</p></div>
  <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
+ if(inviteId()){
+  view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
+  view.querySelector('.coach-intro').textContent='Use your player email. Your coach will confirm your roster spot.';
+  view.querySelector('.pair-entry').hidden=true;
+ }
  el('reveal').onclick=()=>{
   const visible=el('password').type==='password';
   el('password').type=visible?'text':'password';
@@ -149,7 +156,7 @@ function show(user){
   view.querySelector('h1').textContent='GameDay · Single game';
   stop=managerScreen(db,route,el('content'));return;
  }
- stop=workspace(user);
+ stop=routeAccount(db,user,el('content'),()=>workspace(user));
 }
 import {asset,mediaId,mediaEditor,showPhoto,mediaUrl} from './team-media.js';
 import {getDoc,doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
@@ -316,7 +323,7 @@ function workspace(user){
   }
  }
  function clear(){
-  for(const el of document.querySelectorAll('.score-art[open],.identity-panel[open]'))el.close();
+  for(const el of document.querySelectorAll('.iq-preview[open],.iq-office[open],.score-art[open],.identity-panel[open]'))el.close();
   dailyPlans(false);club={};setClub(null);
   document.querySelector('dialog.team-media[open]')?.close();
   document.querySelector('dialog.full-photo[open]')?.close();
@@ -455,7 +462,7 @@ function workspace(user){
    <div class="program-tools">${head&&page==='Home'?btn('Photos & logos','media'):''}${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
-   <div class="workspace">${navigation(page,can,requests,btn,prefs.hidden)}<div class="desk">`;
+   <div class="workspace">${navigation(page,can,requests,btn,prefs.hidden,head)}<div class="desk">`;
    const walkthroughLink=options.basketball?btn('Program walkthrough','walkthrough'):'';
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
    if(options.basketball&&page==='Staff'){
@@ -535,7 +542,7 @@ function workspace(user){
     html+='<h2>Settings</h2><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
-    if(head)html+=setting('Teams','Athletes','Preview and share a team update. No athlete account needed.',btn('Athlete page','athletes'));
+    if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
@@ -618,6 +625,9 @@ function workspace(user){
    if(act==='pin'&&choices(k=>allowed(p,uid,k),p?.owner===uid).includes(id)){
     const [,action,target]=quickLinks[id];
     return perform({act:action,id:target});
+   }
+   if(act==='nav'&&id==='PlayerIQ'&&p?.owner===uid){
+    return coachIQ({p,motto:club.motto||'',logo:asset(media,'logo',''),store:iqStore({db,ref,p,games,club})});
    }
    if(act==='athletes'&&p?.owner===uid){
     const pages=collection(ref,'athletePages');
@@ -986,7 +996,7 @@ if(athleteMode(location.hash)){
 }else onAuthStateChanged(auth,show);
 
 window.addEventListener('hashchange',event=>{
- if(athleteMode(location.hash)||athleteMode(new URL(event.oldURL).hash))return location.reload();
+ if(inviteId()||new URL(event.oldURL).hash.startsWith('#player=')||athleteMode(location.hash)||athleteMode(new URL(event.oldURL).hash))return location.reload();
  if(staffRoute(location.hash)&&!document.querySelector('dialog[open]'))show(auth.currentUser);
  else if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
 });

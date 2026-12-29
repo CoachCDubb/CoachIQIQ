@@ -7,6 +7,7 @@ const paths={
  Practice:'M5 4h14v17H5zM9 3h6v4H9zM9 14l2 2 5-5',
  Teams:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6',
  Players:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21q0-6 8-6t8 6',
+ PlayerIQ:'M4 4h16v12H4zM9 20h6M12 16v4M10 7l5 3-5 3z',
  Staff:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 20q0-5 6-5t6 5m2-16q7 4 0 8m1 3q5 0 5 5',
  Settings:'M3 7h5m4 0h9M3 17h9m4 0h5M8 5h4v4H8zm4 10h4v4h-4z'
 };

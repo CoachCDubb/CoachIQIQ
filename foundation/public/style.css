@@ -1813,3 +1813,46 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 .athlete-card strong{display:block;font-size:20px;white-space:pre-line;margin-top:5px}
 .athlete-card p{margin:8px 0 0;font-size:15px}
 .athlete-reader{background:white;color:#112f49;border-radius:20px;padding:18px;box-shadow:0 10px 36px #10233b12}
+.iq-office,.iq-preview{width:min(94vw,740px);max-height:94dvh;padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:22px;background:var(--surface);color:inherit;overflow:auto;overscroll-behavior:contain}
+.iq-preview{width:min(96vw,510px);padding:12px}
+.iq-office::backdrop,.iq-preview::backdrop{background:#07162edb}
+.iq{font-size:16px;line-height:1.45;overflow-wrap:anywhere;text-align:left}
+.iq-top,.iq-hero{background:radial-gradient(ellipse at 110% 0%,var(--club-action),transparent 75%),linear-gradient(140deg,#09162c,var(--club-deep));color:white;border-radius:16px;padding:22px}
+.iq-top button{width:auto;float:right;margin:0}
+.iq-top h2,.iq-hero h2{color:white;font-size:30px;margin:10px 0 0;letter-spacing:-1px}
+.iq small{font-size:11px;text-transform:uppercase;font-weight:800;letter-spacing:1.3px}
+.iq label{display:block;font-size:14px;font-weight:650;margin:12px 0}
+.iq :is(input,textarea,select){font:inherit;font-size:16px;width:100%;border:1px solid var(--line);padding:10px;border-radius:10px;color:inherit;background:var(--surface);display:block;margin:6px 0;min-height:44px}
+.iq textarea{min-height:82px}
+.iq input[type=checkbox]{width:22px;height:22px;min-height:0;float:left;margin:0 10px 0 0;accent-color:var(--club-action)}
+.iq details{background:var(--secondary);padding:14px;border:1px solid var(--line);border-radius:14px}
+.iq summary{font-weight:750}
+.iq button,.iq-preview>button{min-height:45px;width:auto;margin:5px 0;padding:10px 14px;font-size:15px}
+.iq button.iq-primary{background:var(--club-action);color:white;border:0}
+.iq button.iq-danger{color:#aa233d;background:#fff4f4;border-color:#eac6c6}
+.iq-actions,.iq-row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:10px}
+.iq-actions{position:sticky;bottom:0;padding:8px;background:var(--surface);border-top:1px solid var(--line)}
+.iq-event{border-top:1px solid var(--line)}
+.iq-player{max-width:580px;margin:auto}
+.iq-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px 0;background:var(--surface);position:sticky;top:0;z-index:2}
+.iq .iq-tabs button{display:grid;justify-items:center;align-content:center;gap:5px;min-width:0;background:transparent;border:0;color:var(--muted);font-size:clamp(10px,2.65vw,12px);padding:8px 0;margin:0;letter-spacing:-.3px}
+.iq .iq-tabs button.chosen{color:white;background:var(--club-action)}
+.iq-hero{overflow:hidden;position:relative;min-height:165px;padding-right:28%}
+.iq-hero em{display:block;margin-top:16px;font-size:15px}
+.iq-hero img{object-fit:contain;background:white;padding:3px;border-radius:12px}
+.iq-hero .iq-logo{display:block;width:50px;height:50px;margin-bottom:10px}
+.iq-hero .iq-face{width:24%;height:auto;max-height:145px;position:absolute;right:12px;bottom:20px}
+.iq-tile{margin:12px 0;padding:18px;background:var(--surface);border-radius:16px;box-shadow:0 5px 20px #0c25430b;border:1px solid var(--line)}
+.iq-tile small,.iq-tile a{color:var(--club-action);font-weight:750}
+.dark .iq-tile small,.dark .iq-tile a{color:var(--club-night)}
+.iq-tile a{display:block;margin:12px 0}
+.iq-tile h3{margin:6px 0;font-size:21px;letter-spacing:-.5px;white-space:pre-line}
+.iq p{white-space:pre-line;font-size:15px;margin:9px 0}
+.iq-metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0 0;text-align:center}
+.iq-metrics b{font-size:27px;display:block;font-variant-numeric:tabular-nums}
+.iq-court svg{display:block;width:100%;background:white}
+.iq meter{flex:1;min-width:60px}
+body:has(#content.iq-player) main>section{padding:10px}
+body:has(#content.iq-player) main{margin:8px auto;width:min(100%,610px)}
+body:has(#content.iq-player) main :is(.tag,#account){display:none}
+body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}

@@ -584,3 +584,36 @@ test('season setup commits together, rejects stale rosters, concurrent imports a
  assert.equal(state.games.length,1);
  assert.equal(state.directory.version,1);
 });
+
+import {writeBatch as iqBatch} from 'firebase/firestore';
+import {freshReply} from './iq-data.js';
+test('PlayerIQ requires a single-use verified claim, owner approval and self-only replies',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const user=id=>env.authenticatedContext(id,{email_verified:true,email:id+'@example.org'}).firestore();
+ const head=user('iq-owner'),a=user('one-iq'),b=user('two-iq');
+ const program='piq',token='b'.repeat(36),player='a'.repeat(36);
+ const path=db=>doc(db,'playerAccounts','one-iq');
+ const invite=db=>doc(db,'playerInvites',token);
+ await assertSucceeds(setDoc(doc(head,'programs',program),{name:'School',members:['iq-owner'],owner:'iq-owner',teams:['JV']}));
+ await assertSucceeds(setDoc(invite(head),{program,player,at:serverTimestamp()}));
+ const claim={program,player,email:'one-iq@example.org',token,state:'pending'};
+ await assertFails(setDoc(path(a),claim));
+ const batch=iqBatch(a);
+ batch.update(invite(a),{claimed:'one-iq'});batch.set(path(a),claim);
+ await assertSucceeds(batch.commit());
+ await assertFails(updateDoc(invite(b),{claimed:'two-iq'}));
+ await assertFails(updateDoc(path(a),{state:'active'}));
+ await assertFails(getDoc(doc(a,'programs',program)));
+ await assertFails(getDoc(path(b)));
+ await assertSucceeds(getDocs(query(collection(head,'playerAccounts'),where('program','==',program))));
+ await assertSucceeds(updateDoc(path(head),{state:'active',sheet:{name:'Jordan'},reply:freshReply(),revision:1}));
+ await assertSucceeds(getDoc(path(a)));
+ await assertFails(updateDoc(path(a),{sheet:{name:'Other'}}));
+ await assertFails(updateDoc(path(b),{reply:freshReply()}));
+ await assertSucceeds(updateDoc(path(a),{reply:{...freshReply(),read:true}}));
+ await assertFails(updateDoc(path(a),{reply:{...freshReply(),progress:101}}));
+ await assertSucceeds(deleteDoc(path(head)));
+ await assertFails(updateDoc(path(a),{reply:freshReply()}));
+ await assertFails(setDoc(path(a),claim));
+});
