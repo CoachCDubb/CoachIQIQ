@@ -11,7 +11,22 @@ export function forgetCourt(uid){localStorage.removeItem(key(uid));}
 const key=uid=>'hq-court-1:'+uid;
 import {validateFinal,resultChange} from './result.js';
 const ready='serviceWorker' in navigator?
- navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+ navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{
+  const announce=()=>{
+   if(!reg.waiting||!navigator.serviceWorker.controller||document.querySelector('.release-notice'))return;
+   const banner=document.createElement('aside');
+   banner.className='release-notice';banner.setAttribute('role','status');
+   banner.textContent='Update ready · Sync every device, then close all CoachIQ tabs and reopen online. Your game stays open until you close it.';
+   document.querySelector('header')?.after(banner);
+  };
+  function watch(){
+   announce();
+   reg.installing?.addEventListener('statechange',announce);
+  }
+  reg.addEventListener('updatefound',watch);
+  watch();
+  return navigator.serviceWorker.ready;
+ }).catch(()=>null):Promise.resolve(null);
 export function savedCourt(uid){
  try{
   const saved=JSON.parse(localStorage.getItem(key(uid)));

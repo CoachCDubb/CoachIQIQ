@@ -37,10 +37,26 @@ def full_game(browser, url, provision, compare_station):
     setup.get_by_label('Pairing code for Avery').fill(code.inner_text())
     setup.get_by_role('button', name='Pair iPad', exact=True).tap()
     expect(setup).to_contain_text('iPad paired', timeout=15000)
-    tap(setup, 'Open stat entry')
+    tap(setup, 'Close')
+    page.tap('[data-id=Home]')
+    page.tap('[data-act=walkthrough]')
+    tour = page.locator('dialog.tour')
+    expect(tour).to_contain_text('Your assignments')
+    tap(tour, 'Station duties · 2')
+    expect(tour).to_contain_text('Avery')
+    with page.expect_download() as download:
+        tap(tour, 'Save staff briefing')
+    briefing = download.value.path().read_text()
+    assert 'Avery' not in briefing and 'East' not in briefing and 'Defensive rebounds' in briefing
+    tap(tour, 'Open stat entry')
     lead, helper = [tab.locator('.shared-board') for tab in (page, tablet)]
     synced(lead)
     synced(helper)
+    helper.locator('.my-stats summary').tap()
+    expect(helper.locator('.station-tips')).to_contain_text('Credit the team')
+    helper.locator('.my-stats summary').tap()
+    tap(helper, 'Focus')
+    expect(helper.get_by_text('Exit focus', exact=True)).to_be_visible()
     tap(lead, 'Rotation')
     five = ['00', '1', '2', '3', '4']
     for n in five:
@@ -81,6 +97,7 @@ def full_game(browser, url, provision, compare_station):
             expect(helper.locator('.stat-picks > div').first).to_contain_text('Varsity · On court · #00 #1 #2 #3 #5', timeout=15000)
             tablet.context.set_offline(True)
             expect(helper.locator('.device-feed')).to_have_text('Offline')
+            expect(helper.locator('.connection-note')).to_contain_text('Keep this tab open')
         for side in (0, 1):
             credit(lead, side, 'Miss 3 PT')
             credit(helper, 1-side, 'Defensive rebounds')
@@ -106,7 +123,11 @@ def full_game(browser, url, provision, compare_station):
                 expect(helper.locator('.device-feed')).to_have_text('Offline · 16 pending')
                 tablet.context.set_offline(False)
                 synced(helper)
+                expect(helper.locator('.connection-note')).to_contain_text('Back online',timeout=15000)
+                tap(helper, 'Dismiss')
         if q == 1:
+            expect(helper.get_by_text('Map latest · 27', exact=True)).to_be_enabled(timeout=15000)
+            tap(helper, 'Exit focus')
             queue = helper.locator('.shot-queue')
             expect(queue).to_contain_text('0 of 27 marked', timeout=15000)
             expect(queue.locator('button:visible')).to_have_count(1)
@@ -142,6 +163,10 @@ def full_game(browser, url, provision, compare_station):
             synced(helper)
             synced(lead)
 
+    lead.locator('.credit-controls button').first.tap()
+    lead.get_by_label('Jersey #', exact=True).fill('00')
+    expect(lead.locator('.credit-line')).to_contain_text('PTS 18')
+    expect(lead.locator('.foul-alert')).to_have_text('PF 4')
     tap(lead, 'Box score')
     tap(lead, 'Compare scorebook')
     book = lead.locator('.book-sheet')

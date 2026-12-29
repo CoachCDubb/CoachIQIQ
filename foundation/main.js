@@ -1,3 +1,4 @@
+import {walkthrough} from './competition.js';
 import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
 import {center} from './center.js';
@@ -191,7 +192,7 @@ function workspace(user){
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
  const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
  function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
- let confirmed=false,setupPanel,settingsPanel,pilotPanel,findPanel,highlight='',notice='';
+ let tourPanel,confirmed=false,setupPanel,settingsPanel,pilotPanel,findPanel,highlight='',notice='';
  let link=staffRoute(location.hash);
  function dismissLink(){
   link=null;
@@ -265,6 +266,7 @@ function workspace(user){
  window.addEventListener('storage',refreshPending);
  const status={};
  function refreshConnection(){
+  if(tourPanel?.open)tourPanel.refresh();
   const state=connection(status,navigator.onLine);
   const note=el('network-note');
   if(!note)return;
@@ -280,6 +282,7 @@ function workspace(user){
  }
  function clear(){
   applyBrand(document.body,null);
+  tourPanel?.close();
   findPanel?.close();highlight='';notice='';
   document.querySelector('dialog.devices')?.close();
   document.querySelector('dialog.shared-board')?.close();
@@ -347,6 +350,7 @@ function workspace(user){
   if(board)board.refreshMatch(p,games);
   const devices=document.querySelector('dialog.devices[open]');
   if(devices&&!devices.matchesContext(p,games))devices.close();
+  if(tourPanel?.open&&!tourPanel.matchesProgram(p,games))tourPanel.close();
   if(setupPanel?.open&&(!head||setupPanel.context!==JSON.stringify([p.teams,p.season,p.name])))setupPanel.close();
   if(settingsPanel?.open&&(settingsPanel.context!==JSON.stringify(p)||settingsPanel.games!==games))settingsPanel.close();
   if(pilotPanel?.open&&pilotPanel.games!==games)pilotPanel.close();
@@ -392,6 +396,9 @@ function workspace(user){
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
    <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
+   if(options.basketball&&['Home','Staff'].includes(page)){
+    html+='<div class="tour-open">'+btn('Program walkthrough','walkthrough')+'<small>Game prep · Staff roles · Recovery</small></div>';
+   }
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
     html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Upload your roster and paste your schedule together, or use + Game to add one matchup.</p>'+btn('Season setup','onboard','','primary')+'</div>';
    }
@@ -461,7 +468,7 @@ function workspace(user){
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot'));
+    html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
     html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
     html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('School branding','settings'):'')+btn('+ Program','new'));
@@ -531,6 +538,12 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='tour-game'&&p)return showGame(id);
+   if(act==='walkthrough'&&p&&sportOf(p)==='basketball'){
+    tourPanel=walkthrough({program:active.id,p,games,uid,today:today(),filter,perform,waiting,
+     connected:()=>navigator.onLine&&status.programs===''&&status.games===''});
+    return;
+   }
    if(act==='onboard'&&p?.owner===uid&&p.teams?.length){
     setupPanel=seasonSetup(p,filter,setupStore(db,active.id,uid,p),perform,IS_PRODUCTION);
     setupPanel.context=JSON.stringify([p.teams,p.season,p.name]);

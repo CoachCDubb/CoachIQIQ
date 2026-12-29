@@ -414,3 +414,94 @@ test('optional paper book warns before final when corrected plays change totals'
  state.teams[1].total.pts=2;
  assert.match(bookReminder(state,draft),/Opponent · Book 0 \/ App 2/);
 });
+
+import {periodAllowed,creditLine,checkVersion} from './court-status.js';
+test('period transitions reject stale revisions, republished assignments and changed games',()=>{
+ const game={crew:{version:1}},next={id:'new',period:2,kind:'period'};
+ const allowed=(state=summarize([]),undo=false,rev=9,match=game)=>periodAllowed(state,next,undo,9,rev,1,match);
+ assert.ok(allowed());
+ assert.equal(allowed(undefined,false,10),false);
+ assert.equal(allowed(undefined,false,9,{crew:{version:2}}),false);
+ assert.equal(allowed(undefined,false,9,{...game,us:0}),false);
+ assert.equal(allowed(summarize([next])),false);
+ assert.ok(allowed(summarize([next]),true));
+ assert.equal(allowed(summarize([{...next,void:true}]),true),false);
+ assert.equal(allowed(summarize([{kind:'clock',action:'start',time:Date.now()}])),false);
+});
+test('live credit line keeps double zero, team-only fouls and voids distinct',()=>{
+ const play=(kind,player,extra={})=>({id:kind,time:1,kind,player,side:0,period:1,...extra});
+ const team=summarize([play('fg','00',{made:true,value:3}),play('oreb','0'),play('dreb','00'),
+  play('teamFoul',''),play('foul','00'),play('to','00',{void:true})]).teams[0];
+ assert.deepEqual(creditLine(team,'00'),[['PTS',3],['REB',1],['AST',0],['PF',1],['TO',0]]);
+ assert.equal(creditLine(team,'0')[0][1],0);
+ assert.deepEqual(creditLine(team,'')[3],['FLS',2]);
+ assert.equal(creditLine(team,'')[1][1],2);
+});
+test('device checks distinguish waiting workers, stale releases and unknown responses',()=>{
+ assert.ok(checkVersion('CoachIQ / LIVE 15C','<small>LIVE 15C</small>').current);
+ assert.equal(checkVersion('LIVE 15B','LIVE 15C').current,false);
+ assert.equal(checkVersion('LIVE 15C','PILOT 15C').current,false);
+ assert.equal(checkVersion('LIVE 15C','LIVE 15C',true).current,false);
+ assert.equal(checkVersion('LIVE 15C','Sign in to Wi-Fi'),null);
+});
+import {probeQueue,stationReport} from './court-status.js';
+test('station probe cleans up on read failures and report omits private game data',()=>{
+ const map=new Map([['game','keep']]);
+ const test={getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v),removeItem:key=>map.delete(key)};
+ assert.ok(probeQueue(test,'tmp'));
+ assert.equal(probeQueue({...test,getItem(){throw Error();}},'tmp'),false);
+ assert.equal(probeQueue({...test,setItem(){throw Error();}},'tmp'),false);
+ assert.deepEqual([...map],[['game','keep']]);
+ const report=stationReport({release:'LIVE 15C',plan:2,revision:36,pending:5,status:'Waiting for uploads',
+  local:true,online:true,game:'test-game',email:'test@example.org',player:'Casey'});
+ assert.match(report,/Pending entries · 5/);
+ assert.doesNotMatch(report,/Casey|@|test-game/);
+});
+
+import {boardReader} from './outbox.js';
+import {orderGames,stations,readiness,handout} from './competition-data.js';
+test('per-board replay cache skips selection changes but never misses revisions, rejected plays or undo',()=>{
+ const entry={id:'a',time:1,period:1,kind:'fg',side:0,value:2,made:true,player:'00'};
+ const item={id:'a',version:1,entry};
+ const game={crew:{version:1}};
+ const source={data:{events:{}},pending:[item],rejected:new Set()};
+ let calls=0;
+ const read=boardReader(events=>{calls++;return summarize(events);});
+ const points=(s,g=game)=>read(s,g).teams[0].total.pts;
+ for(let i=0;i<100;i++)assert.equal(points({...source,pending:[item]}),2);
+ assert.equal(calls,1);
+ assert.equal(points({...source,rejected:new Set(['a'])}),0);
+ assert.equal(points(source),2);
+ assert.equal(points(source,{crew:{version:2}}),0);
+ assert.equal(points(source,{...game,us:0}),0);
+ const saved={...source,data:{events:{a:entry}},pending:[]};
+ assert.equal(points(saved),2);
+ assert.equal(points({...saved,pending:[{...item,undo:true}]}),0);
+ assert.equal(points(saved),2);
+ assert.equal(points({...saved,data:{events:{a:{...entry,void:true}}}}),0);
+});
+test('staff briefing groups station duties without exporting operator names or game IDs',()=>{
+ const manager='manager-'+'a'.repeat(36);
+ const crew={period:'head',fg:'head',ft:'head',oreb:manager,managers:{[manager]:'Avery'},goal0:manager,goals:[{label:'Private plan'}]};
+ const rows=stations(p,crew);
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(r=>r.valid));
+ assert.equal(rows[1].name,'Avery');
+ assert.deepEqual(rows[1].duties,['Offensive rebounds','Objective 1']);
+ const report=handout(rows,crew);
+ assert.match(report,/Offensive rebounds/);
+ assert.doesNotMatch(report,/Avery|manager-aaa|Private plan/);
+});
+test('checklist distinguishes solo tracking, stale grants, offline and local work',()=>{
+ const team={...p,teams:['JV']};
+ assert.deepEqual(readiness(team,{},true,new Map()),[]);
+ assert.equal(readiness(team,{},false,null).length,2);
+ const crew={period:'viewer',fg:'head',ft:'head',sub:'removed'};
+ assert.equal(readiness(team,{crew},true,new Map([['match',2]])).length,2);
+ assert.equal(readiness(team,{crew,us:0},true,new Map()).length,0);
+ assert.equal(readiness(team,{crew:{}},true,new Map()).length,1);
+});
+test('walkthrough prioritizes upcoming games then latest missing results and finals',()=>{
+ const games=[{day:'2026-12-01',us:0},{day:'2026-12-04'},{day:'2026-12-01'},{day:'2026-12-02'}];
+ assert.deepEqual(orderGames(games,'2026-12-02'),[games[3],games[1],games[2],games[0]]);
+});

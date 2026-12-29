@@ -4,6 +4,7 @@ import {add,group,actions,button,table} from './practice-ui.js';
 import {savedCourt,forgetCourt} from './court.js';
 import {audit,grants,capacity,checklist,readChecks,summary,diagnosticReport} from './pilot-data.js';
 
+import {checkVersion} from './court-status.js';
 const release=document.querySelector('header small').textContent;
 const timeout=(task,ms=6000)=>Promise.race([task,new Promise((_,reject)=>setTimeout(()=>reject(Error('Timeout')),ms))]);
 async function shell(){
@@ -130,17 +131,23 @@ export function openPilot(auth,db,id,p,games,refresh){
     return !result.low;
    },'Less than 50 MiB estimated free. Verify backups before freeing space.'],
    ['App update',async()=>{
-    if(!navigator.serviceWorker)return null;
-    const reg=await navigator.serviceWorker.getRegistration();
-    if(!reg)return null;
-    await reg.update();
-    return !reg.waiting&&!reg.installing;
-   },'Finish syncing, then close all tabs and reopen online.']
+    const response=await fetch('/?release='+Date.now(),{cache:'no-store',redirect:'error'});
+    if(!response.ok)return null;
+    const html=await response.text();
+    const reg=await navigator.serviceWorker?.getRegistration();
+    if(reg)await reg.update();
+    const result=checkVersion(release,html,reg?.waiting||reg?.installing);
+    if(!result)return null;
+    const detail=checkArea.querySelector('.release-status');
+    if(detail)detail.textContent='This screen · '+result.installed+'   /   Hosting · '+result.remote;
+    return result.current;
+   },'Sync every device, close all CoachIQ tabs and reopen online. Keep site data until every play is verified.']
   ];
   checks=await Promise.all(tests.map(async([name,test,help])=>{
    const box=add(checkArea,'article');
    add(box,'strong',name);
    const badge=add(box,'b','Checking…');
+   if(name==='App update')add(box,'p','','release-status');
    let ok;
    try{ok=await timeout(test());}catch{ok=name==='App update'?null:false;}
    const state=ok==null?'Unknown':ok?'Passed':'Needs attention';

@@ -1,6 +1,27 @@
-# Phase 15B · Two-iPad game rehearsal
+# Phase 15D · Competition readiness
 
-**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Deploy both Firestore rules and Hosting to save the new colors. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15B**.
+**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Follow the school deployment steps. No new rule or data migration is required from 15B. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 15D**.
+
+## Program walkthrough
+
+Open **Home → Program walkthrough**, also available under Staff and Settings. Pick a matchup. The program checklist follows your permissions. It saves manual rehearsal progress locally for this release, account, season, matchup and assignment version. A new plan starts a fresh checklist. The connection banner checks the schedule, the signed-in user's local queue and published scoring duties. It cannot verify the manager's connection or school approval.
+
+1. Owner · Review teams, roster, schedule and staff permissions. Share invitations privately. Approve verified accounts individually. For a game-only manager, use Assign stats and the pairing code instead.
+2. Choose one tracker or publish shared entry before recording plays. Review the attached roster count and **Station duties**. Use **Save staff briefing** for role instructions without identifiers, account links or manager names.
+3. Each operator · Tap **My assignments** in Entry for instructions specific to your controls. Check the official book and every station before advancing. Pause and use paper if saving fails.
+4. After posting · Compare History with the official result, check backups, then use the season and player views. Follow school retention procedures for downloaded files.
+
+The live board reuses a single calculation on repeated reads of the same immutable snapshot, queue and rejection state. No shared cache crosses games. The test suite checks optimistic plays, undo, rejection, plan changes and replacement snapshots. Schedule date formatting reuses the three US calendar formatters.
+
+## Before tipoff
+
+1. Open **Settings → Device checks → Run checks** online. Compare This screen and Hosting. A waiting browser update can also require all synced tabs to close. Never refresh a tab holding unsent plays.
+2. Pair the second iPad and tap **Synced** on each. Verify Local saving passed, Server confirmed, matching game, plan, revision and no pending plays. **This iPad** lists duties and offers a device report without player, score or game identifiers. Successful local writes do not guarantee future storage availability.
+3. **Focus** widens the entry pad and puts recent plays below it. Select a jersey to see points, rebounds, assists, individual fouls and turnovers. Four or more personal fouls get an amber flag. This is a reminder, never a disqualification rule. Clear the jersey for team totals.
+4. A manager with shot locations and other stats can use **Map latest**. The full queue is under the stat buttons. A location-only station can map directly from the queue.
+5. Keep the tab open during outages. Review pending plays, reconnect and compare both stations before changing assignments or quarters. The close warning is best effort. Safari may suspend or close a tab without asking. After a warning, verify the play log before re-entering anything.
+
+Period changes and empty-period undo now check the plan, revision, game status and clock in a Firestore transaction. An intervening write cancels a stale request. Wait for the next period to appear on both screens before resuming. The UI cannot see another device's offline queue.
 
 ## Courtside changes
 
@@ -61,7 +82,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 15B**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 15D**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -89,7 +110,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 15B** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 15D** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
