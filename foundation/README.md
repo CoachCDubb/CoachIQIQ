@@ -1,6 +1,6 @@
 # Phase 17 · Program and courtside design
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 19C** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 20** on every device. No data migration is required.
 
 **Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
 
@@ -76,7 +76,7 @@ npx firebase deploy --project coachiq-development-c5e14 --only firestore:rules,h
 node verify-release.js coachiq-development-c5e14 . --hosted
 ```
 
-Look for **All 8 hosted files match**. If Hosting is still propagating, wait and repeat only the last line from the same directory. This verifies the public files. Test permissions and sync separately.
+Look for **All 17 hosted files match**. If Hosting is still propagating, wait and repeat only the last line from the same directory. This verifies the public files. Test permissions and sync separately.
 
 Use [Full scrimmage](https://coachiq-development-c5e14.web.app/ipad-check.html) below the ten gym checks. Run the four-period example on two iPads before a live scrimmage with a paper book. Staff with Results can use **Box score → Compare scorebook** on a shared game. Each side needs separate period points and the total score. Optional totals can be compared in pairs. Entries stay in the open check. The text download omits names and accounts.
 
@@ -103,7 +103,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 19C**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 20**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -131,7 +131,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 19C** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 20** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -552,7 +552,7 @@ Times and review notes are optional display hints. Team, date, opponent, site an
 
 ### Phase 18C · CoachIQ 1.0 competition rehearsal
 
-After deploying, confirm LIVE 19C on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
+After deploying, confirm LIVE 20 on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
 
 The optional file comparison requires two fresh checks from the same origin, program and game. Files contain a game-specific browser marker, board and display comparison codes, plan, revision, timestamps and sync and storage indicators. Keep the files private. They omit raw IDs, operator details, names, scores and play data. A random seed stays in local browser storage. The codes support consistency checks only. Different browser profiles can run on one physical device, files can be edited, and a saved report cannot detect later changes or pending plays elsewhere. Compare every live screen in person before posting. Manual checks never unlock posting.
 
@@ -587,3 +587,11 @@ These are estimated clip windows. The app does not recognize players or detect p
 ### Coach onboarding and search · 19C
 
 Use **Find game or tool** to search by task, such as “import schedule”, “pair iPad”, “help” or “film”. Tool results reflect staff permissions. Completed game results open in History and clear previous filters. The program walkthrough also links to Film Room on a selected final for staff with results access. For new coaches, **Settings → Coach help** opens the walkthrough. Owners with teams can start Season setup directly under Competition setup in Settings.
+
+### Coach help · Phase 20
+
+Choose **Help** before sign-in or in the basketball workspace. Managers can still pair without an account. The nine-step practice game is a small local simulation with scripted feedback. No game, program, device pairing or permission is created. Use the gym checklist for real sync, offline recovery and final verification.
+
+**Start here** uses the current program and role to offer setup shortcuts. **Larger controls** is a browser preference shared by users of that browser. Change it in Help or Settings → This device. Browser storage restrictions may prevent it from surviving a reload.
+
+**Videos** searches 54 written lessons. The nine narrated chapters in public/coach-*.mp4 are fictional public examples, loaded one chapter at a time on selection. Keep student records and school-specific footage out of this directory. Only the text and rehearsal ship in the offline shell. The videos need connectivity. Release verification checks all 17 hosted files, including the MP4s. No Firestore changes or imports are required.

@@ -51,6 +51,10 @@ if(local){
 }
 const el=id=>document.getElementById(id);
 const view=el('view');
+import {coachHelp,largeControls,restoreSize} from './coach-help.js';
+restoreSize();
+const help=el('coachHelp');
+help.onclick=()=>coachHelp();
 const say=text=>el('status').textContent=text;
 let stop=()=>{};
 function action(button,task){
@@ -77,12 +81,14 @@ function action(button,task){
 function click(id,task){el(id).onclick=action(el(id),task);}
 function submit(id,task){el(id).onsubmit=action(el(id).querySelector('button'),task);}
 function login(create=false){
+ help.hidden=!!inviteId();
  view.innerHTML=`<div class="welcome">
  <div class="playbook">
  <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
  <h2>From practice<br>to tipoff.</h2>
  <p>Plan practice, prepare for opponents and track games with your staff.</p>
- <svg viewBox="0 0 400 310" fill="none" aria-hidden="true">
+ ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try a practice game</button>':''}
+ <svg viewBox="0 0 400 310"  fill="none" aria-hidden="true">
  <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
  <path d="M6 304V6h388v298M40 6v100a163 163 0 0 0 320 0V6M148 6v144h104V6"/>
  <circle cx="200" cy="150" r="52"/><path d="M173 31h54M168 40a32 32 0 0 0 64 0M141 75h7m-7 25h7m104-25h7m-7 25h7"/><circle cx="200" cy="42" r="8"/>
@@ -95,7 +101,7 @@ function login(create=false){
  </g></svg></div>
  <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Open this game with your staff account. The link requires program access.</p>':''}
- <p class="coach-intro">Sign in with your team account. New players should open their coach’s invitation first.</p>
+ <p class="coach-intro">Coaches, sign in with your team account. Invited staff and players, open your private link first.</p>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -103,13 +109,14 @@ function login(create=false){
  <button type="button" id="reveal" aria-controls="password" aria-pressed="false">Show password</button>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
- <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Get a code for your coach.</p></div>
+ <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>Stay signed out. Tap Pair iPad and show your coach the code.</p></div>
  <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
  if(inviteId()){
   view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
   view.querySelector('.coach-intro').textContent='Use your player email. Your coach will confirm your roster spot.';
   view.querySelector('.pair-entry').hidden=true;
  }
+ if(el('tryScoring'))el('tryScoring').onclick=()=>coachHelp({},null,2);
  el('reveal').onclick=()=>{
   const visible=el('password').type==='password';
   el('password').type=visible?'text':'password';
@@ -130,6 +137,7 @@ function login(create=false){
  });
 }
 function show(user){
+ help.hidden=true;help.onclick=()=>coachHelp();
  applyBrand(document.body,null);
  document.querySelectorAll('dialog[open]').forEach(panel=>panel.close());
  stop();
@@ -205,6 +213,17 @@ async function logo(file){
  return url;
 }
 function workspace(user){
+ help.hidden=false;
+ help.onclick=()=>openHelp();
+ function openHelp(tab){
+  const program=active?.data(),key=active?.id;
+  const current=program&&sportOf(program)==='basketball'&&program.members.includes(uid);
+  return coachHelp({member:!!current,owner:program?.owner===uid,teams:!!program?.teams?.length,games:!!games.length},action=>{
+   if(closed||!current||active?.id!==key||!active.data().members.includes(uid))return;
+   if(['team','onboard'].includes(action.act)&&active.data().owner!==uid)return;
+   perform(action);
+  },tab);
+ }
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
@@ -333,6 +352,7 @@ function workspace(user){
   }
  }
  function clear(){
+  document.querySelector('dialog.coach-help[open]')?.close();
   for(const el of document.querySelectorAll('.iq-preview[open],.iq-office[open],.score-art[open],.identity-panel[open]'))el.close();
   dailyPlans(false);club={};setClub(null);
   document.querySelector('dialog.team-media[open]')?.close();
@@ -451,7 +471,7 @@ function workspace(user){
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
   if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your program will appear after approval.</p>';
   if(notice)html+='<div role="status" class="launch-note">'+safe(notice)+btn('Dismiss','dismiss')+'</div>';
-  if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program, enter your school and season, then add your first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p></div>';
+  if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program and enter your school, season and first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p>'+btn('Try a practice game','rehearse')+'</div>';
   else if(p){
    const identity=brand(p);
    if(page==='Home'&&subs.length)watchPhotos(filter);
@@ -486,8 +506,11 @@ function workspace(user){
     html+=staffGuide(p,uid,future,btn,safe);
     html+='<div class="tour-open">'+btn('Program walkthrough','walkthrough')+'<small>Game prep · Staff roles · Recovery</small></div>';
    }
+   if(page==='Home'&&head&&!teams.length&&options.basketball){
+    html+='<div class="first-program"><small>FIRST TEAM</small><h2>Which team will you coach?</h2><p>Add one level, like Varsity. Next, bring in your roster and schedule.</p>'+btn('Add your first team','team','','primary')+'</div>';
+   }
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
-    html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Import your roster and schedule from documents or pasted cells, or use + Game to add one matchup.</p>'+btn('Season setup','onboard','','primary')+'</div>';
+    html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your season</h2><p>Choose your team. Add a roster, a schedule or both. Review names and dates before saving. For one matchup, use + Game.</p>'+btn('Season setup','onboard','','primary')+btn('Try a practice game','rehearse')+'</div>';
    }
    if(page==='Game Day'&&head&&teams.length)html+=btn('Season setup','onboard');
    if(page==='Game Day'&&options.basketball){
@@ -518,7 +541,7 @@ function workspace(user){
     if(can('results')&&options.basketball)html+='<details class="bench-guide"><summary>How do I review a game or match film?</summary><p>Shared iPads · Open Box score for the report and play log. Single tracker · Game report needs a final cloud backup. Score-only games have no play times.</p><p>Film Room · Choose your local recording. Pause at the selected basket and tap Sync here. Check each period after a camera break. The clock is optional.</p></details>';
    }
    if(page==='Home'||page==='Game Day'){
-    if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
+    if(!teams.length&&!(page==='Home'&&head&&options.basketball))html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     const home=page==='Home';
     if(home)html+=headquarters({info:club,teams,finals,plans:plans.filter(d=>d.season===(p.season||'')),today:date,filter,prefs,safe});
     if(home&&future.length)html+=nextGame(future[0],finals,options)+(options.basketball?pregame(p,future[0],uid,btn,safe):'');
@@ -564,8 +587,8 @@ function workspace(user){
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot'));
-    if(options.basketball)html+=setting('Game Day','Coach help','Start here for onboarding, pregame checks, manager training and a staff briefing.',btn('Program walkthrough','walkthrough'));
+    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
+    if(options.basketball)html+=setting('Game Day','Coach help','Learn a task or rehearse without changing a score. Use the walkthrough to check your own program.',btn('Video lessons','lessons')+btn('Try a practice game','rehearse')+btn('Program walkthrough','walkthrough'));
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
     html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
@@ -686,6 +709,13 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='coach-help')return openHelp(0);
+   if(act==='lessons')return openHelp(1);
+   if(act==='rehearse')return openHelp(2);
+   if(act==='larger'){
+    largeControls(!document.body.classList.contains('coach-large'));
+    draw();view.querySelector('[data-act=larger]')?.focus({preventScroll:true});return;
+   }
    if(act==='graphic'&&allowed(p,uid,'results')){
     const game=games.find(g=>g.id===id&&g.us!=null);
     if(game)return await finalArt(game,p);
@@ -1059,6 +1089,7 @@ function workspace(user){
   document.removeEventListener('keydown',shortcut);
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
+  help.hidden=true;help.onclick=()=>coachHelp();
   closed=true;unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };

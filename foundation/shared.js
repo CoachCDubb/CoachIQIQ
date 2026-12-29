@@ -159,7 +159,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const draftBook=new Map();
  let last=null,half=0,lastPlay='',lastLineup='',defer=false;
  let periodOnly=false,filter='All',logLimit=30,playerFilter='',focusMode=false;
- const hint='Select a jersey, then a stat. Leave blank for team credit.';
+ const hint='Choose team → jersey → stat. Skip the jersey for team credit.';
  const undoLast=tap(receipt,'Undo last',()=>{
   const e=undoTarget(state,lastPlay,source.pending,uid,can);
   if(e)undo(e);
@@ -547,7 +547,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    backOnline&&wakeStatus?'Back online · Tap the sync badge to compare iPads.':
    backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
    navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
-   'Offline · Keep this tab open. Wait to change periods or assignments.';
+   'Offline · Keep this tab open. Don’t repeat plays on another iPad. Wait to change periods or assignments.';
   if(connection.firstChild?.textContent!==message)connection.textContent=message;
   if(backOnline&&!connection.querySelector('button')){
    const done=tap(connection,'Dismiss',()=>{backOnline=false;connection.hidden=true;});
