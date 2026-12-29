@@ -720,3 +720,9 @@ test('staff guide prioritizes the next assigned game and avoids exposing other s
  const text=staffGuide(p,'stat',games,(name,act,id)=>act+id,String);
  assert.match(text,/Varsity vs West/);assert.match(text,/pregame2/);assert.doesNotMatch(text,/Assign stats|East/);
 });
+
+test('pregame shows the earlier local tip first in a doubleheader',()=>{
+ const day='2027-01-01';
+ const rows=[{day},{day,time:'20:00'},{day,time:'10:00'}];
+ assert.deepEqual(orderGames(rows,day),rows.reverse());
+});

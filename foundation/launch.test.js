@@ -278,3 +278,23 @@ test('a server match cannot turn failed local saving green',()=>{
  assert.equal(stationStatus(source,true,1,proof,false),'Check local saving');
  assert.equal(stationStatus(source,true,1,proof,true),'Server confirmed');
 });
+
+import {comparisonTags} from './court-status.js';
+test('comparison markers distinguish programs, games, browser storage and observed totals',async()=>{
+ const storage=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}});
+ const lead=storage(),other=storage();
+ const tags=(s=lead,program='program',game='game',period=1,pts=0)=>
+  comparisonTags(s,program,game,{period,teams:[{total:{pts}},{total:{pts:1}}]},'https://example.org');
+ const a=await tags(),b=await tags(other);
+ assert.deepEqual(a,await tags());
+ assert.equal(a.board,b.board);
+ assert.equal(a.display,b.display);
+ assert.notEqual(a.browser,b.browser);
+ assert.notEqual(a.browser,(await tags(lead,'other')).browser);
+ assert.notEqual(a.board,(await tags(lead,'program','other')).board);
+ assert.notEqual(a.display,(await tags(lead,'program','game',2)).display);
+ assert.notEqual(a.display,(await tags(lead,'program','game',1,2)).display);
+ for(const value of Object.values(a))assert.match(value,/^[0-9a-f]{32}$/);
+ await assert.rejects(tags({getItem(){return null},setItem(){}}));
+ assert.equal(stationStatus({data:{revision:1},pending:[]},true,1,{plan:1,revision:1,final:true}),'Game already posted');
+});

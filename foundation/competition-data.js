@@ -1,3 +1,4 @@
+import {byTip} from './tip.js';
 import {manual,requirements} from './objectives.js';
 import {allowed} from './pilot-data.js';
 import {categories,contributor} from './shared-data.js';
@@ -5,7 +6,7 @@ import {isManager} from './manager-data.js';
 
 export function orderGames(games,today){
  const rank=g=>g.us!=null?2:g.day<today?1:0;
- return [...games].sort((a,b)=>rank(a)-rank(b)||(rank(a)?-1:1)*a.day.localeCompare(b.day));
+ return [...games].sort((a,b)=>rank(a)-rank(b)||(rank(a)?-1:1)*byTip(a,b));
 }
 
 export function stations(p,crew){

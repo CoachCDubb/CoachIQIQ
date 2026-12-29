@@ -146,6 +146,25 @@ def full_game(browser, url, provision, compare_station, overtime=False):
             synced(board)
             expect(board.locator('.score-line strong')).to_have_text(total, timeout=20000)
         assert compare_station(lead) == compare_station(helper), q
+        if q==4 and not overtime:
+            # Compare the actual downloads from independent touch contexts.
+            files=[]
+            for tab,board in [(page,lead),(tablet,helper)]:
+                board.locator('.device-feed').tap()
+                sheet=board.locator('.station-check')
+                expect(sheet.locator('.station-result')).to_contain_text('Server confirmed',timeout=12000)
+                sheet.locator('summary').first.tap()
+                with tab.expect_download() as saved:
+                    tap(sheet,'Save device check')
+                files.append(dict(name='check.txt',mimeType='text/plain',buffer=saved.value.path().read_bytes()))
+                tap(sheet,'Done')
+            audit=browser.new_page()
+            audit.goto(url+'ipad-check.html')
+            audit.locator('#pair summary').click()
+            for i,file in enumerate(files):
+                audit.locator('#pair input').nth(i).set_input_files(file)
+            expect(audit.locator('#comparison')).to_contain_text('Saved checks agree')
+            audit.close()
         print('FULL GAME quarter', q, total, 'both server confirmed', flush=True)
         if q == 2:
             tap(lead, 'Game settings')
