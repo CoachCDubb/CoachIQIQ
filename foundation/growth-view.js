@@ -1,4 +1,4 @@
-import {brief,lens,roster,playerSample,splits} from './briefing.js';
+import {brief,lens,periodReview,roster,playerSample,splits} from './briefing.js';
 import {mast} from './identity.js';
 import {mountShots} from './shot-view.js';
 import {seasonShots} from './shot-data.js';
@@ -76,7 +76,7 @@ function feedback(c,n,player){
  if(!best&&!review)return '<p>No clear shooting shift. Check shot volume and coverage in each group.</p>';
  return '<div class="growth-reads">'+[best,review].map((x,i)=>x?'<div><small>'+(i?'REVIEW':'BUILD ON')+'</small><strong>'+esc(x[0])+'</strong>'+describe(x)+'</div>':'').join('')+'</div>';
 }
-function team(rows,n,people){
+function team(rows,n,people,shots){
  const s=snapshot(rows),streak=runs(rows);
  const c=comparison(rows,n,false);
  const close=rows.filter(r=>Math.abs(r.margin)<=5);
@@ -84,7 +84,7 @@ function team(rows,n,people){
   ...['Home','Away','Neutral'].map(k=>[k,rows.filter(r=>r.site===k)]),['Wins',rows.filter(r=>r.margin>0)],['Losses',rows.filter(r=>r.margin<0)]];
  const trend=c.groups[1].length===n?signed(c.samples[0].margin-c.samples[1].margin)+' margin change vs previous '+n:'Latest '+c.groups[0].length+' finals';
  let html=cards(tile('Record',s.record,streak.current+' streak'),tile('Scored',dec(s.scored),'per game'),tile('Allowed',dec(s.allowed),'per game'),tile('Margin',signed(s.margin),'per game'))+
-  lens(rows,false)+'<h3>Final margins · '+esc(trend)+'</h3>'+chart(rows,false)+feedback(c,n,false)+(s.covered?efficiency(s):'')+leaders(people)+
+  lens(rows,false)+periodReview(shots)+'<h3>Final margins · '+esc(trend)+'</h3>'+chart(rows,false)+feedback(c,n,false)+(s.covered?efficiency(s):'')+leaders(people)+
   '<h3>Team splits</h3>'+table(['Split','Games','Record','For','Against','Margin'],lines.filter(([,g])=>g.length).map(([k,g])=>{
    const r=snapshot(g);return [k,g.length,r.record,dec(r.scored),dec(r.allowed),signed(r.margin)];
   }))+'<p>Best win streak · '+streak.best+' &nbsp; / &nbsp; Close games · '+(close.length?snapshot(close).record:'None')+'</p>';
@@ -107,7 +107,7 @@ function goalPanel(){
   '</select></label><label>At least per game<input type="number" inputmode="numeric" min="1" max="99" placeholder="Enter a number" data-goal></label></div>'+
   '<div data-check role="status"></div><p>Counts recorded credits in complete games. A missing credit can lower the count. This check resets when you close the report.</p>');
 }
-function playerCard(p,n,total,metric,compare,rows){
+function playerCard(p,n,total,metric,compare,rows,shots){
  const log=fold('Player game log · '+p.rows.length,table(['Date','Opponent','#','PTS','REB','AST','TO','FG','FT','Source'],p.rows.map(r=>[r.day,r.opponent,r.jersey,r.pts,r.oreb+r.dreb,r.ast,r.to,r.fg+'/'+r.fga,r.ft+'/'+r.fta,r.source+(r.partial?' · Partial':'')])));
  if(!rows.length)return '<p>No complete games with credits. Review the recorded entries below.</p>'+log;
  const s=totals(rows),c=comparison(rows,n,true);
@@ -118,7 +118,7 @@ function playerCard(p,n,total,metric,compare,rows){
   cards(tile('Points',dec(s.pts/rows.length),s.pts+' total'),tile('Rebounds',dec((s.oreb+s.dreb)/rows.length),s.oreb+' OREB · '+s.dreb+' DREB'),
   tile('Assists',dec(s.ast/rows.length),s.ast+' AST · '+s.to+' TO'),tile('True shooting',pct(rates(s).ts),pct(rates(s).efg)+' eFG'))+
   '<div class="growth-tools"><label>Recent performance<select data-metric>'+Object.keys(metrics).map(k=>'<option '+(metric===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label></div>'+
-  chart(rows,metric)+feedback(c,n,true)+lens(rows,true)+fold('Wins, losses and close games',splits(rows,n,true))+scoringMix(s)+
+  chart(rows,metric)+feedback(c,n,true)+lens(rows,true)+periodReview(shots,p.key)+fold('Wins, losses and close games',splits(rows,n,true))+scoringMix(s)+
   compare+goalPanel()+'<h3>Development · per credited game</h3>'+table(['Group','Games','PTS','REB','AST','TO','STL','BLK','PF'],groups.map(([label,g])=>{
    const t=totals(g);return [label,g.length,...[t.pts,t.oreb+t.dreb,t.ast,t.to,t.stl,t.blk,t.foul].map(v=>dec(v/g.length))];
   }))+'<h3>Shooting profile</h3>'+table(['Group',...shotHead],groups.map(([label,g])=>[label,...shooting(totals(g))]))+
@@ -185,7 +185,7 @@ export function mountGrowth(root,rows,name,legacy){
   body.innerHTML=title+(player?'Player development':'Season overview')+'</h2></div>'+
    '<div class="growth-tools">'+(player?'<label>Player<select data-person>'+people.map((p,i)=>'<option value="'+i+'" '+(index===i?'selected':'')+'>'+esc(p.label)+(p.linked?' · linked':'')+'</option>').join('')+'</select></label>':'')+
    '<label>Compare<select data-size>'+[3,5].map(k=>'<option value="'+k+'" '+(k===n?'selected':'')+'>Latest '+k+' vs previous '+k+'</option>').join('')+'</select></label>'+(sample.length?'<button type="button" data-brief>Staff brief</button>':'')+'<button type="button" data-print>Print / PDF</button></div>'+
-   (player?playerCard(people[index],n,rows.length,metric,comparePlayers(people,index,peer),sample):team(rows,n,people))+
+   (player?playerCard(people[index],n,rows.length,metric,comparePlayers(people,index,peer),sample,shots):team(rows,n,people,shots))+
    '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Averages and comparisons exclude partial logs. All recorded credits remain in the game log. Untracked stats may understate totals.':'All selected dates, including score-only results. Use the date range to separate seasons. Shooting uses logs matching the final with no known gaps.')+'</p>'+
    fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Player rebounds, assists and combined steals and blocks need an average of at least one credit per game in both groups and a change of one per game. These are recorded counts, without a minutes adjustment. Same-day games use schedule ID order. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
   const bars=body.querySelectorAll('[data-point]');

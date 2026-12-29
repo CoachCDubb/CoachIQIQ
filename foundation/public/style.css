@@ -1995,3 +1995,8 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
  .growth .staff-sheet td,.growth .staff-sheet th{padding:2px 4px;white-space:normal;overflow-wrap:anywhere;font-size:9pt}
  .growth .staff-sheet table{break-inside:avoid}
 }
+@media screen{
+ .school-theme .season .growth-title{background:radial-gradient(circle at 85% 160%,transparent 95px,#ffffff20 96px 97px,transparent 98px 135px,#ffffff15 136px 137px,transparent 138px),var(--club-banner)}
+ .school-theme .season .growth-title small{color:white}
+ .school-theme .season .growth-tabs button[aria-pressed=true],.school-theme .season .growth-tools button[data-brief],.school-theme .season .growth:has(.staff-sheet) [data-print]{background:var(--club-action);color:white}
+}

@@ -809,6 +809,17 @@ with sync_playwright() as pw:
         guide.get_by_text('Save results',exact=True).tap()
     exported=manual.value.path().read_text()
     assert 'Start fresh · Pass' in exported and 'Post the test final · Review' in exported
+    guide.locator('#pair summary').tap()
+    inputs=guide.locator('#pair input')
+    def sample_stamp(seconds,revision):
+        time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
+        text=f'CoachIQ · Device check\n{time}\nPILOT 17C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
+    inputs.first.set_input_files(sample_stamp(10,12))
+    inputs.last.set_input_files(sample_stamp(5,11))
+    expect(guide.locator('#comparison')).to_contain_text('Different plan or revision')
+    inputs.last.set_input_files(sample_stamp(5,12))
+    expect(guide.locator('#comparison')).to_contain_text('Saved checks agree')
     guide.close()
     expect(checks.locator('input')).to_have_count(7)
     checks.locator('input').first.check()

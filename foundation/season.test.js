@@ -239,3 +239,14 @@ test('staff reports escape labels, retain close games and separate latest from p
  assert.match(roster(games,profiles(games),'AST'),/&lt;Lee&gt;/);
  assert.doesNotMatch(brief(playerSample(games,'id:a'),3,true),/<East>/);
 });
+
+import {periodLines} from './briefing.js';
+test('period shooting separates opponent attempts and exact player keys without needing a spot',()=>{
+ const shots=[{side:0,period:2,key:'00',made:true,value:3},{side:0,period:2,key:'0',made:false,value:2},
+  {side:1,period:2,made:true,value:2},{side:0,period:null,made:true,value:2}];
+ const [period,unmapped]=periodLines(shots);
+ assert.equal(period.ours.perShot,1.5);assert.equal(period.theirs.points,2);
+ assert.equal(unmapped.period,null);
+ const [player]=periodLines(shots,'00');
+ assert.equal(player.ours.perShot,3);assert.equal(player.theirs.perShot,null);
+});

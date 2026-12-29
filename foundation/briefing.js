@@ -99,3 +99,31 @@ export function brief(rows,n,player){
  '<h3>Latest games</h3>'+grid(['Date','Opponent','Margin',...player?['PTS','REB','AST','FG','TO']:['For','Opp','Site','eFG']],games)+
  '<p>'+(player?'Complete credited games only. A missing credit can lower totals.':'Record includes score-only results. Shooting uses matching finals.')+' A dash means unavailable.</p></div>';
 }
+
+// Keep period numbers as recorded. Programs may mix halves, quarters and overtime.
+export function periodLines(shots,key){
+ const groups=new Map();
+ for(const s of shots){
+  if(key&&(s.side!==0||s.key!==key))continue;
+  if(!groups.has(s.period))groups.set(s.period,[[],[]]);
+  groups.get(s.period)[s.side].push(s);
+ }
+ function line(attempts){
+  const makes=attempts.filter(s=>s.made);
+  const points=makes.reduce((n,s)=>n+s.value,0);
+  return {fg:makes.length+'/'+attempts.length,three:attempts.filter(s=>s.value===3).length,
+   points,perShot:divide(points,attempts.length)};
+ }
+ return [...groups].sort(([a],[b])=>(a??Infinity)-(b??Infinity)).map(([period,[ours,theirs]])=>({
+  period,ours:line(ours),theirs:line(theirs)
+ }));
+}
+export function periodReview(shots,key){
+ const lines=periodLines(shots,key);
+ if(!lines.length)return '';
+ const headers=key?['Period','FG','3PA','FG points','Pts / shot']:['Period','FG','Pts / shot','Opp FG','Opp pts / shot','FG margin'];
+ const rows=lines.map(({period,ours:a,theirs:b})=>[period?'P'+period:'Unknown',a.fg,
+  ...key?[a.three,a.points,num(a.perShot)]:[num(a.perShot),b.fg,num(b.perShot),sign(a.points-b.points)]]);
+ return '<details><summary>Shooting by period</summary>'+grid(headers,rows)+
+ '<p>All recorded field goals, including shots without a location. Free throws excluded. Periods use the number recorded in each game. Use the date filter to separate different game formats.</p></details>';
+}
