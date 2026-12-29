@@ -2118,7 +2118,7 @@ dialog.watch.center.doc-review{width:min(940px,96vw);max-height:94dvh;overflow:a
 .shared-board .scoring-pad button.stat-make{background:linear-gradient(150deg,#087e67,#00634f);color:#fff;border:1px solid #086653;box-shadow:inset 0 -3px #062e282e}
 .shared-board .scoring-pad button.stat-miss{border:1px solid #e5ad92;background:#fff2eb;color:#92380f;box-shadow:inset 0 -2px #713d1812}
 .dark .shared-board .scoring-pad button.stat-miss{background:#412a25;color:#ffccad;border-color:#925844}
-.shared-board dialog:is(.bench-brief,.view-picker){width:min(720px,96vw);max-width:96vw;max-height:94dvh;background:var(--surface);color:var(--ink);overflow:auto;overscroll-behavior:contain;border:none;border-radius:20px;padding:0 18px 12px;box-shadow:0 26px 85px #04163466}
+.shared-board dialog:is(.bench-brief,.view-picker){width:min(720px,96vw);max-width:96vw;max-height:94dvh;background:var(--surface);color:inherit;overflow:auto;overscroll-behavior:contain;border:none;border-radius:20px;padding:0 18px 12px;box-shadow:0 26px 85px #04163466}
 .shared-board dialog.view-picker{width:min(440px,96vw);padding:14px}
 .view-picker>div,.brief-calls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .brief-calls>:only-child,.brief-calls>:last-child:nth-child(odd){grid-column:1/-1}
