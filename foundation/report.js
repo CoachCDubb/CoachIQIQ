@@ -1,3 +1,4 @@
+import {mast} from './identity.js';
 import {mountRecap} from '../offline-app/dist/recap-view.js';
 import {singleData} from '../offline-app/dist/recap.js';
 import {mountAnalytics} from '../offline-app/dist/analytics.js';
@@ -93,6 +94,7 @@ function possessions(parent,{game,log,periods}){
 function render(body,match,data){
  const {game,stats,periods,changed,reconciled,quality,review}=data;
  const {our,opponent}=game.finalScore;
+ mast(body,game.team);
  const hero=add(body,'div');
  hero.className='hero';
  const title=add(hero,'div');

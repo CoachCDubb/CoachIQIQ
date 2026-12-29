@@ -69,6 +69,13 @@ with sync_playwright() as pw:
     provision(page)
     expect(page.locator("#status")).to_contain_text("Connected")
     expect(page.locator('.row')).to_contain_text('East')
+    page.tap('[data-act=identity]')
+    identity=page.locator('.identity-panel')
+    identity.locator('[name=motto]').fill('Together on every play')
+    identity.locator('[name=message]').fill('Win the rebound battle')
+    identity.get_by_text('Save changes',exact=True).tap()
+    expect(page.locator('.club-motto')).to_have_text('Together on every play')
+    expect(page.locator('.hq-note')).to_contain_text('Win the rebound battle')
     # Round trip approved media in the demo project, including level fallback.
     import base64
     picture=page.evaluate("document.createElement('canvas').toDataURL().split(',')[1]")
@@ -161,6 +168,14 @@ with sync_playwright() as pw:
     directory.get_by_text('Save player',exact=True).tap()
     expect(directory).to_contain_text('#00 · Jordan Lee')
     expect(directory).to_contain_text('JV #10')
+    directory.get_by_text('Profile',exact=True).tap()
+    directory.get_by_text('Edit player card',exact=True).tap()
+    directory.locator('[name=role]').fill('Captain')
+    directory.locator('input[type=file]').set_input_files({
+        'name':'portrait.png','mimeType':'image/png','buffer':base64.b64decode(picture)})
+    directory.get_by_text('Save player card',exact=True).tap()
+    expect(directory.locator('.player-portrait img')).to_have_count(1)
+    expect(directory.locator('.club-profile')).to_contain_text('Captain')
     directory.get_by_text('Close',exact=True).tap()
     page.tap('[data-act=devices]')
     setup=page.locator('.devices')

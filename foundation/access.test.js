@@ -20,6 +20,23 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertFails(updateDoc(p,{owner:'other',members:['other']}));
  await assertSucceeds(updateDoc(p,{members:['head','assistant']}));
  await assertSucceeds(getDoc(program(assistant)));
+ const identity=db=>doc(program(db),'identity','current');
+ const profile=db=>doc(program(db),'portraits','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+ const info={version:1,motto:'Own the glass',values:'',standards:'',message:'',staff:'',focus:'',offense:'',defense:'',language:'',
+  start:'',end:'',goal1:'',goal2:'',goal3:'',goal1Done:false,goal2Done:false,goal3Done:false};
+ await assertSucceeds(setDoc(identity(head),info));
+ await assertSucceeds(getDoc(identity(assistant)));
+ await assertFails(getDoc(identity(other)));
+ await assertFails(updateDoc(identity(assistant),{version:2}));
+ await assertFails(updateDoc(identity(head),{version:2,motto:'x'.repeat(81)}));
+ await assertSucceeds(updateDoc(identity(head),{version:2,motto:'Together'}));
+ await assertFails(updateDoc(identity(head),{version:2}));
+ await assertSucceeds(setDoc(profile(head),{version:1,role:'Captain',height:'',src:'data:image/png;base64,AAAA'}));
+ await assertFails(getDoc(profile(assistant)));
+ await assertFails(getDoc(profile(other)));
+ await assertFails(updateDoc(profile(head),{version:2,src:'https://example.com'}));
+ await assertFails(deleteDoc(profile(assistant)));
+ await assertSucceeds(deleteDoc(profile(head)));
  const cover=db=>doc(program(db),'teamMedia','photo::');
  const image={kind:'photo',team:'',opponent:'',src:'data:image/jpeg;base64,AAAA'};
  await assertSucceeds(setDoc(cover(head),image));

@@ -1,3 +1,4 @@
+import {mast} from './identity.js';
 import {orderHandle} from './practice-builder.js';
 import {fitMinutes} from './training.js';
 import {add,group,actions,button,field,submit} from './practice-ui.js';
@@ -202,6 +203,7 @@ export function planView(ctx,item){
  const d=item.data;
  const body=ctx.screen(d.title,false);
  const sheet=group(body,'p-sheet');
+ mast(sheet,d.team,'practice');
  add(sheet,'small',[ctx.name,d.team,d.season].join(' · '));
  add(sheet,'h2',d.title);
  const blocks=timeline(d.start,d.blocks);

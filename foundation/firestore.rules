@@ -52,6 +52,42 @@ service cloud.firestore {
       function member() {
         return coach() && request.auth.uid in parent().members;
       }
+      match /identity/current {
+        function validIdentity(d) {
+          return d.keys().hasOnly(['version','motto','values','standards','message','staff','focus',
+              'offense','defense','language','start','end','goal1','goal2','goal3','goal1Done','goal2Done','goal3Done'])
+            && d.version is int && d.motto is string && d.motto.size() <= 80
+            && d.values is string && d.values.size() <= 180
+            && d.standards is string && d.standards.size() <= 240
+            && d.message is string && d.message.size() <= 240
+            && d.staff is string && d.staff.size() <= 160
+            && d.focus is string && d.focus.size() <= 120
+            && d.offense is string && d.offense.size() <= 160
+            && d.defense is string && d.defense.size() <= 160
+            && d.language is string && d.language.size() <= 240
+            && d.start is string && d.start.size() <= 10 && d.end is string && d.end.size() <= 10
+            && d.goal1 is string && d.goal1.size() <= 100 && d.goal1Done is bool
+            && d.goal2 is string && d.goal2.size() <= 100 && d.goal2Done is bool
+            && d.goal3 is string && d.goal3.size() <= 100 && d.goal3Done is bool;
+        }
+        allow get: if member();
+        allow create, update: if member() && request.auth.uid == parent().owner
+          && validIdentity(request.resource.data)
+          && request.resource.data.version == (request.method == 'create' ? 1 : resource.data.version+1);
+      }
+      match /portraits/{player} {
+        function validPortrait(d) {
+          return player.matches('[a-f0-9-]{36}') && d.keys().hasOnly(['version','height','role','src'])
+            && d.version is int && d.height is string && d.height.size() <= 16
+            && d.role is string && d.role.size() <= 64 && d.src is string && d.src.size() <= 90000
+            && (d.src == '' || d.src.matches('data:image/png;base64,[a-zA-Z0-9+/=]+'));
+        }
+        allow get: if permits('results');
+        allow create, update: if member() && request.auth.uid == parent().owner
+          && validPortrait(request.resource.data)
+          && request.resource.data.version == (request.method == 'create' ? 1 : resource.data.version+1);
+        allow delete: if member() && request.auth.uid == parent().owner;
+      }
       match /teamMedia/{asset} {
         function ownsMedia() {
           return member() && request.auth.uid == parent().owner;

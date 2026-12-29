@@ -1,3 +1,4 @@
+import {daysOut} from './identity.js';
 import {headToHead,icon} from './dashboard.js';
 
 const weekday=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'UTC'});
@@ -63,7 +64,7 @@ export const artwork=`<svg class="court-art" aria-hidden="true" viewBox="0 0 440
 export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo},featured=false){
  const open=g.us==null,solo=!g.crew,results=can('results'),history=page==='History';
  const action=(label,key,primary=false)=>btn(label,key,g.id,primary?'primary':'');
- const date=gameDate(g.day,today);
+ const date=gameDate(g.day,today),days=daysOut(today,g.day);
  const primary=!solo?action(open?'Shared stats':'Box score','shared',true):
   results?open?action('Start / resume','track',true):action('Game report','report',true):
   open?action('Watch live','watch',true):'';
@@ -75,7 +76,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   solo&&results?action(open?'Enter score':'Edit score','score'):'',
   head&&page==='Game Day'?action('Remove','delete'):''
  ].join('');
- const actions=primary+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
+ const actions=primary+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const mark=opponentLogo?.(g);
@@ -87,7 +88,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
    ${!featured&&mark?'<img class="level-mark" alt="" src="'+mark+'">':''}
    <div>${featured?'<small class="eyebrow"><i></i>'+(g.day===today?'Game day':'Up next')+' &nbsp; / &nbsp; '+meta+'</small>':'<small>'+(g.day===today?'Today · ':'')+meta+' · '+safe(g.day.slice(0,4))+'</small>'}
     <strong>${featured?'<span>vs</span> ':''}${safe(g.opponent)}</strong>
-    ${featured?'<div class="match-date">'+icon('Game Day')+safe(date.long)+'</div>':''}
+    ${featured?'<div class="match-date">'+icon('Game Day')+safe(date.long)+(days>0?' · '+days+' day'+(days===1?'':'s')+' away':'')+'</div>':''}
    </div>
    ${open?'':'<strong class="final-score"><i class="mark-'+result+'">'+result+'</i> '+g.us+'–'+g.them+'</strong>'}
   </div>

@@ -1,3 +1,4 @@
+import {mast} from './identity.js';
 import {add,group,actions,button,field,table} from './practice-ui.js';
 import {progress} from './practice-data.js';
 import {shooting,line,gameNumbers,ranges,tracks,trackFor} from './practice-intel.js';
@@ -29,6 +30,7 @@ export function reportCard(ctx,person,workouts,profile,attended,all){
  const controls=actions(body);
  button(controls,'Print player report',()=>window.print(),true);
  const sheet=group(body,'p-sheet player-card');
+ mast(sheet,ctx.team);
  const hero=group(sheet,'training-hero');
  add(hero,'small',[ctx.name,ctx.team,ctx.season].join(' / '));
  add(hero,'h2',person.name);

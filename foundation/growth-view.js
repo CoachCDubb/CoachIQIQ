@@ -1,3 +1,4 @@
+import {mast} from './identity.js';
 import {mountShots} from './shot-view.js';
 import {seasonShots} from './shot-data.js';
 import {profiles,comparison,snapshot,runs,totals,rates,focuses,milestone,scoringPatterns} from './growth.js';
@@ -166,6 +167,7 @@ export function mountGrowth(root,rows,name,legacy){
    '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Only games with recorded credits count. All includes partial games. Comparisons exclude partial games. Untracked stats may understate totals.':'All selected dates, including score-only results. Use the date range to separate seasons. Shooting uses logs matching the final with no known gaps.')+'</p>'+
    fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Player rebounds, assists and combined steals and blocks need an average of at least one credit per game in both groups and a change of one per game. These are recorded counts, without a minutes adjustment. Same-day games use schedule ID order. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
   const bars=body.querySelectorAll('[data-point]');
+ mast(body);
   bars.forEach(b=>b.onclick=()=>{
    bars.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
    body.querySelector('.trend-caption').textContent=b.dataset.point;

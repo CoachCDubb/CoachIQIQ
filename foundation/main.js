@@ -1,3 +1,5 @@
+import {setClub,headquarters,preferences,choices,quickLinks,editIdentity} from './identity.js';
+import {finalArt} from './final-art.js';
 import {walkthrough} from './competition.js';
 import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
@@ -281,6 +283,20 @@ function workspace(user){
   refreshConnection();
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
+ let club={},plans=[],planOff,planKey='';
+ const homeKey=()=>JSON.stringify(['club-home',uid,active?.id]);
+ function dailyPlans(enabled){
+  const day=today(),key=enabled?active.id+day:'';
+  if(key===planKey)return;
+  planOff?.();planKey=key;plans=[];
+  if(!enabled)return;
+  planOff=onSnapshot(query(collection(active.ref,'practices'),where('data.day','==',day)),snap=>{
+   if(closed||key!==planKey)return;
+   plans=snap.docs.map(d=>d.data()).filter(r=>r.kind==='plan').map(r=>r.data);
+   if(page==='Home'&&plans.length)draw();
+   else if(page==='Home'&&snap.docChanges().length)draw();
+  },()=>{if(key===planKey){plans=[];draw();}});
+ }
  const media=new Map(),covers=new Map();
  function watchPhotos(team){
   const program=active;
@@ -298,6 +314,8 @@ function workspace(user){
   }
  }
  function clear(){
+  for(const el of document.querySelectorAll('.score-art[open],.identity-panel[open]'))el.close();
+  dailyPlans(false);club={};setClub(null);
   document.querySelector('dialog.team-media[open]')?.close();
   document.querySelector('dialog.full-photo[open]')?.close();
   for(const off of covers.values())off();
@@ -323,6 +341,10 @@ function workspace(user){
   // Membership rules read the committed parent. Listening during a local
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
+   subs.push(onSnapshot(doc(next.ref,'identity','current'),snap=>{
+    if(closed||next.id!==active?.id)return;
+    club=snap.data()||{};draw();
+   },()=>{if(!closed&&next.id===active?.id){club={};draw();}}));
    subs.push(onSnapshot(query(collection(next.ref,'teamMedia'),where('kind','in',['logo','opponent'])),snap=>{
     if(closed||next.id!==active?.id)return;
     for(const change of snap.docChanges()){
@@ -373,8 +395,11 @@ function workspace(user){
  function draw(){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   applyBrand(document.body,p);
+  setClub(p,club,media);
+  const prefs=preferences(homeKey());
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
+  dailyPlans(!!(p&&subs.length&&can('practice')));
   document.querySelector('.objective-trends[open]')?.close();
   const board=document.querySelector('dialog.shared-board[open]');
   if(board)board.refreshMatch(p,games);
@@ -424,7 +449,7 @@ function workspace(user){
    ${cover?'<img alt="" class="team-photo" src="'+cover+'"><button type="button" class="show-photo" aria-label="View full team photo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>':''}
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
    <div class="program-name"><small>${filter?safe(filter)+' · ':''}${safe(p.season||'Season not set')} · ${safe(role)}</small>
-   <h1>${safe(p.name)}</h1><select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
+   <h1>${safe(p.name)}</h1>${club.motto?'<div class="club-motto">'+safe(club.motto)+'</div>':''}<select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
    <div class="program-tools">${head&&page==='Home'?btn('Photos & logos','media'):''}${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
@@ -468,10 +493,12 @@ function workspace(user){
    if(page==='Home'||page==='Game Day'){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     const home=page==='Home';
+    if(home)html+=headquarters({info:club,teams,finals,plans:plans.filter(d=>d.season===(p.season||'')),today:date,filter,prefs,safe});
     if(home&&future.length)html+=nextGame(future[0],finals,options);
     if(home){
-     if(shortcuts||walkthroughLink)html+='<div class="home-tools">'+shortcuts+walkthroughLink+'</div>';
-     html+=coachHome(finals,formWindow,safe);
+     const custom=prefs.pins.filter(k=>choices(can,head).includes(k)).map(k=>btn(quickLinks[k][0],'pin',k)).join('');
+     html+='<div class="home-tools">'+(custom||shortcuts+walkthroughLink)+btn('Customize Home','identity')+'</div>';
+     if(!prefs.hidden.includes('overview'))html+=coachHome(finals,formWindow,safe);
     }
     if(home&&future.length){
      if(future.length>1)html+='<h2>On deck</h2>'+cards(future.slice(1,3));
@@ -484,7 +511,7 @@ function workspace(user){
     html+=`<p class="fallback">Use Start / resume for scheduled games. The <a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">standalone tracker ↗</a> saves separately.</p>`;
     if(page==='Home'){
      const recent=[...shown].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0))[0];
-     if(recent)html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
+     if(recent&&!prefs.hidden.includes('activity'))html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
     }
    }
    if(page==='Teams'){
@@ -504,14 +531,14 @@ function workspace(user){
     const available=options.basketball?gameGroups([...games].sort((a,b)=>a.day.localeCompare(b.day)),date):null;
     const pending=available?[...available.future,...available.past]:[];
     html+='<h2>Settings</h2><div class="settings-grid">';
-    if(head)html+='<article><h3>'+icon('Teams')+'Team page</h3><p>Change the team cover and manage logos for each level or opponent.</p>'+btn('Photos & logos','media')+'</article>';
+    html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team message, values, goals and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
     html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
-    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('School branding','settings'):'')+btn('+ Program','new'));
+    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
@@ -580,6 +607,33 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='graphic'&&allowed(p,uid,'results')){
+    const game=games.find(g=>g.id===id&&g.us!=null);
+    if(game)return await finalArt(game,p);
+    return;
+   }
+   if(act==='pin'&&choices(k=>allowed(p,uid,k),p?.owner===uid).includes(id)){
+    const [,action,target]=quickLinks[id];
+    return perform({act:action,id:target});
+   }
+   if(act==='identity'&&p){
+    const owner=p.owner===uid,key=homeKey(),original=club;
+    return editIdentity({info:club,owner,prefs:preferences(key),links:choices(k=>allowed(p,uid,k),owner),
+     save:async(values,prefs)=>{
+      if(owner){
+       const path=doc(ref,'identity','current');
+       try{
+        await runTransaction(db,async tx=>{
+         const prior=(await tx.get(path)).data();
+         if(active?.id!==ref.id||closed||prior?.version!==original.version)throw Error();
+         tx.set(path,{...values,version:(original.version||0)+1});
+        });
+       }catch{throw Error('Could not save. Reconnect and reopen to check for changes.');}
+      }
+      try{localStorage.setItem(key,JSON.stringify(prefs));}catch{throw Error('Device preferences unavailable. Check browser storage.');}
+      if(!closed&&active?.id===ref.id)draw();
+     }});
+   }
    if(act==='media'&&p?.owner===uid){
     const target=k=>doc(ref,'teamMedia',k);
     return mediaEditor({school:p.name,teams:p.teams||[],games,initial:filter,media,
