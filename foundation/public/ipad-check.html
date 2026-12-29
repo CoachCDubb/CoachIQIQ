@@ -27,17 +27,36 @@ footer{padding:16px 0;font-size:14px}
 #pair #comparison{display:block;color:#924400;font-weight:700}
 #pair #comparison[data-match=true]{color:#006851}
 @media print{#pair label{display:none}}
+header{background:linear-gradient(115deg,#151e30,#243864 55%,#365acb)}
+nav{z-index:2;padding:12px 16px}
+nav a,article b{color:#244db5}
+nav button{min-height:44px;padding:8px 12px}
+#next{font-size:14px;color:#374864}
+article,details,footer{scroll-margin-top:185px}
+#drill{background:white;padding:16px;border-radius:16px;margin-top:12px}
+#periods fieldset{border:1px solid #cbd5e5;border-radius:12px;margin:12px 0;padding:12px;min-width:0}
+#periods legend{font-weight:750}
+#periods label{display:flex;align-items:center;gap:6px;margin:6px 0}
+#periods span{flex:1}
+#periods input{width:64px;min-height:44px;border:1px solid #97a7bd;border-radius:10px;font:inherit;text-align:center}
+#periods output{color:#964119;font-weight:700}
+#periods [data-pass=true] output{color:#006851}
+.gate{display:block;padding:10px 0}
+.gate input{width:21px;height:21px;vertical-align:middle}
+@media print{nav a{display:none}#drill>*{display:block}}
 </style>
 <main>
-<header><small>GAMEDAY  /  PILOT 18B</small>
+<header><small>COACHIQ  /  PILOT 18C</small>
 <h1>Two-iPad gym check</h1>
+<p>1. Run the ten checks &nbsp; · &nbsp; 2. Verify four periods &nbsp; · &nbsp; 3. Save results</p>
 <p>Use your gym network and a separate test program. Keep this guide on a phone or print it. A posted test game counts in its program.</p>
 <a href="https://coachiq-development-c5e14.web.app/" target="_blank" rel="noopener">Open GameDay in Safari ↗</a>
 </header>
-<nav><strong role="status"></strong><progress value="0"></progress></nav>
+<nav><strong role="status"></strong><progress value="0"></progress>
+<div id="next"></div><button id="resume">Continue</button> <a href="#pair">Compare files</a> · <a href="#drill">Scrimmage</a></nav>
 <section>
 <article><h2>01 · Start fresh</h2>
-<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 18B</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
+<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 18C</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
 <p><b>Lead</b> · Sign in as owner. Open Settings → Device checks → Run checks. Compare This screen with Hosting under App update. Resolve connection or storage warnings. <b>Manager</b> · Start signed out. No account required.</p></article>
 <article><h2>02 · Create a test matchup</h2>
 <p><b>Lead</b> · Settings → Program → + Program. Use Gym Test and a season. Home → Add your first team → Blue. Game Day → + Game. Enter Gold and today’s date. Save. Use fictional details only.</p></article>
@@ -68,9 +87,9 @@ footer{padding:16px 0;font-size:14px}
 <label>Lead iPad<input type="file" accept=".txt,text/plain"></label>
 <label>Manager iPad<input type="file" accept=".txt,text/plain"></label>
 <div id="comparison" aria-live="polite"></div>
-<p>Files omit game IDs, scores and operator names. Confirm the same game, score and two distinct devices in person. Saved checks cannot authorize posting. Recheck both live screens after any change.</p>
+<p>Game-specific codes compare the board, browser, period and score without listing game IDs, points or names. Two browsers could still be on one device. Confirm the same game, score and two distinct devices in person. Saved checks cannot authorize posting. Recheck both live screens after any change.</p>
 </details>
-<details style="padding:16px;background:white;color:#102942;border-radius:12px">
+<details id="drill">
 <summary style="cursor:pointer;font-weight:700">Full scrimmage · Four periods</summary>
 <p>Start a separate fictional game. Keep the lead on scoring and periods. Pair a manager for defensive rebounds and personal fouls. Use the same teams on both iPads. Keep a paper book.</p>
 <p>Each period, record the shots below in order. All shots are makes. On the manager iPad add one defensive rebound for us and one personal foul for the opponent per period. In period 2 enter the rebound offline and reconnect before moving on. In period 3 add one extra rebound and undo it.</p>
@@ -79,28 +98,36 @@ footer{padding:16px 0;font-size:14px}
 <li>Us 3, FT · Opponent 2, 2. Running score 12–10.</li>
 <li>Us 2, 2 · Opponent 3, FT. Final 16–14.</li></ol>
 <p>Check Synced on both devices each period. The lead advances via Game settings → Next period. Before posting, open Box score → Compare scorebook. Enter period points 5–3, 3–3, 4–4 and 4–4. Score 16–14, fouls 0–4, rebounds 4–0, turnovers 0–0, FT made 2–2. Require 18 matching values and download the comparison. Check each iPad against the server and reconcile the play log before posting. Verify the final report and manager exit.</p>
+<h2>Record the rehearsal</h2>
+<p>Enter the running scores you observed on each iPad. Use only this fictional game. Resolve a difference before advancing.</p>
+<div id="periods"></div>
+<label class="gate"><input type="checkbox" id="book"> All 18 scorebook values matched before posting</label>
+<label class="gate"><input type="checkbox" id="exit"> Final report checked and manager access ended</label>
+<p id="outcome" aria-live="polite"></p>
 </details>
 <footer>
 <p><b>If a check fails</b> · Mark Review. Keep the session open. Save any pending list privately. Reconnect, compare Play log with paper and retry the check. Avoid reentering plays, clearing browser data, signing out or posting while anything is unresolved.</p>
-<p id="storage">Marks stay in this browser. Reset before a new run. The results contain only check names, marks and export time.</p>
+<p id="storage">Marks stay in this browser. Reset before a new run. The download includes the checklist, fictional drill results and timestamps. Device files and comparison codes stay out of the download.</p>
 <button id="save">Save results</button><button id="print">Print</button><button id="clear">Reset</button>
 </footer>
 </main>
 <script>
-const rows=[...document.querySelectorAll('article')],key='gameday-gym-18B';
+const rows=[...document.querySelectorAll('article')],key='gameday-gym-18C';
 const pair=document.querySelector('#pair'),result=pair.querySelector('#comparison'),files=[...pair.querySelectorAll('input')];
 let epoch=0,expiry;
 function stamp(text){
- const [title,time,version,stamp,pending,online,local,status]=text.trim().split(/\r?\n/);
+ const [title,time,version,stamp,pending,online,local,status,board,browser,display]=text.trim().split(/\r?\n/);
  if(title!=='CoachIQ · Device check'||!Number.isFinite(Date.parse(time)))throw Error('Select a CoachIQ device check.');
- if(version!=='PILOT 18B')throw Error('Update both devices to PILOT 18B and save new checks.');
+ if(version!=='PILOT 18C')throw Error('Update both devices to PILOT 18C and save new checks.');
  const age=Date.now()-Date.parse(time);
  if(age< -30000||age>=300000)throw Error('Check device clocks and save fresh checks within five minutes.');
  if(pending!=='Pending entries · 0')throw Error('Review pending entries. Wait for zero on both devices.');
  if(local!=='Local saving · Passed')throw Error('Pause entry. Check local storage.');
  if(online!=='Network · Online'||!status?.startsWith('Server · Server confirmed · '))throw Error('Reconnect and run both server checks again.');
  if(!/^Plan [0-9]+ · Revision [0-9]+$/.test(stamp))throw Error('Save a new check with a board revision.');
- return {stamp,age};
+ if(!/^Board · [a-f0-9]{32}$/.test(board)||!/^Browser · [a-f0-9]{32}$/.test(browser)||
+    !/^Display · [a-f0-9]{32}$/.test(display))throw Error('Missing comparison codes. Save new device checks.');
+ return {stamp,age,board,browser,display};
 }
 async function compare(){
  const token=++epoch;
@@ -115,42 +142,114 @@ async function compare(){
   if(token!==epoch)return;
   if(texts[0]===texts[1])throw Error('Identical files. Save one fresh check from each device.');
   const [a,b]=texts.map(stamp);
+  if(a.board!==b.board)throw Error('Different games. Confirm the program and matchup on both screens.');
+  if(a.browser===b.browser)throw Error('Same browser. Save one check from each iPad.');
   if(a.stamp!==b.stamp)throw Error('Different plan or revision. Pause entry and check sync on both iPads.');
+  if(a.display!==b.display)throw Error('Period or score differs. Pause and compare the play log with paper.');
   result.dataset.match='true';
-  result.textContent='Saved checks agree · '+a.stamp+' · Verify both live screens.';
+  result.textContent='Saved checks agree · '+a.stamp+' · Same game, period and score. Verify both live screens.';
   expiry=setTimeout(compare,300000-Math.max(a.age,b.age));
  }catch(error){if(token===epoch)result.textContent=error instanceof DOMException?'Could not read files. Select both again.':error.message;}
 }
 pair.onchange=compare;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)compare();});
-let marks=[];
-try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))marks=saved;}catch{}
+const target=[[5,3],[8,6],[12,10],[16,14]];
+const book=document.querySelector('#book'),exit=document.querySelector('#exit'),drill=document.querySelector('#drill');
+const periods=target.map(([us,them],i)=>{
+ const field=document.createElement('fieldset');
+ field.innerHTML='<legend>P'+(i+1)+' · Expect '+us+'–'+them+'</legend>';
+ for(const role of ['Lead','Manager']){
+  const label=document.createElement('label');
+  label.innerHTML='<span>'+role+'</span>';
+  for(const side of ['Us','Opponent']){
+   const input=document.createElement('input');
+   input.inputMode='numeric';input.maxLength=2;input.autocomplete='off';
+   input.setAttribute('aria-label','P'+(i+1)+' '+role+' '+side);
+   input.placeholder=side==='Us'?'Us':'Opp';
+   label.append(input);
+  }
+  field.append(label);
+ }
+ const output=document.createElement('output');
+ output.setAttribute('role','note');
+ field.append(output);document.querySelector('#periods').append(field);
+ return {field,inputs:[...field.querySelectorAll('input')],output,expected:[us,them,us,them]};
+});
+const controls=periods.flatMap(p=>p.inputs);
+let marks=[],started=null;
+function restore(){
+ const saved=JSON.parse(localStorage.getItem(key));
+ if(!Number.isFinite(saved?.started)||!Array.isArray(saved.marks)||!Array.isArray(saved.scores))return;
+ started=saved.started;marks=saved.marks;
+ controls.forEach((c,i)=>c.value=/^[0-9]{1,2}$/.test(saved.scores[i])?saved.scores[i]:'');
+ book.checked=saved.book===true;exit.checked=saved.exit===true;
+}
+try{restore();}catch{}
 function draw(){
  const passed=rows.filter((_,i)=>marks[i]==='Pass').length;
  const review=rows.filter((_,i)=>marks[i]==='Review').length;
  const bar=document.querySelector('progress');
  bar.max=rows.length;bar.value=passed;
- document.querySelector('[role=status]').textContent=passed+' of '+rows.length+' passed · '+(review?review+' to review':passed===rows.length?'Rehearsal complete':'Manual checks');
+ document.querySelector('[role=status]').textContent=passed+' of '+rows.length+' passed · '+(review?review+' to review':passed===rows.length?'Short drill complete':'Manual checks');
  rows.forEach((row,i)=>{
   row.dataset.mark=['Pass','Review'].includes(marks[i])?marks[i]:'Unchecked';
   for(const b of row.querySelectorAll('button'))b.setAttribute('aria-pressed',String(row.dataset.mark===b.textContent));
  });
+ for(const {field,inputs,output,expected} of periods){
+  const values=inputs.map(c=>c.value);
+  const complete=values.every(v=>/^[0-9]{1,2}$/.test(v));
+  const ok=complete&&values.every((v,i)=>Number(v)===expected[i]);
+  field.dataset.pass=String(ok);
+  output.textContent=!complete?'Enter both scores':ok?'Both match':values[0]!==values[2]||values[1]!==values[3]?'Screens differ · Check sync':'Check plays against the script';
+ }
+ const count=periods.filter(p=>p.field.dataset.pass==='true').length;
+ book.disabled=count!==4;exit.disabled=book.disabled||!book.checked;
+ if(book.disabled)book.checked=false;
+ if(exit.disabled)exit.checked=false;
+ const done=count===4&&book.checked&&exit.checked;
+ const fresh=started!==null&&Date.now()>=started&&Date.now()-started<86400000;
+ document.querySelector('#outcome').textContent=count+' of 4 periods match · '+(done?'Full drill complete':'Verify the scores, book and manager exit');
+ const next=rows.find(r=>r.dataset.mark==='Review')||rows.find(r=>r.dataset.mark!=='Pass');
+ const summary=document.querySelector('#next');
+ summary.textContent=started!==null&&!fresh?'Previous run · Reset before rehearsing again':next?next.querySelector('h2').textContent:!done?'Complete the four-period scrimmage':'Manual rehearsal complete · Check live devices at tipoff';
+ const resume=document.querySelector('#resume');
+ resume.textContent=next?'Next check':!done?'Full drill':'Results';
+ resume.onclick=()=>{
+  const dest=next||(!done?drill:document.querySelector('footer'));
+  if(dest===drill)drill.open=true;
+  dest.scrollIntoView();
+ };
 }
 function save(){
- try{localStorage.setItem(key,JSON.stringify(marks));}
- catch{document.querySelector('#storage').textContent='Browser storage unavailable. Save results before leaving.';}
+ started??=Date.now();
  draw();
+ try{localStorage.setItem(key,JSON.stringify({started,marks,scores:controls.map(c=>c.value),book:book.checked,exit:exit.checked}));}
+ catch{document.querySelector('#storage').textContent='Browser storage unavailable. Save results before leaving.';}
 }
+drill.oninput=e=>{
+ if(controls.includes(e.target)){
+  e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,2);
+  book.checked=exit.checked=false;
+ }
+ save();
+};
+for(const section of [pair,drill])document.querySelector('a[href="#'+section.id+'"]').onclick=()=>section.open=true;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();});
 rows.forEach((row,i)=>{
  for(const label of ['Pass','Review']){
   const b=document.createElement('button');b.textContent=label;
   b.onclick=()=>{marks[i]=marks[i]===label?null:label;save();};row.append(b);
  }
 });
-document.querySelector('#clear').onclick=()=>{if(confirm('Clear this rehearsal’s marks?')){marks=[];for(const f of files)f.value="";compare();save();}};
+document.querySelector('#clear').onclick=()=>{if(confirm('Clear this rehearsal’s marks?')){marks=[];started=null;controls.forEach(c=>c.value='');book.checked=exit.checked=false;for(const f of files)f.value="";compare();save();}};
 document.querySelector('#print').onclick=()=>window.print();
 document.querySelector('#save').onclick=()=>{
- const report=['GameDay 18B · Manual gym check',new Date().toISOString(),...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark)].join('\n');
+ draw();
+ const report=['CoachIQ · PILOT 18C · Manual gym check',new Date().toISOString(),
+  'Started · '+(started?new Date(started).toISOString():'No entries'),document.querySelector('#next').textContent,
+  ...rows.map(r=>r.querySelector('h2').textContent+' · '+r.dataset.mark),
+  ...periods.map(({inputs,output},i)=>'P'+(i+1)+' · Lead / manager · '+inputs.map(c=>c.value||'—').join(' ')+' · '+output.textContent),
+  '18 book values · '+(book.checked?'Confirmed':'Unchecked'),'Manager exit and report · '+(exit.checked?'Confirmed':'Unchecked')].join('\n');
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
  a.download='GameDay-gym-check.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);

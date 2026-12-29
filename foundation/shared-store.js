@@ -77,7 +77,7 @@ export function connectBoard(db,program,game,uid,changed){
   async verify(){
    const [board,match]=await Promise.all([getDocFromServer(ref),getDocFromServer(fixture)]);
    if(disposed||[board,match].some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('No server confirmation');
-   return {revision:board.data().revision,plan:match.data().crew.version,
+   return {revision:board.data().revision,plan:match.data().crew.version,final:match.data().us!=null,
     otherTab:!localClear(localStorage,prefix,uid,board.data().events,match.data())};
   },
   retry,

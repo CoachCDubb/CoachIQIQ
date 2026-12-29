@@ -1,3 +1,4 @@
+import {tip} from './tip.js';
 import {probeQueue} from './court-status.js';
 import {add,group,button} from './practice-ui.js';
 import {allowed,readChecks} from './pilot-data.js';
@@ -16,7 +17,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
  add(hero,'h2',p.name);
  const picker=add(hero,'select');
  picker.setAttribute('aria-label','Walkthrough matchup');
- for(const g of list)add(picker,'option',g.day+' · '+g.team+' vs '+g.opponent+(g.us==null?'':' · Final')).value=g.id;
+ for(const g of list)add(picker,'option',[g.day,tip(g.time),g.team].filter(Boolean).join(' · ')+' vs '+g.opponent+(g.us==null?'':' · Final')).value=g.id;
  picker.hidden=!list.length;
  const initial=list.find(g=>g.id===selected)||list.find(g=>g.team===filter);
  if(initial)picker.value=initial.id;
@@ -70,7 +71,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   if(game&&!final){
    const prep=group(box,'tipoff-steps');
    const details=mine?.valid?stationTips(crew,uid):[];
-   const items=['Match '+game.team+' vs '+game.opponent+' · '+game.day+'.',
+   const items=['Match '+game.team+' vs '+game.opponent+' · '+[game.day,tip(game.time)].filter(Boolean).join(' · ')+'.',
     ...details,crew?'On every iPad compare the game, score, plan, revision and zero pending under Synced.':'Confirm one scorer, the starting five and the paper book.'];
    for(const text of items)add(prep,'p',text);
    if(owner&&crew&&rows.some(r=>!r.valid))action(box,'Fix staff access','nav','Staff');

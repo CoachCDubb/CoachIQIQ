@@ -115,7 +115,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }
 
  let wakeStatus='';
- const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties,()=>{wakeStatus='';paintSync();}),'device-feed');
+ const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,program,game,()=>({source,state}),store.verify,duties,()=>{wakeStatus='';paintSync();}),'device-feed');
  sync.title='Compare iPads and check server';
  sync.setAttribute('aria-haspopup','dialog');
  const pendingLink=tap(panel,'Review pending plays',()=>{

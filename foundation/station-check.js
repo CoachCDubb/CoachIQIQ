@@ -1,4 +1,4 @@
-import {probeQueue,stationReport} from './court-status.js';
+import {probeQueue,stationReport,comparisonTags} from './court-status.js';
 
 // Only a live server read may verify a station. A listener can still be
 // displaying a cached snapshot when Safari returns to the foreground.
@@ -9,13 +9,14 @@ export function stationStatus(source,online,plan,proof,local=true){
  if(!source?.data||source.cached)return 'Waiting for live board';
  if(!local)return 'Check local saving';
  if(!proof)return 'Run a server check';
+ if(proof.final)return 'Game already posted';
  if(proof.otherTab)return 'Check other tabs';
  if(proof.plan!==plan)return 'Assignments changed';
  if(proof.revision!==source.data.revision)return 'Board changed';
  return 'Server confirmed';
 }
 
-export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed){
+export function openStationCheck(panel,add,tap,program,game,read,verify,duties,confirmed){
  const sheet=add(panel,'dialog',null,'station-check');
  sheet.setAttribute('aria-label','Compare iPads');
  const head=add(sheet,'div',null,'station-head');
@@ -38,17 +39,28 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
  add(stats,'summary','This iPad · '+duties.length+' assignments');
  add(stats,'p',duties.join(' · ')||'View only');
  let local=false;
- tap(stats,'Save device check',()=>{
+ const saveNote=add(stats,'p');
+ saveNote.setAttribute('role','alert');
+ tap(stats,'Save device check',async()=>{
   refresh();
+  const current=proof;
+  const {state}=read();
+  let tags;
+  try{tags=await comparisonTags(localStorage,program,game.id,state);}
+  catch{saveNote.textContent='Could not prepare comparison. Check storage and wait for the live board.';return;}
+  if(!sheet.open)return;
+  refresh();
+  if(current!==proof){saveNote.textContent='Board changed. Check again before saving.';return;}
+  saveNote.textContent='';
   const {source}=read();
   const report=stationReport({release,plan,revision:source?.data?.revision,pending:source?.pending.length||0,
-   status:status.textContent,local,online:navigator.onLine});
+   status:status.textContent,local,online:navigator.onLine,tags,checkedAt:proof?.checkedAt});
   const a=add(stats,'a');
   const url=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
-  a.href=url;a.download='CoachIQ-station.txt';a.click();a.remove();
+  a.href=url;a.download='CoachIQ-station-'+tags.browser.slice(0,6)+'.txt';a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  });
- add(stats,'p','Includes sync and storage status. Excludes names, game IDs, scores and play details.');
+ add(stats,'p','Includes sync, storage and game-specific comparison codes. Excludes names, game IDs, scores and play details.');
  add(sheet,'p','Pause entry. Check each iPad and compare game, score, plan and revision. A server check covers only this iPad. Other tablets may still have unsent plays.');
  const details=add(sheet,'details');
  add(details,'summary','Two-iPad rehearsal');
@@ -97,7 +109,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
    const result=await Promise.race([verify(),new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('timeout')),8000);})]);
    if(epoch!==current)return;
    if(stationStatus(read().source,navigator.onLine,plan,result,local)==='Server confirmed')confirmed?.();
-   proof={...result,at:new Date().toLocaleTimeString()};
+   proof={...result,at:new Date().toLocaleTimeString(),checkedAt:Date.now()};
    expiry=setTimeout(()=>{reset();render();},30000);
   }catch{if(epoch===current)error='Server not verified';}
   finally{if(epoch===current){clearTimeout(deadline);running=false;render();}}
@@ -106,7 +118,7 @@ export function openStationCheck(panel,add,tap,game,read,verify,duties,confirmed
  function refresh(){
   const source=read().source;
   if((proof||running)&&stationStatus(source,navigator.onLine,plan,null)!=='Run a server check')reset();
-  if(proof&&proof.revision!==source?.data?.revision)reset();
+  if(proof&&(proof.revision!==source?.data?.revision||Date.now()-proof.checkedAt>=30000||proof.checkedAt>Date.now()))reset();
   render();
  }
  document.addEventListener('visibilitychange',invalidate);

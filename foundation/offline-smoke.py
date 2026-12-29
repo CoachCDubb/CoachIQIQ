@@ -812,7 +812,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18B')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18C')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -830,15 +830,34 @@ with sync_playwright() as pw:
     assert 'Start fresh · Pass' in exported and 'Post the test final · Review' in exported
     guide.locator('#pair summary').tap()
     inputs=guide.locator('#pair input')
-    def sample_stamp(seconds,revision):
+    def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 18B\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 18C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
-    inputs.last.set_input_files(sample_stamp(5,11))
+    inputs.last.set_input_files(sample_stamp(5,11,'b'))
     expect(guide.locator('#comparison')).to_contain_text('Different plan or revision')
     inputs.last.set_input_files(sample_stamp(5,12))
+    expect(guide.locator('#comparison')).to_contain_text('Same browser')
+    inputs.last.set_input_files(sample_stamp(5,12,'b','e'))
+    expect(guide.locator('#comparison')).to_contain_text('Different games')
+    inputs.last.set_input_files(sample_stamp(5,12,'b','c','e'))
+    expect(guide.locator('#comparison')).to_contain_text('Period or score differs')
+    inputs.last.set_input_files(sample_stamp(310,12,'b'))
+    expect(guide.locator('#comparison')).to_contain_text('fresh checks')
+    inputs.last.set_input_files(sample_stamp(5,12,'b'))
     expect(guide.locator('#comparison')).to_contain_text('Saved checks agree')
+    guide.locator('a[href="#drill"]').tap()
+    for i,value in enumerate([5,3,5,3,8,6,8,6,12,10,12,10,16,14,16,13]):
+        guide.locator('#periods input').nth(i).fill(str(value))
+    expect(guide.locator('#book')).to_be_disabled()
+    guide.locator('#periods input').last.fill('14')
+    guide.locator('#book').check()
+    guide.locator('#exit').check()
+    expect(guide.locator('#outcome')).to_contain_text('Full drill complete')
+    guide.locator('#periods input').last.fill('13')
+    expect(guide.locator('#exit')).not_to_be_checked()
     guide.close()
     expect(checks.locator('input')).to_have_count(7)
     checks.locator('input').first.check()

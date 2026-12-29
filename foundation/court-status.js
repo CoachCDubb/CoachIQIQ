@@ -36,9 +36,29 @@ export function probeQueue(storage,key){
 }
 
 // Intentionally omit matchup, scores, roster, game identifiers and operator details.
-export function stationReport({release,plan,revision,pending,status,local,online}){
- return ['CoachIQ · Device check',new Date().toISOString(),release,
+export function stationReport({release,plan,revision,pending,status,local,online,tags,checkedAt}){
+ return ['CoachIQ · Device check',new Date(checkedAt??Date.now()).toISOString(),release,
   'Plan '+plan+' · Revision '+(revision??'unknown'),'Pending entries · '+pending,
   'Network · '+(online?'Online':'Offline'),'Local saving · '+(local?'Passed':'Check storage'),
-  'Server · '+status,'This check covers only one browser. Compare all devices before posting.'].join('\n');
+  'Server · '+status,...(tags?['Board · '+tags.board,'Browser · '+tags.browser,'Display · '+tags.display]:[]),
+  'This check covers only one browser. Compare all devices before posting.'].join('\n');
+}
+
+// Scope the browser marker to a single matchup. Never export the underlying
+// seed, Firestore path, player data, period or points.
+export async function comparisonTags(storage,program,game,state,origin=location.origin){
+ if(!program||!game||!state||!Number.isInteger(state.period)||state.teams?.length!==2||
+    !state.teams.every(t=>Number.isInteger(t.total.pts)))throw Error('Board unavailable');
+ const key='coachiq-check-browser';
+ if(!storage.getItem(key))storage.setItem(key,crypto.randomUUID());
+ const seed=storage.getItem(key);
+ if(!seed)throw Error('Storage unavailable');
+ async function tag(parts){
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parts)));
+  return Array.from(new Uint8Array(bytes,0,16),x=>x.toString(16).padStart(2,'0')).join('');
+ }
+ const board=await tag([origin,program,game]);
+ const browser=await tag([board,seed]);
+ const display=await tag([board,state.period,...state.teams.map(t=>t.total.pts)]);
+ return {board,browser,display};
 }
