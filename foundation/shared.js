@@ -587,7 +587,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
       rows.push([names[side],j==='Total'?j:'#'+j,c.pts,c.fg,c.fga,c.three,c.threes,c.ft,c.fta,c.oreb,c.dreb,c.foul,c.teamFoul,c.ast,c.to,c.stl,c.blk,c.deflection,c.charge,c.loose,c.paint,stats?duration(stats.ms):'',stats?.net??'']);
      }
     }
-    const quote=v=>typeof v==='number'?String(v):'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
+    const quote=v=>typeof v==='number'?'"'+v+'"':'"'+String(v).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
     const csv=rows.map(r=>r.map(quote).join(',')).join('\r\n');
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));

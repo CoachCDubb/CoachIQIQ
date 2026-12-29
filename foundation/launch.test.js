@@ -270,6 +270,5 @@ for(const count of [1,2,3,5]){
     for(const k of keys.slice(2))assert.equal(team.total[k],6*period);
    }
   }
- }
- );
+ });
 }
