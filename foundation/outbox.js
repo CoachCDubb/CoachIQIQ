@@ -34,11 +34,15 @@ export function archiveDamaged(storage,damaged){
  }
 }
 
-// Event fields are primitives or jersey arrays. Firestore may reorder keys
+// Firestore may reorder fields inside edit history maps
 // and the original play may have been voided while this device was away.
+function canonical(key,value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return value;
+ return Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]]));
+}
 function samePlay(a,b){
  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
-  if(k!=='void'&&JSON.stringify(a[k])!==JSON.stringify(b[k]))return false;
+  if(k!=='void'&&JSON.stringify(a[k],canonical)!==JSON.stringify(b[k],canonical))return false;
  }
  return true;
 }

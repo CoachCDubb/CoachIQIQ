@@ -1,6 +1,13 @@
-# Phase 15D · Competition readiness
+# Phase 16 · Competition rehearsal
 
-**Already live?** Use the [production release steps](PRODUCTION.md) after merging. Build a fresh candidate from main. Follow the school deployment steps. No new rule or data migration is required from 15B. Finish syncing active courts before updating. Close all app tabs and reopen online to see **LIVE 16**.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Deploy Firestore rules and Hosting together, then reopen online and check **LIVE 16** on every device. No data migration is required.
+
+## Shared game day
+
+- **Play log → Correct** lets the active lead with results access fix team, jersey, shot result or value before posting. Review the projected score. Saving needs a current online board. If another entry arrives, reopen the play. The original period, time, shot pin and author stay attached. Use **Corrected** to review prior credits. Use Undo for duplicates.
+- **Game settings → 4 min OT / 5 min OT** starts a paused overtime when tied from period two onward. Choose it at the end of regulation or a tied overtime according to competition rules. Use Next period for regular periods.
+- On return from sleep, the sync badge checks this station against the server. Tap **Check sync** and compare revisions, plans and pending uploads on every device. A stale offline undo needs manual review if the play changed. Keep the tab open until uploads finish.
+- The emulator workflow runs two separate touch browsers through regulation and double overtime. It compares each book and exported player points. Also test sleep, Safari session retention and gym connectivity on physical devices before competition.
 
 ## Program walkthrough
 

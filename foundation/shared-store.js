@@ -33,8 +33,16 @@ export function connectBoard(db,program,game,uid,changed){
   if(action==='review'){rejected.add(id);return;}
   sending.add(id);
   try{
-   await updateDoc(ref,{version,last:entry.id,revision:increment(1),
-    ['events.'+entry.id+(undo?'.void':'')]:undo?true:entry});
+   if(undo){
+    // Do not erase a correction made while the undo was waiting offline.
+    await runTransaction(db,async tx=>{
+     const board=(await tx.get(ref)).data();
+     const action=disposition(item,board.events,game);
+     if(action==='confirmed')return;
+     if(action!=='send'||board.version>version)throw Error('Review undo');
+     tx.update(ref,{version,last:entry.id,revision:increment(1),['events.'+entry.id+'.void']:true});
+    });
+   }else await updateDoc(ref,{version,last:entry.id,revision:increment(1),['events.'+entry.id]:entry});
    // Keep the optimistic overlay until the server snapshot includes this action.
    // Another pending write can delay that snapshot past the write response.
   }catch{

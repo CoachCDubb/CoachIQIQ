@@ -3,7 +3,7 @@ import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
 import {openBook,bookReminder} from './book.js';
-import {openStationCheck} from './station-check.js';
+import {openStationCheck,watchWake} from './station-check.js';
 import {gameCheck,checkPanel,pendingSummary} from './game-check.js';
 import {boardReader} from './outbox.js';
 import {screenControl} from './screen.js';
@@ -88,7 +88,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const describePlay=e=>e.kind.startsWith('goal')?(goals[Number(e.kind.slice(4))]?.label||'Objective')+' · '+e.answer:describe(e);
  const top=add(panel,'div',null,'device-head');
  const score=add(top,'div',null,'shared-score');
- const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties),'device-feed');
+ let wakeStatus='';
+ const sync=tap(top,'Connecting…',()=>openStationCheck(panel,add,tap,game,()=>({source,state}),store.verify,duties,()=>{wakeStatus='';paintSync();}),'device-feed');
  sync.title='Compare iPads and check server';
  sync.setAttribute('aria-haspopup','dialog');
  const pendingLink=tap(panel,'Review pending plays',()=>{
@@ -167,6 +168,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  }
  const readBoard=boardReader(summarize);
  const store=connectBoard(db,program,game,uid,s=>{source=s;render();});
+ function paintSync(){
+  if(!source?.data)return;
+  const {failed,cached,pending}=source;
+  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  sync.dataset.synced=String(sync.textContent==='Synced');
+ }
+ watchWake(panel,()=>source,store.verify,crew.version,status=>{wakeStatus=status;paintSync();});
  panel.refreshMatch=(next,games)=>{
   const updated=games.find(g=>g.id===game.id);
   if(!next||!updated||!updated.crew||
@@ -405,7 +413,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   svg.onclick=ev=>{
    const rect=svg.getBoundingClientRect();
    const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
-   if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void)){
+   if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void&&row.side===e.side&&row.edits?.length===e.edits?.length)){
     submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
    }else note('Shot changed on another station. Review the play log.');
    picker.close();
@@ -461,6 +469,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   connection.hidden=final||!recovering&&!failed&&!backOnline;
   connection.dataset.ready=String(backOnline);
   const message=failed?'Check sync · Review the play log and pending entries before leaving.':
+   backOnline&&wakeStatus?'Back online · Tap the sync badge to compare iPads.':
    backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
    navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
    'Offline · Keep this tab open. Wait to change periods or assignments.';
@@ -484,7 +493,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }else if(warning.textContent===hint)receipt.hidden=true;
   if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}
-  sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length?'Syncing':'Synced')+(pending.length?' · '+pending.length+' pending':'');
+  paintSync();
   score.replaceChildren();
   add(score,'small',final?'FINAL':'SHARED STATS  /  '+periodName(state));
   const line=add(score,'div',null,'score-line');

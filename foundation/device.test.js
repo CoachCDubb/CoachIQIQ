@@ -505,3 +505,65 @@ test('walkthrough prioritizes upcoming games then latest missing results and fin
  const games=[{day:'2026-12-01',us:0},{day:'2026-12-04'},{day:'2026-12-01'},{day:'2026-12-02'}];
  assert.deepEqual(orderGames(games,'2026-12-02'),[games[3],games[1],games[2],games[0]]);
 });
+
+import {corrected,scoreAfter,overtime,periodName} from './correction.js';
+import {disposition} from './outbox.js';
+test('a stale undo cannot erase a corrected basket, even across reload',()=>{
+ const e={id:'x',by:'manager',time:12,period:2,kind:'fg',player:'00',made:true,side:0,value:2};
+ const patch={...e,id:'fake',period:4,time:300,by:'fake',player:'7',side:1,value:3};
+ const next=corrected(e,patch,'lead');
+ const spot={kind:'spot',shot:'x',time:13,id:'mark',side:0};
+ const state=summarize([e,spot]);
+ assert.deepEqual(scoreAfter(state,e,next),[0,3]);
+ assert.deepEqual([next.id,next.time,next.period,next.by],['x',12,2,'manager']);
+ assert.equal(summarize([next,spot]).spots.get('x'),spot);
+ assert.equal(e.edits,undefined);
+ for(const invalid of [{player:'-1'},{player:'1234'},{side:2},{made:1},{value:4}])
+  assert.equal(corrected(e,{...patch,...invalid},'lead'),null);
+ const game={crew:{version:1}};
+ const undo=entry=>disposition({entry,undo:true,version:1},{x:next},game);
+ assert.equal(undo(e),'review');
+ assert.equal(undo({...next,edits:[Object.fromEntries(Object.entries(next.edits[0]).reverse())]}),'send');
+ assert.equal(undo({...next,edits:[]}),'review');
+});
+
+test('100 seeded scorebooks reconcile shuffled deliveries, corrections and voids',()=>{
+ let seed=1616;
+ const rand=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)%n;
+ for(let game=0;game<100;game++){
+  const events=[],book=[0,1].map(()=>({score:0,periods:{},players:{},fouls:{},attempts:0}));
+  for(let i=0;i<320;i++){
+   const period=1+Math.floor(i/80),kind=['fg','fg','fg','ft','foul','dreb','to','ast'][rand(8)];
+   let e={id:'p'+i,kind,time:i,period,side:rand(2),player:String(rand(12)),void:rand(23)===0};
+   if(kind==='fg'||kind==='ft')Object.assign(e,{made:rand(100)<(kind==='ft'?72:44),value:kind==='ft'?1:rand(3)?2:3});
+   const jersey=rand(9)?e.player:'00';
+   if(jersey!==e.player&&!e.void)e=corrected(e,{...e,player:jersey},'head');
+   events.push(e);
+   if(e.void)continue;
+   const b=book[e.side];
+   if(kind==='foul')b.fouls[period]=(b.fouls[period]||0)+1;
+   if(kind==='fg')b.attempts++;
+   if(e.made){
+    b.score+=e.value;
+    b.periods[period]=(b.periods[period]||0)+e.value;
+    b.players[jersey]=(b.players[jersey]||0)+e.value;
+   }
+  }
+  const a=summarize(events);
+  for(let i=events.length-1;i>0;i--){const j=rand(i+1);[events[j],events[i]]=[events[i],events[j]];}
+  assert.deepEqual(summarize(events),a);
+  for(const [side,b] of book.entries()){
+   const t=a.teams[side];
+   assert.deepEqual([t.total.pts,t.total.fga,t.periods,t.fouls],[b.score,b.attempts,b.periods,b.fouls]);
+   for(const [jersey,c] of t.players)assert.equal(c.pts,b.players[jersey]||0);
+  }
+ }
+});
+test('overtime requires a tie and excludes undone periods',()=>{
+ const ot=period=>({id:String(period),period,time:period,kind:'period',action:'overtime',seconds:240});
+ const s=summarize([ot(5),{...ot(6),void:true}]);
+ assert.equal(periodName(s),'OT 1');
+ assert.ok(overtime(s,240)&&overtime(s,300)&&!overtime(s,60));
+ s.teams[1].total.pts++;
+ assert.equal(overtime(s,240),false);
+});

@@ -168,6 +168,12 @@ def full_game(browser, url, provision, compare_station, overtime=False):
         tablet.set_viewport_size({'width':768,'height':1024})
         tablet.reload()
         synced(helper)
+        # Simulate a page restored from Safari's back-forward cache.
+        assert tablet.evaluate("""() => {
+            window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+            return document.querySelector('.device-feed').textContent;
+        }""") == 'Checking…'
+        synced(helper)
         expect(helper.locator('.score-line strong')).to_have_text('68 – 60')
         for points, jersey in [(3,'10'),(2,'11'),(2,'7')]:
             credit(lead, 1, 'Make '+str(points)+' PT', jersey)
