@@ -426,7 +426,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced · Plan '+crew.version+' · Revision '+revision+'. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
    locked=true;entry.inert=true;
    try{await store.finish(revision);note('Final posted.');}
-   catch{note('Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
+   catch(error){note(error.message==='Other tab'?'Check other tabs for pending plays. Reopen this game online before posting.':'Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
    finally{locked=false;entry.inert=false;}
   });
  }

@@ -1,7 +1,7 @@
 import {corrected} from './correction.js';
 import {periodAllowed} from './court-status.js';
 import {gameCheck} from './game-check.js';
-import {restoreWrites,disposition,archiveDamaged} from './outbox.js';
+import {localClear,restoreWrites,disposition,archiveDamaged} from './outbox.js';
 import {evaluate} from './objectives.js';
 import {doc,getDocFromServer,onSnapshot,increment,updateDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {summarize} from './shared-data.js';
@@ -77,7 +77,8 @@ export function connectBoard(db,program,game,uid,changed){
   async verify(){
    const [board,match]=await Promise.all([getDocFromServer(ref),getDocFromServer(fixture)]);
    if(disposed||[board,match].some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('No server confirmation');
-   return {revision:board.data().revision,plan:match.data().crew.version};
+   return {revision:board.data().revision,plan:match.data().crew.version,
+    otherTab:!localClear(localStorage,prefix,uid,board.data().events,match.data())};
   },
   retry,
   archive(){
@@ -115,6 +116,7 @@ export function connectBoard(db,program,game,uid,changed){
     const g=(await tx.get(fixture)).data(),board=(await tx.get(ref)).data();
     if(g.us!=null||g.crew.period!==uid||g.crew.version!==game.crew.version||revision!==board.revision)
      throw Error('Game changed');
+    if(!localClear(localStorage,prefix,uid,board.events,g))throw Error('Other tab');
     const stats=summarize(board.events);
     const audit=gameCheck(stats,g.crew);
     if(disposed||cached||!navigator.onLine||audit.issues.length||audit.running||queue.size||sending.size||failed())throw Error('Review final before posting.');

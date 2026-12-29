@@ -445,6 +445,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    if(draft)editor(card,r,i);else assigned(card,r,i);
   });
   if(draft){
+   if(shared(rows))add(body,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
    const actions=add(body,'div',null,'device-tools device-save');
    if(rows.length<limit)button(actions,'+ Add iPad',()=>{
     let n=rows.length;
@@ -453,7 +454,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     body.querySelector('.device-card:last-child input').focus();
    });
    if(version)button(actions,'Cancel',()=>{if(!warn())begin(null);});
-   if(shared(rows))add(actions,'p',crew.roster?.length?'Game roster locked · '+crew.roster.length+' players':'Publishing shares active '+game.team+' jerseys and display names with game viewers. The first nonempty roster stays with this game.');
+
    button(actions,'Publish setup',publish,'primary');
    message.textContent=issue(rows,p)||'Ready to publish · '+countLabel(rows);
   }else message.textContent=issue(rows,p)||'Published · '+countLabel(rows)+' · Plan '+version;

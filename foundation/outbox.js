@@ -103,3 +103,10 @@ export function boardReader(summarize){
   return state;
  };
 }
+
+// A second tab may have queued a play since this tab opened. Check the same
+// account's durable queue again against the authoritative board at handoff.
+export function localClear(storage,prefix,uid,events,game){
+ const {queue,unreadable}=restoreWrites(storage,prefix,uid);
+ return !unreadable&&[...queue.values()].every(item=>disposition(item,events,game)==='confirmed');
+}
