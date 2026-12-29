@@ -395,8 +395,9 @@ function workspace(user){
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
    <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
+   const walkthroughLink=options.basketball?btn('Program walkthrough','walkthrough'):'';
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
-   if(options.basketball&&['Home','Staff'].includes(page)){
+   if(options.basketball&&page==='Staff'){
     html+='<div class="tour-open">'+btn('Program walkthrough','walkthrough')+'<small>Game prep · Staff roles · Recovery</small></div>';
    }
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
@@ -434,7 +435,10 @@ function workspace(user){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     const home=page==='Home';
     if(home&&future.length)html+=nextGame(future[0],finals,options);
-    if(home)html+=shortcuts+coachHome(finals,formWindow,safe);
+    if(home){
+     if(shortcuts||walkthroughLink)html+='<div class="home-tools">'+shortcuts+walkthroughLink+'</div>';
+     html+=coachHome(finals,formWindow,safe);
+    }
     if(home&&future.length){
      if(future.length>1)html+='<h2>On deck</h2>'+cards(future.slice(1,3));
     }else if(teams.length&&(future.length||(!past.length&&!home&&!featured)))html+='<h2>'+(home?'Up next':'Scheduled games')+'</h2>'+cards(future);

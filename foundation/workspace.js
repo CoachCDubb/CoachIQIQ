@@ -20,32 +20,43 @@ export function navigation(page,can,requests,btn){
   btn(t==='Staff'&&requests.length?'Staff ('+requests.length+')':t,'nav',t,page===t?'primary':'')).join('')+'<button type="button" class="nav-toggle" aria-label="All navigation" aria-expanded="false">More</button></nav>';
 }
 
-// Draw the ball with vector seams, a pebbled surface and a soft rim light.
-// Only mounted once, on the featured basketball fixture.
-export const artwork=`<svg class="court-art" aria-hidden="true" viewBox="0 0 440 245" fill="none">
+// Project two sets of crossing cords around the rim. Generate once per module.
+function net(){
+ const rings=[[105,0],[98,22],[87,44],[74,67],[63,90],[59,114],[63,141],[70,168]];
+ const point=(i,j)=>{
+  const [radius,y]=rings[j],a=i*Math.PI/6;
+  return Math.round(radius*Math.cos(a))+','+Math.round(y+radius*.24*Math.sin(a));
+ };
+ return [6,0].map(start=>{
+  let d='';
+  for(let j=1;j<rings.length;j++){
+   for(let i=start;i<start+6;i++){
+    const k=i+(j%2?0:-.5);
+    d+='M'+point(k,j-1)+'L'+point(k+.5,j)+' '+point(k+1,j-1);
+   }
+  }
+  return '<path d="'+d+'" stroke="'+(start?'#adc9ff':'white')+'" opacity="'+(start ? .5 : .96)+'" stroke-width="2.6" stroke-linejoin="round"/>';
+ }).join('');
+}
+
+export const artwork=`<svg class="court-art" aria-hidden="true" viewBox="0 0 440 260" fill="none">
  <defs>
-  <radialGradient id="leather" cx=".3" cy=".18" r=".84">
-   <stop stop-color="#ffbc59"/><stop offset=".36" stop-color="#ff8237"/><stop offset=".7" stop-color="#e75018"/><stop offset=".95" stop-color="#8c2614"/><stop offset="1" stop-color="#d34e22"/>
-  </radialGradient>
-  <pattern id="grain" width="5" height="6" patternUnits="userSpaceOnUse">
-   <path stroke="#602414" stroke-width="2.4" stroke-linecap="round" d="M1 1h.01m2.5 3h.01"/>
-  </pattern>
-  <clipPath id="sphere"><circle r="108"/></clipPath>
-  <radialGradient id="shade"><stop stop-color="#03121f"/><stop offset="1" stop-color="#03121f" stop-opacity="0"/></radialGradient>
+  <linearGradient id="iron"><stop stop-color="#cc390d"/><stop offset=".3" stop-color="#ff6329"/><stop offset=".8" stop-color="#ff9c4c"/><stop offset="1" stop-color="#ff501c"/></linearGradient>
+  <pattern id="dimple" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="white" opacity=".24"/></pattern>
  </defs>
- <g transform="translate(62,-92) rotate(18)" stroke="#8cded6" stroke-width="1.6" opacity=".32">
-  <path d="M0 0H475V420H0ZM0 198H475M0 33H107a88 88 0 0 1 0 176H0M0 75H130V166H0"/>
-  <circle cx="130" cy="120" r="46"/><circle cx="244" cy="198" r="41"/>
- </g>
- <ellipse cx="273" cy="231" rx="158" ry="18" fill="url(#shade)"/>
- <g transform="translate(276,120)">
-  <circle r="108" fill="url(#leather)"/>
-  <g clip-path="url(#sphere)" transform="rotate(-29)">
-   <circle r="108" fill="url(#grain)" opacity=".3"/>
-   <path id="seams" d="M-115 2Q0 47 115 2M-24-112Q26 0-24 112M-99-53C-42-81-18-18-49 40Q-76 91-51 105M76-88C22-29 27 49 100 58" stroke="#ffb258" opacity=".55" stroke-width="7"/>
-   <path d="M-115 2Q0 47 115 2M-24-112Q26 0-24 112M-99-53C-42-81-18-18-49 40Q-76 91-51 105M76-88C22-29 27 49 100 58" stroke="#271d1f" stroke-width="5.5"/>
+ <path fill="url(#dimple)" d="M174 0H440V260H0Z"/>
+ <g transform="rotate(-13 255 115)">
+  <path d="M87-120H530V106H87Z" stroke="white" stroke-opacity=".5" stroke-width="7" fill="#09162b" fill-opacity=".26"/>
+  <path d="M212 84V-45H430V84Z" stroke="white" stroke-width="8" opacity=".82"/>
+  <path d="M288 71h57v42h-57z" fill="#b43718"/>
+  <path d="M288 71h57v8h-57z" fill="#ff9d5a"/>
+  <g transform="translate(248 98)">
+   <ellipse rx="106" ry="26" stroke="#cb3611" stroke-width="10"/>
+   ${net()}
+   <path d="M-106 0a106 26 0 0 0 212 0" stroke="#7a250e" stroke-width="13"/>
+   <ellipse rx="106" ry="26" stroke="url(#iron)" stroke-width="9"/>
+   <ellipse cy="-3" rx="106" ry="26" stroke="#ffc88c" stroke-width="1.6"/>
   </g>
-  <circle r="107.5" stroke="#ffbf75" stroke-opacity=".43"/>
  </g>
 </svg>`;
 

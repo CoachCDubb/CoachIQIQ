@@ -1587,3 +1587,65 @@ dialog.tour{width:min(940px,96vw);max-height:94dvh;padding:0;border:none;border-
 .edit-history summary{padding:10px 0}
 .shared-board .stat-line>div:first-child{flex:1}
 @media(max-width:540px){.shared-board .stat-line{flex-wrap:wrap}.shared-board .stat-line>div:first-child{flex:1 0 100%}}
+
+/* Phase 17 · Use school colors for navigation and keep feedback colors semantic. */
+@media screen{
+ .school-theme{--arena:linear-gradient(110deg,#0b1629 0%,var(--club-deep) 42%,var(--club-action) 100%)}
+ .school-theme #view .fixture.featured{
+  background:linear-gradient(117deg,transparent 54%,#ffffff09 54% 60%,transparent 60% 62%,#ffffff09 62% 69%,transparent 69%),
+   linear-gradient(108deg,#0b1629 0%,#101c32 34%,var(--club-action) 96%);
+ }
+ .featured .court-art{top:0;right:0;width:46%;height:100%}
+ .school-theme .featured .match-line strong{font-weight:850;letter-spacing:-.045em}
+ .school-theme .featured .match-line strong span{font-size:.49em;opacity:.8;font-weight:550;letter-spacing:0}
+ .school-theme #view .featured .match-actions button.primary{background:white;color:#101f36;font-weight:800}
+ .school-theme #view .featured .match-actions button:not(.primary),.school-theme .featured .match-more summary{background:#0c192ecc;border:1px solid #ffffff52}
+ .school-theme #view .featured .match-actions button:hover,.school-theme .featured .match-more summary:hover{background:white;color:#102039}
+ .school-theme #view .next-match{box-shadow:0 8px 24px #091a3420}
+ .school-theme #view nav button.primary{background:var(--club-action);color:white;box-shadow:0 3px 9px #06133220}
+ .school-theme #view nav button.primary svg{color:inherit}
+ #view .home-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:14px 0 19px}
+ #view .home-tools .shortcuts{display:contents}
+ #view .home-tools button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto;width:auto;min-height:44px;margin:0;padding:9px 12px;font-size:14px;background:var(--surface);color:var(--link);border:1px solid var(--line);border-radius:11px}
+ #view .home-tools button:hover{background:var(--club-tint)}
+ #view .home-tools button[data-act=walkthrough]::after{content:'→'}
+ .coach-home .coach-stats b{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+ .school-theme .coach-home .coach-stats>div:first-child{background:var(--club-tint)}
+ :is(.school-theme .shared-board,.shared-board.school-theme) .device-head,.school-theme .tour-hero,.school-theme .game-recap .recap-head{background:var(--arena)}
+ .shared-board .score-line strong{letter-spacing:-.04em;font-weight:850}
+ .shared-board .device-head button.device-feed[data-synced=true]::before{content:'';display:inline-block;border-radius:50%;width:8px;height:8px;margin-right:6px;background:#69eab4}
+ .shared-board .clock-strip strong{letter-spacing:.025em}
+ .shared-board .scoring-pad button{font-weight:800;border-radius:13px}
+ .shared-board .stat-actions button:active,.shared-board .scoring-pad button:active{box-shadow:inset 0 0 0 3px currentColor}
+ :is(.school-theme .shared-board,.shared-board.school-theme) .stat-line{border-color:var(--line)}
+ :is(.school-theme .shared-board,.shared-board.school-theme) .stat-line strong{color:var(--link)}
+ .school-theme .repair-sheet .repair-preview{background:var(--arena)}
+ .school-theme .repair-sheet button.primary{background:var(--club-action);color:white}
+}
+@media screen and (min-width:901px){
+ .school-theme #view .fixture.featured{padding:30px 32px}
+ .school-theme .featured .match-line strong{font-size:clamp(40px,4vw,58px)}
+ .school-theme .crest b{font-size:22px;font-weight:900;letter-spacing:-.05em}
+ .school-theme .shared-board:not(.court-focus) .score-line strong{font-size:36px}
+}
+@media screen and (max-width:720px){
+ #view .home-tools button{flex:1 1 45%;padding:6px;font-size:13px}
+ .featured .court-art{height:auto;width:49%;right:-7%}
+}
+@media screen{
+ .shared-board .stat-line.play-void strong{text-decoration:line-through;color:var(--muted)}
+ .shared-board .shared-feed .stat-line strong[data-points]::before{
+  content:attr(data-points);background:var(--club-action,#155853);color:white;
+  border-radius:6px;padding:3px 6px;margin-right:6px;font-size:12px;vertical-align:1px
+ }
+ .shared-board .shared-feed .stat-line[data-side="1"] strong::before{background:#454f60}
+ .shared-board .stat-picks button.on-floor:not(.selected){background:var(--club-tint,var(--surface));color:var(--link)}
+ .shared-board .board-nav button[aria-pressed=true]{font-weight:800}
+ .shared-board .device-head .score-line strong{font-variant-numeric:tabular-nums}
+}
+@media screen and (min-width:720px){
+ .shared-board .stat-picks button.on-floor{min-width:62px;min-height:48px;font-size:16px}
+ .shared-board .device-head .score-line strong{border-radius:9px;padding:3px 12px;background:#08162a88}
+ .shared-board .device-head .score-line b:first-child{border:0}
+ .shared-board .clock-strip strong{font-size:22px}
+}

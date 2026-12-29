@@ -425,8 +425,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   for(const e of list){
    const row=add(parent,'div',null,'stat-line');
    const author=crew.managers?.[e.by]||(e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff');
+   if(e.void)row.classList.add('play-void');
+   else if(e.made&&['fg','ft'].includes(e.kind)){
+    row.dataset.side=String(e.side);
+   }
    const text=add(row,'div');
-   add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
+   const title=add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
+   if(row.dataset.side)title.dataset.points='+'+e.value;
    add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
    if(e.edits?.length){
     const trail=add(text,'details',null,'edit-history');

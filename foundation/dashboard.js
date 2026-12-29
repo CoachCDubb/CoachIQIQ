@@ -58,6 +58,8 @@ function chart(list,safe){
   list.map((g,i)=>`<circle cx="${x(i)}" cy="${y(g[key])}" data-point="${i}" r="4" stroke="var(--surface)" stroke-width="2" fill="${color}"/>`).join('');
  return `<svg id="trendPlot" viewBox="0 0 540 120" role="img" aria-label="Scores in order. ${list.map(g=>safe(g.team)+' vs '+safe(g.opponent)+' '+g.us+' to '+g.them).join(', ')}">
  <path d="M10 14H530M10 59H530M10 104H530" stroke="var(--line)" stroke-dasharray="5 6"/>
+ <defs><linearGradient id="trendFill" x2="0" y2="1"><stop stop-color="var(--for)" stop-opacity=".18"/><stop offset="1" stop-color="var(--for)" stop-opacity="0"/></linearGradient></defs>
+ <polygon fill="url(#trendFill)" points="${x(0)},114 ${list.map((g,i)=>x(i)+','+y(g.us)).join(' ')} ${x(list.length-1)},114"/>
  ${trace('them','var(--against)')}${trace('us','var(--for)')}</svg>`;
 }
 export function coachHome(finals,limit,safe){
