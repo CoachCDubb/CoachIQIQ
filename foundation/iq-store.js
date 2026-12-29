@@ -21,12 +21,13 @@ export function routeAccount(db,user,root,staff){
    if(closed||snap.metadata.hasPendingWrites)return;
    const a=snap.data();
    if(snap.metadata.fromCache){
-    if(seen)title('Reconnect to check access.');
+    if(seen||!navigator.onLine)title('Reconnect to check access.');
     return;
    }
    if(a){
     seen=true;
     if(token){history.replaceState(null,'',location.pathname);token=null;}
+    const prior=root.querySelector('.chosen')?.textContent;
     title('');
     if(a.state==='pending'){
      title('Your request is with the coach. This screen will update on approval.');
@@ -34,7 +35,6 @@ export function routeAccount(db,user,root,staff){
       if((await tx.get(path)).data()?.state==='pending')tx.delete(path);
      }).catch(()=>title('Refresh to check the request.')));
     }else{
-     const prior=root.querySelector('.chosen')?.textContent;
      playerView(root,a,(patch,current)=>{
       tab=current;
       return runTransaction(db,async tx=>{

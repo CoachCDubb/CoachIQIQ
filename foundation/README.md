@@ -509,3 +509,13 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 9D.5 | Game rosters, rotations, shared clock, tactical observations and Coach view |
 | 9D.4 | Temporary device pairing, assigned objectives, timeout and halftime views, final grades and trends |
 | 12 | Practice intelligence, development plans and staff printouts |
+
+## PlayerIQ
+
+Open **PlayerIQ** in the program owner's navigation. Add active players in Players first. Create a one-use invitation and share it privately. Each player uses a separate verified email or Google account. Invitations expire after 48 hours. A request never counts as approval. Refresh PlayerIQ, verify the email and roster identity independently, review **View as Player** and approve. Use **Manage access → Revoke access** to remove the published account and its responses. Revoke departing players explicitly, including after roster changes. An inactive roster listing alone does not revoke access.
+
+Each verified player account connects to one roster identity. Do not use a coach email for an athlete. Pending and active player accounts are excluded from staff access. The owner selects which events, personal stats, approved portrait, messages, feedback and assignments to publish. Reopen to refresh sources after changing a schedule, practice or scorebook. Publish again to update the private snapshot. Check scores and shared-game jersey credits each time. Record dates use the program's season date filter. Without dates, all available finals are considered. Player averages use shared games only.
+
+Only use school-approved external HTTPS film or playbook links. Those services control access separately. Confirm directions and calendar times in the team's local time zone. The public team update under Settings is separate from private PlayerIQ. No direct messages or student records belong in public links.
+
+Include playerAccounts and playerInvites in school access, backup, retention and deletion procedures. Do not restore stale permissions from a backup. Expired invitation records may remain in the database. Revoke access before deleting programs. Online access is required to check private player pages. No change to on-device court recovery.

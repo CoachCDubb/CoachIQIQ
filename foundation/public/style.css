@@ -1856,3 +1856,12 @@ body:has(#content.iq-player) main>section{padding:10px}
 body:has(#content.iq-player) main{margin:8px auto;width:min(100%,610px)}
 body:has(#content.iq-player) main :is(.tag,#account){display:none}
 body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
+.iq .iq-top small,.iq .iq-hero small,#view .iq .iq-hero small{color:#fff}
+.iq .iq-top button{background:white;color:var(--club-action)}
+.iq .iq-tabs{grid-template-columns: .8fr 1fr 1fr 1.22fr 1fr}
+.iq .iq-tabs button{font-size:clamp(9px,2.46vw,12px);line-height:1.25}
+.iq .iq-hero{isolation:isolate}
+.iq-hero:before{content:"";position:absolute;z-index:-1;border-radius:50%;width:210px;height:210px;right:-95px;top:-60px;border:2px solid #ffffff26;box-shadow:0 0 0 22px #ffffff09,0 0 0 45px #ffffff08,0 0 0 72px #ffffff08}
+.iq-office details:has(.iq-danger) summary{font-size:14px}
+.iq-office .iq-actions{box-shadow:0 -10px 20px #0c254308;border-radius:14px}
+.iq button:focus-visible{outline:3px solid var(--club-night);outline-offset:2px}

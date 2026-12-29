@@ -69,12 +69,13 @@ export function playerView(root,account,save,tab='Home'){
  }
  sections.forEach((name,i)=>{
   const b=button(tabs,name,()=>go(name),tab===name?'chosen':'');
+  b.setAttribute('aria-pressed',String(tab===name));
   b.insertAdjacentHTML('afterbegin',icon(['Home','Game Day','season','Practice','Scouting'][i]));
  });
  async function send(patch){
-  if(!save)return;
+  if(!save||content.inert)return;
   status.textContent='Saving…';content.inert=true;
-  try{await save(patch,tab);}catch{status.textContent='Refresh to check your access or a newer update.';content.inert=false;}
+  try{await save(patch,tab);content.inert=false;status.textContent='Saved.';}catch{status.textContent='Refresh to check your access or a newer update.';content.inert=false;}
  }
  function ack(box,key,label){
   const b=button(box,r[key]?'✓ '+label:label,()=>send({[key]:true}),'iq-primary');

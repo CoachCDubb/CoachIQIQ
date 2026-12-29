@@ -657,3 +657,28 @@ test('athlete links contain no message or account details and previews omit staf
  const card=athleteCard({name:'School',staff:['secret'],logo:'private'},'JV','Together','Bring jerseys','', {opponent:'East',crew:{},plan:'private',site:'Home',day:'2027-01-08'});
  assert.deepEqual(Object.keys(card).sort(),'name monogram color team motto message reminder opponent day site'.split(' ').sort());
 });
+
+import {freshReply,replyAfter,credit,calendar,safeFilm} from './iq-data.js';
+test('PlayerIQ responses remain scoped to unchanged assignments and attendance dates',()=>{
+ const sheet={notice:'News',goal:'Aim',workout:'Run',prep:'East',film:'',events:[{id:'a',day:'2027-01-01'}]};
+ const old={sheet,reply:{...freshReply(),read:true,progress:45,film:true,workout:true,attendance:{a:'Going'}}};
+ assert.deepEqual(replyAfter(old,sheet),old.reply);
+ const changed=replyAfter(old,{...sheet,notice:'New',workout:'Shoot',film:'https://example.com/',goal:'New goal',events:[{id:'a',day:'2027-01-02'}]});
+ assert.deepEqual(changed,freshReply());
+ assert.equal(old.reply.attendance.a,'Going');
+});
+test('PlayerIQ chart strips identities, other jerseys, opponents and unlocated shots',()=>{
+ const shot={side:0,jersey:'01',type:'made2',spot:{x:150,y:20},zone:'Paint',note:'private'};
+ const row={day:'2027-01-01',opponent:'East',shots:[shot,{...shot,side:1},{...shot,jersey:'1'},{...shot,spot:null}]};
+ const result=credit(row,{jersey:'01',oreb:2,dreb:3,name:'Private'});
+ assert.deepEqual(result.shots,[{type:'made2',spot:shot.spot,zone:'Paint'}]);
+ assert.equal(result.reb,5);assert.ok(!('name' in result));
+});
+test('PlayerIQ validates film links and escapes calendar entries',()=>{
+ assert.equal(safeFilm('javascript:alert(1)'),'');
+ assert.equal(safeFilm('https://name:pw@example.org'),'');
+ assert.equal(safeFilm('https://example.org/film'),'https://example.org/film');
+ const entry=calendar({day:'2027-03-01',time:'18:00',id:'abc',location:'Gym, West',title:'East',instructions:'White\nATTENDEE:extra'});
+ assert.match(entry,/DTSTART:20270301T180000/);
+ assert.ok(!entry.includes('\nATTENDEE:'));
+});

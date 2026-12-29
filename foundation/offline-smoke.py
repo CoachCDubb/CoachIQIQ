@@ -225,6 +225,7 @@ with sync_playwright() as pw:
     office.get_by_text('Player activity',exact=True).tap()
     expect(office).to_contain_text('Workout complete')
     page.once('dialog',lambda d:d.accept())
+    office.get_by_text('Manage access',exact=True).tap()
     office.get_by_text('Revoke access',exact=True).tap()
     expect(student.locator('#content')).to_contain_text('access ended')
     student.close()

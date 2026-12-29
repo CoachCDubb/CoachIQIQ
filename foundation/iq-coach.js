@@ -1,5 +1,5 @@
 import {playerView,add,button,field} from './iq-view.js';
-import {credit,freshReply,replyAfter,safeFilm} from './iq-data.js';
+import {credit,replyAfter,safeFilm} from './iq-data.js';
 import {formStrip} from './dashboard.js';
 import {brand,applyBrand} from './branding.js';
 
@@ -112,7 +112,7 @@ export function coachIQ({p,motto,logo,store}){
    const target=field(broadcast,'Send to','target','','select');
    target.add(new Option('All connected players',''));
    for(const team of p.teams)target.add(new Option(team,team));
-   const notice=field(broadcast,'Replace the announcement','notice','','textarea',400);
+   const notice=field(broadcast,'Replace the announcement','broadcast','','textarea',400);
    button(broadcast,'Publish announcement',()=>{
     const members=live.filter(a=>!target.value||active.find(x=>x.id===a.player).team===target.value);
     if(members.length&&notice.value.trim()&&confirm('Replace the announcement for '+members.length+' players?'))
@@ -128,8 +128,8 @@ export function coachIQ({p,motto,logo,store}){
   function remove(root,a){
    button(root,'Revoke access',()=>{if(confirm('Remove PlayerIQ access and all published responses for '+a.email+'?'))run(()=>store.revoke(a));},'iq-danger');
   }
-  for(const a of users.filter(a=>!active.some(x=>x.id===a.player))){
-   add(body,'p','Off active roster · '+a.email);remove(body,a);
+  for(const a of users.filter((a,i)=>!active.some(x=>x.id===a.player)||users.findIndex(u=>u.player===a.player)!==i)){
+   add(body,'p','Inactive or duplicate roster request · '+a.email);remove(body,a);
   }
   async function choose(){
    const key=++generation;
@@ -148,7 +148,7 @@ export function coachIQ({p,motto,logo,store}){
     if(!pending.length)button(detail,'Create invitation',()=>run(()=>store.invite(selected)),'iq-primary');
     return;
    }
-   add(detail,'h3',a.email);
+   add(detail,'h3',person.name+' · #'+person.jersey);add(detail,'p',a.email);
    if(a.sheet){
     const activity=group(detail,'Player activity');
     const r=a.reply;
@@ -157,7 +157,7 @@ export function coachIQ({p,motto,logo,store}){
     for(const e of a.sheet.events)add(activity,'p',e.day+' · '+e.title+' · '+String(r.attendance[e.id]||'No response'));
     button(activity,'View published page',()=>preview(a.sheet,r));
    }
-   remove(detail,a);
+   remove(group(detail,'Manage access'),a);
    const loading=add(detail,'p','Loading verified results and team events…');
    try{
     const data=await store.sources(person);

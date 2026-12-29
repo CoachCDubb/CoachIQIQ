@@ -89,9 +89,9 @@ function login(create=false){
  <circle cx="64" cy="219" r="13"/><circle cx="332" cy="176" r="13"/><circle cx="195" cy="289" r="13" fill="#9dffda"/>
  <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
  </g></svg></div>
- <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
+ <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Open this game with your staff account. The link requires program access.</p>':''}
- <p class="coach-intro">Use your staff account for schedules, practices and results.</p>
+ <p class="coach-intro">Sign in with your team account. New players should open their coach’s invitation first.</p>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -156,6 +156,8 @@ function show(user){
   view.querySelector('h1').textContent='GameDay · Single game';
   stop=managerScreen(db,route,el('content'));return;
  }
+ // A prepared offline court belongs to this UID. Its normal grant checks resume on reconnect.
+ if(!navigator.onLine&&!inviteId()&&savedCourt(user.uid)){stop=workspace(user);return;}
  stop=routeAccount(db,user,el('content'),()=>workspace(user));
 }
 import {asset,mediaId,mediaEditor,showPhoto,mediaUrl} from './team-media.js';
