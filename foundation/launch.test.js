@@ -272,3 +272,9 @@ for(const count of [1,2,3,5]){
   }
  });
 }
+
+test('a server match cannot turn failed local saving green',()=>{
+ const source={pending:[],data:{revision:8}},proof={plan:1,revision:8};
+ assert.equal(stationStatus(source,true,1,proof,false),'Check local saving');
+ assert.equal(stationStatus(source,true,1,proof,true),'Server confirmed');
+});

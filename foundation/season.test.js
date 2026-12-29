@@ -202,3 +202,40 @@ test('linked player shot filters follow jersey changes and do not pick up a reus
  assert.deepEqual(shotReport(shots,{key}).selected.map(s=>s.jersey),['00','15']);
  assert.equal(shotReport(shots,{key,game:2}).selected.length,0);
 });
+
+import {playerSample,production,contribution,marginDrivers,formGroups,brief,roster} from './briefing.js';
+import {counters as emptyLine} from './shared-data.js';
+function box(pts,shots,day='2027-01-01'){
+ const row={...emptyLine(),key:'id:a',jersey:'00',label:'<Lee>',pts,fg:pts/2,fga:shots,dreb:10};
+ const team={...row,pts:pts+4,fg:row.fg+2,fga:shots+6};
+ const other={...emptyLine(),pts:8,fg:4,fga:8};
+ return {people:[row],teams:[team,other],day,site:'Home',opponent:'<East>',margin:pts-4,us:pts+4,them:8};
+}
+test('profile credits use matched games, no partial, score-only, blank or ambiguous lines',()=>{
+ const g=box(10,6),rows=[g,{...g,partial:true},{...g,teams:null},{...g,people:[...g.people,...g.people]},
+  {...g,people:[{...emptyLine(),key:'id:a'}]},box(2,4)];
+ const sample=playerSample(rows,'id:a');
+ assert.equal(sample.length,2);
+ assert.equal(production(sample).eFG,.6);
+ assert.equal(production(sample).PTS,6);
+ const c=contribution(sample);
+ assert.equal(c.median,6);assert.equal(c.doubles,1);
+ assert.deepEqual(c.shares[0],['Points',12,20,.6]);
+ assert.equal(c.shares[2][3],null);
+ assert.equal(production([]).PTS,null);
+});
+test('margin drivers reconcile scores, require recurrence and exclude missing logs',()=>{
+ const g=box(10,8);
+ assert.equal(marginDrivers([g,g,{...g,teams:null}]).signal,undefined);
+ const {items,signal}=marginDrivers([g,g,box(2,4)]);
+ assert.equal(signal.label,'Two-pointers');
+ assert.equal(items.reduce((n,p)=>n+p.average,0),10/3);
+ assert.equal(marginDrivers([g,g,box(2,4),box(2,4)]).signal,undefined);
+});
+test('staff reports escape labels, retain close games and separate latest from prior',()=>{
+ const games=[box(10,6),box(2,5),box(4,6)];
+ assert.deepEqual(formGroups(games,2).map(([,g])=>g.length),[3,2,1,1,1,2]);
+ assert.match(brief(games,3,false),/&lt;East&gt;/);
+ assert.match(roster(games,profiles(games),'AST'),/&lt;Lee&gt;/);
+ assert.doesNotMatch(brief(playerSample(games,'id:a'),3,true),/<East>/);
+});

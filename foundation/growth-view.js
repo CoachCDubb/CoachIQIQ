@@ -1,3 +1,4 @@
+import {brief,lens,roster,playerSample,splits} from './briefing.js';
 import {mast} from './identity.js';
 import {mountShots} from './shot-view.js';
 import {seasonShots} from './shot-data.js';
@@ -83,7 +84,7 @@ function team(rows,n,people){
   ...['Home','Away','Neutral'].map(k=>[k,rows.filter(r=>r.site===k)]),['Wins',rows.filter(r=>r.margin>0)],['Losses',rows.filter(r=>r.margin<0)]];
  const trend=c.groups[1].length===n?signed(c.samples[0].margin-c.samples[1].margin)+' margin change vs previous '+n:'Latest '+c.groups[0].length+' finals';
  let html=cards(tile('Record',s.record,streak.current+' streak'),tile('Scored',dec(s.scored),'per game'),tile('Allowed',dec(s.allowed),'per game'),tile('Margin',signed(s.margin),'per game'))+
-  '<h3>Final margins · '+esc(trend)+'</h3>'+chart(rows,false)+feedback(c,n,false)+(s.covered?efficiency(s):'')+leaders(people)+
+  lens(rows,false)+'<h3>Final margins · '+esc(trend)+'</h3>'+chart(rows,false)+feedback(c,n,false)+(s.covered?efficiency(s):'')+leaders(people)+
   '<h3>Team splits</h3>'+table(['Split','Games','Record','For','Against','Margin'],lines.filter(([,g])=>g.length).map(([k,g])=>{
    const r=snapshot(g);return [k,g.length,r.record,dec(r.scored),dec(r.allowed),signed(r.margin)];
   }))+'<p>Best win streak · '+streak.best+' &nbsp; / &nbsp; Close games · '+(close.length?snapshot(close).record:'None')+'</p>';
@@ -106,24 +107,26 @@ function goalPanel(){
   '</select></label><label>At least per game<input type="number" inputmode="numeric" min="1" max="99" placeholder="Enter a number" data-goal></label></div>'+
   '<div data-check role="status"></div><p>Counts recorded credits in complete games. A missing credit can lower the count. This check resets when you close the report.</p>');
 }
-function playerCard(p,n,total,metric,compare){
- const rows=p.rows,s=totals(rows),c=comparison(rows,n,true);
+function playerCard(p,n,total,metric,compare,rows){
+ const log=fold('Player game log · '+p.rows.length,table(['Date','Opponent','#','PTS','REB','AST','TO','FG','FT','Source'],p.rows.map(r=>[r.day,r.opponent,r.jersey,r.pts,r.oreb+r.dreb,r.ast,r.to,r.fg+'/'+r.fga,r.ft+'/'+r.fta,r.source+(r.partial?' · Partial':'')])));
+ if(!rows.length)return '<p>No complete games with credits. Review the recorded entries below.</p>'+log;
+ const s=totals(rows),c=comparison(rows,n,true);
  const groups=[['All',rows],['Latest',c.groups[0]],['Previous',c.groups[1]]].filter(([,g])=>g.length);
  const high=Math.max(...rows.map(r=>r.pts));
  const top=rows.find(r=>r.pts===high);
- return '<div class="profile-heading"><div><b>'+esc(p.label)+'</b><small>'+esc([...new Set(rows.map(r=>'#'+r.jersey))].join(' · '))+' / '+high+' PTS high vs '+esc(top.opponent)+'</small></div><button data-map>Shot chart →</button></div><p>'+rows.length+' of '+total+' finals with credits · '+(p.linked?'Linked player across jersey changes':'Jersey and recorded name only · check for number reuse')+'</p>'+
+ return '<div class="profile-heading"><div><b>'+esc(p.label)+'</b><small>'+esc([...new Set(rows.map(r=>'#'+r.jersey))].join(' · '))+' / '+high+' PTS high vs '+esc(top.opponent)+'</small></div><button data-map>Shot chart →</button></div><p>'+rows.length+' of '+total+' finals with complete credits · '+(p.linked?'Linked player across jersey changes':'Jersey and recorded name only · check for number reuse')+'</p>'+
   cards(tile('Points',dec(s.pts/rows.length),s.pts+' total'),tile('Rebounds',dec((s.oreb+s.dreb)/rows.length),s.oreb+' OREB · '+s.dreb+' DREB'),
   tile('Assists',dec(s.ast/rows.length),s.ast+' AST · '+s.to+' TO'),tile('True shooting',pct(rates(s).ts),pct(rates(s).efg)+' eFG'))+
   '<div class="growth-tools"><label>Recent performance<select data-metric>'+Object.keys(metrics).map(k=>'<option '+(metric===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label></div>'+
-  chart(rows,metric)+feedback(c,n,true)+scoringMix(s)+
+  chart(rows,metric)+feedback(c,n,true)+lens(rows,true)+fold('Wins, losses and close games',splits(rows,n,true))+scoringMix(s)+
   compare+goalPanel()+'<h3>Development · per credited game</h3>'+table(['Group','Games','PTS','REB','AST','TO','STL','BLK','PF'],groups.map(([label,g])=>{
    const t=totals(g);return [label,g.length,...[t.pts,t.oreb+t.dreb,t.ast,t.to,t.stl,t.blk,t.foul].map(v=>dec(v/g.length))];
   }))+'<h3>Shooting profile</h3>'+table(['Group',...shotHead],groups.map(([label,g])=>[label,...shooting(totals(g))]))+
   '<p>Three-point share · '+pct(rates(s).mix)+' of shots &nbsp; / &nbsp; AST per turnover · '+dec(rates(s).ratio)+'</p>'+
-  fold('Player game log · '+rows.length,table(['Date','Opponent','#','PTS','REB','AST','TO','FG','FT','Source'],rows.map(r=>[r.day,r.opponent,r.jersey,r.pts,r.oreb+r.dreb,r.ast,r.to,r.fg+'/'+r.fga,r.ft+'/'+r.fta,r.source+(r.partial?' · Partial':'')])));
+  log;
 }
 export function mountGrowth(root,rows,name,legacy){
- let view='Team',index=0,n=3,metric='Points',peer=null;
+ let view='Team',index=0,n=3,metric='Points',peer=null,rank='PTS',sheet=false;
  const shots=seasonShots(rows);
  const people=profiles(rows),goals=new Map();
  function updateGoal(){
@@ -139,14 +142,14 @@ export function mountGrowth(root,rows,name,legacy){
   result.innerHTML=cards(tile('Reached',hit(m.all),focuses[stat]+' ≥ '+input.value),tile('Latest',hit(m.latest),dec(m.latest.average)+' avg'),
    tile('Previous',hit(m.prior),dec(m.prior.average)+' avg'),tile('Current streak',m.streak,'games'));
  }
- const buttons=['Team','Players','Shot chart',...(legacy?['Tracker detail']:[])];
+ const buttons=['Team','Players','Roster','Shot chart',...(legacy?['Tracker detail']:[])];
  const tabs=document.createElement('div'),body=document.createElement('section');
  tabs.className='growth-tabs';body.className='growth';
  root.append(tabs,body);
  if(legacy)root.append(legacy);
  tabs.innerHTML=buttons.map(label=>'<button type="button">'+label+'</button>').join('');
  function go(tab,i){
-  view=tab;
+  view=tab;sheet=false;
   if(i!=null){index=i;peer=null;}
   draw(tab==='Shot chart'&&i!=null?people[i]:null);
   tabs.querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -159,22 +162,43 @@ export function mountGrowth(root,rows,name,legacy){
   if(body.hidden)return;
   if(view==='Shot chart')return mountShots(body,shots,rows,people,name,shooter,i=>go('Players',i));
   const player=view==='Players';
+  const title='<div class="growth-title"><small>'+esc(name)+' · '+esc(rows.at(-1).day)+' → '+esc(rows[0].day)+'</small><h2>';
+  if(view==='Roster'){
+   body.innerHTML=title+'Roster comparison</h2></div>'+roster(rows,people,rank);
+   mast(body,name);
+   body.querySelectorAll('[data-leader]').forEach(b=>b.onclick=()=>go('Players',Number(b.dataset.leader)));
+   return;
+  }
   if(player&&!people.length){body.innerHTML='<p>Credit a player in a completed game to see their development.</p>';return;}
-  body.innerHTML='<div class="growth-title"><small>'+esc(name)+' · '+esc(rows.at(-1).day)+' → '+esc(rows[0].day)+'</small><h2>'+(player?'Player development':'Season overview')+'</h2></div>'+
+  const sample=player?playerSample(rows,people[index].key):rows;
+  if(sheet){
+   body.innerHTML=title+esc(player?people[index].label:name)+' · Staff brief</h2></div>'+
+    '<div class="growth-tools"><button data-back>← Back</button><button data-print>Print / PDF</button></div>'+
+    (player&&!people[index].linked?'<small>Jersey and recorded name only · check for reuse</small>':'')+brief(sample,n,player);
+   mast(body,name);
+   body.querySelector('[data-print]').onclick=()=>window.print();
+   body.querySelector('[data-back]').onclick=()=>{sheet=false;draw();body.querySelector('[data-brief]').focus();};
+   body.querySelector('[data-back]').focus();
+   root.closest('dialog')?.scrollTo(0,0);
+   return;
+  }
+  body.innerHTML=title+(player?'Player development':'Season overview')+'</h2></div>'+
    '<div class="growth-tools">'+(player?'<label>Player<select data-person>'+people.map((p,i)=>'<option value="'+i+'" '+(index===i?'selected':'')+'>'+esc(p.label)+(p.linked?' · linked':'')+'</option>').join('')+'</select></label>':'')+
-   '<label>Compare<select data-size>'+[3,5].map(k=>'<option value="'+k+'" '+(k===n?'selected':'')+'>Latest '+k+' vs previous '+k+'</option>').join('')+'</select></label><button type="button" data-print>Print / PDF</button></div>'+
-   (player?playerCard(people[index],n,rows.length,metric,comparePlayers(people,index,peer)):team(rows,n,people))+
-   '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Only games with recorded credits count. All includes partial games. Comparisons exclude partial games. Untracked stats may understate totals.':'All selected dates, including score-only results. Use the date range to separate seasons. Shooting uses logs matching the final with no known gaps.')+'</p>'+
+   '<label>Compare<select data-size>'+[3,5].map(k=>'<option value="'+k+'" '+(k===n?'selected':'')+'>Latest '+k+' vs previous '+k+'</option>').join('')+'</select></label>'+(sample.length?'<button type="button" data-brief>Staff brief</button>':'')+'<button type="button" data-print>Print / PDF</button></div>'+
+   (player?playerCard(people[index],n,rows.length,metric,comparePlayers(people,index,peer),sample):team(rows,n,people))+
+   '<p class="growth-note">Latest '+n+' vs previous '+n+' · '+(player?'Averages and comparisons exclude partial logs. All recorded credits remain in the game log. Untracked stats may understate totals.':'All selected dates, including score-only results. Use the date range to separate seasons. Shooting uses logs matching the final with no known gaps.')+'</p>'+
    fold('How to read this', '<p>Charts show up to ten recent entries, oldest first. Shooting signals need a 5 percentage point shift and 10 or more attempts per group. Team signals require complete scoring in both groups. Player rebounds, assists and combined steals and blocks need an average of at least one credit per game in both groups and a change of one per game. These are recorded counts, without a minutes adjustment. Same-day games use schedule ID order. Effective FG weights made threes by 1.5. True shooting divides points by twice (field goal attempts + 0.44 × free throw attempts). A dash means no denominator. Use dates to separate seasons.</p>');
   const bars=body.querySelectorAll('[data-point]');
- mast(body);
+ mast(body,name);
+  const open=body.querySelector('[data-brief]');
+  if(open)open.onclick=()=>{sheet=true;draw();};
   bars.forEach(b=>b.onclick=()=>{
    bars.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
    body.querySelector('.trend-caption').textContent=b.dataset.point;
   });
   bars[bars.length-1]?.click();
   body.querySelectorAll('[data-leader]').forEach(b=>b.onclick=()=>go('Players',Number(b.dataset.leader)));
-  if(player)body.querySelector('[data-map]').onclick=()=>go('Shot chart',index);
+  if(player&&sample.length)body.querySelector('[data-map]').onclick=()=>go('Shot chart',index);
   if(player&&goals.has(index)){
    const goal=goals.get(index);
    body.querySelector('[data-stat]').value=goal.stat;
@@ -188,6 +212,9 @@ export function mountGrowth(root,rows,name,legacy){
  body.oninput=e=>{if(e.target.hasAttribute('data-goal'))updateGoal();};
  body.onchange=e=>{
   if(view==='Shot chart')return;
+  if(e.target.hasAttribute('data-rank')){
+   rank=e.target.value;draw();body.querySelector('[data-rank]').focus({preventScroll:true});return;
+  }
   if(e.target.hasAttribute('data-peer')){
    peer=e.target.value===''?null:Number(e.target.value);draw();
    const select=body.querySelector('[data-peer]');

@@ -1957,3 +1957,41 @@ body:has(#content.iq-player) #view h1{margin:6px;font-size:24px}
  .devices .individual-stats{padding:12px}
  .devices .individual-stats .device-tools{bottom:-12px}
 }
+
+/* Season review and printable staff notes */
+.growth .lens{border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:16px 0;background:linear-gradient(120deg,#387cff0c,transparent),var(--surface)}
+.growth .lens>small,.growth .ranked{color:var(--link);font-weight:750}
+.growth .lens h3{margin:2px 0 12px;font-size:clamp(18px,2.2vw,23px);letter-spacing:-.5px}
+.lens-row{display:grid;grid-template-columns:120px 1fr 70px 92px;align-items:center;gap:12px;font-size:15px;font-variant-numeric:tabular-nums;min-height:34px}
+.lens-row>div{position:relative;background:var(--line);height:9px;border-radius:10px}
+.lens-row i{display:block;border-radius:10px;background:var(--link);height:100%}
+.lens-row .axis:after{content:"";position:absolute;left:50%;top:-4px;height:17px;border-left:1px solid var(--muted)}
+.lens-row .axis i{position:absolute;left:50%;background:#13987c}
+.lens-row .axis i.minus{background:#e37c46;right:50%;left:auto}
+.lens-row strong,.lens-row small{text-align:right}
+.lens-row small{letter-spacing:0;color:var(--muted)}
+.growth .lens p,.staff-sheet p{font-size:14px;color:var(--muted);margin:10px 0 0}
+.growth-tools label,.growth-tools select{min-width:0;max-width:100%}
+.season .growth-tools button[data-brief],.season .growth:has(.staff-sheet) [data-print]{background:var(--link);color:var(--surface)}
+.growth .rotation-table :is(th,td):first-child{position:sticky;left:0;background:var(--surface);box-shadow:1px 0 var(--line)}
+.growth .rotation-table button{width:auto;white-space:normal;text-align:left;margin:0;min-width:125px;max-width:180px;padding:8px;color:var(--link);background:var(--secondary);font-size:15px;overflow-wrap:anywhere}
+.growth .ranked{background:var(--secondary)}
+.growth .staff-sheet table,.rotation-table table{width:100%;font-variant-numeric:tabular-nums}
+@media(max-width:620px){
+ .growth .lens{padding:14px}
+ .lens-row{grid-template-columns:94px 1fr 55px;gap:6px;font-size:13px}
+ .lens-row small{grid-column:2/4;margin-top:-8px;font-size:11px}
+ .growth .lens h3{font-size:17px}
+}
+@media print{
+ .season .growth:has(.staff-sheet){--surface:white;--link:#162e54;--muted:#364762;--line:#ced6df;color:black;padding:0;box-shadow:none;font-size:10pt}
+ .growth:has(.staff-sheet) .growth-title,.growth:has(.staff-sheet) .club-mast{margin:0;padding:3px;background:white;color:black}
+ .growth:has(.staff-sheet) .growth-title h2{font-size:16pt}
+ .growth .staff-sheet .lens{padding:8px 12px;margin:5px 0;print-color-adjust:exact}
+ .staff-sheet .lens-row{min-height:20px;font-size:10pt;grid-template-columns:100px 1fr 60px 90px}
+ .staff-sheet .lens-row small{grid-column:auto;margin:0}
+ .growth .staff-sheet h3{font-size:11pt;margin:7px 0 2px}
+ .growth .staff-sheet p{font-size:9pt;margin:4px 0}
+ .growth .staff-sheet td,.growth .staff-sheet th{padding:2px 4px;white-space:normal;overflow-wrap:anywhere;font-size:9pt}
+ .growth .staff-sheet table{break-inside:avoid}
+}
