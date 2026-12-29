@@ -812,7 +812,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18D')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18E')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -832,7 +832,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 18D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 18E\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1030,6 +1030,11 @@ with sync_playwright() as pw:
     secondary.locator('.shared-entry h3 + button').tap()
     secondary.locator('.spot-picker svg').tap(position={'x':110,'y':90})
     expect(secondary.locator('.device-feed')).to_have_text('Synced',timeout=15000)
+    primary.get_by_text('Huddle',exact=True).tap()
+    brief=primary.locator('.bench-brief')
+    expect(brief.locator('.brief-hero')).to_contain_text('2 – 0')
+    expect(brief.locator('.form-shots .hit')).to_have_text('+2')
+    brief.get_by_text('Back to board',exact=True).tap()
     primary.get_by_text('Coach',exact=True).tap()
     primary.get_by_label('Timeout focus').select_option('Protect the paint')
     page.once('dialog',lambda d:d.accept())
@@ -1042,6 +1047,12 @@ with sync_playwright() as pw:
     secondary.get_by_text('Entry',exact=True).tap()
     primary.get_by_text('Shot charts',exact=True).tap()
     expect(primary.locator('.shot-court circle[fill="#007652"]')).to_have_count(1,timeout=15000)
+    primary.get_by_text('Entry',exact=True).tap()
+    primary.get_by_text('Huddle',exact=True).tap()
+    brief.get_by_text('Since timeout',exact=True).tap()
+    expect(brief.locator('.brief-hero')).to_contain_text('0 – 0')
+    brief.get_by_text('Review plays',exact=True).tap()
+    expect(primary.get_by_label('Filter plays by player')).to_be_visible()
     primary.get_by_text('Entry',exact=True).tap()
     def compare_station(board):
         expect(board.locator('.device-feed')).to_have_text('Synced',timeout=25000)

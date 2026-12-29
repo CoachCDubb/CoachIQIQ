@@ -1,3 +1,4 @@
+import {windowRead,shotStrip} from './bench-brief.js';
 import {liveRead,focuses,benchRead} from './live-read.js';
 import {signed,duration,tags} from './rotation.js';
 import {cards} from './objective-view.js';
@@ -45,7 +46,8 @@ export function coachView({add,tap,names,crew,lead,submit,render}){
    const row=add(calls,'div',null,'coach-cue '+cls);
    add(row,'small',title);add(row,'b',item.title);add(row,'div',item.detail);
   }
-  cue(final?'Review':'Fix now',fixes[0],'fix');
+  const recent=windowRead(state,crew,scope);
+  cue(final?'Review':'Fix now',recent.fixes[0]||fixes[0],'fix');
   cue(final?'Strength':'Keep doing',keeps[0],'keep');
   const rotate=add(calls,'div',null,'coach-cue watch');
   add(rotate,'small','Rotation · full game');
@@ -61,12 +63,13 @@ export function coachView({add,tap,names,crew,lead,submit,render}){
   time(evidence,refreshRotation);
   const grades=evaluate(crew,state);
   const target=grades.find(g=>g.met===false);
-  if(target||(!fixes.length&&!keeps.length)){
+  if(target||(!fixes.length&&!recent.fixes.length&&!keeps.length)){
    fallback.className='coach-cue '+(target?'watch':'keep');
    add(fallback,'small',target?'Game plan · full game':'Game read');
    add(fallback,'b',target?.label||'No clear trend yet');
    add(fallback,'div',target?target.metric+' · '+target.value+' · Target '+target.direction.toLowerCase()+' '+target.target:'The next cue will appear here when the recorded plays support it.');
   }else fallback.remove();
+  shotStrip(parent,add,names,recent.attempts);
   if(timeout){
    const row=add(parent,'div',null,'coach-marker');
    add(row,'b','P'+timeout.period+' timeout · '+timeout.focus);

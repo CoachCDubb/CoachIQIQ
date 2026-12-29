@@ -726,3 +726,32 @@ test('pregame shows the earlier local tip first in a doubleheader',()=>{
  const rows=[{day},{day,time:'20:00'},{day,time:'10:00'}];
  assert.deepEqual(orderGames(rows,day),rows.reverse());
 });
+
+import {stint,windowRead} from './bench-brief.js';
+test('Huddle counts only live attempts in the selected stretch',()=>{
+ const three={kind:'fg',made:true,value:3,side:1,period:2};
+ const state={period:2,log:[three,{...three,void:true},{kind:'timeout',period:2},three,{...three,period:1}]};
+ assert.equal(windowRead(state,{},'timeout').unanswered,3);
+ assert.equal(windowRead(state,{},'period').unanswered,6);
+ assert.match(windowRead(state,{},'game').fixes[0].title,/shooters/);
+ state.log[2].void=true;
+ assert.equal(windowRead(state,{},'timeout').attempts[1].length,3);
+});
+test('Huddle needs both rebounding assignments and caps the shot strip at six',()=>{
+ const state={log:[...Array(3).fill({side:1,kind:'oreb'}),...Array(7).fill({side:0,kind:'fg',made:false})]};
+ const read=windowRead(state,{oreb:true},'game');
+ assert.equal(read.attempts[0].length,6);
+ assert.equal(read.fixes.length,1);
+ assert.match(read.fixes[0].detail,/six/);
+ assert.match(windowRead(state,{oreb:true,dreb:true},'game').fixes[0].detail,/3 of the last 3/);
+});
+test('Current five starts at our last valid substitution and requires five jerseys',()=>{
+ const ft={side:0,kind:'ft',made:true,value:1};
+ const state={teams:[{five:['00','0','1','2','3']}],log:[ft,{side:1,kind:'sub'},{side:0,kind:'sub',void:true},{side:1,kind:'fg',made:true,value:3}]};
+ assert.equal(stint(state),null);
+ state.log.push({side:0,kind:'sub'},ft);
+ assert.deepEqual(stint(state).points,[1,3]);
+ assert.equal(stint(state).margin,-2);
+ state.teams[0].five.pop();
+ assert.equal(stint(state),null);
+});
