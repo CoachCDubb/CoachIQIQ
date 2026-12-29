@@ -1339,7 +1339,7 @@ with sync_playwright() as pw:
     page.tap('[data-act=launch]')
     launch=page.locator('dialog.launch')
     schedule={'format':'CoachIQ schedule 1','program':'West','season':'2027','games':[
-        {'team':t,'day':'2099-01-08','opponent':'South','site':'Away'} for t in ['Varsity','JV']]}
+        {'team':t,'day':'2099-01-08','time':'19:30','opponent':'South','site':'Away'} for t in ['Varsity','JV']]}
     for attempt in range(2):
         launch.get_by_text('Load schedule file',exact=True).tap()
         launch.locator('[name=schedule-file]').set_input_files({

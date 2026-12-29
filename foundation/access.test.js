@@ -586,6 +586,11 @@ test('season setup commits together, rejects stale rosters, concurrent imports a
  const state=await store.load();
  assert.equal(state.games.length,1);
  assert.equal(state.directory.version,1);
+ const timed=time=>save({games:[{...next.games[0],time}]});
+ await assert.rejects(timed('24:00'));
+ await assert.rejects(timed('19:60'));
+ await timed('19:30');
+ assert.equal((await store.load()).games.find(g=>g.opponent==='East').time,'19:30');
 });
 
 import {writeBatch as iqBatch} from 'firebase/firestore';

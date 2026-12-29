@@ -1,3 +1,4 @@
+import {tip,byTip} from './tip.js';
 import {scheduleRows} from './season-setup.js';
 import {lineup} from './roster-data.js';
 import {add,group,actions,button,field} from './practice-ui.js';
@@ -20,7 +21,7 @@ export function readPack(text){
   seen.add(id);
   return {...game,time,review};
  });
- return {program:data.program,season:data.season,teams:[...teams.values()],games:games.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))};
+ return {program:data.program,season:data.season,teams:[...teams.values()],games:games.sort(byTip)};
 }
 
 export function comparePack(pack,mapping,existing,today){
@@ -30,9 +31,9 @@ export function comparePack(pack,mapping,existing,today){
   const team=mapping.get(source);
   const matches=existing.filter(g=>team&&key(g.team)===key(team)&&g.day===day);
   const saved=matches.find(g=>key(g.opponent)===key(opponent));
-  const blocked=!team?'Team skipped':saved?(saved.us!=null?'Final on file':saved.site===site?'Already scheduled':'Site differs'):day<today?'Date passed':'';
+  const blocked=!team?'Team skipped':saved?(saved.us!=null?'Final on file':saved.site!==site?'Site differs':time&&time!==saved.time?'Saved time differs or is missing':'Already scheduled'):day<today?'Date passed':'';
   const caution=[review,matches.length&&!saved?'Another game on this date':''].filter(Boolean).join(' · ');
-  return {game:{team,day,opponent,site},source,time,blocked,caution};
+  return {game:{team,day,opponent,site,...(time?{time}:{})},source,time,blocked,caution};
  });
 }
 
@@ -40,7 +41,7 @@ export function launchRows(teams,players,games,today){
  return teams.map(team=>{
   const roster=lineup(players,team);
   const open=games.filter(g=>g.team===team&&g.us==null);
-  const next=open.filter(g=>g.day>=today).sort((a,b)=>a.day.localeCompare(b.day))[0];
+  const next=open.filter(g=>g.day>=today).sort(byTip)[0];
   return {team,count:roster.length,next,past:open.filter(g=>g.day<today).length};
  });
 }
@@ -77,7 +78,7 @@ export function programLaunch(p,store,go,today,waiting){
     const card=add(grid,'section',null,'center-row');
     add(card,'small',count+' / 20 ACTIVE');
     add(card,'h3',team);
-    add(card,'p',next?next.day+' · '+next.site+' vs '+next.opponent:'No upcoming game');
+    add(card,'p',next?[next.day,tip(next.time),next.site].filter(Boolean).join(' · ')+' vs '+next.opponent:'No upcoming game');
     if(past)add(card,'p',past+' awaiting a final');
     jump(card,count<5?'Set up roster':'Roster & schedule','onboard',team,count<5);
     if(next)jump(card,'Pregame check','pregame',next.id,count>=5);
@@ -112,7 +113,7 @@ export function programLaunch(p,store,go,today,waiting){
     if(chosen.size>80000)throw Error('Choose a schedule under 80 KB.');
     const pack=readPack(await chosen.text());
     add(review,'h3',pack.program+' · '+pack.season);
-    add(review,'p','Match each level to your team. Add missing teams from Back to teams first. Times and notes are for review only.');
+    add(review,'p','Match each level to your team. Add missing teams from Back to teams first. Times are local to the gym. Notes stay in the file.');
     const mapping=new Map();
     const targets=group(review,'launch-grid');
     const list=group(review,'launch-list');
@@ -134,7 +135,7 @@ export function programLaunch(p,store,go,today,waiting){
       const box=add(line,'input');box.type='checkbox';box.disabled=!!blocked;box.checked=!blocked&&!caution;
       const copy=group(line,'launch-copy');
       add(copy,'strong',(game.team||source)+' · '+game.opponent);
-      add(copy,'div',[game.day,time,game.site,blocked||caution].filter(Boolean).join(' · '));
+      add(copy,'div',[game.day,tip(time),game.site,blocked||caution].filter(Boolean).join(' · '));
       if(!blocked)choices.push({box,game});
      }
      if(!choices.length){info.textContent='No games to add with this selection.';return;}

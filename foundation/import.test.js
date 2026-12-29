@@ -171,3 +171,14 @@ test('competition counts include secondary assignments and exclude inactive play
  const rows=launchRows(['JV','Varsity'],players,[launchGame,{...launchGame,day:'2026-10-10'},{...launchGame,us:0,day:'2026-11-01'}],launchGame.day);
  assert.deepEqual(rows.map(r=>[r.count,r.past,r.next?.opponent]),[[1,0,undefined],[1,1,'East']]);
 });
+
+import {tip,byTip} from './tip.js';
+test('tip times use the gym clock, put unknown tips last and survive import without review text',()=>{
+ const file=pack([{...launchGame,time:'19:30',review:'Verify'},{...launchGame,opponent:'West',time:'10:00'}]);
+ const rows=comparePack(file,new Map([['Varsity','V']]),[],launchGame.day);
+ assert.equal(rows[1].caution,'Verify');
+ assert.deepEqual(rows[1].game,{...launchGame,team:'V',time:'19:30'});
+ assert.deepEqual([launchGame,...rows.map(r=>r.game)].sort(byTip).map(g=>tip(g.time)),['10:00 AM','7:30 PM','']);
+ assert.equal(tip('12:00'),'12:00 PM');
+ assert.equal(tip('00:30'),'12:30 AM');
+});

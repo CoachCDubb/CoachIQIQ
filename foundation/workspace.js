@@ -1,3 +1,4 @@
+import {tip} from './tip.js';
 import {daysOut} from './identity.js';
 import {headToHead,icon} from './dashboard.js';
 
@@ -82,7 +83,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const mark=opponentLogo?.(g);
- const meta=safe(g.team)+' · '+safe(g.site);
+ const meta=[safe(g.team),safe(g.site),tip(g.time)].filter(Boolean).join(' · ');
  return `<div data-match-id="${safe(g.id)}" class="row fixture${featured?' featured':''}">
   ${featured&&mark?'<div class="rival-crest"><img alt="" src="'+mark+'"></div>':featured&&basketball?artwork:''}
   <div class="match-line">

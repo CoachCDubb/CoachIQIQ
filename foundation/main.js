@@ -1,3 +1,4 @@
+import {byTip} from './tip.js';
 import {programLaunch} from './program-launch.js';
 import {scheduleBatch,pregame,staffGuide,accessLine,presets,setupAccess,destinations} from './competition-start.js';
 import {iqStore,inviteId,routeAccount} from './iq-store.js';
@@ -457,7 +458,7 @@ function workspace(user){
    const badge=logoSrc?`<img alt="" src="${logoSrc}">`:`<b>${safe(identity.mark)}</b>`;
    const nextScope=JSON.stringify([active.id,page,filter]);
    if(scope!==nextScope){scope=nextScope;sizes={};}
-   const shown=games.filter(g=>page==='Staff'||!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
+   const shown=games.filter(g=>page==='Staff'||!filter||filter===g.team).sort(byTip);
    const {finals,future,past}=gameGroups(shown,date);
    const options={opponentLogo:g=>asset(media,'opponent',g.team,g.opponent),page,can,head,basketball:sportOf(p)==='basketball',today:date,btn,safe};
    const cards=rows=>rows.map(g=>fixture(g,options)).join('')||'<p class="empty-match">No games here yet.</p>';
@@ -541,7 +542,7 @@ function workspace(user){
    if(page==='Teams'){
     html+='<div class="bar"><h2>Teams</h2>'+(head?btn('+ Add team','team','','primary'):'')+'</div>';
     html+='<div class="settings-grid">'+teams.map(t=>{
-     const rows=games.filter(g=>g.team===t).sort((a,b)=>a.day.localeCompare(b.day));
+     const rows=games.filter(g=>g.team===t).sort(byTip);
      const {future,finals,past}=gameGroups(rows,date);
      const next=future[0];
      const mark=asset(media,'logo',t)||identity.logo;
@@ -552,7 +553,7 @@ function workspace(user){
     }).join('')+'</div>';
    }
    if(page==='Settings'){
-    const available=options.basketball?gameGroups([...games].sort((a,b)=>a.day.localeCompare(b.day)),date):null;
+    const available=options.basketball?gameGroups([...games].sort(byTip),date):null;
     const pending=available?[...available.future,...available.past]:[];
     html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
@@ -945,7 +946,8 @@ function workspace(user){
     if(!team||p.teams?.some(t=>t.toLowerCase()===team.toLowerCase()))throw Error('Enter a unique team name.');
     await updateDoc(ref,{teams:arrayUnion(team)});
    });
-   if(act==='game')edit('Schedule game',select('Team','team',p.teams,filter)+field('Opponent','opponent')+field('Game date','day','',10,'date')+select('Location','site',['Home','Away','Neutral']),async data=>{
+   if(act==='game')edit('Schedule game',select('Team','team',p.teams,filter)+field('Opponent','opponent')+field('Game date','day','',10,'date')+select('Location','site',['Home','Away','Neutral'])+'<label>Tip time at the gym (optional)<input type="time" name="time"></label>',async data=>{
+    if(!data.time)delete data.time;
     if(!data.opponent)throw Error('Enter your opponent.');
     await addDoc(collection(ref,'games'),{...data,us:null,them:null,at:serverTimestamp(),by:uid});
    });
