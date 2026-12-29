@@ -137,6 +137,12 @@ with sync_playwright() as pw:
     expect(page.locator('.team-photo')).to_have_count(1)
     expect(page.locator('.fixture img')).to_have_count(1)
     page.select_option('#filter','')
+    if not page.locator('[data-act=pregame]').first.is_visible():
+        page.locator('.fixture .match-more summary').first.tap()
+    page.locator('[data-act=pregame]').first.tap()
+    expect(page.locator('.tour .tipoff-steps')).to_contain_text('East')
+    expect(page.locator('.tour-status')).to_contain_text('Local saving passed')
+    page.locator('.tour-top button').tap()
     page.tap('[data-act=walkthrough]')
     tour=page.locator('dialog.tour')
     expect(tour).to_contain_text('Single tracker')
@@ -154,6 +160,8 @@ with sync_playwright() as pw:
     page.select_option('#filter','JV')
     expect(page.locator('.fixture')).to_have_count(0)
     page.tap('[data-act=find]')
+    page.get_by_label('Search all teams').fill('roster')
+    expect(page.locator('.finder-links')).to_contain_text('Players')
     page.get_by_label('Search all teams').fill('East Varsity')
     page.locator('.finder-results button').first.tap()
     expect(page.locator('.found-game')).to_contain_text('East')
@@ -423,6 +431,13 @@ with sync_playwright() as pw:
     register(review,'assistant@example.org')
     review.tap('[data-act=join]')
     page.tap('[data-act=review]')
+    page.select_option('#editor [name=preset]',label='Opponent scout')
+    expect(page.locator('#editor [name=scout]')).to_be_checked()
+    expect(page.locator('#editor [name=results]')).not_to_be_checked()
+    page.select_option('#editor [name=preset]',label='Practice coach')
+    expect(page.locator('#editor [name=scout]')).not_to_be_checked()
+    expect(page.locator('#editor [name=practice]')).to_be_checked()
+    page.uncheck('#editor [name=practice]')
     page.fill('#editor [name=name]','Assistant')
     page.check('#editor [name=results]')
     page.tap('#editor form button')
@@ -797,7 +812,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 17D')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 18')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -817,7 +832,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 17D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 18\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
     inputs.last.set_input_files(sample_stamp(5,11))

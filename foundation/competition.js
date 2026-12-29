@@ -1,8 +1,9 @@
+import {probeQueue} from './court-status.js';
 import {add,group,button} from './practice-ui.js';
 import {allowed,readChecks} from './pilot-data.js';
-import {orderGames,stations,readiness,training,emergency,handout} from './competition-data.js';
+import {orderGames,stations,missingDuties,readiness,stationTips,training,emergency,handout} from './competition-data.js';
 
-export function walkthrough({program,p,games,uid,today,filter,perform,connected,waiting}){
+export function walkthrough({program,p,games,uid,today,filter,perform,connected,waiting,selected}){
  const owner=p.owner===uid,can=key=>allowed(p,uid,key);
  const list=orderGames(games,today);
  const panel=add(document.body,'dialog',null,'tour');
@@ -17,7 +18,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
  picker.setAttribute('aria-label','Walkthrough matchup');
  for(const g of list)add(picker,'option',g.day+' · '+g.team+' vs '+g.opponent+(g.us==null?'':' · Final')).value=g.id;
  picker.hidden=!list.length;
- const initial=list.find(g=>g.team===filter);
+ const initial=list.find(g=>g.id===selected)||list.find(g=>g.team===filter);
  if(initial)picker.value=initial.id;
  const status=group(panel,'tour-status');
  status.setAttribute('role','status');
@@ -26,13 +27,23 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
  const context=JSON.stringify([p.staff,p.members,p.season,p.teams,p.name]);
  panel.matchesProgram=(next,rows)=>!!next&&rows===games&&context===JSON.stringify([next.staff,next.members,next.season,next.teams,next.name]);
  const current=()=>list.find(g=>g.id===picker.value);
+ let storage=false;
+ function probe(){
+  try{storage=probeQueue(localStorage,'station-probe:'+crypto.randomUUID());}catch{storage=false;}
+ }
+ probe();
  function audit(){
   const issues=readiness(p,current(),connected(),waiting());
+  const game=current();
+  const gaps=game?.us==null?missingDuties(game?.crew):[];
+  if(!storage)issues.push('Local saving failed. Pause entry and check device storage.');
+  if(gaps.length)issues.push('Missing duties · '+gaps.join(' · '));
   status.replaceChildren();
   status.classList.toggle('attention',!!issues.length);
   add(status,'strong',issues.length?'Review before entry':'Schedule connected');
   for(const issue of issues)add(status,'p',issue);
-  if(!issues.length)add(status,'p','Check storage, access and unsent plays separately on every iPad.');
+  if(!issues.length)add(status,'p','Local saving passed. Check every other iPad separately before entry.');
+  if(!storage)button(status,'Retry local saving',()=>{probe();audit();});
  }
  function draw(){
   audit();area.replaceChildren();
@@ -53,8 +64,19 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
    add(box,'p',count?'Game roster · '+count+' players. Confirm numbers in Rotation.':'No roster attached. Check the five and enter jerseys manually if needed.');
   }
   if(game&&!crew&&!final&&can('results'))action(box,'Start / resume','track',game.id);
+  if(crew&&!final&&!mine?.valid)action(box,'View shared board','shared',game.id);
   if(crew&&!final&&mine?.valid)action(box,'Open stat entry','shared',game.id);
   if(!final&&game&&owner)action(box,crew?'Review assignments':'Set up iPads','devices',game.id);
+  if(game&&!final){
+   const prep=group(box,'tipoff-steps');
+   const details=mine?.valid?stationTips(crew,uid):[];
+   const items=['Match '+game.team+' vs '+game.opponent+' · '+game.day+'.',
+    ...details,crew?'On every iPad compare the game, score, plan, revision and zero pending under Synced.':'Confirm one scorer, the starting five and the paper book.'];
+   for(const text of items)add(prep,'p',text);
+   if(owner&&crew&&rows.some(r=>!r.valid))action(box,'Fix staff access','nav','Staff');
+   if(can('scout'))action(box,'Review game plan','scout',game.id);
+   if(can('results'))action(box,'Check roster','tour-roster',game.id);
+  }
   if(final&&crew)action(box,'Review box score','shared',game.id);
   if(final)action(box,'Open history','all-finals');
   if(rows.length){
@@ -76,7 +98,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   const step=(...params)=>steps.push(params);
   if(owner)step('School and teams','Check the season, colors and every team level.','Teams','nav','Teams');
   if(owner&&p.teams?.length)step('Roster and schedule','Review jersey numbers and dates before importing. Check the team filter on Game Day.','Season setup','onboard');
-  else if(can('results'))step('Players','Check the roster and jersey numbers for this team.','Players','nav','Players');
+  else if(can('results'))step('Players','Check the roster and jersey numbers for this team.','Players',game?'tour-roster':'nav',game?.id||'Players');
   step('Staff access',owner?'Approve verified staff with only the access they need. Pair game managers separately.':'Verify your role and permissions before the game.','Staff','nav','Staff');
   if(can('practice'))step('Practice','Review player development targets and the next practice plan.','Practice','nav','Practice');
   if(can('scout'))step('Opponent prep','Check the scouting report, objectives and printed game plan.','Scouting','nav','Scouting');
@@ -87,7 +109,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
    step('Recovery','Check backups and rehearse a restore with fictional records.','Backup & recovery','backups');
    step('Season review','Check team trends, individual totals and coaching reports.','Season analytics','season');
   }
-  const key='walkthrough:'+JSON.stringify([program,uid,p.season,release,game?.id,crew?.version,steps.map(s=>s[0])]);
+  const key='walkthrough:'+JSON.stringify([program,uid,p.season,release,game?.id,game?.team,game?.day,game?.opponent,game?.us,game?.them,crew?.version,steps.map(s=>s[0])]);
   let saved;
   try{saved=localStorage.getItem(key);}catch{}
   const marks=readChecks(saved,steps.length);

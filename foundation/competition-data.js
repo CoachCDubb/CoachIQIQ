@@ -1,3 +1,4 @@
+import {manual,requirements} from './objectives.js';
 import {allowed} from './pilot-data.js';
 import {categories,contributor} from './shared-data.js';
 import {isManager} from './manager-data.js';
@@ -68,4 +69,17 @@ export function stationTips(crew,user){
  if(crew?.goals?.some((_,i)=>has('goal'+i)))tips.push('Use the assigned game plan controls once per opportunity. Check progress at timeouts.');
  if(!tips.length)tips.push('Review your assignments and verify the game and team before entry. Ask the lead to change duties if needed.');
  return tips;
+}
+
+// Scope warnings to published duties. Optional stats are not required by default.
+export function missingDuties(crew){
+ if(!crew)return [];
+ const missing=new Set();
+ if(!crew.period)missing.add('Game lead');
+ for(const key of ['fg','ft'])if(!crew[key])missing.add(categories[key]);
+ (crew.goals||[]).forEach((goal,i)=>{
+  if(manual(goal)&&!crew['goal'+i])missing.add('Objective '+(i+1)+' operator');
+  for(const key of requirements(goal))if(!crew[key])missing.add(categories[key]);
+ });
+ return [...missing];
 }

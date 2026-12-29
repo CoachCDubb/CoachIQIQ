@@ -70,6 +70,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   results?open?action('Start / resume','track',true):action('Game report','report',true):
   open?action('Watch live','watch',true):'';
  const extras=history?'':[
+  open&&basketball&&!featured?action('Pregame check','pregame'):'',
   action('Copy staff game link','staff-game'),
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',

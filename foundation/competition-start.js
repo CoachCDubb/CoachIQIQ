@@ -1,0 +1,87 @@
+import {allowed,grants} from './pilot-data.js';
+import {stations,missingDuties} from './competition-data.js';
+
+export function scheduleBatch(rows,size,highlight){
+ const visible=rows.slice(0,size);
+ if(highlight&&!visible.some(g=>g.id===highlight)){
+  const match=rows.find(g=>g.id===highlight);
+  if(match)visible.push(match);
+ }
+ return {visible,left:rows.length-visible.length};
+}
+
+export function destinations(p,uid,basketball){
+ if(!p?.members.includes(uid))return [];
+ const entries=[['Home','nav','Home','program'],['Game Day','nav','Game Day','schedule games'],['History','nav','History','finals scores']];
+ if(allowed(p,uid,'results')){
+  entries.push(['Players','nav','Players','roster profiles']);
+  if(basketball)entries.push(['Season analytics','season','','reports shooting charts'],['Backup & recovery','backups','','restore']);
+ }
+ if(allowed(p,uid,'practice'))entries.push(['Practice','nav','Practice','attendance development drills']);
+ if(allowed(p,uid,'scout'))entries.push(['Scouting','nav','Scouting','game plan opponent']);
+ if(basketball)entries.push(['Device checks','pilot','','ipad storage sync'],['Program walkthrough','walkthrough','','onboarding training']);
+ entries.push(['Teams','nav','Teams','levels'],['Staff','nav','Staff','invite permissions'],['Settings','nav','Settings','account branding']);
+ return entries;
+}
+
+export function assignmentSummary(p,game,uid){
+ const crew=game.crew;
+ if(!crew)return {title:'Single tracker',detail:allowed(p,uid,'results')?'One scorer · Confirm the roster before entry.':'Watch live or ask the coach for an assignment.'};
+ const rows=stations(p,crew),mine=rows.find(r=>r.user===uid);
+ const errors=missingDuties(crew);
+ if(rows.some(r=>!r.valid))errors.push('operator access');
+ const title=errors.length?'Check '+errors.join(' · '):mine?.valid?(mine.lead?'Game lead':'Your station')+' · '+mine.duties.length+(mine.duties.length===1?' duty':' duties'):'No entry duties';
+ const detail=errors.length?(p.owner===uid?'Review Assign stats before entry.':'Ask the head coach to check the setup.'):
+  mine?.valid?mine.duties.slice(0,3).join(' · ')+(mine.duties.length>3?' +'+(mine.duties.length-3):''):'Open the board to follow the game.';
+ return {title,detail,review:!!errors.length};
+}
+
+export function pregame(p,g,uid,btn,safe){
+ const r=assignmentSummary(p,g,uid);
+ const plan=g.crew?'Plan '+g.crew.version+' · '+(g.crew.roster?.length?g.crew.roster.length+' players':'Check roster'):'Game setup';
+ return '<div class="tipoff'+(r.review?' review':'')+'"><div><small>'+safe(plan)+'</small><strong>'+safe(r.title)+'</strong><p>'+safe(r.detail)+'</p></div>'+btn('Pregame check','pregame',g.id)+'</div>';
+}
+
+export const presets=[
+ ['View only','Read only',[]],
+ ['Stat entry only','Statistician',[]],
+ ['Scorekeeper with backups','Statistician',['results']],
+ ['Practice coach','Assistant coach',['practice']],
+ ['Opponent scout','Assistant coach',['scout']],
+ ['Schedule coordinator','Assistant coach',['schedule']]
+];
+export function accessLine(p,id){
+ if(p.owner===id)return 'Program owner';
+ const enabled=Object.keys(grants).filter(k=>allowed(p,id,k)).map(k=>grants[k]);
+ return enabled.join(' · ')||(p.staff?.[id]?.role==='Read only'?'View only':'No extra permissions');
+}
+export function setupAccess(form){
+ const role=form.elements.namedItem('role'),planning=form.elements.namedItem('practice');
+ const preset=form.elements.namedItem('preset'),checks=[...form.querySelectorAll('[type=checkbox]')];
+ const note=form.querySelector('[data-access-note]');
+ function describe(){
+  for(const c of checks)c.disabled=role.value==='Read only'||(c.name==='development'&&!planning.checked);
+  const enabled=checks.filter(c=>c.checked&&!c.disabled).map(c=>grants[c.name]);
+  note.textContent=role.value==='Read only'?'View only · Cannot enter shared stats.':
+   (enabled.join(' · ')||'No extra permissions')+'. Shared entry requires a game assignment.';
+ }
+ preset.onchange=()=>{
+  const item=presets[preset.selectedIndex-1];
+  if(!item)return;
+  role.value=item[1];
+  for(const c of checks)c.checked=item[2].includes(c.name);
+  describe();
+ };
+ for(const el of [role,...checks])el.onchange=()=>{preset.selectedIndex=0;describe();};
+ describe();
+}
+export function staffGuide(p,uid,upcoming,btn,safe){
+ const head=p.owner===uid;
+ const match=upcoming.find(g=>g.crew&&stations(p,g.crew).some(r=>r.user===uid&&r.valid))||upcoming[0];
+ const title=match?safe(match.team+' vs '+match.opponent+' · '+match.day):'No upcoming game';
+ return '<div class="staff-start"><div><small>'+(head?'GAME STAFF':'YOUR NEXT GAME')+'</small><h2>'+title+'</h2>'+
+ (match?'<p>'+safe(assignmentSummary(p,match,uid).detail)+'</p>'+btn('Open matchup','tour-game',match.id)+btn('Pregame check','pregame',match.id):btn('View schedule','schedule-list'))+
+ '</div><div><h3>'+(head?'Pair a manager':'Your access')+'</h3><p>'+
+ (head?'For one game, skip the invitation. On the second iPad stay signed out and choose Pair iPad. Enter its code under Assign stats.':safe(accessLine(p,uid))+'. Use your own sign-in. If a duty is missing, ask the head coach to republish assignments.')+'</p>'+
+ (head&&match?btn('Set up game iPads','assign',match.id):'')+'</div></div>';
+}

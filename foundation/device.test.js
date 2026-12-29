@@ -682,3 +682,41 @@ test('PlayerIQ validates film links and escapes calendar entries',()=>{
  assert.match(entry,/DTSTART:20270301T180000/);
  assert.ok(!entry.includes('\nATTENDEE:'));
 });
+
+import {scheduleBatch,destinations,assignmentSummary,accessLine,staffGuide} from './competition-start.js';
+import {missingDuties} from './competition-data.js';
+test('long schedules retain an exact deep link once and count only hidden games',()=>{
+ const games=Array.from({length:305},(_,i)=>({id:String(i)}));
+ for(const n of [16,32,304,320]){
+  const {visible,left}=scheduleBatch(games,n,'304');
+  assert.equal(visible.filter(g=>g.id==='304').length,1);
+  assert.equal(visible.length+left,305);
+  assert.equal(new Set(visible).size,visible.length);
+ }
+ assert.equal(scheduleBatch(games,16,'deleted').left,289);
+ assert.equal(games.length,305);
+});
+test('tool shortcuts and staff access summary respect identity and effective grants',()=>{
+ const labels=u=>destinations(p,u,true).map(x=>x[0]);
+ assert.ok(labels('head').includes('Scouting'));
+ assert.ok(labels('stat').includes('Season analytics'));
+ assert.ok(!labels('stat').includes('Practice'));
+ assert.ok(!labels('viewer').includes('Players'));
+ assert.deepEqual(labels('former'),[]);
+ assert.equal(accessLine(p,'viewer'),'View only');
+});
+test('pregame flags stale operators and missing objective dependencies, never optional stats',()=>{
+ const crew={period:'head',fg:'stat',ft:'stat'};
+ assert.deepEqual(missingDuties(crew),[]);
+ const goals=[{metric:'Execution %'},{metric:'Rebound margin'},{metric:'Offensive rebounds'}];
+ assert.deepEqual(missingDuties({...crew,goals}),['Objective 1 operator','Offensive rebounds','Defensive rebounds']);
+ assert.deepEqual(missingDuties({...crew,goals,goal0:'head',oreb:'stat',dreb:'stat'}),[]);
+ assert.equal(assignmentSummary(p,{crew},'stat').title,'Your station · 2 duties');
+ assert.equal(assignmentSummary(p,{crew:{...crew,sub:'viewer'}},'stat').review,true);
+ assert.equal(assignmentSummary(p,{crew},'viewer').title,'No entry duties');
+});
+test('staff guide prioritizes the next assigned game and avoids exposing other station details',()=>{
+ const games=[{id:'1',team:'JV',opponent:'East'},{id:'2',team:'Varsity',opponent:'West',crew:{period:'head',fg:'stat',ft:'stat'}}];
+ const text=staffGuide(p,'stat',games,(name,act,id)=>act+id,String);
+ assert.match(text,/Varsity vs West/);assert.match(text,/pregame2/);assert.doesNotMatch(text,/Assign stats|East/);
+});
