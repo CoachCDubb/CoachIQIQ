@@ -1,3 +1,4 @@
+import {mast as printMast} from './identity.js';
 import {brand,crest} from './branding.js';
 import {gamePlans,completeStrategy} from './scout-patterns.js';
 import {allowed} from './pilot-data.js';
@@ -153,6 +154,7 @@ function brief(ctx,record){
  const {game,root,coach,uid,save}=ctx;
  const {data,version,by}=record;
  const sheet=group(root,'p-sheet');
+ printMast(sheet,game.team);
  const mast=group(sheet,'scout-mast');
  crest(group(mast,'club-badge'),ctx.identity);
  add(mast,'small','TEAM BRIEF  /  '+ctx.name+' · '+game.day+' · '+game.site);

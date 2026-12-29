@@ -567,3 +567,118 @@ test('overtime requires a tie and excludes undone periods',()=>{
  s.teams[1].total.pts++;
  assert.equal(overtime(s,240),false);
 });
+
+import {asset,mediaId,mediaUrl} from './team-media.js';
+test('team page scopes marks by opponent and level and rejects remote assets',()=>{
+ const media=new Map();
+ const src='data:image/png;base64,AAAA';
+ media.set(mediaId('opponent','','Lake Ridge'),{kind:'opponent',src});
+ media.set(mediaId('opponent','JV','Lake Ridge'),{kind:'opponent',src:src+'AAAA'});
+ assert.equal(asset(media,'opponent','Varsity','  lake   RIDGE '),src);
+ assert.equal(asset(media,'opponent','JV','Lake Ridge'),src+'AAAA');
+ assert.equal(asset(media,'opponent','JV','Lake Ridge Prep'),'');
+ assert.equal(asset(media,'logo','JV'),'');
+ assert.ok(!mediaId('opponent','A/B','C:D').includes('/'));
+ assert.notEqual(mediaId('opponent','A:B','C'),mediaId('opponent','A','B:C'));
+ for(const url of ['https://example.com','data:image/svg+xml;base64,AAAA',src+'" onerror="x',src+'A'.repeat(90000)])
+  assert.equal(mediaUrl({kind:'logo',src:url}),'');
+});
+
+import {candidate,findLogos,relevantFile,readLogo} from './logo-search.js';
+test('school logo search filters non-marks, rejects third-party files and deduplicates wiki results',async t=>{
+ const title='File:Lake Ridge High School Logo.svg';
+ const src='https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/example.svg/330px-example.svg.png';
+ const page={title,imageinfo:[{thumburl:src}]};
+ assert.ok(relevantFile(title,'Lake Ridge'));
+ assert.ok(!relevantFile('File:Lake Ridge campus.jpg','Lake Ridge'));
+ assert.ok(!relevantFile('File:West High School logo.png','Lake Ridge High School'));
+ assert.equal(candidate({title,imageinfo:[{url:'https://other.example/logo.png'}]},'https://en.wikipedia.org','Lake Ridge'),null);
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  calls.push(url);
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.referrerPolicy,'no-referrer');
+  const params=new URL(url).searchParams;
+  if(params.get('prop')==='images')return Response.json({query:{pages:[{images:[{title}]}]}});
+  return Response.json({query:{pages:[page]}});
+ });
+ const logos=await findLogos(' Lake Ridge ');
+ assert.equal(logos.length,1);
+ assert.equal(logos[0].src,src);
+ assert.equal(calls.length,4);
+ assert.ok(calls.some(url=>new URL(url).searchParams.get('titles')===title));
+ await assert.rejects(readLogo(logos[0]),/Invalid logo/);
+});
+test('lookup failures allow a second source, with an explicit error when both are unavailable',async t=>{
+ const mock=t.mock.method(globalThis,'fetch',async url=>{
+  if(url.startsWith('https://commons.wikimedia.org/'))return Response.json({query:{pages:[]}});
+  throw Error('Offline');
+ });
+ assert.deepEqual(await findLogos('East'),[]);
+ mock.mock.mockImplementation(async()=>{throw Error('Offline');});
+ await assert.rejects(findLogos('East'),/Search unavailable/);
+});
+
+import {choices,daysOut,headquarters,seasonRecords} from './identity.js';
+import {navigation} from './workspace.js';
+import {scoreLine} from './final-art.js';
+
+test('HQ counts only posted scores for the selected level and inclusive local dates',()=>{
+ const finals=['2025-10-31','2025-11-01','2026-03-01','2026-03-02'].map(day=>({day,team:'JV',us:52,them:44}));
+ finals.push({...finals[2],us:null},{...finals[2],team:'Varsity',us:32});
+ const records=seasonRecords(['JV','Varsity','Freshman'],finals,{start:'2025-11-01',end:'2026-03-01'});
+ assert.deepEqual(records.map(r=>[r.count,r.record]),[[2,'2–0'],[1,'0–1'],[0,'0–0']]);
+ assert.equal(daysOut('2026-03-07','2026-03-09'),2);
+ const html=headquarters({info:{message:'<test>',goal1:'District',goal1Done:true},teams:['JV','Varsity'],filter:'JV',finals,
+  plans:['JV','Varsity'].map(team=>({team,state:'Scheduled',day:'2026-02-03'})),today:'2026-02-03',
+  prefs:{hidden:['records']},safe:s=>s.replaceAll('<','&lt;')});
+ assert.doesNotMatch(html,/test>|Coach’s message/);assert.match(html,/1 of 1 met/);assert.match(html,/Practice today/);
+ assert.doesNotMatch(html,/Varsity|hq-records/);
+});
+
+test('personal layout preserves settings and pending requests and respects permissions',()=>{
+ const links=choices(()=>false,false);
+ for(const key of ['Players','Practice','Scouting','upload','season'])assert.ok(!links.includes(key));
+ const draw=requests=>navigation('Home',()=>true,requests,t=>t,['nav:Staff','nav:Teams','nav:Settings']);
+ assert.doesNotMatch(draw([]),/Staff|Teams/);assert.match(draw([]),/Settings/);assert.match(draw([{}]),/Staff \(1\)/);
+});
+
+test('score graphic accepts only posted public scoreboard fields',()=>{
+ const game={us:0,them:15,day:'2026-02-03',team:'JV',opponent:'West'};
+ assert.deepEqual(scoreLine({...game,crew:{},notes:'private',players:['student']},'East'),{...game,name:'East'});
+ assert.throws(()=>scoreLine({...game,us:null},'East'));
+});
+
+import {athleteCard,athleteRoute} from './athletes.js';
+test('athlete links contain no message or account details and previews omit staff fields',()=>{
+ const route=['a'.repeat(20),'b'.repeat(36)];
+ assert.deepEqual(athleteRoute('#athletes='+route.join('.')),route);
+ assert.equal(athleteRoute('#athletes='+route.join('.')+'/staff'),undefined);
+ const card=athleteCard({name:'School',staff:['secret'],logo:'private'},'JV','Together','Bring jerseys','', {opponent:'East',crew:{},plan:'private',site:'Home',day:'2027-01-08'});
+ assert.deepEqual(Object.keys(card).sort(),'name monogram color team motto message reminder opponent day site'.split(' ').sort());
+});
+
+import {freshReply,replyAfter,credit,calendar,safeFilm} from './iq-data.js';
+test('PlayerIQ responses remain scoped to unchanged assignments and attendance dates',()=>{
+ const sheet={notice:'News',goal:'Aim',workout:'Run',prep:'East',film:'',events:[{id:'a',day:'2027-01-01'}]};
+ const old={sheet,reply:{...freshReply(),read:true,progress:45,film:true,workout:true,attendance:{a:'Going'}}};
+ assert.deepEqual(replyAfter(old,sheet),old.reply);
+ const changed=replyAfter(old,{...sheet,notice:'New',workout:'Shoot',film:'https://example.com/',goal:'New goal',events:[{id:'a',day:'2027-01-02'}]});
+ assert.deepEqual(changed,freshReply());
+ assert.equal(old.reply.attendance.a,'Going');
+});
+test('PlayerIQ chart strips identities, other jerseys, opponents and unlocated shots',()=>{
+ const shot={side:0,jersey:'01',type:'made2',spot:{x:150,y:20},zone:'Paint',note:'private'};
+ const row={day:'2027-01-01',opponent:'East',shots:[shot,{...shot,side:1},{...shot,jersey:'1'},{...shot,spot:null}]};
+ const result=credit(row,{jersey:'01',oreb:2,dreb:3,name:'Private'});
+ assert.deepEqual(result.shots,[{type:'made2',spot:shot.spot,zone:'Paint'}]);
+ assert.equal(result.reb,5);assert.ok(!('name' in result));
+});
+test('PlayerIQ validates film links and escapes calendar entries',()=>{
+ assert.equal(safeFilm('javascript:alert(1)'),'');
+ assert.equal(safeFilm('https://name:pw@example.org'),'');
+ assert.equal(safeFilm('https://example.org/film'),'https://example.org/film');
+ const entry=calendar({day:'2027-03-01',time:'18:00',id:'abc',location:'Gym, West',title:'East',instructions:'White\nATTENDEE:extra'});
+ assert.match(entry,/DTSTART:20270301T180000/);
+ assert.ok(!entry.includes('\nATTENDEE:'));
+});

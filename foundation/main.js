@@ -1,3 +1,9 @@
+import {iqStore,inviteId,routeAccount} from './iq-store.js';
+import {coachIQ} from './iq-coach.js';
+import {athleteRoute,athleteEditor,renderAthlete} from './athletes.js';
+import {getDocsFromServer,getDocFromServer} from 'firebase/firestore';
+import {setClub,headquarters,preferences,choices,quickLinks,editIdentity} from './identity.js';
+import {finalArt} from './final-art.js';
 import {walkthrough} from './competition.js';
 import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
@@ -83,9 +89,9 @@ function login(create=false){
  <circle cx="64" cy="219" r="13"/><circle cx="332" cy="176" r="13"/><circle cx="195" cy="289" r="13" fill="#9dffda"/>
  <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
  </g></svg></div>
- <div class="sign-card"><h1>${create?'Create a coach account':'Coach sign-in'}</h1>
+ <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Open this game with your staff account. The link requires program access.</p>':''}
- <p class="coach-intro">Use your staff account for schedules, practices and results.</p>
+ <p class="coach-intro">Sign in with your team account. New players should open their coach’s invitation first.</p>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -95,6 +101,11 @@ function login(create=false){
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
  <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Get a code for your coach.</p></div>
  <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
+ if(inviteId()){
+  view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
+  view.querySelector('.coach-intro').textContent='Use your player email. Your coach will confirm your roster spot.';
+  view.querySelector('.pair-entry').hidden=true;
+ }
  el('reveal').onclick=()=>{
   const visible=el('password').type==='password';
   el('password').type=visible?'text':'password';
@@ -145,9 +156,12 @@ function show(user){
   view.querySelector('h1').textContent='GameDay · Single game';
   stop=managerScreen(db,route,el('content'));return;
  }
- stop=workspace(user);
+ // A prepared offline court belongs to this UID. Its normal grant checks resume on reconnect.
+ if(!navigator.onLine&&!inviteId()&&savedCourt(user.uid)){stop=workspace(user);return;}
+ stop=routeAccount(db,user,el('content'),()=>workspace(user));
 }
-import {doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
+import {asset,mediaId,mediaEditor,showPhoto,mediaUrl} from './team-media.js';
+import {getDoc,doc,deleteDoc,serverTimestamp,runTransaction} from 'firebase/firestore';
 const safe=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" data-id="${safe(id)}">${act==='nav'?icon(id):['season','trends','upload'].includes(act)?icon(act):''}${safe(text)}</button>`;
 const field=(label,key,value='',max=80,type='text')=>`<label>${safe(label)}<input name="${key}" required type="${type}" maxlength="${max}" value="${safe(value)}"></label>`;
@@ -280,7 +294,43 @@ function workspace(user){
   refreshConnection();
   say(Object.values(status).find(Boolean)||'Connected · Changes saved');
  }
+ let club={},plans=[],planOff,planKey='';
+ const homeKey=()=>JSON.stringify(['club-home',uid,active?.id]);
+ function dailyPlans(enabled){
+  const day=today(),key=enabled?active.id+day:'';
+  if(key===planKey)return;
+  planOff?.();planKey=key;plans=[];
+  if(!enabled)return;
+  planOff=onSnapshot(query(collection(active.ref,'practices'),where('data.day','==',day)),snap=>{
+   if(closed||key!==planKey)return;
+   plans=snap.docs.map(d=>d.data()).filter(r=>r.kind==='plan').map(r=>r.data);
+   if(page==='Home'&&plans.length)draw();
+   else if(page==='Home'&&snap.docChanges().length)draw();
+  },()=>{if(key===planKey){plans=[];draw();}});
+ }
+ const media=new Map(),covers=new Map();
+ function watchPhotos(team){
+  const program=active;
+  const desired=new Set(['',team].map(t=>mediaId('photo',t)));
+  for(const [key,off] of covers)if(!desired.has(key)){
+   off();covers.delete(key);media.delete(key);
+  }
+  for(const key of desired)if(!covers.has(key)){
+   const off=onSnapshot(doc(program.ref,'teamMedia',key),snap=>{
+    if(closed||active?.id!==program.id||covers.get(key)!==off)return;
+    if(snap.exists())media.set(key,snap.data());else media.delete(key);
+    if(page==='Home')draw();
+   },()=>{if(covers.get(key)===off){media.delete(key);draw();}});
+   covers.set(key,off);
+  }
+ }
  function clear(){
+  for(const el of document.querySelectorAll('.iq-preview[open],.iq-office[open],.score-art[open],.identity-panel[open]'))el.close();
+  dailyPlans(false);club={};setClub(null);
+  document.querySelector('dialog.team-media[open]')?.close();
+  document.querySelector('dialog.full-photo[open]')?.close();
+  for(const off of covers.values())off();
+  covers.clear();media.clear();
   applyBrand(document.body,null);
   tourPanel?.close();
   findPanel?.close();highlight='';notice='';
@@ -302,6 +352,19 @@ function workspace(user){
   // Membership rules read the committed parent. Listening during a local
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
+   subs.push(onSnapshot(doc(next.ref,'identity','current'),snap=>{
+    if(closed||next.id!==active?.id)return;
+    club=snap.data()||{};draw();
+   },()=>{if(!closed&&next.id===active?.id){club={};draw();}}));
+   subs.push(onSnapshot(query(collection(next.ref,'teamMedia'),where('kind','in',['logo','opponent'])),snap=>{
+    if(closed||next.id!==active?.id)return;
+    for(const change of snap.docChanges()){
+     if(change.type==='removed')media.delete(change.doc.id);
+     else media.set(change.doc.id,change.doc.data());
+    }
+    document.querySelector('dialog.team-media[open]')?.refresh();
+    if(snap.docChanges().length)draw();
+   },()=>{if(!closed&&next.id===active?.id)say('Logo library unavailable. Check program access.');}));
    for(const key of next.data().owner===uid?['games','requests']:['games']){
      status[key]='Connecting…';
      subs.push(onSnapshot(collection(next.ref,key),{includeMetadataChanges:true},s=>{
@@ -343,8 +406,11 @@ function workspace(user){
  function draw(){
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   applyBrand(document.body,p);
+  setClub(p,club,media);
+  const prefs=preferences(homeKey());
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
+  dailyPlans(!!(p&&subs.length&&can('practice')));
   document.querySelector('.objective-trends[open]')?.close();
   const board=document.querySelector('dialog.shared-board[open]');
   if(board)board.refreshMatch(p,games);
@@ -379,24 +445,29 @@ function workspace(user){
   if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program, enter your school and season, then add your first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p></div>';
   else if(p){
    const identity=brand(p);
-   const badge=identity.logo?`<img alt="" src="${identity.logo}">`:`<b>${safe(identity.mark)}</b>`;
+   if(page==='Home'&&subs.length)watchPhotos(filter);
+   const cover=page==='Home'&&asset(media,'photo',filter);
+   const logoSrc=asset(media,'logo',filter)||identity.logo;
+   const badge=logoSrc?`<img alt="" src="${logoSrc}">`:`<b>${safe(identity.mark)}</b>`;
    const shown=games.filter(g=>!filter||filter===g.team).sort((a,b)=>a.day.localeCompare(b.day));
    const {finals,future,past}=gameGroups(shown,date);
-   const options={page,can,head,basketball:sportOf(p)==='basketball',today:date,btn,safe};
+   const options={opponentLogo:g=>asset(media,'opponent',g.team,g.opponent),page,can,head,basketball:sportOf(p)==='basketball',today:date,btn,safe};
    const cards=rows=>rows.map(g=>fixture(g,options)).join('')||'<p class="empty-match">No games here yet.</p>';
    const schedule=page==='Home'||page==='Game Day';
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
-   html+=`<div class="program-bar">
+   html+=`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
+   ${cover?'<img alt="" class="team-photo" src="'+cover+'"><button type="button" class="show-photo" aria-label="View full team photo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>':''}
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
-   <div class="program-name"><small>${safe(p.season||'Season not set')} · ${safe(role)}</small>
-   <h1>${safe(p.name)}</h1><select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
-   <div class="program-tools">${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
+   <div class="program-name"><small>${filter?safe(filter)+' · ':''}${safe(p.season||'Season not set')} · ${safe(role)}</small>
+   <h1>${safe(p.name)}</h1>${club.motto?'<div class="club-motto">'+safe(club.motto)+'</div>':''}<select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
+   <div class="program-tools">${head&&page==='Home'?btn('Photos & logos','media'):''}${btn('Find game','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
-   <div class="workspace">${navigation(page,can,requests,btn)}<div class="desk">`;
+   <div class="workspace">${navigation(page,can,requests,btn,prefs.hidden,head)}<div class="desk">`;
+   const walkthroughLink=options.basketball?btn('Program walkthrough','walkthrough'):'';
    const shortcuts=can('results')&&options.basketball?'<div class="shortcuts">'+btn('Season analytics','season')+btn('Game plan trends','trends')+(head&&teams.length&&page==='Home'?btn('Import roster','upload'):'')+'</div>':'';
-   if(options.basketball&&['Home','Staff'].includes(page)){
+   if(options.basketball&&page==='Staff'){
     html+='<div class="tour-open">'+btn('Program walkthrough','walkthrough')+'<small>Game prep · Staff roles · Recovery</small></div>';
    }
    if(page==='Home'&&head&&teams.length&&!games.length&&status.games===''){
@@ -433,8 +504,13 @@ function workspace(user){
    if(page==='Home'||page==='Game Day'){
     if(!teams.length)html+=head?btn('Add your first team','team','','primary'):'<p>Waiting for the head coach to add teams.</p>';
     const home=page==='Home';
+    if(home)html+=headquarters({info:club,teams,finals,plans:plans.filter(d=>d.season===(p.season||'')),today:date,filter,prefs,safe});
     if(home&&future.length)html+=nextGame(future[0],finals,options);
-    if(home)html+=shortcuts+coachHome(finals,formWindow,safe);
+    if(home){
+     const custom=prefs.pins.filter(k=>choices(can,head).includes(k)).map(k=>btn(quickLinks[k][0],'pin',k)).join('');
+     html+='<div class="home-tools">'+(custom||shortcuts+walkthroughLink)+'</div>';
+     if(!prefs.hidden.includes('overview'))html+=coachHome(finals,formWindow,safe);
+    }
     if(home&&future.length){
      if(future.length>1)html+='<h2>On deck</h2>'+cards(future.slice(1,3));
     }else if(teams.length&&(future.length||(!past.length&&!home&&!featured)))html+='<h2>'+(home?'Up next':'Scheduled games')+'</h2>'+cards(future);
@@ -446,7 +522,7 @@ function workspace(user){
     html+=`<p class="fallback">Use Start / resume for scheduled games. The <a href="https://coachcdubb.github.io/CoachIQIQ/" target="_blank" rel="noopener">standalone tracker ↗</a> saves separately.</p>`;
     if(page==='Home'){
      const recent=[...shown].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0))[0];
-     if(recent)html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
+     if(recent&&!prefs.hidden.includes('activity'))html+=`<h2>Latest activity</h2><p>${safe(person(recent.by))} updated ${safe(recent.team)} vs ${safe(recent.opponent)} · ${safe(recent.at?.toDate().toLocaleString()||'Saving')}</p>`;
     }
    }
    if(page==='Teams'){
@@ -455,7 +531,8 @@ function workspace(user){
      const rows=games.filter(g=>g.team===t).sort((a,b)=>a.day.localeCompare(b.day));
      const {future,finals,past}=gameGroups(rows,date);
      const next=future[0];
-     return `<article><h3>${icon('Teams')}${safe(t)}</h3>
+     const mark=asset(media,'logo',t)||identity.logo;
+     return `<article><h3>${mark?'<img alt="" class="level-mark" src="'+mark+'">':icon('Teams')}${safe(t)}</h3>
       <p>${finals.length?'All seasons · '+formStrip(finals).record:'No finals yet'}${past.length?' · '+past.length+' awaiting a final':''}</p>
       <p>${next?'Next · '+safe(next.day)+' vs '+safe(next.opponent):'No upcoming games'}</p>
       ${btn('Open schedule','open',t)}</article>`;
@@ -465,13 +542,15 @@ function workspace(user){
     const available=options.basketball?gameGroups([...games].sort((a,b)=>a.day.localeCompare(b.day)),date):null;
     const pending=available?[...available.future,...available.past]:[];
     html+='<h2>Settings</h2><div class="settings-grid">';
+    html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
+    if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a matchup for assignments, objectives and the optional play clock. Live clock adjustments stay in Game settings.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change the appearance on this browser or review sign-in and connectivity.',btn(el('theme').textContent,'display-mode')+btn('Device checks','pilot')+(options.basketball?btn('Program walkthrough','walkthrough'):''));
     html+=setting('Settings','Account & privacy','Review your permissions, manage sign-in and protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
-    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+(head?btn('School branding','settings'):'')+btn('+ Program','new'));
+    html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
@@ -505,6 +584,8 @@ function workspace(user){
   for(const el of view.querySelectorAll('.match-more'))el.ontoggle=()=>{
    if(el.open)for(const other of view.querySelectorAll('.match-more[open]'))if(other!==el)other.open=false;
   };
+  const expandPhoto=view.querySelector('.show-photo');
+  if(expandPhoto)expandPhoto.onclick=()=>showPhoto(asset(media,'photo',filter),p.name);
   const picker=el('scorePick');
   if(picker){
    const plot=el('trendPlot');
@@ -538,6 +619,64 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='graphic'&&allowed(p,uid,'results')){
+    const game=games.find(g=>g.id===id&&g.us!=null);
+    if(game)return await finalArt(game,p);
+    return;
+   }
+   if(act==='pin'&&choices(k=>allowed(p,uid,k),p?.owner===uid).includes(id)){
+    const [,action,target]=quickLinks[id];
+    return perform({act:action,id:target});
+   }
+   if(act==='nav'&&id==='PlayerIQ'&&p?.owner===uid){
+    return coachIQ({p,motto:club.motto||'',logo:asset(media,'logo',''),store:iqStore({db,ref,p,games,club})});
+   }
+   if(act==='athletes'&&p?.owner===uid){
+    const pages=collection(ref,'athletePages');
+    return athleteEditor({teams:p.teams||[],p,motto:club.motto||'',games,today:today(),store:{
+     list:async()=>(await getDocsFromServer(pages)).docs.map(d=>({...d.data(),id:d.id})),
+     link:id=>location.origin+location.pathname+'#athletes='+ref.id+'.'+id,
+     remove:r=>deleteDoc(doc(pages,r.id)),
+     publish:(draft,prior)=>runTransaction(db,async tx=>{
+      const path=doc(pages,prior?.id||crypto.randomUUID());
+      if(prior){
+       const saved=(await tx.get(path)).data();
+       if(!saved?.at.isEqual(prior.at))throw Error('Link changed');
+      }
+      if(active?.id!==ref.id||closed)throw Error('Program changed');
+      tx.set(path,{...draft,at:serverTimestamp()});
+     })
+    }});
+   }
+   if(act==='identity'&&p){
+    const owner=p.owner===uid,key=homeKey(),original=club;
+    return editIdentity({info:club,owner,prefs:preferences(key),links:choices(k=>allowed(p,uid,k),owner),
+     save:async(values,prefs)=>{
+      if(owner&&Object.entries(values).some(([k,v])=>v!==(original[k]??(typeof v==='boolean'?false:'')))){
+       const path=doc(ref,'identity','current');
+       try{
+        await runTransaction(db,async tx=>{
+         const prior=(await tx.get(path)).data();
+         if(active?.id!==ref.id||closed||prior?.version!==original.version)throw Error();
+         tx.set(path,{...values,version:(original.version||0)+1});
+        });
+       }catch{throw Error('Could not save. Reconnect and reopen to check for changes.');}
+      }
+      try{localStorage.setItem(key,JSON.stringify(prefs));}catch{throw Error('Device preferences unavailable. Check browser storage.');}
+      if(!closed&&active?.id===ref.id)draw();
+     }});
+   }
+   if(act==='media'&&p?.owner===uid){
+    const target=k=>doc(ref,'teamMedia',k);
+    return mediaEditor({school:p.name,teams:p.teams||[],games,initial:filter,media,
+     load:async k=>(await getDoc(target(k))).data(),
+     save:(k,item,expected)=>runTransaction(db,async tx=>{
+      const prior=await tx.get(target(k));
+      if(mediaUrl(prior.data())!==expected)throw Error('Image changed');
+      if(closed||active?.id!==ref.id)throw Error('Program changed');
+      if(item)tx.set(target(k),item);else tx.delete(target(k));
+     })});
+   }
    if(act==='tour-game'&&p)return showGame(id);
    if(act==='walkthrough'&&p&&sportOf(p)==='basketball'){
     tourPanel=walkthrough({program:active.id,p,games,uid,today:today(),filter,perform,waiting,
@@ -839,8 +978,27 @@ el('theme').onclick=()=>{
  const mode=document.querySelector('[data-act=display-mode]');if(mode)mode.textContent=el('theme').textContent;
 };
 try{if(localStorage.getItem('theme')==='dark')el('theme').click();}catch{}
-onAuthStateChanged(auth,show);
+const athleteMode=hash=>hash.startsWith('#athletes=');
+if(athleteMode(location.hash)){
+ const route=athleteRoute(location.hash);
+ document.querySelector('main').replaceChildren(view);
+ document.querySelector('header small').textContent='ATHLETES';
+ view.className='athlete-reader';
+ view.textContent='Opening team update…';
+ const unavailable=()=>view.textContent='This update is unavailable. Check your connection or ask your coach for a new link.';
+ if(!route)unavailable();
+ else getDocFromServer(doc(db,'programs',route[0],'athletePages',route[1])).then(snap=>{
+  const data=snap.data();
+  if(!data)return unavailable();
+  const left=data.at.toMillis()+604800000-Date.now();
+  if(left<=0)return unavailable();
+  renderAthlete(view,data);
+  setTimeout(unavailable,Math.min(left,604800000));
+ }).catch(unavailable);
+}else onAuthStateChanged(auth,show);
+
 window.addEventListener('hashchange',event=>{
+ if(inviteId()||new URL(event.oldURL).hash.startsWith('#player=')||athleteMode(location.hash)||athleteMode(new URL(event.oldURL).hash))return location.reload();
  if(staffRoute(location.hash)&&!document.querySelector('dialog[open]'))show(auth.currentUser);
  else if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
 });

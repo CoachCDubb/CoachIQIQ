@@ -1,3 +1,5 @@
+import {finalArt} from './final-art.js';
+import {clubMarks} from './identity.js';
 import {editable,editPlay,periodName,overtime} from './correction.js';
 import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
@@ -425,8 +427,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   for(const e of list){
    const row=add(parent,'div',null,'stat-line');
    const author=crew.managers?.[e.by]||(e.by===p.owner?'Head coach':p.staff?.[e.by]?.name||'Staff');
+   if(e.void)row.classList.add('play-void');
+   else if(e.made&&['fg','ft'].includes(e.kind)){
+    row.dataset.side=String(e.side);
+   }
    const text=add(row,'div');
-   add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
+   const title=add(text,'strong',(e.void?'Voided · ':'')+describePlay(e));
+   if(row.dataset.side)title.dataset.points='+'+e.value;
    add(text,'div','P'+e.period+' · '+(['period','timeout','clock','playClock'].includes(e.kind)||e.answer?'':names[e.side]+' · ')+author);
    if(e.edits?.length){
     const trail=add(text,'details',null,'edit-history');
@@ -497,9 +504,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   score.replaceChildren();
   add(score,'small',final?'FINAL':'SHARED STATS  /  '+periodName(state));
   const line=add(score,'div',null,'score-line');
-  add(line,'b',names[0]);
+  const marks=p.owner?clubMarks(game.team,game.opponent):[];
+  function teamBadge(i){
+   const el=add(line,'b',names[i]);
+   if(marks[i]){const logo=new Image();logo.alt='';logo.src=marks[i];el.prepend(logo);}
+  }
+  teamBadge(0);
   add(line,'strong',state.teams[0].total.pts+' – '+state.teams[1].total.pts);
-  add(line,'b',names[1]);
+  teamBadge(1);
   sync.dataset.synced=String(sync.textContent==='Synced');
   add(score,'small','Period fouls  '+state.teams.map(t=>t.fouls[state.period]||0).join(' – '));
   buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.textContent===tab));b.className=b.textContent===tab?'primary':'';b.hidden=b.textContent==='Report'?!final:['Entry','Tactics'].includes(b.textContent)&&final;});
@@ -542,7 +554,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   }
   if(tab==='Report'&&final&&reports){
    if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
-   else mountRecap(info,sharedData(game,state),brand(p));
+   else {
+    mountRecap(info,sharedData(game,state),brand(p));
+    if(p.owner)tap(info,'Score graphic',()=>finalArt(game,p));
+   }
   }
   if(tab==='Box score'){
    if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source}),draftBook));

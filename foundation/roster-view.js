@@ -1,3 +1,5 @@
+import {clubMarks} from './identity.js';
+import {playerIdentity} from './player-identity.js';
 import {brand,crest} from './branding.js';
 import {previewRoster} from './roster-import.js';
 import {template,readRoster,downloadRoster} from './roster-workbook.js';
@@ -40,15 +42,16 @@ function table(parent,heading,rows){
 const shirts=p=>assignments(p).map(a=>a.team+' #'+a.jersey).join(' · ');
 const badge=p=>p.name+' · '+shirts(p)+' · '+p.id.slice(0,8);
 
-function profile(body,person,program,{games,issues},school){
+function profile(body,person,program,{games,issues},school,db,owner){
  const rows=career(games,program,person.id);
  const title=add(body,'div');
  title.className='hero club-profile';
- const badge=add(title,'div');badge.className='club-badge';crest(badge,brand(school));
+ const badge=add(title,'div');badge.className='club-badge';crest(badge,{...brand(school),logo:clubMarks(person.team)[0]||brand(school).logo});
  const bio=add(title,'div');
  add(bio,'small',school.name+' · '+person.status+' · ID '+person.id.slice(0,8));
  add(bio,'h2',person.name);
  add(bio,'div',[shirts(person),person.position,person.year&&'Class of '+person.year].filter(Boolean).join(' · '));
+ playerIdentity({db,program,person,owner,hero:title});
  add(body,'p',rows.length+(rows.length===1?' linked roster entry':' linked roster entries')+' across '+games.length+' usable '+(games.length===1?'final':'finals')+'. Only exact player IDs count. Older unlinked games stay separate.');
  if(issues.length){
   const details=add(body,'details');
@@ -62,6 +65,11 @@ function profile(body,person,program,{games,issues},school){
   cards.className='counts';
   for(const [name,value] of [['Listed',rows.length],['Points',totals[2]],['Rebounds',totals[1]?totals[7]+totals[8]:'—']])
    add(add(cards,'div',name),'b',value);
+  const credited=rows.filter(r=>r.totals);
+  if(credited.length){
+   const best=credited.reduce((best,row)=>row.totals.points>best.totals.points?row:best);
+   add(body,'p','Scoring high · '+best.totals.points+' pts vs '+best.opponent+' · '+best.day+' · '+(totals[2]/credited.length).toFixed(1)+' pts per credited game').className='player-high';
+  }
   add(body,'h3','Career and season totals');
   const groups=new Map();
   for(const row of rows){
@@ -134,7 +142,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     loaded=result;
    }
    message.remove();
-   if(person)profile(body,person,program,loaded,p);
+   if(person)profile(body,person,program,loaded,p,db,owner);
    else reviewLinks();
   }catch{
    if(active())message.textContent='Unable to load the profile. Check results access and connectivity.';

@@ -1,8 +1,57 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function coach() {
+    function verified() {
       return request.auth != null && request.auth.token.get('email_verified',false) == true;
+    }
+    function coach() {
+      return verified() && !exists(/databases/$(database)/documents/playerAccounts/$(request.auth.uid));
+    }
+    match /playerInvites/{token} {
+      function owns(pid) {
+        return coach() && get(/databases/$(database)/documents/programs/$(pid)).data.owner == request.auth.uid;
+      }
+      allow create: if token.matches('[a-f0-9-]{36}') && owns(request.resource.data.program)
+        && request.resource.data.keys().hasOnly(['program','player','at'])
+        && request.resource.data.player.matches('[a-f0-9-]{36}') && request.resource.data.at == request.time;
+      allow get: if verified() && request.time < resource.data.at + duration.value(48,'h');
+      allow list, delete: if owns(resource.data.program);
+      allow update: if verified() && !('claimed' in resource.data)
+        && request.time < resource.data.at + duration.value(48,'h')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
+        && request.resource.data.claimed == request.auth.uid
+        && getAfter(/databases/$(database)/documents/playerAccounts/$(request.auth.uid)).data.token == token;
+    }
+    match /playerAccounts/{uid} {
+      function owns() {
+        return coach() && get(/databases/$(database)/documents/programs/$(resource.data.program)).data.owner == request.auth.uid;
+      }
+      function claim(d) {
+        let invitation=/databases/$(database)/documents/playerInvites/$(d.token);
+        let i=get(invitation).data;
+        return d.keys().hasOnly(['program','player','email','token','state'])
+          && d.state == 'pending' && d.email == request.auth.token.email
+          && !('claimed' in i) && i.program == d.program && i.player == d.player
+          && !(uid in get(/databases/$(database)/documents/programs/$(d.program)).data.members)
+          && getAfter(invitation).data.claimed == uid;
+      }
+      function response(r) {
+        return r.keys().hasOnly(['read','film','workout','attendance','evaluation','progress'])
+          && r.read is bool && r.film is bool && r.workout is bool
+          && r.attendance is map && r.attendance.size() <= 60
+          && r.evaluation is string && r.evaluation.size() <= 500
+          && r.progress is int && r.progress >= 0 && r.progress <= 100;
+      }
+      allow get: if (verified() && uid == request.auth.uid) || owns();
+      allow list: if owns();
+      allow create: if verified() && uid == request.auth.uid && claim(request.resource.data);
+      allow update: if (owns() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','sheet','reply','revision'])
+          && request.resource.data.state == 'active' && request.resource.data.revision == resource.data.get('revision',0)+1
+          && request.resource.data.sheet is map && response(request.resource.data.reply))
+        || (verified() && uid == request.auth.uid && resource.data.state == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply'])
+          && response(request.resource.data.reply));
+      allow delete: if owns() || (verified() && uid == request.auth.uid && resource.data.state == 'pending');
     }
     function anonymousDevice() {
       return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
@@ -51,6 +100,72 @@ service cloud.firestore {
       }
       function member() {
         return coach() && request.auth.uid in parent().members;
+      }
+      match /athletePages/{token} {
+        function owner() {
+          return member() && request.auth.uid == parent().owner;
+        }
+        function validPage(d) {
+          return token.matches('[a-f0-9-]{36}')
+            && d.keys().hasOnly(['name','monogram','team','color','motto','message','reminder','day','opponent','site','at'])
+            && d.at == request.time && d.name == parent().name && d.team in parent().teams
+            && d.monogram is string && d.monogram.size() <= 4
+            && d.color.matches('#[a-fA-F0-9]{6}') && d.motto is string && d.motto.size() <= 80
+            && d.message is string && d.message.size() <= 320 && d.reminder is string && d.reminder.size() <= 180
+            && d.day is string && d.day.size() <= 10 && d.opponent is string && d.opponent.size() <= 80
+            && d.site is string && d.site.size() <= 40;
+        }
+        allow get: if (request.time < resource.data.at + duration.value(7,'d') && exists(/databases/$(database)/documents/programs/$(program))) || owner();
+        allow list, delete: if owner();
+        allow create: if owner() && validPage(request.resource.data);
+        allow update: if owner() && validPage(request.resource.data) && request.resource.data.team == resource.data.team
+          && request.time < resource.data.at + duration.value(7,'d');
+      }
+      match /identity/current {
+        function validIdentity(d) {
+          return d.keys().hasOnly(['version','motto','start','end','goal1','goal2','goal3','goal1Done','goal2Done','goal3Done'])
+            && d.version is int && d.motto is string && d.motto.size() <= 80
+            && d.start is string && d.start.size() <= 10 && d.end is string && d.end.size() <= 10
+            && d.goal1 is string && d.goal1.size() <= 100 && d.goal1Done is bool
+            && d.goal2 is string && d.goal2.size() <= 100 && d.goal2Done is bool
+            && d.goal3 is string && d.goal3.size() <= 100 && d.goal3Done is bool;
+        }
+        allow get: if member();
+        allow create, update: if member() && request.auth.uid == parent().owner
+          && validIdentity(request.resource.data)
+          && request.resource.data.version == (request.method == 'create' ? 1 : resource.data.version+1);
+      }
+      match /portraits/{player} {
+        function validPortrait(d) {
+          return player.matches('[a-f0-9-]{36}') && d.keys().hasOnly(['version','height','role','src'])
+            && d.version is int && d.height is string && d.height.size() <= 16
+            && d.role is string && d.role.size() <= 64 && d.src is string && d.src.size() <= 90000
+            && (d.src == '' || d.src.matches('data:image/png;base64,[a-zA-Z0-9+/=]+'));
+        }
+        allow get: if permits('results');
+        allow create, update: if member() && request.auth.uid == parent().owner
+          && validPortrait(request.resource.data)
+          && request.resource.data.version == (request.method == 'create' ? 1 : resource.data.version+1);
+        allow delete: if member() && request.auth.uid == parent().owner;
+      }
+      match /teamMedia/{asset} {
+        function ownsMedia() {
+          return member() && request.auth.uid == parent().owner;
+        }
+        function validMedia(d) {
+          return d.keys().hasOnly(['kind','team','opponent','src'])
+            && d.team is string && (d.team == '' || d.team in parent().teams)
+            && d.opponent is string && d.opponent.size() <= 80
+            && (d.kind == 'opponent' ? d.opponent.size() > 0 : d.opponent == '')
+            && d.src is string
+            && (d.kind == 'photo'
+              ? d.src.size() <= 360000 && d.src.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+')
+              : d.kind in ['logo','opponent'] && d.src.size() <= 90000
+                && d.src.matches('data:image/png;base64,[a-zA-Z0-9+/=]+'));
+        }
+        allow read: if member();
+        allow create,update: if ownsMedia() && validMedia(request.resource.data);
+        allow delete: if ownsMedia();
       }
       function permits(key) {
         let uid = request.auth.uid;

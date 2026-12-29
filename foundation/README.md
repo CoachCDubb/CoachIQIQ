@@ -1,6 +1,20 @@
-# Phase 16 · Competition rehearsal
+# Phase 17 · Program and courtside design
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Deploy Firestore rules and Hosting together, then reopen online and check **LIVE 16** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 17** on every device. No data migration is required.
+
+**Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
+
+**Settings → Athlete page** lets the owner choose a team, write an update, add a reminder and optionally include one game. Review the preview and confirm before sharing. Anyone with the link can read and forward it without an account. Use only school-approved information. Never include private details. Updating renews the same link for seven days. Schedule changes require a manual update. Players should refresh the page. Revoke a link to block new reads. Saved copies and already open pages may remain. Expired records stay in Firestore until the owner removes them.
+
+**My Home & shortcuts** saves up to four favorites and optional hidden sections per account, program and browser on this device. Restore them under **Settings → Customize Home**. Leave all four shortcuts empty for the default row. Staff only see features they have permission to use.
+
+**Players → open a profile → Edit player card** lets the owner add an approved headshot, height and role. Results staff can see and print these cards. Remove old headshots here before retiring a player. Identity and portraits are separate Firestore records. Include them in database backups.
+
+**History → Score graphic** previews a square PNG for a posted final. Check names, scores and image permissions before sharing. The image includes the score, date, team names, level and marks. It excludes player profiles, private notes and coaching messages. Downloading does not publish anything.
+
+Open **Home → Photos & logos** as the program owner. Choose a wide school-approved team photo, your logo or an opponent logo. All levels supplies a default. A selected level overrides it. Opponent names match the schedule ignoring case and repeated spaces. Members can view images and only the owner can change them. The private teamMedia subcollection is part of Firestore backups. Downloaded game reports are not media backups. Remove outdated photos in the same editor.
+
+For online suggestions choose Our logo or Opponent logo. The search starts only on Find logos. Refine the name with a city or state without editing the schedule. The browser makes anonymous requests directly to English Wikipedia, Wikimedia Commons and Wikimedia image hosting. Inspect the source and confirm permission before choosing Approve & save logo. A result is a candidate, not proof of school identity or licensing. Upload a file if the sources have no matching art or are blocked. Approved images use the same private storage as uploads. No API key is required.
 
 ## Shared game day
 
@@ -89,7 +103,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 16**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 17**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -117,7 +131,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 16** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 17** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -495,3 +509,13 @@ After merging, run the deployment block at the top once. Reopen online and check
 | 9D.5 | Game rosters, rotations, shared clock, tactical observations and Coach view |
 | 9D.4 | Temporary device pairing, assigned objectives, timeout and halftime views, final grades and trends |
 | 12 | Practice intelligence, development plans and staff printouts |
+
+## PlayerIQ
+
+Open **PlayerIQ** in the program owner's navigation. Add active players in Players first. Create a one-use invitation and share it privately. Each player uses a separate verified email or Google account. Invitations expire after 48 hours. A request never counts as approval. Refresh PlayerIQ, verify the email and roster identity independently, review **View as Player** and approve. Use **Manage access → Revoke access** to remove the published account and its responses. Revoke departing players explicitly, including after roster changes. An inactive roster listing alone does not revoke access.
+
+Each verified player account connects to one roster identity. Do not use a coach email for an athlete. Pending and active player accounts are excluded from staff access. The owner selects which events, personal stats, approved portrait, messages, feedback and assignments to publish. Reopen to refresh sources after changing a schedule, practice or scorebook. Publish again to update the private snapshot. Check scores and shared-game jersey credits each time. Record dates use the program's season date filter. Without dates, all available finals are considered. Player averages use shared games only.
+
+Only use school-approved external HTTPS film or playbook links. Those services control access separately. Confirm directions and calendar times in the team's local time zone. The public team update under Settings is separate from private PlayerIQ. No direct messages or student records belong in public links.
+
+Include playerAccounts and playerInvites in school access, backup, retention and deletion procedures. Do not restore stale permissions from a backup. Expired invitation records may remain in the database. Revoke access before deleting programs. Online access is required to check private player pages. No change to on-device court recovery.

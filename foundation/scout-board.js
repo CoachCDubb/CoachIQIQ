@@ -1,3 +1,4 @@
+import {mast} from './identity.js';
 import {add,group,button,table,field} from './practice-ui.js';
 import {court} from '../offline-app/dist/court.js';
 
@@ -58,6 +59,7 @@ export function patternBoard(root,r){
 }
 function scoutingSheet(root,r,game,personnel){
  const box=group(root,'p-sheet scout-paper');
+ mast(box,game.team,'scout');
  const head=group(box,'scout-mast');
  add(head,'small','GAMEDAY   /   COACHING REPORT      •      '+game.day+'   /   '+game.site);
  add(head,'h2',game.team+' vs '+game.opponent);
