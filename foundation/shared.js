@@ -202,7 +202,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   sync.textContent=(failed?'Check sync':cached||!navigator.onLine?'Offline':pending.length||source.busy?'Syncing':wakeStatus||'Synced')+(pending.length?' · '+pending.length+' pending':'');
   sync.dataset.synced=String(sync.textContent==='Synced');
   sync.dataset.health=failed||wakeStatus==='Check sync'?'review':cached||!navigator.onLine?'offline':pending.length||source.busy?'pending':'ready';
-  panel.querySelector(".bench-brief[open]")?.refresh();
+  panel.querySelector('.bench-brief[open]')?.refresh();
  }
  watchWake(panel,()=>source,store.verify,crew.version,status=>{wakeStatus=status;paintSync();});
  panel.refreshMatch=(next,games)=>{
@@ -534,7 +534,6 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const {pending,data,cached,failed}=source;
   state=readBoard(source,game);
   panel.querySelector('.station-check')?.refresh();
-
   panel.querySelector('.book-sheet')?.refresh();
   const final=game.us!=null;
   if(extraTime)extraTime.hidden=final||!overtime(state,240);
@@ -566,6 +565,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(tab==='Entry'&&operator&&!final){
    receipt.hidden=false;
    if(!warning.textContent)warning.textContent=teamBar.hidden?'Ready for your assignments':hint;
+  }else if(reports&&!final&&(tab==='Box score'||(tacticsOnly&&tab==='Tactics'))){
+   if(warning.textContent===hint)warning.textContent='';
+   receipt.hidden=false;
   }else if(warning.textContent===hint)receipt.hidden=true;
   if(final)for(const modal of panel.querySelectorAll('dialog[open]:not(.pending-sheet):not(.station-check):not(.book-sheet)'))modal.close();
   if(final){stopScreen?.();stopScreen=null;config.hidden=true;gameSettings.hidden=true;}

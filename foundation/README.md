@@ -569,6 +569,6 @@ In Game Day → Season setup, select a roster, a schedule or both. Choose docume
 
 ### Phase 18E · Courtside
 
-In a live shared game, staff with report access can tap **Huddle** for a period or game read. After marking a timeout in Coach, choose **Since timeout**. The clock keeps its current state. The shot strip shows up to six field goal attempts per team, newest on the right. Game goals and rotation alerts use the full game. The current five score starts at the last recorded lineup change. Treat reads as provisional until every station syncs.
+In a live shared game, staff with report access can open Entry or Box score and tap **Huddle** for a period or game read. After marking a timeout in Coach, choose **Since timeout**. The clock keeps its current state. The shot strip shows up to six field goal attempts per team, newest on the right. Game goals and rotation alerts use the full game. The current five score starts at the last recorded lineup change. Treat reads as provisional until every station syncs.
 
 Use **Views** on narrow screens to jump to a board. **Focus** stays active while switching views in the same session. In **Play log**, filter by team and jersey to check a player's entries before correcting a play.

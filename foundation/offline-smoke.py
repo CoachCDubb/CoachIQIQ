@@ -1053,6 +1053,8 @@ with sync_playwright() as pw:
     expect(brief.locator('.brief-hero')).to_contain_text('0 – 0')
     brief.get_by_text('Review plays',exact=True).tap()
     expect(primary.get_by_label('Filter plays by player')).to_be_visible()
+    primary.get_by_text('Box score',exact=True).tap()
+    expect(primary.locator('.open-brief')).to_be_visible()
     primary.get_by_text('Entry',exact=True).tap()
     def compare_station(board):
         expect(board.locator('.device-feed')).to_have_text('Synced',timeout=25000)
@@ -1126,6 +1128,7 @@ with sync_playwright() as pw:
     primary.get_by_label('Report audience').select_option('00')
     expect(primary.locator('.game-recap')).not_to_contain_text('Protect the paint')
     primary.get_by_text('Box score',exact=True).tap()
+    expect(primary.locator('.open-brief')).to_be_hidden()
     secondary.get_by_text('Box score',exact=True).tap()
     expect(secondary.locator('.box-scroll').first).to_contain_text('#00')
     expect(secondary.locator('.box-scroll').first).to_contain_text('#7')
@@ -1282,6 +1285,7 @@ with sync_playwright() as pw:
     guest=tablet.locator('.shared-board')
     expect(guest).not_to_contain_text('Staff-only notes')
     assert guest.evaluate("node=>node.style.getPropertyValue('--club-primary')")=='#4169E1'
+    expect(guest.locator('.open-brief')).to_have_count(0)
     expect(guest.locator('.stat-picks')).to_contain_text('#00 L. Smith')
     # A code-paired anonymous tablet can verify the same board after a Wi-Fi drop.
     tablet.set_viewport_size({'width':768,'height':1024})
