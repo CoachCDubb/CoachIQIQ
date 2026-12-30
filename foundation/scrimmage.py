@@ -343,10 +343,13 @@ def station_matrix(browser, url, provision, compare_station, count):
     def synced(board):
         expect(board.locator('.device-feed')).to_have_text('Synced',timeout=25000)
     for b in boards: synced(b)
+    recorded=0
     def record(b,side,stat,number):
+        nonlocal recorded
         b.locator('.credit-controls button').nth(side).tap()
         b.get_by_label('Jersey #',exact=True).fill(number)
         b.get_by_role('button',name=stat,exact=True).tap()
+        recorded+=1
     for q in range(1,5):
         if q>1:
             tap(boards[0],'Game settings')
@@ -366,7 +369,12 @@ def station_matrix(browser, url, provision, compare_station, count):
         if q==2 and count>1:
             expect(boards[-1].locator('.device-feed')).to_contain_text('pending')
             clients[-1].context.set_offline(False)
+        # A matching score can arrive before the rebound, assist, steal or
+        # block. Require every play and one period change per completed quarter
+        # on each client before asking the server for independent proof.
+        expected_revision=recorded+q-1
         for b in boards:
+            expect(b.locator('.shared-score > small')).to_contain_text(f'Rev {expected_revision}',timeout=25000)
             synced(b)
             expect(b.locator('.score-line strong')).to_have_text(f'{12*q} – {8*q}',timeout=15000)
         stamps=[compare_station(b) for b in boards]
