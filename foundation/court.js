@@ -43,7 +43,7 @@ export async function remember(auth,match){
  if(auth.currentUser?.uid!==uid)throw Error('Sign in again.');
  localStorage.setItem(key(uid),JSON.stringify(match));
 }
-export function openCourt(auth,db,match,players=[],program){
+export function openCourt(auth,db,match,players=[],program,{direct=true,loadRoster}={}){
  const uid=auth.currentUser.uid;
  const panel=document.createElement('dialog');
  panel.className='court';
@@ -56,13 +56,20 @@ export function openCourt(auth,db,match,players=[],program){
  function status(){
   const saved=savedCourt(uid);
   const prepared=saved?.program===match.program&&saved?.id===match.id;
-  label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Offline shortcut saved':'Keep this tab open')+' · Finish game, then Send final';
+  label.textContent=(navigator.onLine?'':'Offline · ')+(prepared?'Offline shortcut saved':'Keep this tab open')+' · Finish game → Send final';
  }
  const stopScreen=screenControl(panel,panel.firstElementChild);
  const token=deviceFor(uid,match);
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
  frame.coachDesk={
+  direct,
+  loadRoster:loadRoster&& (async()=>{
+   const roster=await loadRoster(panel);
+   if(!panel.open||!roster)return false;
+   players.push(...roster);
+   return true;
+  }),
   largeControls:document.body.classList.contains('coach-large'),
   boardScope:[uid,match.program],
   boardDefaults:boardDefaults(db,uid,match.program,program?.owner===uid),

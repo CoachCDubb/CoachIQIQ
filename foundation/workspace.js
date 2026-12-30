@@ -81,6 +81,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   ipad&&solo?action('One iPad','track',true)+action('Two iPads','ipad-game',true):first?action(...first,true):'';
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
+  open&&basketball&&solo&&results?action('Tracker options','tracker-options'):'',
   action('Copy staff game link','staff-game'),
   ipad&&solo?action('Online staff setup','devices'):'',
   open&&basketball&&solo&&results&&!ipad?action('Save for nearby iPads','nearby-file'):'',

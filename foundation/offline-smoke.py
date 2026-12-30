@@ -21,6 +21,26 @@ def register(page,email):
     page.fill('#password',body['password'])
     page.click('#credentials button')
 
+def check_bar(page):
+    bar=page.locator('.court > div').first
+    assert bar.evaluate('''bar=>{
+      function luminance(css){
+       const [r,g,b]=css.match(/\\d+/g).slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+       return .2126*r+.7152*g+.0722*b;
+      }
+      return bar.scrollWidth<=bar.clientWidth+1&&[...bar.querySelectorAll('button')].filter(b=>b.offsetHeight).every(b=>{
+       const css=getComputedStyle(b);
+       const a=luminance(css.color),c=luminance(css.backgroundColor);
+       return css.opacity==='1'&&b.offsetHeight>=44&&(Math.max(a,c)+.05)/(Math.min(a,c)+.05)>=4.5;
+      });
+    }''')
+
+def open_options(page):
+    card=page.locator('.fixture:has([data-act=tracker-options])').first
+    menu=card.locator('.match-more')
+    if not menu.evaluate('node=>node.open'):menu.locator('summary').tap()
+    card.locator('[data-act=tracker-options]').tap()
+
 def provision(page,email='owner@example.org'):
     register(page,email)
     def tap(name):
@@ -211,8 +231,13 @@ with sync_playwright() as pw:
     quick=page.locator('.found-actions .primary')
     expect(quick).to_have_text('Start / resume')
     quick.tap()
-    expect(page.locator('#editor')).to_contain_text('Scoring on one iPad')
-    page.keyboard.press('Escape')
+    # First launch opens just the actual game setup, with privacy defaults off.
+    expect(page.locator('#editor')).not_to_be_visible()
+    expect(page.frame_locator('.court iframe').locator('#newOpponent')).to_have_value('East')
+    expect(page.locator('.court [data-backup]')).to_have_text('Local only')
+    check_bar(page)
+    page.tap('.court > div > button:first-child')
+    expect(page.locator('dialog.court')).to_have_count(0)
     page.tap('[data-act=find]')
     page.get_by_label('Search all teams').fill('East Varsity')
     page.locator('.finder-results button').first.tap()
@@ -299,6 +324,10 @@ with sync_playwright() as pw:
     setup.get_by_text('Publish setup',exact=True).tap()
     page.once('dialog',lambda d:d.accept())
     setup.get_by_text('Start / resume',exact=True).tap()
+    expect(page.frame_locator('.court iframe').locator('#newGameForm')).to_be_visible()
+    page.tap('.court > div > button:first-child')
+    expect(page.locator('dialog.court')).to_have_count(0)
+    open_options(page)
     page.check('[name=trusted]')
     page.check('[name=cloud]')
     page.tap('#editor form button')
@@ -310,6 +339,7 @@ with sync_playwright() as pw:
     expect(frame.locator('.scoreboard')).to_be_visible()
     expect(page.locator('[data-backup]')).to_contain_text('Synced')
     page.once('dialog',lambda d:d.accept())
+    check_bar(page)
     page.get_by_role('button',name='Share live',exact=True).tap()
     viewer=open_page()
     viewer.tap('[data-act=devices]')
@@ -365,7 +395,7 @@ with sync_playwright() as pw:
     page=open_page()
     page.tap('[data-act=resume]')
     frame=page.frame_locator('.court iframe')
-    frame.locator('#modalBody [data-action=open]').tap()
+    expect(frame.locator('#modalBody [data-action=open]')).to_have_count(0)
     expect(frame.locator('.scoreboard strong').first).to_have_text('6')
     old_page,old_frame=page,frame
     replacement=browser.new_context(has_touch=True,viewport={'width':1024,'height':768})
@@ -381,7 +411,7 @@ with sync_playwright() as pw:
     page.once('dialog',lambda d:d.accept())
     page.get_by_text('Take over on this device',exact=True).tap()
     frame=page.frame_locator('.court iframe')
-    frame.locator('#modalBody [data-action=open]').tap()
+    expect(frame.locator('#modalBody [data-action=open]')).to_have_count(0)
     expect(frame.locator('.scoreboard strong')).to_have_text(['6','2'])
     old_frame.locator('[data-action=points][data-points="3"]').tap()
     expect(old_frame.locator('.scoreboard strong').first).to_have_text('9')
@@ -875,7 +905,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 23G')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 23H')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -895,7 +925,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 23G\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 23H\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -990,6 +1020,10 @@ with sync_playwright() as pw:
     page.tap('[data-id=Staff]')
     review.once('dialog',lambda d:d.accept())
     assistant_plan.get_by_text('Start / resume',exact=True).tap()
+    expect(review.frame_locator('.court iframe').locator('#newGameForm')).to_be_visible()
+    review.tap('.court > div > button:first-child')
+    expect(review.locator('dialog.court')).to_have_count(0)
+    open_options(review)
     review.check('#editor [name=trusted]')
     review.tap('#editor form button')
     expect(review.locator('dialog.court')).to_be_visible()

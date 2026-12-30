@@ -1086,6 +1086,35 @@ function bindPregame(){
   B.saveUnit(g,[...picks],g.ourRoster.map(p=>p.jersey));
  };
 }
+async function openLocalGame(id){
+ await work;
+ close();
+ current=await getGame(id);
+ if(!current){await refresh();return toast('Game removed from this iPad.');}
+ pendingBoard=await pendingRebound(current);
+ render();
+ if(current.pendingCredit)showCredit();
+ else if(current.pendingShotCredit)showShotCredit();
+ if(current.status==='completed')await openSavedReport('Postgame report','postgame');
+}
+
+// Only the school frame supplies this flag and isolates its database by
+// account, program, fixture ID and recovery scope. Keep the ordinary chooser
+// for standalone imports, finals, transfers and ambiguous saved copies.
+async function launchScheduled(){
+ const seed=desk.prep;
+ const matches=games.filter(g=>sameMatch(g,seed));
+ if(desk.direct&&matches.length===1){
+  const [g]=matches;
+  if(g.status==='live'&&!g.practice&&!g.transferLocked&&g.team===seed.team&&g.opponent===seed.opponent)
+   return openLocalGame(g.id);
+ }
+ if(!matches.length&&desk.loadRoster){
+  if(!await desk.loadRoster())return;
+  teamLink=M.cleanTeamLink(desk.link);
+ }
+ return showNew(seed);
+}
 function matchChoices(matches){
  return matches.map(g=>{
   const score=g.finalScore||M.totals(g).score;
@@ -2376,7 +2405,7 @@ if(action==='alert-address'||action==='alert-dismiss'){
  if(await mutate(g=>A.respond(g,b.dataset.id,action==='alert-address'?'address':'dismiss')))showAlerts();
  return;
 }
-if(action==='missed'){showMissed();return;}if(action==='add-recovered'){showRecovered();return;}if(action==='mark-gap'){if(await mutate(g=>M.markTrackingGap(g))){close();toast('Tracking gap marked. No points or possessions were invented.');}return;}if(action==='resolve-gap'){showResolveGap(b.dataset.id);return;}if(action==='missing-scorers'){showMissingScorers();return;}if(action==='assign-score-entry'){showMissingScorer(Number(b.dataset.index));return;}if(action==='assign-score-player'){await saveMissingScorer(b.dataset.jersey);return;}if(action==='season'||action==='drills'||action==='games'){await work;await drillUI.leave();workspace=action;current=null;await refresh();return;}if(action==='objectives'){await work;showObjectives();return;}if(action==='objective-tap'){const reopen=$('modal').open;if(await mutate(g=>O.tap(g,b.dataset.id,b.dataset.side,Number(b.dataset.amount),b.dataset.kind))){if(reopen)showObjectives();}return;}if(action==='objective-undo'){const reopen=$('modal').open;if(await mutate(O.undo))if(reopen)showObjectives();return;}if(action==='objective-restore'){if(await mutate(g=>O.restore(g,b.dataset.id)))showObjectives();return;}if(action==='objective-archive'){if(confirm('Hide this objective? Its definition and manual tap history are retained.')){if(await mutate(g=>O.archive(g,b.dataset.id)))showObjectives();}return;}if(action==='close'){if(current?.pendingCredit||current?.pendingShotCredit)await mutate(g=>{C.skip(g);C.skipShot(g);});close();return;}if(action==='import'){$('importFile').click();return;}if(action==='focus-edit-side'){const prefix=b.dataset.prefix,side=b.dataset.side;['offense','defense'].forEach(s=>$(prefix+'FocusPanel-'+s).hidden=s!==side);document.querySelectorAll('[data-action="focus-edit-side"][data-prefix="'+prefix+'"]').forEach(el=>el.classList.toggle('primary',el.dataset.side===side));return;}if(action==='team-link'){showTeamLink();return;}if(action==='new'){await showNew();return;}if(action==='prepare'){await prepare();return;}if(action==='delete-backup'){const game=await getGame(b.dataset.id);if(!game)throw Error('This game is no longer saved here.');download(game,'CoachIQ-backup-'+game.id+'.json');return;}if(action==='delete-game'){await showDeleteGame(b.dataset.id);return;}if(action==='open'){await work;close();current=await getGame(b.dataset.id);pendingBoard=await pendingRebound(current);if(!current){await refresh();return toast('Game removed from this iPad.');}render();if(current.pendingCredit)showCredit();else if(current.pendingShotCredit)showShotCredit();if(current.status==='completed')await openSavedReport('Postgame report','postgame');return;}if(action==='home'){await work;current=null;close();await refresh();return;}if(!current)return;
+if(action==='missed'){showMissed();return;}if(action==='add-recovered'){showRecovered();return;}if(action==='mark-gap'){if(await mutate(g=>M.markTrackingGap(g))){close();toast('Tracking gap marked. No points or possessions were invented.');}return;}if(action==='resolve-gap'){showResolveGap(b.dataset.id);return;}if(action==='missing-scorers'){showMissingScorers();return;}if(action==='assign-score-entry'){showMissingScorer(Number(b.dataset.index));return;}if(action==='assign-score-player'){await saveMissingScorer(b.dataset.jersey);return;}if(action==='season'||action==='drills'||action==='games'){await work;await drillUI.leave();workspace=action;current=null;await refresh();return;}if(action==='objectives'){await work;showObjectives();return;}if(action==='objective-tap'){const reopen=$('modal').open;if(await mutate(g=>O.tap(g,b.dataset.id,b.dataset.side,Number(b.dataset.amount),b.dataset.kind))){if(reopen)showObjectives();}return;}if(action==='objective-undo'){const reopen=$('modal').open;if(await mutate(O.undo))if(reopen)showObjectives();return;}if(action==='objective-restore'){if(await mutate(g=>O.restore(g,b.dataset.id)))showObjectives();return;}if(action==='objective-archive'){if(confirm('Hide this objective? Its definition and manual tap history are retained.')){if(await mutate(g=>O.archive(g,b.dataset.id)))showObjectives();}return;}if(action==='close'){if(current?.pendingCredit||current?.pendingShotCredit)await mutate(g=>{C.skip(g);C.skipShot(g);});close();return;}if(action==='import'){$('importFile').click();return;}if(action==='focus-edit-side'){const prefix=b.dataset.prefix,side=b.dataset.side;['offense','defense'].forEach(s=>$(prefix+'FocusPanel-'+s).hidden=s!==side);document.querySelectorAll('[data-action="focus-edit-side"][data-prefix="'+prefix+'"]').forEach(el=>el.classList.toggle('primary',el.dataset.side===side));return;}if(action==='team-link'){showTeamLink();return;}if(action==='new'){await showNew();return;}if(action==='prepare'){await prepare();return;}if(action==='delete-backup'){const game=await getGame(b.dataset.id);if(!game)throw Error('This game is no longer saved here.');download(game,'CoachIQ-backup-'+game.id+'.json');return;}if(action==='delete-game'){await showDeleteGame(b.dataset.id);return;}if(action==='open')return await openLocalGame(b.dataset.id);if(action==='home'){await work;current=null;close();await refresh();return;}if(!current)return;
 if(['and-one','foul-retained','foul-fts'].includes(action)){
  await work;
  showFoulPicker(action,b.dataset.points);
@@ -2457,7 +2486,7 @@ else if(action==='save-quick'){const ids=[...$('quickChoices').querySelectorAll(
 }catch(e){toast(e.message);}});
 document.addEventListener('change',async e=>{if(e.target.matches('[data-edit]')){editor.playEvents[Number(e.target.dataset.index)][e.target.dataset.edit]=e.target.value;if(e.target.dataset.edit==='type')renderEditorEvents();return;}if(e.target.id==='jerseySelect'||e.target.id==='manualJersey'){const jersey=e.target.value.trim();await mutate(g=>{if(jersey&&!/^\d{1,3}$/.test(jersey))throw Error('Use a jersey number of 1–3 digits.');g.draft.jersey=jersey;});}});
 window.addEventListener('online',()=>{status();flushFinals().catch(error);});window.addEventListener('offline',status);window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')status();});
-(async()=>{try{await openDB();await initializePractice();games=await listGames();teamLink=desk?M.cleanTeamLink(desk.link):await getTeamLink();preferences=await getGame('WORKSPACE-STYLE')||{};gameLabels=await getGame('SEASON-LABELS')||{};await loadDeliveries();applyLook();render();if(desk)flushFinals().catch(error);if(desk?.prep)await showNew(desk.prep);if(desk)return;checkOfflineVersion().catch(()=>{ready=false;});
+(async()=>{try{await openDB();await initializePractice();games=await listGames();teamLink=desk?M.cleanTeamLink(desk.link):await getTeamLink();preferences=await getGame('WORKSPACE-STYLE')||{};gameLabels=await getGame('SEASON-LABELS')||{};await loadDeliveries();applyLook();render();if(desk)flushFinals().catch(error);if(desk?.prep)await launchScheduled();if(desk)return;checkOfflineVersion().catch(()=>{ready=false;});
  navigator.serviceWorker?.addEventListener('controllerchange',()=>{ready=false;checkOfflineVersion().catch(()=>{});});
 }catch(e){error(e);$('main').innerHTML='<section class="surface empty"><h2>This browser can’t open your saved games.</h2><p>Use normal Safari browsing, not a private tab. Do not use this app for a game until local storage and offline preparation pass.</p></section>';}})();
 
