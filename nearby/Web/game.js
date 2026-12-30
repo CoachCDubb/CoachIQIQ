@@ -1,0 +1,75 @@
+import {summarize} from '../../foundation/shared-data.js';
+
+export const duties={fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks'};
+const number=n=>typeof n==='string'&&/^\d{1,3}$/.test(n);
+const unique=f=>Array.isArray(f)&&f.length===5&&new Set(f).size===5&&f.every(number);
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(id);
+export const board=g=>summarize(g.events);
+export function create(id,team,opponent,roster,manager){
+ if(!validId(id)||![team,opponent].every(n=>typeof n==='string'&&n.trim()&&n.length<=80))throw Error('Enter both teams.');
+ if(!Array.isArray(roster)||roster.length>20||!roster.every(number)||new Set(roster).size!==roster.length)throw Error('Use up to 20 different jersey numbers.');
+ if(!Array.isArray(manager)||manager.some(k=>!Object.hasOwn(duties,k)))throw Error('Check assignments.');
+ return {id,team,opponent,roster,manager,rev:0,period:1,plan:1,line:0,events:[],final:false};
+}
+export function validate(g){
+ create(g.id,g.team,g.opponent,g.roster,g.manager);
+ if(!Array.isArray(g.events)||g.events.length>8000||!Number.isSafeInteger(g.rev)||g.rev<0||
+    !Number.isInteger(g.period)||g.period<1||g.period>30||!Number.isSafeInteger(g.plan)||!Number.isSafeInteger(g.line)||
+    typeof g.final!=='boolean'||g.events.some((e,i)=>!validId(e.id)||e.time!==i+1||![0,1].includes(e.side)||
+     !(Object.hasOwn(duties,e.kind)||['period','sub'].includes(e.kind))||
+     (e.kind==='sub'&&!unique(e.five))||typeof e.player!=='string'||e.player&&!number(e.player)||
+     ![0,1,2,3].includes(e.value)||typeof e.made!=='boolean'))throw Error('Invalid game file.');
+ return g;
+}
+export function request(g,id,play){
+ return {game:g.id,id,plan:g.plan,period:g.period,line:g.line,play};
+}
+export function eventFor(g,req,manager){
+ if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game. Rejoin the original host.');
+ if(g.final)throw Error('Game is final.');
+ if(req.period!==g.period||req.line!==g.line||req.plan!==g.plan)throw Error('Period, five or duties changed. Check with the lead before recording this play.');
+ const {kind,side=0,player='',made=false,value=0,five}=req.play||{};
+ if(![0,1].includes(side)||player!==''&&!number(player))throw Error('Check team and jersey.');
+ if(kind==='sub'&&!manager){
+  if(side||!unique(five))throw Error('Select exactly five players.');
+ }else if(kind==='period'&&!manager){
+  if(g.period>=30)throw Error('Period limit reached.');
+ }else if(!Object.hasOwn(duties,kind)||g.manager.includes(kind)!==manager)throw Error('This stat belongs to the other iPad.');
+ if(typeof made!=='boolean'||(kind==='fg'?![2,3].includes(value):kind==='ft'?value!==1:made||value!==0))throw Error('Invalid stat.');
+ return {id:req.id,by:manager?'manager':'lead',kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(kind==='sub'?{five:[...five]}:{})};
+}
+// Only the lead assigns order. The original play ID survives retransmission,
+// including when the acknowledgment was lost just before a lineup change.
+export function apply(g,req,manager=false){
+ if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game.');
+ const old=g.events.find(e=>e.id===req.id);
+ if(old){
+  if(old.by!==(manager?'manager':'lead'))throw Error('ID conflict.');
+  return g;
+ }
+ if(g.events.length>=8000)throw Error('Game full. Export the game.');
+ const e=eventFor(g,req,manager);
+ return {...g,rev:g.rev+1,period:e.period,line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
+}
+export function undo(g,id){
+ if(g.final)throw Error('Game is final.');
+ const target=g.events.find(e=>e.id===id&&!e.void);
+ if(!target||target.kind==='period'||target.kind==='sub'&&g.events.filter(e=>!e.void).at(-1)!==target)throw Error('Use Set five to correct the current lineup.');
+ return {...g,rev:g.rev+1,line:g.line+(target.kind==='sub'?1:0),events:g.events.map(e=>e===target?{...e,void:true}:e)};
+}
+export function receiveBoard(local,game){
+ validate(game);
+ if(local.game&&local.game.id!==game.id)throw Error('Different game. Keep this game open and rejoin the right host.');
+ if(local.game?.rev>game.rev)throw Error('Lead has an older save. Compare the two game logs.');
+ const known=new Set(game.events.filter(e=>e.by==='manager').map(e=>e.id));
+ const pending=local.pending.filter(req=>!known.has(req.id));
+ return {...local,game,pending,ready:local.ready===game.rev&&!pending.length?game.rev:null};
+}
+export function canFinish(g,online,ack){
+ return !g.final&&online&&ack?.game===g.id&&ack.rev===g.rev&&ack.pending===0&&ack.ready===true;
+}
+export function ownerChange(g,manager){
+ create(g.id,g.team,g.opponent,g.roster,manager);
+ if(g.final)throw Error('Game is final.');
+ return {...g,manager,plan:g.plan+1,rev:g.rev+1};
+}

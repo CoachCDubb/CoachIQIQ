@@ -148,6 +148,35 @@ export function singleData(g,log,warning=''){
   const pts=two.made*2+three.made*3+ft.made;
   return pts?[{pts,row:[playerName(g.opponentRoster,p.jersey),pts+' pts · '+fg.made+'/'+fg.total+' FG']}]:[];
  }).sort((a,b)=>b.pts-a.pts).slice(0,3).map(p=>p.row);
- return {names:[g.team,g.opponent],day:g.gameDate,final:[g.finalScore.our,g.finalScore.opponent],events,edges,players,units,
+ return {periodCount:g.period,names:[g.team,g.opponent],day:g.gameDate,final:[g.finalScore.our,g.finalScore.opponent],events,edges,players,units,
   rule:lineupMinimum+' trips per side',grades,timeouts,tactics,opponent,notes,staffNotes};
+}
+
+// A short, staff-only printout. Keep corrections and missing-play warnings even
+// when that takes more than one page. Never infer a cause from a scoring run.
+export function quickReport(data){
+ const full=recap(data);
+ const {names,final}=full;
+ const story=gameStory(data.events);
+ const recorded=story.total.every((n,i)=>n===final[i]);
+ const sections=[];
+ function group(title,rows){if(rows.length)sections.push({title,rows});}
+ const points=(a,b)=>names[0]+' '+a+' · '+names[1]+' '+b;
+ const warnings=full.sections.find(s=>s.title==='Reading this report');
+ if(warnings)group('Check these details',warnings.rows);
+ group('Recorded points by shot type',data.edges.map(e=>[e.label,points(e.us,e.them)]));
+ const periods=new Map(story.periods);
+ const count=Math.max(0,...periods.keys(),data.periodCount||0);
+ group('Recorded points in each period',Array.from({length:Math.min(count,100)},(_,i)=>['Period '+(i+1),points(...(periods.get(i+1)||[0,0]))]));
+ const [run]=story.swings;
+ if(run)group('Largest recorded run',[
+  ['Period '+run.period,names[run.side]+' scored '+run.points+' straight points.'],
+  ['Before',points(...run.start)],['After',points(...run.end)]
+ ]);
+ group(data.grades.length>3?'First three game objectives':'Game objectives',data.grades.slice(0,3));
+ const lead=Math.abs(final[0]-final[1]);
+ return {...full,sections,audience:'Quick coach report',
+  headline:lead?full.result+' by '+lead+(lead===1?' point':' points'):'Tie game',
+  summary:recorded?'Recorded scoring adds up to the final. Compare with the official scorebook.':
+   'The recorded plays do not add up to the final. Review corrections before sharing.'};
 }

@@ -94,8 +94,10 @@ export function drillState(step,part){
  return {score:step===1?2:step>=3?3:0,done:!round,title:round?.[0],cue:round?.[1],
   choices:round?.[part===2?5:2+part]||[],target:round?.[4][part],previous:outcomes[step-1]};
 }
-function rehearsal(root,finish){
- let step=0,part=0,independent=false;
+function rehearsal(root,finish,independent=false){
+ let step=0,part=0;
+ const review=new Set();
+ function restart(){step=part=0;review.clear();draw();}
  const score=add(root,'div',null,'lesson-score');
  add(score,'small','PRACTICE ONLY  /  Nothing is saved');
  const points=add(score,'strong');
@@ -104,7 +106,7 @@ function rehearsal(root,finish){
  const task=add(root,'div');task.tabIndex=-1;
  const flash=add(root,'p','','lesson-feedback');flash.setAttribute('role','status');
  const footer=add(root,'div',null,'lesson-row');
- button(footer,'Start over',()=>{step=part=0;draw();});
+ button(footer,'Start over',restart);
  button(footer,'Leave practice',finish);
  function draw(){
   const state=drillState(step,part);
@@ -115,18 +117,20 @@ function rehearsal(root,finish){
   if(state.done){
    add(task,'p','Reed scored 3. Lee had 1 rebound. Ellis had 1 foul. Park came in for Ellis.');
    add(task,'p','You finished the sample game. For your first live game, check every iPad against the paper book before posting.');
+   if(independent)add(task,'p',review.size?'Practice again · '+[...review].map(i=>rounds[i][0]).join(' · '):'All nine plays completed without hints or retries.');
    button(task,independent?'Play again with hints':'Try again without hints',()=>{
-    independent=!independent;step=part=0;draw();
+    independent=!independent;restart();
    },'primary');
   }else{
    add(task,'p',independent?situations[step]:state.cue);
-   if(independent)button(task,'Show a hint',()=>{flash.textContent=state.cue;});
+   if(independent)button(task,'Show a hint',()=>{review.add(step);flash.textContent=state.cue;});
    if(part)add(task,'b','Selected · '+rounds[step][4].slice(0,part).join(' → '));
    const choices=add(task,'div',null,'lesson-row');
    for(const name of state.choices)button(choices,name,()=>{
     if(!choices.isConnected)return;
     if(name!==state.target){
-     flash.textContent='No change. Try “'+state.target+'”.';return;
+     review.add(step);
+     flash.textContent=independent?'No change. Try again or tap Show a hint.':'No change. Try “'+state.target+'”.';return;
     }
     if(++part===rounds[step][4].length){step++;part=0;}
     draw();
@@ -156,25 +160,26 @@ export function coachHelp(context={},open,initial=0){
  button(top,'Close',()=>dialog.close());
  const tabs=add(dialog,'div',null,'lesson-tabs');
  const body=add(dialog,'div',null,'lesson-body');
- let query='',playing,request,url;
+ let query='',playing,request,url,cached,chapterIndex;
  const stop=()=>{
   request?.abort();
   if(url)URL.revokeObjectURL(url);
   url=null;
   if(playing){playing.onloadedmetadata=playing.ontimeupdate=playing.onerror=null;playing.pause();playing.removeAttribute('src');playing.load();playing=null;}
  };
- dialog.onclose=()=>{stop();dialog.remove();};
+ dialog.onclose=()=>{stop();cached=null;dialog.remove();};
  const buttons=['Start here','Videos','Try a game'].map((label,i)=>button(tabs,label,()=>select(i)));
- function select(i){
+ function select(i,independent=false){
   dialog.onBackdrop=i===2?()=>{if(confirm('Leave this practice game and start over next time?'))select(0);}:null;
   stop();body.replaceChildren();dialog.scrollTop=0;
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
-  if(i===2)return rehearsal(body,()=>select(0));
+  if(i===2)return rehearsal(body,()=>select(0),independent);
   if(i===1)return library();
   const hero=add(body,'div',null,'lesson-score');
   add(hero,'strong','Learn by keeping score');
   add(hero,'p','Try nine plays with sample teams. You won’t change your team’s records.');
   button(hero,'Start practice game',()=>select(2));
+  button(hero,'Try without hints',()=>select(2,true));
   const size=button(body,'',()=>largeControls(!document.body.classList.contains('coach-large')));
   size.dataset.coachSize='';
   const enabled=document.body.classList.contains('coach-large');
@@ -219,29 +224,34 @@ export function coachHelp(context={},open,initial=0){
   const [i,time,title]=row;
   dialog.onBackdrop=()=>back.click();
   const back=button(body,'← All lessons',()=>{select(1);body.querySelector('input').focus();});
-  add(body,'h3',title);
+  const strip=add(body,'div',null,'lesson-chapter');
+  add(strip,'small','CoachIQ Basketball · '+(i+1)+' of '+clips.length);
+  add(strip,'strong',clips[i][1]);
+  const chapterTitle=add(body,'h3',title);
   const video=playing=add(body,'video');video.controls=true;video.playsInline=true;
   video.setAttribute('aria-label',clips[i][1]);
   const status=add(body,'small','Plays from the selected lesson through the rest of this chapter.');
   const script=add(body,'div',null,'lesson-step');
   const heading=add(script,'b'),text=add(script,'p');
-  const update=r=>{heading.textContent=r[2];text.textContent=r[3];};
-  update(row);
+  const update=r=>{chapterTitle.textContent=r[2];heading.textContent='Step '+(chapter.indexOf(r)+1)+' of '+chapter.length;text.textContent=r[3];};
   const chapter=lessons.filter(r=>r[0]===i);
+  update(row);
   video.ontimeupdate=()=>{
    if(playing!==video||video.readyState<1)return;
    const current=chapter.filter(r=>r[1]<=video.currentTime).pop();
-   if(current&&heading.textContent!==current[2]){update(current);advance(current);}
+   if(current&&chapterTitle.textContent!==current[2]){update(current);advance(current);}
   };
   video.onerror=()=>{video.hidden=true;update(row);advance(row);status.textContent='Video unavailable. Read the steps below or reconnect and reopen the lesson.';};
   // Load only the chosen small chapter. A local blob can seek even without HTTP range support.
   status.textContent='Loading video… You can read the steps below.';
   request=new AbortController();
-  if(navigator.onLine)fetch(clips[i][0],{signal:request.signal}).then(response=>{
+  const reused=chapterIndex===i&&cached;
+  if(reused||navigator.onLine)(reused?Promise.resolve(cached):fetch(clips[i][0],{signal:request.signal}).then(response=>{
    if(!response.ok)throw Error('Video unavailable');
    return response.blob();
-  }).then(blob=>{
+  })).then(blob=>{
    if(playing!==video)return;
+   cached=blob;chapterIndex=i;
    url=URL.createObjectURL(blob);
    video.onloadedmetadata=()=>{
     if(playing!==video)return;
@@ -251,13 +261,25 @@ export function coachHelp(context={},open,initial=0){
    };
    video.preload='auto';video.src=url;video.load();
   }).catch(()=>{if(playing===video)video.onerror();});
-  const next=button(body,'',()=>watch(next.row));
+  const controls=add(body,'div',null,'lesson-controls');
+  const previous=button(controls,'Previous',()=>watch(previous.row));
+  const next=button(controls,'',()=>watch(next.row),'primary');
+  const end=add(body,'div',null,'lesson-chapter');
+  end.hidden=true;
+  add(end,'small','CoachIQ Basketball');
+  add(end,'strong',i+1===clips.length?'Coach walkthrough complete':'Chapter complete · '+clips[i][1]);
+  button(end,'Replay chapter',()=>watch(chapter[0]));
+  button(end,'All lessons',()=>back.click());
+  video.onended=()=>{if(playing===video){advance(chapter.at(-1));end.hidden=false;status.textContent='Chapter complete';}};
+  video.onplay=()=>{end.hidden=true;};
+
   function advance(current){
+   previous.row=lessons[lessons.indexOf(current)-1];previous.hidden=!previous.row;
    next.row=lessons[lessons.indexOf(current)+1];next.hidden=!next.row;
    if(next.row)next.textContent='Next · '+next.row[2];
   }
   advance(row);
-  if(!navigator.onLine)video.onerror();
+  if(!navigator.onLine&&!reused)video.onerror();
   back.focus({preventScroll:true});
  }
  dialog.showModal();select(initial);

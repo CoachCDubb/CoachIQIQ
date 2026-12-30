@@ -68,6 +68,10 @@ with sync_playwright() as pw:
         guide.get_by_role('button',name=text,exact=True).tap()
     guide.get_by_text('What if Wi-Fi drops?',exact=True).tap()
     expect(guide.locator('details[open]')).to_contain_text('Keep the game open')
+    learn('Try without hints')
+    learn('#12 Lee')
+    expect(guide.locator('.lesson-feedback')).not_to_contain_text('#4 Reed')
+    learn('Leave practice')
     learn('Start practice game')
     learn('#12 Lee')
     expect(guide.locator('.lesson-feedback')).to_contain_text('No change')
@@ -867,7 +871,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20I')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 23B')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -887,7 +891,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 20I\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 23B\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -913,6 +917,19 @@ with sync_playwright() as pw:
     expect(guide.locator('#outcome')).to_contain_text('Full drill complete')
     guide.locator('#periods input').last.fill('13')
     expect(guide.locator('#exit')).not_to_be_checked()
+    guide.locator('a[href="#staff"]').tap()
+    expect(guide.locator('#tasks input')).to_have_count(6)
+    guide.locator('#tasks input').first.check()
+    guide.reload()
+    expect(guide.locator('#tasks input').first).to_be_checked()
+    expect(guide.locator('#readiness')).to_contain_text('5 final checks')
+    with guide.expect_download() as proof:
+        guide.tap('#save')
+    assert 'First-time coach · Confirmed by coach' in proof.value.path().read_text()
+    guide.once('dialog',lambda d:d.accept())
+    guide.tap('#clear')
+    expect(guide.locator('#tasks input').first).not_to_be_checked()
+    expect(guide.locator('#readiness')).to_have_attribute('data-ready','false')
     guide.close()
     expect(checks.locator('input')).to_have_count(7)
     checks.locator('input').first.check()
@@ -1183,6 +1200,11 @@ with sync_playwright() as pw:
     with page.expect_download() as coach_pdf:
         primary.get_by_text('Download PDF',exact=True).tap()
     assert coach_pdf.value.path().read_bytes().startswith(b'%PDF-')
+    primary.get_by_label('Report audience').select_option('quick')
+    expect(primary.locator('.game-recap')).to_contain_text('Win by 2 points')
+    with page.expect_download() as brief:
+        primary.get_by_text('Download PDF',exact=True).tap()
+    assert brief.value.path().read_bytes().startswith(b'%PDF-')
     primary.get_by_label('Report audience').select_option('00')
     expect(primary.locator('.game-recap')).not_to_contain_text('Protect the paint')
     primary.get_by_text('Box score',exact=True).tap()
