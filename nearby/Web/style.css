@@ -41,3 +41,16 @@ td:first-child,th:first-child{text-align:left}
 
 header button{color:#102640}
 .status>.saved{display:block;color:#065b4b;background:#d6f5e8;border-radius:10px;padding:9px 14px;text-align:center}
+.period-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.period-grid>div,.repair-preview{background:#e9f2ff;border-radius:12px;padding:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.period-grid strong{font-size:22px}
+.log-actions,.device-tools{display:flex;gap:8px;flex-wrap:wrap}
+.log-actions{flex-shrink:0}
+.log summary{color:#184797;padding:10px 0;cursor:pointer}
+.scroll-box{overflow:auto}
+.scroll-box table{white-space:nowrap}
+.scroll-box tr:nth-child(even){background:#f0f5fb}
+.scroll-box tr:nth-child(2){font-weight:bold}
+.repair-sheet{width:520px}
+.repair-preview{font-weight:bold}
+@media(max-width:520px){.period-grid{grid-template-columns:1fr}.log{flex-wrap:wrap}}

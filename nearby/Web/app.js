@@ -1,3 +1,7 @@
+import {gameCheck} from '../../foundation/game-check.js';
+import {editPlay,editable} from '../../foundation/correction.js';
+import {describe as statName,counters} from '../../foundation/shared-data.js';
+import {repair} from './game.js';
 import {matchup} from './transfer.js';
 import {board,create,request,eventFor,apply,undo,receiveBoard,canFinish,ownerChange,duties,validate} from './game.js';
 import {bestFivePanel,sharedFives} from '../../offline-app/src/best-five.js';
@@ -318,25 +322,78 @@ function entry(root,g,state){
  }
  if(!grid.children.length)add(root,'p','No stats assigned. The lead can change duties in Game options.');
 }
+function correctPlay(g,e){
+ editPlay({panel:document.body,add,event:e,state:board(g),names:[g.team,g.opponent],describe:statName,uid:'lead',
+  tap:(root,label,fn,cls)=>button(root,label,fn,cls),
+  save:async patch=>{
+   if(!host()||station.game.id!==g.id)throw Error('Game changed');
+   await save({...station,game:repair(station.game,e,patch)});
+   await sync();render();
+  }});
+}
 function log(root,g){
+ const latest=g.events.findLast(e=>!e.void);
+ if(!latest)add(root,'p','Plays will appear here as you record them.');
  for(const e of [...g.events].reverse()){
-  const line=row(root,'log');add(line,'span','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
-  if(host()&&!g.final&&!e.void&&e.kind!=='period'&&(e.kind!=='sub'||g.events.filter(x=>!x.void).at(-1)===e)){
-   button(line,'Undo',()=>decision('Remove this play?',describe(e),'Undo play',async()=>{
+  const line=row(root,'log'),info=add(line,'div');
+  add(info,'strong','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
+  if(e.edits?.length){
+   const history=add(info,'details');
+   add(history,'summary','Previous credit');
+   for(const old of e.edits)add(history,'p',describe({...e,...old}));
+  }
+  if(host()&&!g.final&&!e.void&&e.kind!=='period'&&(e.kind!=='sub'||latest===e)){
+   const buttons=row(line,'log-actions');
+   if(editable(e))button(buttons,'Correct',()=>correctPlay(g,e));
+   button(buttons,'Undo',()=>decision('Remove this play?',describe(e),'Undo play',async()=>{
     await save({...station,game:undo(station.game,e.id)});await sync();render();
    }));
   }
  }
 }
+function review(root,g,state){
+ const audit=gameCheck(state,{});
+ const grid=row(root,'period-grid');
+ for(const [i,s] of audit.sides.entries()){
+  const box=add(grid,'div');
+  add(box,'strong',(i?g.opponent:g.team)+' · '+s.score);
+  add(box,'div',s.periods.map((n,j)=>'P'+(j+1)+'  '+n).join('  /  '));
+ }
+ for(const text of [...audit.issues,...audit.notes])add(root,'div',text,'notice');
+ if(!g.final&&host()&&(audit.notes.length||audit.issues.length)){
+  button(row(root),'Review plays',()=>{activeSheet?.close();view='Play log';render();});
+ }
+ return audit;
+}
+function finalReview(g,state){
+ const d=sheet('Confirm final score');
+ const audit=review(d,g,state);
+ add(d,'p','Compare both teams with the official book. Saving closes scoring on both iPads.');
+ const bar=row(d);
+ button(bar,'Back',()=>d.close());
+ button(bar,'Save final',async()=>{
+  d.close();
+  if(!canFinish(station.game,online,ack)||station.game.rev!==g.rev)throw Error('Check both iPads again.');
+  await save({...station,game:{...g,rev:g.rev+1,final:true}});await sync();render();
+ },'primary').disabled=!!audit.issues.length;
+}
 function stats(root,g,state){
+ review(root,g,state);
  state.teams.forEach((t,i)=>{
   add(root,'h2',i?g.opponent:g.team);
-  const table=add(root,'table');
-  for(const [n,s] of [['Player',null],['Team',t.total],...[...t.players].map(([n,x])=>['#'+n,x])]){
+  const table=add(row(root,'scroll-box'),'table');
+  const missing={...t.total};
+  for(const x of t.players.values())for(const key of Object.keys(counters()))missing[key]-=x[key];
+  const rows=[['Player',null],['Team',t.total],...[...t.players].sort(([a],[b])=>Number(a)-Number(b)).map(([n,x])=>['#'+n,x])];
+  if(Object.values(missing).some(n=>n>0))rows.push(['No jersey',missing]);
+  for(const [n,s] of rows){
    const tr=add(table,'tr');
-   for(const value of s?[n,s.pts,s.oreb+s.dreb,s.foul,s.ast,s.to,s.stl,s.blk]:[n,'PTS','REB','PF','AST','TO','STL','BLK'])add(tr,s?'td':'th',value);
+   const cells=s?[n,s.pts,s.oreb+s.dreb,s.ast,s.foul,s.to,s.stl,s.blk,s.fg+'/'+s.fga,s.three+'/'+s.threes,s.ft+'/'+s.fta,s.oreb,s.dreb]:
+    [n,'PTS','REB','AST','PF','TO','STL','BLK','FG','3PT','FT','OREB','DREB'];
+   for(const value of cells)add(tr,s?'td':'th',value);
   }
  });
+ add(root,'small','Shots show makes / attempts. Team totals include plays without a jersey.');
 }
 function status(root){
  const g=station.game;
@@ -412,10 +469,7 @@ function render(){
    await record({kind:'period'},g);
   })).disabled=!matched;
   const ok=canFinish(g,online,ack);
-  button(bar,ok?'Finish game':'Waiting for manager to finish',()=>decision('Confirm final score',g.team+' '+state.teams[0].total.pts+' – '+state.teams[1].total.pts+' '+g.opponent,'Save final',async()=>{
-   if(!canFinish(station.game,online,ack)||station.game.rev!==g.rev)throw Error('Check both iPads again.');
-   await save({...station,game:{...g,rev:g.rev+1,final:true}});await sync();render();
-  }),'primary').disabled=!ok;
+  button(bar,ok?'Finish game':'Waiting for manager to finish',()=>finalReview(g,state),'primary').disabled=!ok;
  }
  const nav=add(main,'nav');
  for(const name of [...(g.final?[]:['Entry']),'Coach','Box score','Play log'])
@@ -423,11 +477,19 @@ function render(){
  const panel=add(main,'section');
  if(view==='Entry'){
   if(!host()&&station.ready===g.rev)add(panel,'p','Waiting for the lead. Resume entry to record more plays.');
-  else entry(panel,g,state);
+  else {
+   entry(panel,g,state);
+   const last=state.log.find(e=>!e.void);
+   if(last){
+    const line=row(panel,'log');
+    add(line,'span','Last play · P'+last.period+' · '+describe(last));
+    if(host()&&editable(last))button(line,'Correct',()=>correctPlay(g,last));
+   }
+  }
  }else if(view==='Coach'){
   const rows=sharedFives(state.log);
   if(!rows.length)add(panel,'p','Lead iPad → Entry → Set our starting five. Record shots or rebounds to compare groups.');
-  else bestFivePanel(panel,rows,{ui,roster:[],five:[...state.teams[0].five]});
+  else bestFivePanel(panel,rows,{ui,roster:station.binding?.roster||[],five:[...state.teams[0].five]});
  }
  else if(view==='Box score')stats(panel,g,state);
  else log(panel,g);

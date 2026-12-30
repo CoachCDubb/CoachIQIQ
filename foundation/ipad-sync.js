@@ -3,7 +3,32 @@ import {grantMap,summarize} from './shared-data.js';
 import {validate,duties} from '../nearby/Web/game.js';
 
 const conflict=()=>{throw Error('Review the school game. Another tracker, score or lineup changed.');};
-const equal=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+function equal(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+}
+// Replay edits in order, one per authorized write. Never replace an
+// intervening school correction or move a shot into another stint.
+export function versionAt(target,index){
+ const edits=target.edits||[];
+ if(index>edits.length)conflict();
+ const row=edits[index]||target;
+ const result={...target,void:false,side:row.side,player:row.player};
+ if(['fg','ft'].includes(target.kind)){result.made=row.made;result.value=row.value;}
+ if(index)result.edits=edits.slice(0,index);
+ else delete result.edits;
+ return result;
+}
+export function pendingChange(old,target){
+ if(!target)conflict();
+ if(equal(old,target))return null;
+ const n=old.edits?.length||0;
+ if(!equal(old,versionAt(target,n)))conflict();
+ if(n<(target.edits?.length||0))return versionAt(target,n+1);
+ if(target.void)return target;
+ conflict();
+}
 // Native event IDs are random 128-bit hex strings. Keep all bits in the
 // shared board's UUID-shaped key. Sequence is assigned once by the lead.
 export function schoolEvents(g,uid){
@@ -15,6 +40,7 @@ export function schoolEvents(g,uid){
   if(result[id])conflict();
   const {time,period,side,player,kind,five,made,value}=e;
   result[id]={id,by:uid,time,period,side,player,kind,void:!!e.void,
+    ...(e.edits?.length?{edits:e.edits.map(({side,player,made,value})=>({editor:uid,side,player,made,value}))}:{}),
     ...(kind==='sub'?{five}:{}),...(['fg','ft'].includes(kind)?{made,value}:{})};
  }
  return result;
@@ -30,7 +56,7 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
  const match=ref('games'),board=ref('statBoards'),plan=ref('devicePlans');
  const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties),'sub']}];
  const check=()=>{if(!active())throw Error('Program closed');};
- for(let left=expected.length+3;left>0;left--){
+ for(let left=expected.reduce((n,e)=>n+1+(e.edits?.length||0),3);left>0;left--){
   check();
   const done=await runTransaction(db,async tx=>{
    const m=(await tx.get(match)).data();
@@ -51,11 +77,14 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
    let change;
    for(const old of Object.values(data.events)){
     const target=events[old.id];
-    if(!target||!equal({...old,void:target.void},target)||old.void&&!target.void)conflict();
-    if(!old.void&&target.void)change=target;
+    const next=pendingChange(old,target);
+    if(next)change=next;
    }
    // Skip plays removed before first upload. Never revive an undone play.
-   change??=expected.find(e=>!e.void&&!data.events[e.id]);
+   if(!change){
+    const missing=expected.find(e=>!e.void&&!data.events[e.id]);
+    if(missing)change=versionAt(missing,0);
+   }
    if(change){
     if(m.us!=null)conflict();
     tx.update(board,{last:change.id,version:1,revision:data.revision+1,['events.'+change.id]:change});

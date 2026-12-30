@@ -645,7 +645,7 @@ test('PlayerIQ requires a single-use verified claim, owner approval and self-onl
 });
 
 import {publishCourt} from './ipad-sync.js';
-import {create as newCourt,request as playRequest,apply as playCourt,undo as undoCourt} from '../nearby/Web/game.js';
+import {create as newCourt,request as playRequest,apply as playCourt,undo as undoCourt,repair as repairCourt} from '../nearby/Web/game.js';
 import {sharedFinal as finalStats} from './growth.js';
 test('one app syncs a live iPad, correction and offline catch-up into one school final',async t=>{
  const assert=(await import('node:assert/strict')).default;
@@ -666,13 +666,22 @@ test('one app syncs a live iPad, correction and offline catch-up into one school
  await assert.rejects(publishCourt(db,'other','ipads',station));
  await sync();await sync();
  assert.equal((await getDoc(b)).data().revision,2);
+ // Two offline corrections to a posted shot. The school must preserve
+ // the first version and each change before it can apply the undo.
+ const fix=patch=>{station.game=repairCourt(station.game,station.game.events[1],patch);};
+ fix({player:'1',side:0,value:2,made:true});
+ fix({player:'2',side:1,value:3,made:true});
+ await sync();await sync();
+ const original=Object.values((await getDoc(b)).data().events).find(e=>e.kind==='fg');
+ assert.deepEqual(original.edits.map(e=>e.player),['00','1']);
+ assert.equal(original.side,1);
  station.game=undoCourt(station.game,station.game.events[1].id);
  add({kind:'period'});add({kind:'fg',player:'00',value:2,made:true});
  add({kind:'dreb',player:'00'});add({kind:'ft',side:1,value:1,made:true});
  station.game.final=true;
  await sync();await sync();
  const saved=(await getDoc(m)).data(),board=(await getDoc(b)).data();
- assert.deepEqual([saved.us,saved.them,board.revision],[2,1,7]);
+ assert.deepEqual([saved.us,saved.them,board.revision],[2,1,9]);
  assert.equal(finalStats(saved,board).people[0].dreb,1);
  station.game.id='different';
  await assert.rejects(sync());

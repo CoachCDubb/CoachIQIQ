@@ -54,13 +54,22 @@ export function gameCheck(state,crew){
   if(plays.some(e=>e.period>state.period))issues.push('Plays beyond the current period');
   if(v.fg>v.fga||v.ft>v.fta||v.three>v.threes||v.threes>v.fga)issues.push('Invalid attempt counts');
   if(v.foul+v.teamFoul!==Object.values(t.fouls).reduce((n,m)=>n+m,0))issues.push('Foul totals disagree');
-  if(teamOnly)notes.push((side?'Opponent':'Our team')+' · '+teamOnly+' points without a jersey');
+  if(teamOnly)notes.push((side?'Opponent':'Our team')+' · '+teamOnly+(teamOnly===1?' point':' points')+' without a jersey');
   const fouled=[...t.players].filter(([,p])=>p.foul>=5).map(([n,p])=>'#'+n+' ('+p.foul+')');
   if(fouled.length)notes.push((side?'Opponent':'Our team')+' · check foul limit for '+fouled.join(', '));
   if(v.ast>v.fg)notes.push((side?'Opponent':'Our team')+' · more assists than baskets');
   if(t.five.size>5)notes.push((side?'Opponent':'Our team')+' · check lineup changes');
   return {score,teamOnly,credited,periods};
  });
+ // Cross-team plausibility checks flag entries to review. Incomplete
+ // opponent tracking is legitimate, so these never change a score.
+ for(const [i,t] of state.teams.entries()){
+  const label=i?'Opponent':'Our team',other=state.teams[1-i].total;
+  if(t.total.stl>other.to)notes.push(label+' · more steals than turnovers recorded for the other team');
+  if(t.total.blk>other.fga-other.fg)notes.push(label+' · more blocks than missed shots recorded for the other team');
+  const unassigned=active.filter(e=>e.side===i&&!e.player&&['oreb','dreb','ast','to','foul','stl','blk'].includes(e.kind));
+  if(unassigned.length)notes.push(label+' · '+unassigned.length+(unassigned.length===1?' other stat':' other stats')+' without a jersey');
+ }
  const missing=needsLocation(state).length;
  if(crew.spot&&missing)notes.push(missing+' shots awaiting locations');
  return {sides,issues:[...new Set(issues)],notes,running:rotation(state.log).running};
@@ -77,7 +86,7 @@ export function checkPanel(parent,add){
   const {sides,issues,notes,running}=audit;
   title.textContent='Score check · '+sides.map(s=>s.score).join(' – ');
   status.textContent=source.failed?'Review sync on this device':source.pending.length?source.pending.length+' pending on this device':
-   source.cached||!navigator.onLine?'Offline on this device':source.busy?'Confirming uploads':issues.length?'Review totals':'Totals agree · revision '+source.data.revision;
+   source.cached||!navigator.onLine?'Offline on this device':source.busy?'Confirming uploads':issues.length?'Review totals':'Totals agree · check the official book';
   lines.replaceChildren();review.replaceChildren();
   for(const [i,s] of sides.entries()){
    const row=add(lines,'div');

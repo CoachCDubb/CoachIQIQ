@@ -108,11 +108,31 @@ with sync_playwright() as pw:
     for p in [a,b]:
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     tap(a,'Next period');tap(a,'Start period 2');deliver()
+    tap(a,'Play log')
+    # Correct a first-period basket after the original player left the floor.
+    line=a.locator('.log').filter(has_text='P1 · Us · #00 · Made 3 PT')
+    tap(line,'Correct')
+    a.get_by_label('Corrected jersey').fill('3')
+    a.get_by_label('Shot value').select_option('2')
+    expect(a.locator('.repair-preview')).to_contain_text('14 – 15')
+    shot(a,'Correction')
+    tap(a,'Save correction');deliver()
+    assert state(a)['game']==state(b)['game']
+    fixed=state(a)['game']['events'][1]
+    assert (fixed['time'],fixed['period'],fixed['value'],fixed['player'])==(2,1,2,'3')
+    assert fixed['edits'][0]['player']=='00'
+    tap(a,'Box score')
+    expect(a.locator('.period-grid')).to_contain_text('Emberbay · 14')
+    expect(a.locator('.scroll-box').first).to_contain_text('No jersey')
+    shot(a,'Box-score')
     tap(b,'Ready for final');deliver()
     tap(b,'Ready · Resume entry');deliver()
     expect(a.get_by_role('button',name='Finish game',exact=True)).to_have_count(0)
     tap(b,'Ready for final');deliver()
-    tap(a,'Finish game');tap(a,'Save final');deliver()
+    tap(a,'Finish game')
+    expect(a.locator('dialog')).to_contain_text('P1 14')
+    shot(a,'Final-review')
+    tap(a,'Save final');deliver()
     assert state(a)['game']==state(b)['game'] and state(a)['game']['final']
     tap(a,'Save game file')
     assert a.evaluate('report.game.final') and 'private-id' not in a.evaluate('JSON.stringify(report)')
