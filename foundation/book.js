@@ -40,7 +40,7 @@ export function bookReminder(state,draft){
  if(result.differences.length)return 'Scorebook differs · '+result.differences.join('\n')+'\nCancel to review in Box score.';
  return result.missing.length?'Scorebook check incomplete. Cancel to finish in Box score.':'';
 }
-export function openBook(panel,read,draft=new Map(),onDone=()=>{}){
+export function openBook(panel,read,draft=new Map(),onDone=()=>{},review=false){
  const sheet=add(panel,'dialog',null,'book-sheet');
  sheet.setAttribute('aria-label','Compare scorebook');
  const head=group(sheet,'book-head');
@@ -122,6 +122,7 @@ export function openBook(panel,read,draft=new Map(),onDone=()=>{}){
  sheet.onclose=()=>{window.removeEventListener('offline',refresh);sheet.remove();onDone();};
  panel.addEventListener('close',()=>sheet.close(),{once:true,signal:cleanupSignal(sheet)});
  refresh();sheet.showModal();
+ if(review&&!jump.hidden)jump.click();
 }
 function cleanupSignal(sheet){
  const controller=new AbortController();

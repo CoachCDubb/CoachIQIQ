@@ -375,7 +375,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  finishArea.hidden=!lead();
  const reviewScore=lead()?checkPanel(finishArea,add):null;
  const periodBar=add(finishArea,'div',null,'device-tools');
- const compare=()=>openBook(panel,()=>({state,game,source}),draftBook,refreshBook);
+ function compare(review=false){
+  openBook(panel,()=>({state,game,source}),draftBook,refreshBook,review===true);
+ }
  const bookButton=lead()?tap(periodBar,'Check scorebook',compare):null;
  function refreshBook(){
   if(!bookButton||!state)return;
@@ -486,7 +488,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
    if(audit.running)return note('Pause the game clock before posting the final.');
    const reminder=bookReminder(state,draftBook);
-   if(reminder)return compare();
+   if(reminder)return compare(true);
    const revision=source.data.revision;
    if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Post this final score?\n'+names.map((name,i)=>name+'  '+audit.sides[i].score).join('\n')+'\n\nCheck every iPad shows Synced. After posting, you cannot add plays.\nPlan '+crew.version+' · Revision '+revision))return;
    locked=true;entry.inert=true;

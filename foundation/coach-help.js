@@ -94,8 +94,10 @@ export function drillState(step,part){
  return {score:step===1?2:step>=3?3:0,done:!round,title:round?.[0],cue:round?.[1],
   choices:round?.[part===2?5:2+part]||[],target:round?.[4][part],previous:outcomes[step-1]};
 }
-function rehearsal(root,finish){
- let step=0,part=0,independent=false;
+function rehearsal(root,finish,independent=false){
+ let step=0,part=0;
+ const review=new Set();
+ function restart(){step=part=0;review.clear();draw();}
  const score=add(root,'div',null,'lesson-score');
  add(score,'small','PRACTICE ONLY  /  Nothing is saved');
  const points=add(score,'strong');
@@ -104,7 +106,7 @@ function rehearsal(root,finish){
  const task=add(root,'div');task.tabIndex=-1;
  const flash=add(root,'p','','lesson-feedback');flash.setAttribute('role','status');
  const footer=add(root,'div',null,'lesson-row');
- button(footer,'Start over',()=>{step=part=0;draw();});
+ button(footer,'Start over',restart);
  button(footer,'Leave practice',finish);
  function draw(){
   const state=drillState(step,part);
@@ -115,18 +117,20 @@ function rehearsal(root,finish){
   if(state.done){
    add(task,'p','Reed scored 3. Lee had 1 rebound. Ellis had 1 foul. Park came in for Ellis.');
    add(task,'p','You finished the sample game. For your first live game, check every iPad against the paper book before posting.');
+   if(independent)add(task,'p',review.size?'Practice again · '+[...review].map(i=>rounds[i][0]).join(' · '):'All nine plays completed without hints or retries.');
    button(task,independent?'Play again with hints':'Try again without hints',()=>{
-    independent=!independent;step=part=0;draw();
+    independent=!independent;restart();
    },'primary');
   }else{
    add(task,'p',independent?situations[step]:state.cue);
-   if(independent)button(task,'Show a hint',()=>{flash.textContent=state.cue;});
+   if(independent)button(task,'Show a hint',()=>{review.add(step);flash.textContent=state.cue;});
    if(part)add(task,'b','Selected · '+rounds[step][4].slice(0,part).join(' → '));
    const choices=add(task,'div',null,'lesson-row');
    for(const name of state.choices)button(choices,name,()=>{
     if(!choices.isConnected)return;
     if(name!==state.target){
-     flash.textContent='No change. Try “'+state.target+'”.';return;
+     review.add(step);
+     flash.textContent=independent?'No change. Try again or tap Show a hint.':'No change. Try “'+state.target+'”.';return;
     }
     if(++part===rounds[step][4].length){step++;part=0;}
     draw();
@@ -165,16 +169,17 @@ export function coachHelp(context={},open,initial=0){
  };
  dialog.onclose=()=>{stop();cached=null;dialog.remove();};
  const buttons=['Start here','Videos','Try a game'].map((label,i)=>button(tabs,label,()=>select(i)));
- function select(i){
+ function select(i,independent=false){
   dialog.onBackdrop=i===2?()=>{if(confirm('Leave this practice game and start over next time?'))select(0);}:null;
   stop();body.replaceChildren();dialog.scrollTop=0;
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
-  if(i===2)return rehearsal(body,()=>select(0));
+  if(i===2)return rehearsal(body,()=>select(0),independent);
   if(i===1)return library();
   const hero=add(body,'div',null,'lesson-score');
   add(hero,'strong','Learn by keeping score');
   add(hero,'p','Try nine plays with sample teams. You won’t change your team’s records.');
   button(hero,'Start practice game',()=>select(2));
+  button(hero,'Try without hints',()=>select(2,true));
   const size=button(body,'',()=>largeControls(!document.body.classList.contains('coach-large')));
   size.dataset.coachSize='';
   const enabled=document.body.classList.contains('coach-large');

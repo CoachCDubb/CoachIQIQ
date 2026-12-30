@@ -2360,3 +2360,4 @@ dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh
 .coach-help .lesson-controls{display:flex;gap:8px;flex-wrap:wrap}
 .coach-help .lesson-controls button{width:auto;flex:1 1 115px;min-height:52px}
 .coach-help .lesson-controls button.primary{flex-grow:3}
+.book-sheet .book-grid input{scroll-margin-block:85px 50px}
