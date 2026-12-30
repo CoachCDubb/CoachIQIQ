@@ -1,3 +1,4 @@
+import {boardDefaults} from './board-settings.js';
 import {brand} from './branding.js';
 import {screenControl} from './screen.js';
 import {linkPlayers} from './roster-data.js';
@@ -62,6 +63,8 @@ export function openCourt(auth,db,match,players=[],program){
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
  frame.coachDesk={
+  boardScope:[uid,match.program],
+  boardDefaults:boardDefaults(db,uid,match.program,program?.owner===uid),
   linkPlayers:game=>linkPlayers(game,match,players),
   observe:feed.observe,
   backup:backup.observe,

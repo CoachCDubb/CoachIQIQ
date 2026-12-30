@@ -115,7 +115,7 @@ export function liveRead(state,crew,r,scope='game',roster=[]){
  const keep=(title,detail)=>keeps.push({title,detail});
  const recent=log.filter(e=>e.side===0&&(e.kind==='to'||e.kind==='fg')).slice(0,6);
  const giveaways=recent.filter(e=>e.kind==='to').length;
- if(crew.to&&giveaways>=2)fix('Give the ball handler an outlet',giveaways+' turnovers in our last '+recent.length+' shots and turnovers. Show a second passing option.');
+ if(crew.to&&giveaways>=2)fix('Recent turnovers',giveaways+' turnovers in our last '+recent.length+' shots and turnovers.');
  const threat=theirs.players.find(p=>p.n>=3&&(p.threes>=2||p.pts>=6)&&p.pts/p.n>=1.2);
  if(threat)fix((threat.threes>=2?'Deny the catch for #':'Find #')+threat.key,threat.made+'/'+threat.n+' from the floor · '+threat.pts+' field-goal points'+(threat.threes?' · '+threat.threes+' made threes':''));
  const chances=them.oreb+us.dreb;

@@ -4,23 +4,13 @@ import {courtFouls} from './court.js';
 import {playerLabel} from './credit.js';
 import {rows} from './objectives.js';
 
-// A disabled rule has a threshold of zero. All windows count one team's possessions.
-export const rules={
- swing:['Point swing · last five vs previous five per side',5,20],
- early:['First quarter · fouls',2,5],half:['First half · fouls',3,5],late:['Any period · fouls',4,6],
- kill:['Stops per kill',3,10],run:['Unanswered points',6,30],dry:['Empty offensive trips',3,10],
- leak:['Consecutive scoring trips allowed',4,10],solo:['Consecutive team points by one player',6,30],
- hot:['Consecutive FG makes',3,10],cold:['Consecutive FG misses',4,10],
- boards:['Offensive rebounds allowed in 5',3,10],glass:['Trips with an offensive rebound in 6',4,6],
- losses:['Turnovers in 5',3,5],pressure:['Turnovers forced in 7',4,7],
- paint:['Trips without a paint touch',4,12],lift:['Paint touch PPP advantage · minimum 4 each',0.5,3,0.1],
- transition:['Transition points allowed this period',10,40],drive:['Straight scores off right-hand drives',3,8],
- rim:['Paint makes allowed in last 7 located shots',5,7],outside:['Missed threes in last 9 threes',7,9],
- efficiency:['Points allowed per trip over 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
-};
+import {rules} from './boards.js';
+export {rules};
+let preferences=()=>null;
+export function boardReader(read){preferences=read;}
 export const modes={facts:'Facts only',insights:'Facts + insights',suggestions:'Facts + coaching suggestions'};
 export function mode(g){
- const value=g.alertSettings?.mode;
+ const value=preferences(g)?.mode||g.alertSettings?.mode;
  return typeof value==='string'&&Object.hasOwn(modes,value)?value:'insights';
 }
 export function details(g,h){
@@ -46,8 +36,10 @@ function tripDetail(ps){
  return sum(ps)+' points on '+ps.length+' trips · '+rate(ps).toFixed(2)+' PPP';
 }
 export function settings(g){
+ const overrides=preferences(g)?.alerts;
  return Object.fromEntries(Object.entries(rules).map(([id,[,base,max,step=1]])=>{
-  const n=g.alertSettings?.[id];
+  const option=overrides?.[id];
+  const n=option?option[0]==='off'?0:option[1]:g.alertSettings?.[id];
   return [id,Number.isFinite(n)&&n>=0&&n<=max&&Number.isInteger(n*10)&&Number.isInteger(n*10/(step*10))?n:base];
  }));
 }
@@ -204,6 +196,21 @@ export function evaluate(g){
   add('dry',82,dry+' empty offensive trips',read.tip,'offense','offense',read.evidence);
  }
  if(cfg.leak&&leak>=cfg.leak)add('leak',88,'They scored on '+leak+' straight trips','Where did the first advantage come from on the last two scores?');
+ const periodLoss=ours.filter(p=>p.period===g.period&&p.turnover).length;
+ if(cfg.periodLoss&&periodLoss>=cfg.periodLoss)add('periodLoss:'+g.period,86,periodLoss+' turnovers this period','','offense','losses');
+ const free=[];
+ const technicalByBoundary=new Map();
+ for(const e of g.technicalFreeThrows||[])if(!e.voided&&e.side==='our'&&e.boundarySequence>gap){
+  const items=technicalByBoundary.get(e.boundarySequence)||[];
+  items.push(e.made);technicalByBoundary.set(e.boundarySequence,items);
+ }
+ free.push(...(technicalByBoundary.get(0)||[]));
+ for(const p of g.possessions){
+  if(!p.voided&&p.sequence>gap&&p.teamSide==='offense')for(const e of p.playEvents||[])if(['ftMade','ftMiss'].includes(e.type))free.push(e.type==='ftMade');
+  free.push(...(technicalByBoundary.get(p.sequence)||[]));
+ }
+ const missesFT=streak(free,x=>!x);
+ if(cfg.ftMiss&&missesFT>=cfg.ftMiss)add('ftMiss',77,missesFT+' straight missed free throws','','offense');
  const last=ours.slice(-5),def=theirs.slice(-5);
  const losses=sum(last,p=>p.turnover),boards=sum(def,p=>p.offensiveRebounds);
  if(cfg.losses&&last.length===5&&losses>=cfg.losses){
@@ -293,7 +300,7 @@ export function snapshot(g){
  const history=records(g).map(h=>({...h}));
  const active=evaluate(g);
  for(const h of history){
-  if(!h.addressed||g.alertSettings?.follow===false||g.possessions.length>h.at+20)continue;
+  if(!h.addressed||(preferences(g)?.follow??g.alertSettings?.follow)===false||g.possessions.length>h.at+20)continue;
   const c=comparison(g,h);
   if(c?.n!==5)continue;
   active.push({key:'check:'+h.id,rank:c.better?59:78,title:'Adjustment update · '+c.label+' '+c.a+' → '+c.b,

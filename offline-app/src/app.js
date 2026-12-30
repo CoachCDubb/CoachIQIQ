@@ -1,3 +1,6 @@
+import {preferences as boardPreferences,delivery} from './boards.js';
+import {editBoard,tools as boardTools,grid as boardGrid} from './board-ui.js';
+import {facts as boardFacts} from './board-data.js';
 import {singleData} from './recap.js';
 import {mountRecap} from './recap-view.js';
 import {bindSeason} from './season-intel.js';
@@ -648,26 +651,16 @@ function showAlerts(){
  </div>`,periodName(current));
  $('modal').scrollTop=0;
 }
-function alertSettings(){
- const cfg=A.settings(current);
- const fields=Object.entries(A.rules).map(([id,[label,base,max,step=1]])=>
-  `<div><label><input type="checkbox" data-enable="${id}" ${cfg[id]?'checked':''}>${esc(label)}</label>
-  <input type="number" aria-label="${esc(label)} threshold" name="${id}" required min="${step}" step="${step}" max="${max}" value="${cfg[id]||base}"></div>`).join('');
- modal('Alert settings',`<form id="coachRules"><label>Alert mode<select name="alertMode">${Object.entries(A.modes).map(([value,label])=>`<option value="${value}" ${A.mode(current)===value?'selected':''}>${label}</option>`).join('')}</select></label>
- <p class="field-note">Choose what appears on an alert. Uncheck a rule to silence it for this game.</p>
- <div class="coach-rules">${fields}</div>
- <label class="keep-shot"><input name="follow" type="checkbox" ${current.alertSettings?.follow===false?'':'checked'}>Compare five possessions before and after an alert marked Addressed</label>
- <div class="form-footer"><button class="primary" type="submit">Save alerts</button>${button('Reset defaults','alert-reset')}${button('Cancel','alerts')}</div></form>`);
- const form=$('coachRules');
- form.onsubmit=async e=>{
-  e.preventDefault();
-  const config={mode:form.elements.alertMode.value,follow:form.elements.follow.checked};
-  for(const input of form.querySelectorAll('[data-enable]')){
-   const id=input.dataset.enable;
-   config[id]=input.checked?form.elements.namedItem(id).valueAsNumber:0;
-  }
-  if(await mutate(g=>{g.alertSettings=config;}))showAlerts();
- };
+function boardStore(g){
+ return boardPreferences(desk?.boardScope||[practice?'practice':'local',g?.trackingProgram||programKey()],g?.id,desk?.boardDefaults);
+}
+A.boardReader(g=>boardStore(g).read());
+function customize(view='live',saved=()=>{}){
+ editBoard(boardStore(current),{view,legacy:current?.alertSettings,saved:()=>{
+  if(current)renderLive();
+  saved();
+  toast('Coach Board saved');
+ }});
 }
 let alertTimer;
 const announced=new Set();
@@ -675,11 +668,12 @@ function announceAlert(){
  const unread=current?.status==='live'&&!liveBoard(current)&&Array.isArray(current.alertHistory)?
   current.alertHistory.filter(a=>a?.open&&!a.read&&!a.dismissed&&!a.addressed).sort((a,b)=>b.rank-a.rank||b.created-a.created):[];
  const old=$('coachFlash');
- const updated=unread.find(a=>a.id===old?.dataset.alertId);
+ const updated=unread.find(a=>a.id===old?.dataset.alertId&&delivery(boardStore(current).read(),a,current)==='popup');
  if(updated&&old)old.innerHTML=coachingCard(updated);
  if(old&&!unread.some(a=>a.id===old.dataset.alertId))old.remove();
  if($('modal').open||current?.pendingCredit||current?.pendingShotCredit)return;
- const h=unread.find(a=>!announced.has(a.id)&&['Critical','Watch'].includes(alertTone(a)));
+ const config=boardStore(current).read();
+ const h=unread.find(a=>!announced.has(a.id)&&delivery(config,a,current)==='popup');
  if(!h)return;
  for(const item of unread)announced.add(item.id);
  clearTimeout(alertTimer);
@@ -751,26 +745,30 @@ document.addEventListener('keydown',event=>{
  target.click();
 });
 
-function nextPlay(g,trips,pending){
- if(pending)return '<p class="coach-empty">Rebound pending. Record who got the ball first.</p>';
- const live=A.snapshot(g).live;
- const foul=live.find(h=>h.key.startsWith('foul:offense:')||h.rank>=100&&h.key.startsWith('foul:'));
- const calls=[];
- if(foul)calls.push(['Check the scorer’s table',alertText(foul),'Foul trouble']);
- const cues=B.benchCues(trips);
- // Put a fix ahead of a positive trend. Each cue carries its own sample.
- for(const [title,detail,side,keep] of cues.sort((a,b)=>Number(a[3])-Number(b[3]))){
-  calls.push([title,detail.replace(/\btrips\b/g,'possessions'),side+(keep?' · Keep doing':'')]);
+const flagCard={run:'run',losses:'losses',periodLoss:'losses',dry:'recent',leak:'recent',foul:'fouls',solo:'players',shot:'players',boards:'boards',glass:'boards',ftMiss:'ft',transition:'transition',rim:'paint',paint:'tags',outside:'shots',kill:'stops',goal:'goals',standard:'goals',pressure:'losses',swing:'recent'};
+function cardsFor(g,view,pending,checkpoint){
+ const config=boardStore(current).read();
+ const active=pending||view==='half'?[]:A.snapshot(g).live;
+ const flags=new Set(active.map(h=>flagCard[h.key.split(':')[0]]));
+ const data=boardFacts(g,view,pending,checkpoint);
+ for(const h of active){
+  const card=data[flagCard[h.key.split(':')[0]]];
+  if(card)card[2]=[...new Set([alertText(h),...(card[2]||[])])];
  }
- if(!calls.length){
-  const h=live.find(x=>x.tip&&!x.key.startsWith('check:')&&A.mode(g)!=='facts');
-  if(h)calls.push([h.tip,alertText(h),'Watch now']);
- }
- if(!calls.length)return '<p class="coach-empty">No clear trend yet. Keep tracking.</p>';
- return calls.slice(0,2).map(([title,detail,label])=>`<article class="bench-call${label.endsWith('Keep doing')?' keep':''}">
-  <small>${label}</small><h3>${esc(title)}</h3><p>${esc(detail)}</p></article>`).join('');
+ const half=g.gameFormat==='Halves'?1:2;
+ const label=view==='half'?'First half'+(g.period<=half?' so far':''):view==='timeout'?'Timeout view · game to date':'Game to date';
+ return '<small class="cb-period">'+label+' · Tap a card for details</small>'+
+  (pending?'<p>Rebound pending. Showing completed plays.</p>':'')+
+  (g.trackingGaps?.some(x=>!x.resolved)?'<p>Tracking gap · recorded plays only.</p>':'')+
+  boardGrid(config[view],data,flags);
 }
-function showPulse(scope='recent',side='offense',expanded=false){
+function bindBoard(view,draw){
+ const root=$('modalBody');
+ for(const b of root.querySelectorAll('[data-board-view]'))b.onclick=()=>draw(b.dataset.boardView);
+ const edit=root.querySelector('[data-board-edit]');
+ if(edit)edit.onclick=()=>customize(view,()=>draw(view));
+}
+function showPulse(scope='recent',side='offense',expanded=false,view='live'){
  const g=current,pending=liveBoard(g);
  const {trips,teams,afterGap}=B.pulseWindow(g,scope,pending);
  const names=[g.team,g.opponent].map(esc);
@@ -781,8 +779,8 @@ function showPulse(scope='recent',side='offense',expanded=false){
  const counts=teams.map((t,i)=>`<article><b>${names[i]}</b><div>${t.points} points</div>
  <small>${t.n} possessions · ${t.turnovers} turnovers</small></article>`).join('');
  const since=!pending&&scope==='recent'?B.sinceTimeout(g):null;
- modal('Coach',`<div class="pulse">
- ${nextPlay(g,scope==='recent'?trips:B.pulseWindow(g,'recent',pending).trips,pending)}
+ modal('Coach Board',`<div class="pulse">
+ ${boardTools(view)}${cardsFor(g,view,pending)}
  <div class="coach-tools">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}${button('Analytics','analytics')}</div>
  <details class="coach-fold play-detail" ${expanded?'open':''}><summary>Recent plays &amp; shot chart</summary>
  ${choices('window',[['recent','Last 10'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All plays']],scope)}
@@ -797,11 +795,12 @@ function showPulse(scope='recent',side='offense',expanded=false){
  <p class="field-note">● Make &nbsp; × Miss · ${shots.length} of ${fg.total} field goal attempts located.</p></div></div>`:'<p>No completed trips in this window.</p>'}
  </details><button type="button" class="primary" data-close>Back to game</button></div>`,'CoachIQ · Courtside');
  const body=$('modalBody');
+ bindBoard(view,next=>showPulse(scope,side,false,next));
  if(!expanded)$('modal').scrollTop=0;
  // Keep keyboard focus and the scroll position when switching teams on a phone.
  for(const btn of body.querySelectorAll('[data-window],[data-shooting]'))btn.onclick=()=>{
   const filter=btn.dataset.window?'window':'shooting';
-  showPulse(btn.dataset.window||scope,btn.dataset.shooting||side,true);
+  showPulse(btn.dataset.window||scope,btn.dataset.shooting||side,true,view);
   body.querySelector('[data-'+filter+'][aria-pressed=true]').focus({preventScroll:true});
  };
 }
@@ -2209,7 +2208,7 @@ if(action==='timer-start'){
  paintTimer();return;
 }
 if(action==='workspace-settings')return modal('Settings',`
- <h3>Future games</h3><div class="settings-menu">${button('Program setup','program-setup')}${button('CoachIQ team link','team-link')}</div>
+ <h3>Future games</h3><div class="settings-menu">${button('Coach Board','board-settings')+button('Program setup','program-setup')}${button('CoachIQ team link','team-link')}</div>
  <h3>This iPad</h3><div class="settings-menu">${button('Appearance','appearance')}${button('Backups & device check','device-health')}</div>
  <p class="field-note">For the play clock, tracking and alerts, open a game and tap Game settings.</p>`);
 if(action==='table-status')return tableStatus(current);
@@ -2335,8 +2334,9 @@ if(action==='alerts'){
  if(!A.snapshot(current).unread||await mutate(g=>{A.sync(g);g.alertHistory.forEach(h=>h.read=true);},false,'',false,true))showAlerts();
  return;
 }
-if(action==='alert-settings'){alertSettings();return;}
-if(action==='alert-reset'){if(await mutate(g=>{delete g.alertSettings;}))showAlerts();return;}
+if(action==='board-settings')return customize();
+if(action==='alert-settings')return customize('alerts',()=>{if($('modalBody').querySelector('.alert-inbox'))showAlerts();});
+
 if(action==='alert-address'||action==='alert-dismiss'){
  if(await mutate(g=>A.respond(g,b.dataset.id,action==='alert-address'?'address':'dismiss')))showAlerts();
  return;
@@ -2469,7 +2469,7 @@ function showGameMore(){
  <button class="primary" type="submit">Save clock</button></form>
  <p class="field-note">Manual shot clock on this iPad. Reopening the game resets it to the full time.</p>
  <h3>Tracking & coaching</h3>
- <div class="settings-menu">${button('Tracking settings','tracking-settings')}${button('Buttons & layouts','focus')}${button('Player prompts','credit-settings')}${button('Alert settings','alert-settings')}${button('Game-plan objectives','objectives')}${button('Tag player','tag-player')}</div>`:''}
+ <div class="settings-menu">${button('Tracking settings','tracking-settings')}${button('Buttons & layouts','focus')}${button('Player prompts','credit-settings')}${button('Coach Board','board-settings')}${button('Alert settings','alert-settings')}${button('Game-plan objectives','objectives')}${button('Tag player','tag-player')}</div>`:''}
  ${live?'<h3>Game controls</h3><div class="settings-menu">'+button('Finish game','finish','mint')+button('Correct scoreboard','score')+button('Mark coaching adjustment','marker')+'</div>':''}
  <h3>Review and correct</h3>
  <div class="settings-menu">${button('Review possessions','review')}${current.transferLocked?'':button('Recover previous save','recover-save')}${button('Correct team for import','relink-team')}</div>
@@ -2503,7 +2503,7 @@ function playerReport(game,players){
  ]));
 }
 
-function showHuddleReport(title,reportGame,r,checkpointId){
+function showHuddleReport(title,reportGame,r,checkpointId,view=/half/i.test(title)?'half':'timeout'){
  const brief=M.huddleBrief(r.context),a=r.analytics,review=r.review;
  const fold=(label,content)=>`<details class="huddle-detail"><summary>${label}</summary><div>${content}</div></details>`;
  const {boards,tag}=B.coverage(r.objectiveGame);
@@ -2512,12 +2512,8 @@ function showHuddleReport(title,reportGame,r,checkpointId){
  const coaching=`<div class="report-columns"><article><h3>Keep doing</h3>${list(review.keepDoing,'No repeatable positive pattern yet.')}</article><article><h3>Address</h3>${list(review.address,'No clear concern in this sample yet.')}</article></div>${review.playerAlerts.length?'<h3>Player alerts</h3>'+list(review.playerAlerts.map(p=>p.text),''):''}${review.adjustments.map(m=>'<h3>'+esc(m.label)+'</h3>'+list(m.rows.map(row=>row.text),'')+'<small>'+esc(m.note)+'</small>').join('')}${a.intelligence.insights.map(i=>'<article class="report-pattern"><h4>'+esc(i.title)+'</h4><p>'+esc(i.text)+'</p></article>').join('')}`;
  const scouting=r.scout?'<p class="field-note">Free-text plans are not automatically graded.</p>'+r.scout.rows.map(row=>'<article class="report-pattern"><h4>'+esc(row.title)+' · '+esc(row.status.replaceAll('_',' '))+'</h4><p>'+esc(row.planned)+'</p><p>'+esc(row.actual)+'</p></article>').join(''):'';
  const watch=r.decision.watchlist.map(w=>'<article class="report-pattern"><h4>'+esc(w.title||w.label)+'</h4><p>'+esc(w.evidence)+'</p><small>'+esc(w.sample)+'</small></article>').join('');
- const panels=[brief.fix[0],brief.keep[0]].map((item,i)=>{
-  const label=i?'Keep doing':'Fix now';
-  const detail=item&&item.tone!=='neutral'?item:null;
-  return huddlePanel(label,detail?[detail]:[],i?'positive':'attention','No clear pattern yet.');
- }).join('');
- modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="huddle-panels instant">${panels}</div>${benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)}<div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}${button('Back up','save-copy','','title="Includes player data. Use private school storage."')}</div>${fold('Game trends & coaching notes',A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="instant">${boardTools(view)}${cardsFor(reportGame,view,false,checkpointId)}</div><div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}${button('Back up','save-copy','','title="Includes player data. Use private school storage."')}</div>${fold('Game trends & coaching notes',benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)+A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ bindBoard(view,next=>showHuddleReport(title,reportGame,r,checkpointId,next));
 }
 
 function huddlePanel(label,items,tone,empty){return `<section class="huddle-brief huddle-panel ${tone}"><h2 class="huddle-panel-label">${label}</h2>${items.length?items.map(item=>`<article class="huddle-item"><h3>${esc(item.headline)}</h3>${item.early?'<small class="observation-label">Recorded observation · not an established trend</small>':''}<p class="huddle-evidence">${esc(item.evidence)}</p>${A.mode(current)==='suggestions'?'<p class="huddle-cue">'+esc(item.action)+'</p>':''}</article>`).join(''):'<p class="huddle-empty">'+esc(empty)+'</p>'}</section>`;}

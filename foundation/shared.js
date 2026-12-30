@@ -1,3 +1,5 @@
+import {preferences} from '../offline-app/src/boards.js';
+import {boardDefaults} from './board-settings.js';
 import {openBrief,stint} from './bench-brief.js';
 import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
@@ -83,6 +85,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const panel=add(document.body,'dialog',null,'shared-board');
  panel.setAttribute('aria-label','Shared stats');
  const names=[game.team,game.opponent],crew=game.crew;
+ const boardStore=preferences([uid,program],game.id,boardDefaults(db,uid,program,p.owner===uid));
  if(!p.owner&&crew.colors)applyBrand(panel,crew.colors);
  const can=key=>game.us==null&&crew[['clock','timeout'].includes(key)?'period':key]===uid&&contributor(p,uid);
  const lead=()=>can('period')&&allowed(p,uid,'results');
@@ -270,14 +273,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  if(reports&&game.us==null){
   const brief=tap(receipt,'Huddle',()=>{
    if(!state||game.us!=null)return;
-   openBrief({panel,add,tap,names,crew,read:()=>({state,source,roster,wakeStatus}),go:label=>{
+   openBrief({boardStore,panel,add,tap,names,crew,read:()=>({state,source,roster,wakeStatus}),go:label=>{
     if(label==='Play log'){filter='All';periodOnly=false;playerFilter='';logLimit=30;}
     buttons.find(b=>b.textContent===label)?.click();
    }});
   },'open-brief');
   brief.setAttribute('aria-haspopup','dialog');
  }
- const drawCourt=courtside({add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
+ const drawCourt=courtside({boardStore,add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  // Keep navigation accessible even far down the play log.
  panel.insertBefore(nav,receipt);
  const tools=add(entry,'div',null,'entry-tools');
