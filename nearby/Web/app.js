@@ -6,7 +6,7 @@ const main=document.querySelector('main');
 const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let station=null,online=false,ack=null,code='',message='',side=0,player='',view='Entry',approval='',compare='',problem='',started=false;
-let inFlight=null;
+let inFlight=null,received=false;
 let chain=Promise.resolve(),ui={open:true},activeSheet;
 function job(fn){
  chain=chain.then(fn).catch(error=>{message=error.message||'Check storage and reconnect.';render();});
@@ -17,7 +17,7 @@ async function save(next){
  station=next;
 }
 function offline(){
- online=false;ack=null;inFlight=null;approval=compare='';
+ online=false;received=false;ack=null;inFlight=null;approval=compare='';
 }
 async function send(packet){
  if(!online)return;
@@ -26,7 +26,7 @@ async function send(packet){
 }
 async function sync(){
  const g=station?.game;
- if(!g||!online)return;
+ if(!g||!online||(!host()&&!received))return;
  if(host())await send({type:'board',game:g});
  else {
   await send({type:'ack',game:g.id,rev:g.rev,pending:station.pending.length,ready:station.ready===g.rev});
@@ -47,6 +47,12 @@ async function handle(packet){
  const g=station.game;
  if(host()){
   if(packet.type==='ack'&&packet.game===g.id&&packet.rev===g.rev){ack=packet;return;}
+  // Keep the manager locked until the lead advances the revision. This
+  // prevents a final racing a new play when the manager taps resume.
+  if(packet.type==='resume'&&canFinish(g,online,ack)&&packet.game===g.id&&packet.rev===g.rev){
+   await save({...station,game:{...g,rev:g.rev+1}});
+   await sync();return;
+  }
   if(packet.type!=='play')return;
   let next;
   try{next=apply(g,packet.request,true);}
@@ -57,6 +63,8 @@ async function handle(packet){
   const next=receiveBoard(station,packet.game);
   if(next.pending[0]?.id!==station.pending[0]?.id)problem='';
   if(!g||g.rev!==next.game.rev||station.pending.length!==next.pending.length)await save(next);
+  if(g&&g.line!==next.game.line){player='';activeSheet?.close();}
+  received=true;
   await sync();
  }else if(packet.type==='review'&&packet.id===station.pending[0]?.id){
   problem=String(packet.text);
@@ -67,6 +75,7 @@ window.receive=(type,value)=>job(async()=>{
  if(type==='connected'){
   offline();online=true;message='';problem='';
   if(host())await sync();
+  else if(station.ready!=null)await save({...station,ready:null});
  }else if(type==='lost'||type==='failed'){
   offline();message=value||'Disconnected. Keep both apps open. Retrying nearby…';
  }else if(type==='approve')approval=value;
@@ -306,11 +315,12 @@ function status(root){
    }));
   }
  }
- if(g&&!g.final&&online&&!host()&&!station.pending.length){
+ if(g&&!g.final&&online&&received&&!host()&&!station.pending.length){
   const ready=station.ready===g.rev;
   button(row(root),ready?'Ready · Resume entry':'Ready for final',async()=>{
    if(station.game.rev!==g.rev||station.pending.length)return;
-   await save({...station,ready:ready?null:g.rev});await sync();render();
+   if(ready)return send({type:'resume',game:g.id,rev:g.rev});
+   await save({...station,ready:g.rev});await sync();render();
   });
  }
 }
@@ -329,7 +339,7 @@ function render(){
  }
  head.firstChild.textContent+=' · '+(host()?'Lead':'Manager');
  const g=station.game;
- const matched=online&&g&&(host()?ack?.rev===g.rev&&ack.pending===0:!station.pending.length);
+ const matched=online&&g&&(host()?ack?.rev===g.rev&&ack.pending===0:received&&!station.pending.length);
  add(head,'span',matched?'Synced · Update '+g.rev:online?'Syncing…':'Not connected',matched?'':'warn');
  button(head,'Game options',manage);
  const state=g&&board(g);
@@ -362,7 +372,11 @@ function render(){
  if(view==='Entry'){
   if(!host()&&station.ready===g.rev)add(panel,'p','Waiting for the lead. Resume entry to record more plays.');
   else entry(panel,g,state);
- }else if(view==='Coach')bestFivePanel(panel,sharedFives(state.log),{ui,roster:[],five:[...state.teams[0].five]});
+ }else if(view==='Coach'){
+  const rows=sharedFives(state.log);
+  if(!rows.length)add(panel,'p','Lead iPad → Entry → Set our starting five. Record shots or rebounds to compare groups.');
+  else bestFivePanel(panel,rows,{ui,roster:[],five:[...state.teams[0].five]});
+ }
  else if(view==='Box score')stats(panel,g,state);
  else log(panel,g);
  if(g.final)button(row(panel),'Save game file',exportGame,'primary');

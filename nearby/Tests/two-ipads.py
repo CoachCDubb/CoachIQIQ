@@ -100,6 +100,9 @@ with sync_playwright() as pw:
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     tap(a,'Next period');tap(a,'Start period 2');deliver()
     tap(b,'Ready for final');deliver()
+    tap(b,'Ready · Resume entry');deliver()
+    expect(a.get_by_role('button',name='Finish game',exact=True)).to_have_count(0)
+    tap(b,'Ready for final');deliver()
     tap(a,'Finish game');tap(a,'Save final');deliver()
     assert state(a)['game']==state(b)['game'] and state(a)['game']['final']
     tap(a,'Save game file')
