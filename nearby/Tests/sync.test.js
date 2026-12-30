@@ -58,3 +58,36 @@ test('scheduled game transfer strips account, player and school document identif
  assert.throws(()=>matchup({...fields,roster:['0','0']}));
  assert.throws(()=>matchup({...fields,format:'CoachIQ Nearby 1'}));
 });
+
+import {repair,validate} from '../Web/game.js';
+test('credit edits stay on the same lineup and cannot override an undo or a newer correction',()=>{
+ let g=createGame();
+ g=apply(g,request(g,'five',{kind:'sub',five}));
+ const req=request(g,'rebound',{kind:'oreb',player:'00'});
+ g=apply(g,req,true);
+ const original=g.events[1];
+ g=apply(g,request(g,'swap',{kind:'sub',five:['0','5','2','3','4']}));
+ g=apply(g,request(g,'period',{kind:'period'}));
+ g=repair(g,original,{side:0,player:'0'});
+ assert.deepEqual(g.events[1].edits,[{editor:'lead',side:0,player:'00',made:false,value:0}]);
+ assert.equal(g.events[1].period,1);
+ assert.equal(g.events[1].time,2);
+ assert.equal(board(g).teams[0].players.get('0').oreb,1);
+ assert.equal(apply(g,req,true),g);
+ assert.throws(()=>repair(g,original,{side:0,player:'5'}));
+ assert.throws(()=>repair({...g,final:true},g.events[1],{side:1,player:'00'}));
+ const removed=undo(g,'rebound');
+ assert.throws(()=>repair(removed,removed.events[1],{side:0,player:'5'}));
+ assert.equal(board(removed).teams[0].total.oreb,0);
+ assert.deepEqual(validate(JSON.parse(JSON.stringify(g))),g);
+});
+test('corrupt event identity, point values, authors and periods are rejected on receipt',()=>{
+ let game=createGame();
+ game=apply(game,request(game,'one',{kind:'fg',value:2,made:true,player:'00'}));
+ game=apply(game,request(game,'two',{kind:'ft',value:1,made:true,player:'0'}));
+ for(const patch of [{period:2},{by:'stranger'},{value:3},{id:'one'},{void:1},{made:'false'}]){
+  const other=structuredClone(game);
+  Object.assign(other.events[1],patch);
+  assert.throws(()=>receiveBoard({game,pending:[]},other));
+ }
+});

@@ -83,7 +83,9 @@ function team(rows,n,people,shots){
  const lines=[['All',rows],['Latest '+n,c.groups[0]],['Previous '+n,c.groups[1]],['Within 5 at final',close],
   ...['Home','Away','Neutral'].map(k=>[k,rows.filter(r=>r.site===k)]),['Wins',rows.filter(r=>r.margin>0)],['Losses',rows.filter(r=>r.margin<0)]];
  const trend=c.groups[1].length===n?signed(c.samples[0].margin-c.samples[1].margin)+' margin change vs previous '+n:'Latest '+c.groups[0].length+' finals';
- let html=cards(tile('Record',s.record,streak.current+' streak'),tile('Scored',dec(s.scored),'per game'),tile('Allowed',dec(s.allowed),'per game'),tile('Margin',signed(s.margin),'per game'))+
+ const partial=rows.filter(g=>g.partial).length,only=rows.length-partial-s.covered;
+ const coverage=s.covered===rows.length?'':'<p class="growth-note"><b>'+s.covered+' of '+rows.length+' finals have matching stats.</b> '+[only?only+' score only':'',partial?partial+' with gaps or a different score':''].filter(Boolean).join(' · ')+'. All finals count toward the record.</p>';
+ let html=coverage+cards(tile('Record',s.record,streak.current+' streak'),tile('Scored',dec(s.scored),'per game'),tile('Allowed',dec(s.allowed),'per game'),tile('Margin',signed(s.margin),'per game'))+
   lens(rows,false)+periodReview(shots)+'<h3>Final margins · '+esc(trend)+'</h3>'+chart(rows,false)+feedback(c,n,false)+(s.covered?efficiency(s):'')+leaders(people)+
   '<h3>Team splits</h3>'+table(['Split','Games','Record','For','Against','Margin'],lines.filter(([,g])=>g.length).map(([k,g])=>{
    const r=snapshot(g);return [k,g.length,r.record,dec(r.scored),dec(r.allowed),signed(r.margin)];

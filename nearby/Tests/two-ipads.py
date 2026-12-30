@@ -115,7 +115,7 @@ with sync_playwright() as pw:
     a.get_by_label('Corrected jersey').fill('3')
     a.get_by_label('Shot value').select_option('2')
     expect(a.locator('.repair-preview')).to_contain_text('14 – 15')
-    shot(a,'Correction')
+    if out:a.screenshot(path=Path(out)/'Correction.png')
     tap(a,'Save correction');deliver()
     assert state(a)['game']==state(b)['game']
     fixed=state(a)['game']['events'][1]
@@ -125,6 +125,12 @@ with sync_playwright() as pw:
     expect(a.locator('.period-grid')).to_contain_text('Emberbay · 14')
     expect(a.locator('.scroll-box').first).to_contain_text('No jersey')
     shot(a,'Box-score')
+    tap(a,'Find missing jerseys')
+    expect(a.locator('.log')).not_to_have_count(0)
+    assert all('#' not in line for line in a.locator('.log strong').all_text_contents())
+    tap(a,'Corrections')
+    expect(a.locator('.log')).to_have_count(1)
+    tap(a,'Entry')
     tap(b,'Ready for final');deliver()
     tap(b,'Ready · Resume entry');deliver()
     expect(a.get_by_role('button',name='Finish game',exact=True)).to_have_count(0)

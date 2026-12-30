@@ -4,7 +4,7 @@ Use a fictional program and a paper scorebook for the first scrimmage. CoachIQ h
 
 ## Before you travel
 
-1. Confirm **LIVE 23D** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
+1. Confirm **LIVE 23E** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
 2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.
@@ -14,7 +14,7 @@ Use a fictional program and a paper scorebook for the first scrimmage. CoachIQ h
 
 - Keep Wi-Fi and Bluetooth switched on. You can disconnect from the gym network and turn off cellular and Personal Hotspot. The direct connection carries plays even when neither device has internet.
 - Wait for **Synced** on both. On the lead tap **Set our starting five**. Select five jerseys and confirm. Select the team and jersey before each stat. The team stays selected. A stat without a jersey goes to the team only.
-- Use **Change five** after substitutions. The lead can reassign stats in **Game options** and correct the play log with **Undo**. Wait for both iPads to sync before changing the five, duties or period.
+- Use **Change five** after substitutions. The lead can reassign stats in **Game options**. For a wrong jersey, team or shot, tap **Correct** on the last play or in **Play log**. Check the score preview before saving. Use **Undo** only to remove a play. Use **Box score → Find missing jerseys** to check team-only entries. Wait for both iPads to sync before changing the five, duties or period.
 - **Synced** refers to the two iPads. **Saved on this iPad · Waiting for school sync** means the school account is behind. Keep scoring. The lead retries automatically when online, signed in with the same program open.
 - If the iPads separate, plays wait locally. Keep both apps open. If the link does not return, use **Game options → Pair again** on both and enter the new code. After a restart use the lead’s new code and **Reconnect to lead** on the manager. Never enter a waiting play twice. If duties, period or lineup changed, compare the play with your book before discarding or correcting it.
 

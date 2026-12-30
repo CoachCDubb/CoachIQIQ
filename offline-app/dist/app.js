@@ -1951,19 +1951,28 @@ function scoreCheck(g){
  const {score}=M.totals(g);
  const gaps=(g.trackingGaps||[]).filter(x=>!x.resolved).length;
  const rows=M.periodScores(g);
+ const ledger=M.scoringLedger(g);
+ const flags=['our','opponent'].map(k=>{
+  const r=ledger[k],name=esc(k==='our'?g.team:g.opponent);
+  const notes=[];
+  if(r.unassigned)notes.push(r.unassigned+(r.unassigned===1?' point':' points')+' without a jersey');
+  if(r.adjustment)notes.push('scoreboard correction '+(r.adjustment>0?'+':'')+r.adjustment);
+  if(r.unexplained||r.credited+r.unassigned+r.adjustment!==score[k])notes.push('shot records and score disagree. Review plays before sharing');
+  return notes.length?'<p><b>'+name+'</b> · '+notes.join(' · ')+'</p>':'';
+ }).join('');
  const missing=M.missingScorers(g).length,boards=M.missingRebounds(g).length;
- const review=button('Review plays','review')+(missing?button('Scoring plays without a player · '+missing,'missing-scorers'):'')+
+ const review=button('Review plays','review')+(missing?button('Shots without a jersey · '+missing,'missing-scorers'):'')+
   (boards?button('Rebounds without a player · '+boards,'missing-boards','','data-scope="all"'):'');
  return `<section class="check-score"><h3>${esc(g.team)} ${score.our} – ${score.opponent} ${esc(g.opponent)}</h3>
  ${statsTable(['Period',g.team,g.opponent],rows.map(r=>[esc(periodName({...g,period:r.period})),r.our,r.opponent]))}
- ${g.scoreAdjustments.length?'<p>Period scores include technical free throws and scoreboard corrections.</p>':''}
+ ${flags}
  ${gaps?'<p role="alert">Tracking gaps · '+gaps+'. Review the missing stretches before sharing stats.</p>':''}
  <div class="actions">${review}</div></section>`;
 }
 function showFinish(){
  const {score}=M.totals(current);
  modal('Finish and save this game',`<form id="finishForm">${scoreCheck(current)}
- <p>Compare both scores with the official scorebook. Finish on this iPad saves the final here. You can send the result after you reconnect.</p>
+ <p>Check the scorebook before saving. You can send the final when you reconnect.</p>
  <div class="form-grid">${field('Our final score','finalOur',score.our,'number','min="0" required')}${field('Opponent final score','finalOpponent',score.opponent,'number','min="0" required')}</div>
  <p role="status" id="finishNote"></p>
  <div class="form-footer">${button('Keep tracking','close')}<button class="mint" type="submit">Finish on this iPad</button></div></form>`);
@@ -1971,6 +1980,11 @@ function showFinish(){
  function check(){
   const our=Number($('finalOur').value),opp=Number($('finalOpponent').value);
   const changed=our!==score.our||opp!==score.opponent;
+  const invalid=[$('finalOur'),$('finalOpponent')].some(input=>!Number.isInteger(input.valueAsNumber)||input.valueAsNumber<0||input.valueAsNumber>999);
+  if(invalid){
+   $('finishNote').textContent='Enter both scores as whole numbers from 0 to 999.';
+   submit.disabled=true;return;
+  }
   $('finishNote').textContent=our===opp?'The score is tied. Keep tracking for overtime or correct the score.':changed?'The official score differs from the recorded score. This changes the final only. Player stats and possessions stay the same.':'';
   submit.textContent=changed?'Save different final score':'Finish on this iPad';
   submit.disabled=our===opp;

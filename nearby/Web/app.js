@@ -10,7 +10,7 @@ const main=document.querySelector('main');
 const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let station=null,online=false,ack=null,code='',message='',side=0,player='',view='Entry',approval='',compare='',problem='',started=false;
-let schoolNote="",wake;
+let schoolNote="",wake,logFilter='All plays';
 let inFlight=null,received=false;
 let chain=Promise.resolve(),ui={open:true},activeSheet;
 function job(fn){
@@ -267,15 +267,22 @@ async function record(play,base,token=id()){
 }
 function lineup(g,floor){
  const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
+ const hint=add(d,'p','');
  const grid=row(d,'row jerseys'),bar=row(d),extra=field(bar,'Add jersey','',true);
  extra.maxLength=3;
- button(bar,'Add',()=>{if(/^\d{1,3}$/.test(extra.value)){numbers.add(extra.value);extra.value='';draw();}});
+ button(bar,'Add',()=>{
+  if(!/^\d{1,3}$/.test(extra.value)){hint.textContent='Enter a jersey number using up to three digits.';return;}
+  numbers.add(extra.value);
+  if(picked.size<5)picked.add(extra.value);
+  extra.value='';draw();
+ });
  const buttons=row(d);
  button(buttons,'Cancel',()=>d.close());
  const ok=button(buttons,'Confirm five',async()=>{
   d.close();await record({kind:'sub',five:[...picked]},g);
  },'primary');
  function draw(){
+  hint.textContent=picked.size===5?'To substitute, tap the player coming out, then the player going in.':'Choose '+(5-picked.size)+' more. Highlighted jerseys are on the floor.';
   grid.replaceChildren();
   for(const n of numbers){
    const pick=button(grid,'#'+n,()=>{if(picked.has(n))picked.delete(n);else if(picked.size<5)picked.add(n);draw();});
@@ -303,7 +310,8 @@ function entry(root,g,state){
   button(row(d),'Select',()=>{if(/^\d{1,3}$/.test(n.value)){player=n.value;d.close();render();}});
   button(row(d),'Cancel',()=>d.close());
  });
- add(root,'h2',(side?g.opponent:g.team)+(player?' · #'+player:' · Team only'));
+ const who=!side&&player&&station.binding?.roster.find(r=>r.jersey===player)?.name;
+ add(root,'h2',(side?g.opponent:g.team)+(player?' · #'+player+(who?' '+who:''):' · Team only'));
  const grid=row(root,'grid');
  function stat(label,play){
   const selected={...play,side,player};
@@ -333,8 +341,14 @@ function correctPlay(g,e){
 }
 function log(root,g){
  const latest=g.events.findLast(e=>!e.void);
- if(!latest)add(root,'p','Plays will appear here as you record them.');
- for(const e of [...g.events].reverse()){
+ if(!latest&&!g.events.length){add(root,'p','Plays will appear here as you record them.');return;}
+ const filters={'All plays':()=>true,'This period':e=>e.period===g.period,
+  'No jersey':e=>editable(e)&&!e.player,'Corrections':e=>e.void||e.edits?.length};
+ const bar=row(root);
+ for(const name of Object.keys(filters))button(bar,name,()=>{logFilter=name;render();}).setAttribute('aria-pressed',String(logFilter===name));
+ const plays=g.events.filter(filters[logFilter]);
+ if(!plays.length)add(root,'p',logFilter==='No jersey'?'Every recorded stat has a player.':'No plays in this view.');
+ for(const e of plays.reverse()){
   const line=row(root,'log'),info=add(line,'div');
   add(info,'strong','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
   if(e.edits?.length){
@@ -361,13 +375,17 @@ function review(root,g,state){
  }
  for(const text of [...audit.issues,...audit.notes])add(root,'div',text,'notice');
  if(!g.final&&host()&&(audit.notes.length||audit.issues.length)){
-  button(row(root),'Review plays',()=>{activeSheet?.close();view='Play log';render();});
+  const missing=state.log.some(e=>editable(e)&&!e.player);
+  const bar=row(root);
+  if(missing)button(bar,'Find missing jerseys',()=>{activeSheet?.close();logFilter='No jersey';view='Play log';render();});
+  button(bar,'Review plays',()=>{activeSheet?.close();logFilter='All plays';view='Play log';render();});
  }
  return audit;
 }
 function finalReview(g,state){
  const d=sheet('Confirm final score');
  const audit=review(d,g,state);
+ if(audit.sides[0].score===audit.sides[1].score)add(d,'p','Tie game. Go back and start the next period if you need overtime.','notice');
  add(d,'p','Compare both teams with the official book. Saving closes scoring on both iPads.');
  const bar=row(d);
  button(bar,'Back',()=>d.close());
@@ -469,11 +487,17 @@ function render(){
    await record({kind:'period'},g);
   })).disabled=!matched;
   const ok=canFinish(g,online,ack);
-  button(bar,ok?'Finish game':'Waiting for manager to finish',()=>finalReview(g,state),'primary').disabled=!ok;
+  if(ok)button(bar,'Finish game',()=>finalReview(g,state),'primary');
+  else button(bar,'How to finish',()=>{const d=sheet('Finish together');
+   add(d,'p','1. Check that both iPads show Synced and compare the scorebook.');
+   add(d,'p','2. Manager taps Ready for final.');
+   add(d,'p','3. Lead taps Finish game, checks each period and saves the final.');
+   button(row(d),'Back to game',()=>d.close(),'primary');
+  });
  }
  const nav=add(main,'nav');
  for(const name of [...(g.final?[]:['Entry']),'Coach','Box score','Play log'])
-  button(nav,name,()=>{view=name;render();}).setAttribute('aria-pressed',String(view===name));
+  button(nav,name,()=>{logFilter='All plays';view=name;render();}).setAttribute('aria-pressed',String(view===name));
  const panel=add(main,'section');
  if(view==='Entry'){
   if(!host()&&station.ready===g.rev)add(panel,'p','Waiting for the lead. Resume entry to record more plays.');

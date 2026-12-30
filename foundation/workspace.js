@@ -82,6 +82,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   action('Copy staff game link','staff-game'),
+  ipad&&solo?action('Online staff setup','devices'):'',
   open&&basketball&&solo&&results&&!ipad?action('Save for nearby iPads','nearby-file'):'',
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',
@@ -89,7 +90,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   solo&&results?action(open?'Enter score':'Edit score','score'):''
  ].join('');
  const remove=head?action('Remove game','delete'):'';
- const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball&&!g.crew?.ipad?action(head?'Assign stats':'My iPad','devices'):'')+
+ const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball&&!ipad&&!g.crew?.ipad?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const mark=opponentLogo?.(g);
