@@ -541,7 +541,7 @@ main:has(#credentials){max-width:932px;margin:clamp(16px,5vh,54px) auto}
 .shot-queue h3{margin:0;font-size:17px}
 .shot-queue button{margin-top:6px}
 .shared-board .spot-picker{width:min(94vw,65dvh,600px);padding:16px}
-.spot-picker svg{cursor:crosshair;touch-action:manipulation}
+.spot-picker svg{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
 .clock-strip button:not(.primary),.clock-strip input{background:#eef5fa;color:#102942}
 .clock-strip details[open]{max-width:100%}
 .clock-strip details[open] button{margin:4px}

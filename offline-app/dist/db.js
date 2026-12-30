@@ -25,7 +25,10 @@ export async function putGame(game,expectedRevision,board=false,knownMatches=nul
   }
   else{
    if(current.transferLocked)throw Error('Locked results cannot be reopened for editing.');
-   store.put({id:slot(game.id,current.revision),previous:current,board});
+   // Keep the real previous revision for recovery when an arrow
+   // change carries a pending rebound across an extra save.
+   store.put({id:slot(game.id,current.revision),previous:current,board:!!board,
+    reboundBefore:board&&typeof board==='object'?board:undefined});
    store.delete('PREVIOUS-'+game.id);
   }
  }
@@ -74,6 +77,7 @@ export async function pendingRebound(game){
  const shot=game.possessions.at(-1)?.playEvents?.at(-1);
  if(!/^miss[23]$/.test(shot?.type)||shot.rebound)return null;
  const row=await snapshot(game,1);
+ if(row?.reboundBefore)return row.reboundBefore;
  return row?.board&&row.previous.possessions.length+1===game.possessions.length?row.previous:null;
 }
 

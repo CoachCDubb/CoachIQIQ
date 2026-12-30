@@ -78,7 +78,10 @@ def check_courtside(browser, url):
     page.tap('#modal .close')
     page.keyboard.press('3')
     expect(scores).to_have_text(['2', '3'])
+    page.tap('.jump-arrow [data-side=our]')
+    expect(page.locator('.jump-arrow [data-side=our]')).to_have_attribute("aria-pressed","true")
     page.tap('[data-action=undo-quick]')
+    expect(page.locator('.jump-arrow [data-side=our]')).to_have_attribute("aria-pressed","true")
     expect(scores).to_have_text(['2', '0'])
     page.tap('[data-action=enable-keys]')
     page.keyboard.press('3')
@@ -237,13 +240,13 @@ def check_bonus(browser, url):
     page.context.close()
 
 
-def check_player_choices(browser, url):
-    page = browser.new_page(viewport={"width": 768, "height": 1024}, has_touch=True)
+def open_player_game(browser, url):
+    page = browser.new_page(viewport={"width": 1280, "height": 800}, has_touch=True)
     page.set_default_timeout(6000)
     page.goto(url)
     page.evaluate("""async () => {
         const M=await import('./model.js'), B=await import('./basketball.js'), D=await import('./db.js');
-        const g=M.createGame({team:'Blue',opponent:'East',gameDate:'2026-12-26'});
+        const g=M.createGame({team:'Emberbay Comets',opponent:'Flintvale',gameDate:'2026-12-26'});
         B.apply(g,{...B.preset('Standard'),assist:true,lineups:true});
         g.ourRoster=['44','12','21','3','2','11','0','15','7','1','17','18'].map(jersey=>({jersey,name:'Player '+jersey}));
         g.opponentRoster=[{jersey:'22',name:'East'},{jersey:'4',name:'West'}];
@@ -254,6 +257,55 @@ def check_player_choices(browser, url):
     }""")
     page.reload()
     page.locator("[data-action=open]").first.tap()
+    return page
+
+
+def check_moving_drop(browser, url):
+    page=open_player_game(browser, url)
+    roles=page.locator(".ball-role")
+    left=page.locator(".jump-arrow [data-side=our]")
+    right=page.locator(".jump-arrow [data-side=opponent]")
+    expect(roles).to_have_text(["Offense","Defense"])
+    left.tap()
+    expect(left).to_have_attribute("aria-pressed","true")
+    right.tap()
+    expect(right).to_have_attribute("aria-pressed","true")
+    expect(left).to_have_attribute("aria-pressed","false")
+    expect(roles).to_have_text(["Offense","Defense"])
+    for width in [390,768,1280]:
+        page.set_viewport_size({"width":width,"height":800})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert left.bounding_box()["width"] >= 44
+    page.click('[data-action=make]')
+    photo=page.locator('[data-player="3"] img')
+    expect(photo).to_be_visible()
+    rect=page.locator('#shotSurface svg').bounding_box()
+    photo.hover()
+    page.mouse.down()
+    page.mouse.move(rect["x"]+2,rect["y"]+2)
+    page.mouse.move(rect["x"]-10,rect["y"]+50)
+    page.mouse.up()
+    expect(page.locator(".shot-ghost")).to_have_count(0)
+    expect(page.locator("#shotSurface")).to_be_visible()
+    photo.hover()
+    page.mouse.down()
+    page.mouse.move(rect["x"]+8,rect["y"]+10)
+    page.mouse.move(rect["x"]+rect["width"]*.5,rect["y"]+rect["height"]*.2)
+    page.mouse.up()
+    page.mouse.move(5,5)
+    expect(page.locator(".scoreboard strong")).to_have_text(["2","0"])
+    expect(roles).to_have_text(["Defense","Offense"])
+    expect(right).to_have_attribute("aria-pressed","true")
+    plays=page.evaluate("""async()=> (await (await import('./db.js')).listGames())[0].possessions.flatMap(p=>p.playEvents)""")
+    assert len(plays)==1 and plays[0]["jersey"]=="3", plays
+    spot=plays[0]["spot"]
+    assert abs(spot["x"]-250)<=2 and abs(spot["y"]-84)<=2, spot
+    page.context.close()
+
+
+def check_player_choices(browser, url):
+    page=open_player_game(browser, url)
+    page.set_viewport_size({"width":768,"height":1024})
     cards=page.locator(".shot-cards [data-player]:visible b")
     five=["#0","#3","#12","#21","#44"]
     page.tap('[data-action=points][data-points="0"]')
@@ -280,10 +332,16 @@ def check_player_choices(browser, url):
     expect(bar).to_have_count(0)
     page.tap('[data-action=make]')
     expect(cards).to_have_text(['#4','#22'])
+    page.tap('.shot-cards [data-player="4"]')
+    court=page.locator("#shotSurface")
+    rect=court.bounding_box()
+    court.tap(position={"x":rect["width"]*.5,"y":rect["height"]*.18})
+    expect(page.locator(".scoreboard strong")).to_have_text(["2","2"])
     page.close()
 
 
 def exercise(browser, url):
+    check_moving_drop(browser, url)
     check_player_choices(browser, url)
     check_desk(browser, url)
     check_desk(browser, url, restart=True)
@@ -390,6 +448,8 @@ def exercise(browser, url):
     expect(profile.locator(".pulse-play")).to_have_count(1)
     expect(profile.locator(".pulse")).to_contain_text("Rebound pending")
     profile.tap(".pulse [data-close]")
+    profile.tap(".jump-arrow [data-side=opponent]")
+    expect(profile.locator(".jump-arrow [data-side=opponent]")).to_have_attribute("aria-pressed","true")
     profile.reload()
     profile.locator("[data-action=open]").first.tap()
     expect(profile.locator("#boardBar")).to_be_visible()

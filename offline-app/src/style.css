@@ -678,3 +678,33 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .game-recap .recap-row{display:grid;grid-template-columns:minmax(140px,1fr) 2fr;gap:16px;padding:10px 12px}
 .game-recap .recap-row:nth-child(even){background:var(--secondary,var(--bg));border-radius:9px}
 @media(max-width:580px){.game-recap .recap-row{grid-template-columns:1fr;gap:4px}}
+
+/* Live ball and alternating possession are independent. */
+@media screen {
+ .courtside~.scoreboard .score-team.on-ball small:before{display:none}
+ .score-team .ball-role{grid-column:1/-1;display:block;width:100%;text-align:center;
+  font-size:clamp(14px,1.9vw,22px);line-height:1.25;font-weight:900;letter-spacing:.06em;
+  background:#254465;color:#fff;text-transform:uppercase;border-radius:8px;padding:6px 0;margin-top:6px}
+ .score-team.on-ball .ball-role{background:#9bf4c2;color:#062d25}
+ .courtside~.scoreboard .score-team p{grid-row:2}
+ .courtside~.scoreboard .score-team:last-child p{grid-column:2}
+ .jump-arrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:3px auto 0;width:clamp(100px,17vw,160px)}
+ .jump-arrow span{grid-column:1/-1;letter-spacing:0;font-size:12px;line-height:1.15;color:white;text-transform:none}
+ .scoreboard .jump-arrow button{display:grid;place-items:center;min-width:0;padding:4px;min-height:46px;
+  border:1px solid #91a8bf;border-radius:10px;background:#152e45;color:#c9dcec}
+ .jump-arrow svg{width:100%;max-width:47px;height:30px;fill:currentColor;pointer-events:none}
+ .scoreboard .jump-arrow button[aria-pressed=true]{background:#ffbd58;color:#101f33;border-color:#ffdc98}
+ .scoreboard .jump-arrow button:focus-visible{outline:3px solid white;outline-offset:2px}
+ .tracker .side-switch button[data-action=side]{font-size:16px;font-weight:800}
+ .court-team small{font-size:15px}
+ .shot-board #shotSurface,.shot-board .shooter-card{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .shooter-card img,.shot-board svg{-webkit-user-drag:none;pointer-events:none}
+ .shot-ghost:after{content:"";position:absolute;left:50%;top:calc(100% + 17px);transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:#ff902c;border:2px solid white;box-shadow:0 0 0 2px #12283c}
+}
+@media screen and (max-width:700px){
+ .courtside~.scoreboard{grid-template-columns:minmax(0,1fr) minmax(100px,29%) minmax(0,1fr)}
+ .score-team .ball-role{order:1;font-size:clamp(12px,3.6vw,17px);letter-spacing:.02em;margin:0}
+ .jump-arrow{width:100%}
+ .jump-arrow span{font-size:11px}
+ .tracker .side-switch button[data-action=side]{font-size:14px}
+}

@@ -484,17 +484,32 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const picker=add(panel,'dialog',null,'spot-picker');
   picker.setAttribute('aria-label','Shot location');
   add(picker,'h3',names[e.side]+' · '+describePlay(e));
-  add(picker,'p','Tap the court where the shot was taken. The attempt is already recorded.');
+  add(picker,'p','Tap or drag and release at the shot location. The attempt is already recorded.');
   const surface=add(picker,'div');surface.innerHTML=chart(state,e.side);
   const svg=surface.querySelector('svg');
-  svg.onclick=ev=>{
+  let pointer=null;
+  svg.ondragstart=ev=>ev.preventDefault();
+  svg.onpointerdown=ev=>{
+   if(!ev.isPrimary||ev.button!==0||pointer!==null)return;
+   svg.setPointerCapture(ev.pointerId);
+   pointer=ev.pointerId;
+  };
+  svg.onpointercancel=svg.onlostpointercapture=svg.onpointerup=ev=>{
+   if(ev.pointerId!==pointer)return;
+   pointer=null;
+   if(ev.type==='pointerup')mark(ev);
+  };
+  svg.onclick=ev=>{if(ev.detail===0)mark(ev);};
+  function mark(ev){
+   if(!picker.open)return;
    const rect=svg.getBoundingClientRect();
+   if(ev.clientX<rect.left||ev.clientX>rect.right||ev.clientY<rect.top||ev.clientY>rect.bottom)return;
    const coord=(v,min,size)=>Math.max(0,Math.min(100,Math.round(100*(v-min)/size)));
    if(!state.spots.has(e.id)&&state.log.some(row=>row.id===e.id&&!row.void&&row.side===e.side&&row.edits?.length===e.edits?.length)){
     submit('spot',{shot:e.id,side:e.side,period:e.period,x:coord(ev.clientX,rect.left,rect.width),y:coord(ev.clientY,rect.top,rect.height)});
    }else note('Shot changed on another station. Review the play log.');
    picker.close();
-  };
+  }
   tap(picker,'Mark later',()=>picker.close());
   picker.onclose=()=>picker.remove();picker.showModal();
  }
