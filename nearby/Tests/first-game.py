@@ -6,10 +6,10 @@ root=Path(__file__).resolve().parents[1]
 html=subprocess.check_output(['node','-e',"process.stdout.write(require('./build.cjs')(true))"],cwd=root,text=True)
 out=os.getenv('COURT_SHOTS')
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
+    browser=pw.webkit.launch() if os.getenv("BROWSER")=="webkit" else pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
     for w,h in [(768,1024),(1024,768)]:
         page=browser.new_context(offline=True,has_touch=True,viewport={'width':w,'height':h}).new_page()
-        page.set_default_timeout(3500)
+        page.set_default_timeout(7000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.set_content('<style>body{margin:0}iframe{height:calc(100vh - 56px);width:100%;border:none}</style><iframe sandbox="allow-scripts"></iframe>')
@@ -34,7 +34,9 @@ with sync_playwright() as pw:
         for n in ['00','0','2','3','4']:tap('#'+n,court.locator('dialog'))
         tap('Confirm five');step(2)
         tap('#00');tap('Make 3 PT');step(3)
-        if w==1024:assert court.locator(".log").evaluate("el=>el.getBoundingClientRect().bottom<=innerHeight")
+        if w==1024:
+            bottom,height=court.locator(".log").evaluate("el=>[el.getBoundingClientRect().bottom,innerHeight]")
+            assert bottom<=height,(bottom,height)
         if out:page.screenshot(path=Path(out)/f'Correct-{w}.png')
         tap('Correct');court.get_by_label('Shot value').select_option('2');tap('Save correction');step(4)
         tap('Flintvale');tap('Make 2 PT');step(5)

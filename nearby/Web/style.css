@@ -67,7 +67,9 @@ header button{color:#102640}
  .score .team{display:flex;align-items:center;justify-content:center;gap:14px}
  .score strong{font-size:30px}
  button{padding:7px 10px;min-height:46px}
- .row,.grid,nav,h2,.first-tip{margin:5px 0}
+ .row,.grid,nav,h2,.first-tip{margin:4px 0}
+ .guide{margin-top:5px;padding-block:5px}
+ .grid button{line-height:1.22}
  .log{padding:4px 0}
 }
 @media(min-width:980px){
