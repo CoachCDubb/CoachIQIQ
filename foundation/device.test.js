@@ -846,3 +846,20 @@ test('start steps never offer team creation or imports to assistants',()=>{
  assert.deepEqual(links({member:true,teams:true,games:true}),['nav','walkthrough','pilot']);
  assert.deepEqual(links({member:true,owner:true,teams:true}),['onboard','nav','pilot']);
 });
+
+import {toolWords} from './launch.js';
+import {questions} from './coach-help.js';
+test('plain questions find permitted tools and never introduce extra staff actions',()=>{
+ const p={owner:'head',members:['head','staff'],staff:{staff:{}} ,teams:['Varsity']};
+ function find(query,uid='head'){
+  const terms=toolWords(query);
+  return destinations(p,uid,true).filter(([label,,,hints])=>terms.length&&terms.every(t=>(label+' '+hints).toLowerCase().includes(t))).map(([label])=>label);
+ }
+ for(const [q,title] of [['How do I upload my roster?', 'Season setup'],['Where is my Coach Board?', 'Settings'],['Can I connect a second iPad?', 'Settings'],['How do I check Wi-Fi?', 'Device checks'],['bigger buttons','Coach help'],['Where do I change my password?', 'Account & privacy'],['back up my data','Backup & recovery']]){
+  assert.ok(find(q).includes(title),q);
+ }
+ assert.deepEqual(find('upload my roster','staff'),[]);
+ assert.deepEqual(find('where is my'),[]);
+ assert.ok(questions.some(([q,a])=>q.includes('Wi-Fi')&&a.includes('Synced')));
+ assert.ok(searchLessons('what if my internet drops').some(r=>r[2]==='Handle lost Wi-Fi'));
+});

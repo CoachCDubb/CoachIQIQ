@@ -21,7 +21,7 @@ function zoneList(root,s){
   add(el,'small',areaLine(a));
   const meter=add(el,'i');meter.style.width=(100*a.n/s.mapped.length)+'%';
  }
- if(!s.mapped.length)add(list,'p','No mapped attempts for this selection.');
+ if(!s.mapped.length)add(list,'p','No shots have a recorded location for these filters.');
 }
 function periods(root,patterns){
  const {all,periods}=patterns;
@@ -39,7 +39,7 @@ function periods(root,patterns){
  picker.onchange=draw;draw();
  if(periods.length)table(root,['Period','Games','FG','3PT','3PT share','eFG'],periods.map(s=>
   [s.period,s.games,fg(s),threes(s),pct(s.share),pct(s.efg)]));
- add(root,'small','Games count logs with an opponent attempt in that period. Periods follow each game’s format. Zone bars show share of mapped attempts. The arc is a reference.');
+ add(root,'small','A game counts if the opponent took a shot in this period. Bars show how often they shot from each area, using shots with recorded locations. The arc is a guide.');
 }
 export function patternBoard(root,r){
  const {all,latest,prior,shifts,recurring}=r.patterns;
@@ -52,7 +52,7 @@ export function patternBoard(root,r){
   add(panel,'h3','Last meeting vs earlier games');
   table(panel,['Sample','FG','3PT','3PT share','eFG'],[latest,prior].map((s,i)=>[i?'Earlier':'Last meeting',fg(s),threes(s),pct(s.share),pct(s.efg)]));
   for(const s of shifts)add(panel,'p',s.label+' moved '+(s.delta>0?'up ':'down ')+Math.abs(s.delta)+' percentage points. Check the matchups and shot selection on film.','scout-flag');
-  add(panel,'small','Changes are flagged from 10 percentage points with 15 or more attempts in each group. Effective FG gives extra weight to made threes.');
+  add(panel,'small','A change is highlighted when it reaches 10 percentage points and both groups have at least 15 shots. Effective field goal percentage gives a made three 1½ times the weight of a made two.');
  }
  for(const a of recurring)add(panel,'p',a.label+' · '+areaLine(a)+' · At least three attempts in '+a.games+' games.','scout-flag');
  periods(panel,r.patterns);

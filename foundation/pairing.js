@@ -8,7 +8,7 @@ export function pairingScreen(db,user,container){
  const title=document.createElement('h2'),info=document.createElement('p'),pin=document.createElement('code');
  const retry=document.createElement('button');
  const help=document.createElement('p');
- help.textContent='On the coach’s device, open Game Day → Assign stats. Publish the manager’s duties, then enter this code on their card. Leave this tab open.';
+ help.textContent='Leave this screen open and show the code to your coach. On the coach’s device, open Game Day → Assign stats. Publish the assignments, then enter this code on the manager’s card.';
  const remaining=document.createElement('strong');
  remaining.className='pair-time';
  let tick;
@@ -48,7 +48,7 @@ export function pairingScreen(db,user,container){
     }
    },()=>{
     if(done||current!==ref)return;
-    stopClock();pin.textContent='';info.textContent='Pairing interrupted. Request a new code.';
+    stopClock();pin.textContent='';info.textContent='This iPad didn’t finish connecting. Get a new code and show it to your coach.';
    });
   }catch{info.textContent='Could not get a pairing code. Check your connection.';}
   finally{retry.disabled=false;}

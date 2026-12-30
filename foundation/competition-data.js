@@ -61,11 +61,11 @@ export function handout(rows,crew){
 export function stationTips(crew,user){
  const has=k=>!!user&&crew?.[k]===user;
  const tips=[];
- if(has('period'))tips.push('Pause the clock. Compare each iPad’s score, revision and pending count before advancing or posting.');
+ if(has('period'))tips.push('Pause the clock if you use it. Before changing periods or posting the final, check that scores and revision numbers match and no plays are pending.');
  if(has('fg')||has('ft'))tips.push('Pick the team and jersey before each make or miss. Reselect the shooter for the second free throw.');
  if(has('sub'))tips.push('Confirm five in Rotation. In Entry use Quick sub, select one out and one in, then check the new five.');
- if(has('spot'))tips.push(has('fg')?'Tap the court after the shot or choose Map later.':'Map the attempt from the shot queue. The scorer has already entered the shot.');
- if(has('oreb')||has('dreb'))tips.push('Credit the team that secured the ball. Use offensive when the shooting team keeps it, defensive when possession changes.');
+ if(has('spot'))tips.push(has('fg')?'Tap the court after the shot or choose Map later.':'Choose the recorded shot and tap its location on the court. Do not enter the shot again.');
+ if(has('oreb')||has('dreb'))tips.push('Pick the team that got the rebound. Use offensive if the shooting team keeps the ball and defensive if the other team gets it.');
  if(has('foul')||has('teamFoul'))tips.push('Personal fouls go to the player. Use a team-only foul when the book gives no individual foul. Never enter both for one call.');
  if(crew?.goals?.some((_,i)=>has('goal'+i)))tips.push('Use the assigned game plan controls once per opportunity. Check progress at timeouts.');
  if(!tips.length)tips.push('Review your assignments and verify the game and team before entry. Ask the lead to change duties if needed.');

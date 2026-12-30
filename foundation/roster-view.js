@@ -80,7 +80,7 @@ function profile(body,person,program,{games,issues},school,db,owner){
   }
   table(body,['Season / team',...fields],[['Career',...totals],...[...groups.values()].map(list=>
    [(list[0].season||'Unlabeled')+' · '+list[0].team,...summary(list)])]);
-  add(body,'p','Listed means on the saved roster. Credited means at least one recorded statistical entry. Missing credits do not establish playing time. Games with tracking gaps: '+rows.filter(r=>r.gaps).length+'.');
+  add(body,'p','Listed means the player was on the roster. Credited means someone recorded a stat for them. A player can still have played without recording a stat. Games with tracking gaps: '+rows.filter(r=>r.gaps).length+'.');
   if(rows.length>5){
    add(body,'h3','Recent development');
    table(body,['Roster entries',...fields],[['Latest five',...summary(rows.slice(0,5))],['Previous group',...summary(rows.slice(5,10))]]);
@@ -96,7 +96,7 @@ function profile(body,person,program,{games,issues},school,db,owner){
   }
  }
  add(body,'h3','Player evaluation');
- add(body,'p','Notes are for this printout only. Leaving the profile clears them.').className='no-print';
+ add(body,'p','Print before leaving this profile. These notes are erased when you leave.').className='no-print';
  for(const label of ['Strengths','Development priority','Next practice goal']){
   const field=add(body,'label',label);
   const note=add(field,'textarea');
@@ -146,7 +146,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
    if(person)profile(body,person,program,loaded,p,db,owner);
    else reviewLinks();
   }catch{
-   if(active())message.textContent='Unable to load the profile. Check results access and connectivity.';
+   if(active())message.textContent='Can’t open this player. Check Wi-Fi and ask the head coach if you have access to results.';
   }
  }
  function capacity(root,players,selected){

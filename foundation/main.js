@@ -69,12 +69,12 @@ function action(button,task){
    if(button.isConnected&&typeof result==='string')say(result);
   }catch(error){
    if(button.isConnected)say(({
-    'auth/invalid-credential':'Check your email and password or use Google.',
-    'auth/invalid-login-credentials':'Check your email and password or use Google.',
-    'auth/email-already-in-use':'Try signing in or resetting your password.',
-    'auth/popup-closed-by-user':'Google sign-in canceled.',
-    'auth/weak-password':'Choose a longer password.',
-    'permission-denied':'Access denied. Check your program role and Firestore rules.'
+    'auth/invalid-credential':'Check your email and password. If you used Google before, tap Continue with Google.',
+    'auth/invalid-login-credentials':'Check your email and password. If you used Google before, tap Continue with Google.',
+    'auth/email-already-in-use':'This email already has an account. Sign in or reset your password.',
+    'auth/popup-closed-by-user':'Google sign-in stopped. Tap Continue with Google to try again.',
+    'auth/weak-password':'Use a longer password and try again.',
+    'permission-denied':'You don’t have access to this action. Check which account you signed in with, then ask the head coach for access.'
    })[error.code]||'Could not finish. Check your connection and try again. '+(error.code||''));
   }finally{button.disabled=false;}
  };
@@ -101,7 +101,7 @@ function login(create=false){
  <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
  </g></svg></div>
  <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
- ${staffRoute(location.hash)?'<p class="staff-callout">Open this game with your staff account. The link requires program access.</p>':''}
+ ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
  <p class="coach-intro">Coaches, sign in with your team account. Invited staff and players, open your private link first.</p>
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
@@ -127,7 +127,7 @@ function login(create=false){
  el('switch').onclick=()=>{say('');login(!create);};
  click('pairBench',async()=>{
   try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
-  catch{return 'Pairing unavailable. Check the connection and ask the coach to enable Anonymous sign-in.';}
+  catch{return 'This iPad could not connect. Check Wi-Fi and try Pair iPad again. If it still fails, ask your CoachIQ administrator to check Anonymous sign-in.';}
  });
  click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
  submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
@@ -154,7 +154,7 @@ function show(user){
   stop=pairingScreen(db,user,el('content'));return;
  }
  if(!user.emailVerified){
-  el('content').innerHTML='<p>Verify your email to open a program. Send the link, open it in your inbox, then return here.</p><button class="primary" id="verify">Send verification email</button><button id="check">I verified my email</button>';
+  el('content').innerHTML='<p>Confirm your email first. Send the link, open it in your email, then return to CoachIQ.</p><button class="primary" id="verify">Send verification email</button><button id="check">I verified my email</button>';
   click('verify',async()=>{await sendEmailVerification(user);return 'Check your inbox and spam folder.';});
   click('check',async()=>{
    await user.reload();
@@ -239,7 +239,7 @@ function workspace(user){
  }
  function showGame(id){
   if(!games.some(g=>g.id===id)){
-   notice='Game unavailable. Check the program or ask the coach for a current link.';
+   notice='Can’t find this game. Check the school and team, or ask the coach for a new link.';
    draw();return;
   }
   highlight=id;page=games.find(g=>g.id===id).us!=null?'History':'Game Day';filter='';search='';draw();
@@ -289,11 +289,11 @@ function workspace(user){
   if(!box)return;
   const counts=waiting();
   box.replaceChildren();box.hidden=counts?.size===0;
-  if(!counts){box.textContent='Browser storage unavailable. Check site storage before recording plays.';return;}
+  if(!counts){box.textContent='This device can’t save plays right now. Pause scoring and check the space available on this device.';return;}
   for(const [game,n] of counts){
    const match=games.find(g=>g.id===game);
    const line=document.createElement('div');
-   line.textContent=n+' local '+(n===1?'change':'changes')+' to check. Keep this browser signed in. ';
+   line.textContent=n+' local '+(n===1?'change':'changes')+' to check on this device. Stay signed in. Reconnect and check the play log. Do not enter the play twice. ';
    if(match?.crew){
     const button=document.createElement('button');
     button.textContent='Review '+match.team+' vs '+match.opponent;
@@ -471,7 +471,7 @@ function workspace(user){
    html+=btn('Reopen on this device · '+saved.team+' vs '+saved.opponent,'resume','','primary');
   }
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
-  if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your program will appear after approval.</p>';
+  if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your team will appear here when the head coach approves you.</p>';
   if(notice)html+='<div role="status" class="launch-note">'+safe(notice)+btn('Dismiss','dismiss')+'</div>';
   if(!p&&!status.programs&&(!join||joined))html+='<div class="first-program"><small>GET STARTED</small><h2>Set up your team</h2><p>Head coach? Choose + Program and enter your school, season and first team.</p><p>Joining a staff? Open the private invitation link from your head coach.</p>'+btn('Try a practice game','rehearse')+'</div>';
   else if(p){
@@ -522,7 +522,7 @@ function workspace(user){
      html+='<div class="bench-next">'+fixture(selected,options,true)+pregame(p,selected,uid,btn,safe)+'</div>';
     }
     html+=
-    '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and use Find game, or ask for the staff game link under More. It does not grant access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
+    '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and tap Find game or tool. Your coach can also send you a game link from More. You still need staff access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
    }
    if(page==='History'||page==='Game Day')html+=shortcuts;
    if(page==='History'){
@@ -585,12 +585,12 @@ function workspace(user){
     html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
-    if(head&&options.basketball)html+=setting('Teams','Coach Board','Choose live, timeout and halftime cards and alerts for your program.',btn('Customize Coach Board','coach-board'));
+    if(head&&options.basketball)html+=setting('Teams','Coach Board','Pick what your coaches see during play, at timeouts and at halftime. Set when alerts appear.',btn('Customize Coach Board','coach-board'));
     if(head&&options.basketball)html+=setting('Teams','Competition setup','Check rosters and prepare iPads. Use Season setup to import roster and schedule documents.',btn('Competition setup','launch','','primary')+(teams.length?btn('Season setup','onboard'):''));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Adjust light or dark mode and check offline storage, connection and app updates.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
+    html+=setting('Settings','This device','Change screen colors or check whether this iPad can save games without Wi-Fi.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
     if(options.basketball)html+=setting('Game Day','Coach help','Learn a task or rehearse without changing a score. Use the walkthrough to check your own program.',btn('Video lessons','lessons')+btn('Try a practice game','rehearse')+btn('Program walkthrough','walkthrough'));
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
@@ -599,7 +599,7 @@ function workspace(user){
     html+='</div>';
    }
    if(page==='Staff'){
-    if(head)html+=`<h2>Invite staff</h2><p>Send the link privately. Approve only verified emails you recognize.</p>${btn('Copy invitation link','invite','','primary')}
+    if(head)html+=`<h2>Invite staff</h2><p>Send the invitation privately to each staff member. Approve only verified email addresses you recognize.</p>${btn('Copy invitation link','invite','','primary')}
     ${requests.map(r=>`<div class="row">${safe(r.email)}${btn('Review','review',r.id)}${btn('Decline','decline',r.id)}</div>`).join('')}`;
     html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe((p.staff?.[id]?.role||'Assistant coach')+' · '+accessLine(p,id))}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
    }
@@ -764,7 +764,7 @@ function workspace(user){
         });
        }catch{throw Error('Could not save. Reconnect and reopen to check for changes.');}
       }
-      try{localStorage.setItem(key,JSON.stringify(prefs));}catch{throw Error('Device preferences unavailable. Check browser storage.');}
+      try{localStorage.setItem(key,JSON.stringify(prefs));}catch{throw Error('Couldn’t save this setting. Check the space available on this device.');}
       if(!closed&&active?.id===ref.id)draw();
      }});
    }
@@ -822,7 +822,7 @@ function workspace(user){
     const counts=waiting();
     settingsPanel=center({mode:act,user,p,id:active.id,games,go:perform,preferred:preferred(),
      project:app.options.projectId,production:IS_PRODUCTION,
-     pending:!counts?'Local queue unavailable.':counts.size?counts.size+' games have local changes here.':'No pending shared plays detected here for this program and account.',
+     pending:!counts?'Can’t check for unsent plays. Keep this browser open.':counts.size?counts.size+(counts.size===1?' game has':' games have')+' changes to check on this device.':'There are no shared plays waiting to send from this account and program on this device.',
      setDefault:value=>value?localStorage.setItem(prefKey,value):localStorage.removeItem(prefKey),
      reset:()=>sendPasswordResetEmail(auth,user.email),
      tabOnly:async()=>{
@@ -834,7 +834,7 @@ function workspace(user){
    if(act==='out'){
     let outstanding=true;
     try{outstanding=pendingCounts(localStorage,null,uid).size>0;}catch{}
-    if(outstanding&&!confirm('Check local plays across all programs before leaving. You will need the same browser and account to recover them. Sign out anyway?'))return;
+    if(outstanding&&!confirm('Some plays may still be on this device. Stay signed in and check Shared stats for each program first. If you sign out, you’ll need this browser and account to recover them. Sign out anyway?'))return;
     await setPersistence(auth,browserSessionPersistence);
     return await signOut(auth);
    }
@@ -1014,7 +1014,7 @@ function workspace(user){
     });
    }
    if(act==='delete'&&waiting()?.has(id)){
-    alert('Review local plays in Shared stats before removing this game.');return;
+    alert('Open Shared stats and check for unsent plays before removing this game.');return;
    }
    if(act==='delete'&&confirm('Remove this game, score, game plan and all cloud backups?')){
     const batch=writeBatch(db);

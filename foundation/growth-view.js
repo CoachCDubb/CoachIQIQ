@@ -58,7 +58,7 @@ function comparePlayers(people,index,peer){
    return [rows.length,...Object.values(metrics).map(read=>rows.length?dec(read(t)/rows.length):'—'),...shooting(t)];
   });
   data=table(['Per game',...pair.map(p=>p.label)],['Games credited',...Object.keys(metrics),...shotHead].map((k,i)=>[k,columns[0][i],columns[1][i]]))+
-   '<p>Each player’s complete games with credits. Shooting uses pooled attempts. Playing time and opponents can differ.</p>';
+   '<p>Only complete games with a stat for that player count. Shooting percentages use all shots from those games. Minutes and opponents may differ.</p>';
  }
  return '<details '+(peer!=null?'open':'')+'><summary>Compare players</summary>'+select+data+'</details>';
 }
@@ -73,7 +73,7 @@ function feedback(c,n,player){
  shifts.push(...c.changes.filter(x=>x[2]==='per game').sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])));
  const describe=x=>x[2]==='pp'?pct(x[3])+' → '+pct(x[4]):dec(x[3])+' → '+dec(x[4])+' per game';
  const best=shifts.find(x=>x[1]>0),review=shifts.find(x=>x[1]<0);
- if(!best&&!review)return '<p>No clear shooting shift. Check shot volume and coverage in each group.</p>';
+ if(!best&&!review)return '<p>No clear change in shooting. Compare how many shots each group took and how many were recorded.</p>';
  return '<div class="growth-reads">'+[best,review].map((x,i)=>x?'<div><small>'+(i?'REVIEW':'BUILD ON')+'</small><strong>'+esc(x[0])+'</strong>'+describe(x)+'</div>':'').join('')+'</div>';
 }
 function team(rows,n,people,shots){
@@ -122,7 +122,7 @@ function playerCard(p,n,total,metric,compare,rows,shots){
   compare+goalPanel()+'<h3>Development · per credited game</h3>'+table(['Group','Games','PTS','REB','AST','TO','STL','BLK','PF'],groups.map(([label,g])=>{
    const t=totals(g);return [label,g.length,...[t.pts,t.oreb+t.dreb,t.ast,t.to,t.stl,t.blk,t.foul].map(v=>dec(v/g.length))];
   }))+'<h3>Shooting profile</h3>'+table(['Group',...shotHead],groups.map(([label,g])=>[label,...shooting(totals(g))]))+
-  '<p>Three-point share · '+pct(rates(s).mix)+' of shots &nbsp; / &nbsp; AST per turnover · '+dec(rates(s).ratio)+'</p>'+
+  '<p>Three-point share · '+pct(rates(s).mix)+' of shots &nbsp; / &nbsp; Assists per turnover · '+dec(rates(s).ratio)+'</p>'+
   log;
 }
 export function mountGrowth(root,rows,name,legacy){

@@ -6,10 +6,10 @@ export const rules={
  hot:['Consecutive makes by one player',3,10],cold:['Consecutive misses by one player',4,10],
  boards:['Opponent offensive rebounds in their last 5 possessions',3,10],glass:['How many of our last 6 possessions included an offensive rebound',4,6],
  losses:['Our turnovers in our last 5 possessions',3,5],pressure:['Opponent turnovers in their last 7 possessions',4,7],
- paint:['Our possessions without a paint touch',4,12],lift:['Paint touch PPP advantage · minimum 4 each',0.5,3,0.1],
- transition:['Transition points allowed this period',10,40],drive:['Straight scores off right-hand drives',3,8],
- rim:['Paint makes allowed in last 7 located shots',5,7],outside:['Missed threes in last 9 threes',7,9],
- efficiency:['Opponent points per possession over their last 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
+ paint:['Our possessions without a paint touch',4,12],lift:['Extra points per possession with a paint touch · at least 4 possessions with and 4 without',0.5,3,0.1],
+ transition:['Transition points allowed this period',10,40],drive:['Consecutive opponent scores on drives to the right',3,8],
+ rim:['Opponent baskets in the paint among their last 7 shots with locations',5,7],outside:['Missed threes in last 9 threes',7,9],
+ efficiency:['Opponent points per possession over their last 10',1.2,4,0.1],goal:['Goals on target · minimum possessions by both teams combined',10,50]
 };
 rules.periodLoss=['Our turnovers this period',4,20];
 rules.ftMiss=['Our consecutive missed free throws',3,12];

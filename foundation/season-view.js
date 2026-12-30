@@ -27,14 +27,14 @@ function recentForm({recent,prior},player){
  if(player){
   return '<h3>'+esc(player)+' · Recent credits</h3>'+
    table(['Team games','Pts','FG','3FG','FT','REB','TO','PF'],windows.map(([k,list])=>[k+' '+list.length,...playerWindow(list,player)]))+
-   '<p>Totals use credited plays in each group of team games. Missing credits do not establish playing time.</p>';
+   '<p>Totals count stats recorded for each player. No stats does not mean the player sat out.</p>';
  }
  const rows=windows.map(([k,list])=>{
   const a=aggregate(list);
   const avg=side=>(list.reduce((n,g)=>n+g.finalScore[side],0)/list.length).toFixed(1);
   return [k+' '+list.length,a.record,avg('our'),avg('opponent'),a.attack,a.defense,a.lossRate];
  });
- return '<h3>Last five vs. previous five</h3>'+table(['Games','Record','Scored / game','Allowed / game','Off PPP','Def PPP','TO%'],rows);
+ return '<h3>Last 5 games compared with the 5 before them</h3>'+table(['Games','Record','Scored / game','Allowed / game','Points scored per possession','Points allowed per possession','Turnover %'],rows);
 }
 
 export function analysisHTML(all,state){
@@ -58,7 +58,7 @@ export function analysisHTML(all,state){
  if(state.tab==='Players'){
   const players=linkedPlayers(games,state.program);
   if(players.size){
-   extra='<h2>Program players</h2><p>Linked totals follow a player through number changes. Listed counts roster entries. Credited counts games with recorded stats.</p>'+
+   extra='<h2>Program players</h2><p>Changing jersey numbers does not split a linked player’s totals. Listed counts games on the roster. Credited counts games with a recorded stat.</p>'+
     table(['Player','Jerseys','Listed','Credited','Pts','FG','2FG','3FG','FT','OREB','DREB','TO','PF'],
      [...players].map(([id,rows])=>[rows[0].name+' · '+id.slice(0,8),unique(rows.map(r=>'#'+r.jersey)).join(', '),...summary(rows)]))+
     '<aside>Open Players in the program for a full career report. The breakdown below groups all credits by game-day jersey and name, including unlinked games.</aside>';
@@ -70,8 +70,8 @@ export function analysisHTML(all,state){
    const report=scout(games);
    extra='<h3>'+esc(state.opponent)+' · Scouting report</h3>'+
     table(['Scorer','Games credited','Pts','FG','3FG'],report.players)+
-    '<p>'+report.unassigned+' points without a shooter credit. Actions can overlap.</p>'+
-    table(['Action','Trips','Pts','PPP'],report.actions);
+    '<p>'+report.unassigned+' points with no scorer named. One play can count in more than one category.</p>'+
+    table(['Action','Possessions','Points','Points per possession'],report.actions);
   }else extra='<aside>Choose an opponent to see credited scorers and scoring actions.</aside>';
  }
  const html=dashboard(games,previous,state,{esc,select,table});
@@ -85,7 +85,7 @@ function explore(target,{games,issues},team,preferred,total,program,opponent){
  target.innerHTML='<p class="coverage">'+games.length+' of '+total+' finals with usable backups</p>'+
   (issues.length?'<details><summary>Review '+issues.length+' coverage notes</summary>'+table(['Date','Opponent','Status'],issues)+'</details>':'');
  if(!games.length){
-  target.insertAdjacentHTML('beforeend','<p>Check the date range and connection. Detailed stats require a backed-up final.</p>');
+  target.insertAdjacentHTML('beforeend','<p>Check the dates and your connection. To see detailed stats, finish a game and save its backup online.</p>');
   return;
  }
  const area=document.createElement('div');

@@ -74,7 +74,7 @@ function tagReads(scouting){
    if(!good&&!poor)continue;
    const title=kind==='matchup'?(good?'Keep ':'Review ')+label:
     kind==='coverage'?(good?'Stay with ':'Revisit ')+label:(good?'Go back to ':'Adjust ')+label;
-   reads.push({good,title,detail:row.points+' points '+(offense?'scored':'allowed')+' in '+row.count+' tagged possessions · '+fmt(ppp)+' PPP',count:row.count});
+   reads.push({good,title,detail:row.points+' points '+(offense?'scored':'allowed')+' in '+row.count+' tagged possessions · '+fmt(ppp)+' points per possession',count:row.count});
   }
  }
  return reads.sort((a,b)=>b.count-a.count);

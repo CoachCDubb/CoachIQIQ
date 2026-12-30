@@ -163,7 +163,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const draftBook=new Map();
  let last=null,half=0,lastPlay='',lastLineup='',defer=false;
  let periodOnly=false,filter='All',logLimit=30,playerFilter='',focusMode=false;
- const hint='Choose team → jersey → stat. Skip the jersey for team credit.';
+ const hint='Tap the team, then the jersey number, then the stat. Skip the number to count it for the team only.';
  const undoLast=tap(receipt,'Undo last',()=>{
   const e=undoTarget(state,lastPlay,source.pending,uid,can);
   if(e)undo(e);
@@ -184,11 +184,11 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    store.submit(e,true);
    if(lastPlay===e.id)lastPlay='';
    last=null;note('Undid '+describePlay(e)+' · '+names[e.side]);
-  }catch{note('Undo could not be queued.');}
+  }catch{note('Undo did not save. Check the play log before trying again.');}
  }
  async function changePeriod(entry,undo=false){
   if(locked||!source?.data||source.pending.length||source.failed||source.cached||!navigator.onLine)
-   return note('Reconnect and finish syncing before changing periods.');
+   return note('Reconnect and wait for Synced on every iPad before changing periods.');
   locked=true;
   note('Checking the period with the server…');
   try{
@@ -222,7 +222,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(updated.us!==game.us||updated.them!==game.them||updated.revision!==game.revision){game=updated;tab=completed;content.scrollTop=0;nav.querySelector('[data-assign]')?.remove();render();}
  };
  const atRisk=()=>locked||source?.pending.length||source?.busy||source?.failed;
- const mayClose=()=>!atRisk()||confirm('This board has unfinished changes. Keep it open until synced whenever possible. Close anyway?');
+ const mayClose=()=>!atRisk()||confirm('Some changes may still need to send. Keep this screen open until it says Synced. Close anyway?');
  tap(top,'Close',()=>{if(mayClose())panel.close();});
  panel.oncancel=e=>{if(!mayClose())e.preventDefault();};
  function warnExit(e){
@@ -452,7 +452,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   function advance(seconds){
    if(seconds&&!overtime(state,seconds))return note('Check the current score and period first.');
    if(!state||!source?.data||source.pending.length||source.failed||source.cached||!navigator.onLine||locked)
-    return note('Reconnect and finish syncing before changing periods.');
+    return note('Reconnect and wait for Synced on every iPad before changing periods.');
    if(rotation(state.log).running)return note('Pause the game clock before changing periods.');
    if(state.period>=30)return note('Period limit reached.');
    const score=state.teams.map(t=>t.total.pts).join(' – ');
@@ -608,13 +608,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   info.replaceChildren();feed.replaceChildren();
   if(source.unreadable)add(feed,'p','Local storage needs review. A saved entry could not be read. Keep this browser open, compare the play log with the scorebook and contact the lead.');
   if(source.canArchive)tap(feed,'Set aside unreadable entries',()=>{
-   if(!confirm('Have you reconciled the play log with the official book? Keep damaged entries in this browser outside the sync queue. They will never sync automatically.'))return;
+   if(!confirm('Compare the play log with the official scorebook first. Keep unreadable plays only in this browser? They will never send automatically.'))return;
    try{if(store.archive())return;}catch{}
    alert('Unable to set aside all entries. Check browser storage and reopen the board online.');
   });
   if(source.listenerFailed)add(feed,'p','Board connection stopped. Check your access and reopen this board online.');
   if(pending.length&&(failed||final||pending.some(q=>q.version!==crew.version))){
-   add(feed,'p','Review unsynced entries. Assignments may have changed. Confirm the play log before discarding.');
+   add(feed,'p','These plays haven’t been sent. Check your assignments and compare the play log before removing anything.');
    if(!final&&!source.listenerFailed)tap(feed,'Retry sync',store.retry);
    for(const q of pending.filter(q=>final||q.version!==crew.version||source.rejected.has(q.id)))tap(feed,'Discard local '+(q.undo?'undo · ':'')+describe(q.entry),()=>{
     if(confirm('Discard this unsynced change from this browser?'))store.discard(q.id);
@@ -643,7 +643,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(tab==='Report'&&final&&reports){
    if(data.revision!==game.revision)add(info,'p','Waiting for the final play log. Reconnect to load the report.');
    else if(state.teams[0].total.pts!==game.us||state.teams[1].total.pts!==game.them)
-    add(info,'p','Posted score differs from the play log. Compare the official book in Box score before sharing.','connection-note');
+    add(info,'p','The posted score and recorded plays disagree. Compare Box score with the official scorebook before sharing.','connection-note');
    else {
     mountRecap(info,sharedData(game,state),brand(p));
     if(p.owner)tap(info,'Score graphic',()=>finalArt(game,p));

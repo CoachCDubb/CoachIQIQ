@@ -21,6 +21,13 @@ export function connection(status,online){
  return {label:'Connected',note:''};
 }
 
+// Normalize questions only for tool labels. Game names and dates keep their own search.
+export function toolWords(query){
+ const filler=new Set('how do does can i we my the our a an to is where what please find me for want need get on in'.split(' '));
+ const aliases={uploading:'upload',importing:'import',load:'import',sheet:'sheets',pictures:'picture',photos:'photos',logos:'logo',rosters:'roster',schedules:'schedule',players:'player',ipads:'ipad',devices:'device',substitutions:'substitution',managers:'manager',bigger:'larger',connect:'pair',pairing:'pair',syncing:'sync',recover:'recovery',backups:'backup',games:'game'};
+ return query.toLowerCase().replace(/\bwi[ -]?fi\b/g,'wifi').replace(/\bback up\b/g,'backup').replace(/\blog in\b/g,'sign in').split(/[^a-z0-9]+/).filter(w=>w&&!filler.has(w)).map(w=>Object.hasOwn(aliases,w)?aliases[w]:w);
+}
+
 export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
  const modal=document.createElement('dialog');
  modal.className='game-finder';
@@ -33,16 +40,16 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
  let limit=16;
  function render(){
   const found=searchGames(rows(),input.value,day);
-  const words=input.value.toLowerCase().trim().split(/\s+/);
+  const words=toolWords(input.value);
   shortcuts.replaceChildren();
   const tools=links().filter(([label,act,id,hints])=>input.value.trim()?
-   words.every(word=>(label+' '+hints).toLowerCase().includes(word)):
+   words.length>0&&words.every(word=>(label+' '+hints).toLowerCase().includes(word)):
    ['Players','Scouting','Practice','Settings','Device checks'].includes(label));
   for(const [label,act,id] of tools){
    const jump=document.createElement('button');jump.textContent=label;
    jump.onclick=()=>{modal.close();go(act,id);};shortcuts.append(jump);
   }
-  modal.querySelector('p').textContent=found.length?found.length+' games · Enter opens the first result':tools.length?'Enter opens '+tools[0][0]:'No matches. Try a date, opponent or tool name. Your staff permissions control which tools appear.';
+  modal.querySelector('p').textContent=found.length?found.length+(found.length===1?' game':' games')+' · Tap a game to open it':tools.length?'Tap a matching tool to open it':'No matches. Try a date, opponent or tool name. Your staff permissions control which tools appear.';
   list.replaceChildren();
   for(const g of found.slice(0,limit)){
    const button=document.createElement('button');

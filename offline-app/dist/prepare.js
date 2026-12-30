@@ -25,11 +25,11 @@ export async function prepareOffline({openDB,serviceWorker,storage,uuid,MessageC
   await cacheOfflineFiles({cacheStorage,fetchAsset,baseURL,version,onProgress,timeoutMs});
   onProgress('2 of 3 · Activating offline app files…');
   const registration=await withDeadline(serviceWorker.register('./sw.js',{scope:'./'}),'The browser did not finish registering the offline app. Open the link directly in Safari and retry while online.',timeoutMs);
-  const worker=await withDeadline(activatedWorker(registration,serviceWorker),'The offline worker did not activate. Stay online, reload GameDay directly in Safari, and retry. Offline opening is not ready.',timeoutMs);
-  if(!worker)throw Error('No active offline worker was found. Offline opening is not ready.');
+  const worker=await withDeadline(activatedWorker(registration,serviceWorker),'Offline mode did not activate. Stay online, reload GameDay directly in Safari, and retry. Offline opening is not ready.',timeoutMs);
+  if(!worker)throw Error('This device can’t reopen GameDay offline yet. Stay online, reload and try again.');
   onProgress('3 of 3 · Verifying every saved app file…');
   const channel=new MessageChannel();let result;
-  try{result=await withDeadline(new Promise((resolve,reject)=>{channel.port1.onmessage=e=>resolve(e.data);channel.port1.onmessageerror=()=>reject(Error('The offline verification response could not be read.'));worker.postMessage({type:'VERIFY_CACHE'},[channel.port2]);}),'The offline worker did not answer the file check. Keep internet on and retry.',timeoutMs);}finally{channel.port1.close();}
+  try{result=await withDeadline(new Promise((resolve,reject)=>{channel.port1.onmessage=e=>resolve(e.data);channel.port1.onmessageerror=()=>reject(Error('Couldn’t check the saved files. Stay online and try again.'));worker.postMessage({type:'VERIFY_CACHE'},[channel.port2]);}),'Checking the saved files took too long. Stay online and try again.',timeoutMs);}finally{channel.port1.close();}
   if(!result?.ready)throw Error('Some offline app files are missing. Keep internet on, reload, and retry. Offline opening is not ready.');
   if(version&&result.version!==version)throw Error('An older offline version is still active. Close every GameDay tab and the Home Screen app, reopen while online, and retry.');
   // Persistence permission is optional; failure cannot erase a completed cache check.

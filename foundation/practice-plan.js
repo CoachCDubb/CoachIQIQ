@@ -106,7 +106,7 @@ function attendanceEditor(ctx,item){
  const controls=[];
  function render(){
   controls.length=0;marks.replaceChildren();
-  if(!data.roll.length)add(marks,'p','No active players for this team. Add players in the directory.');
+  if(!data.roll.length)add(marks,'p','No active players on this team. Open Players and check the roster.');
   for(const row of data.roll){
    const mark=field(marks,'#'+row.jersey+' · '+row.name,row.playerId,row.mark,attendance);
    mark.onchange=()=>row.mark=mark.value;
@@ -115,11 +115,11 @@ function attendanceEditor(ctx,item){
  }
  if(!data.roll.length)data.roll=captureRoll(ctx.players,data.team);
  render();
- button(tools,'Mark unmarked present',()=>{
+ button(tools,'Mark everyone left as present',()=>{
   for(const control of controls)if(control.value==='Unmarked'){control.value='Present';control.onchange();}
  });
  button(tools,'Include new players',()=>{data.roll=captureRoll(ctx.players,data.team,data.roll);render();});
- add(form,'p','The first save keeps this roll with the practice. Completed practices count toward attendance totals.','p-muted');
+ add(form,'p','Save to keep this attendance list with the practice. Mark the practice Completed to include it in attendance totals.','p-muted');
  submit(form,'Save attendance',async()=>planView(ctx,await ctx.write('plan',data,item)));
 }
 
@@ -190,7 +190,7 @@ function runPractice(ctx,item){
   data.blocks.forEach((x,j)=>button(steps,(x.done?'✓ ':'')+(j+1)+'. '+x.title,()=>select(j),j===i));
  }
  select(index);
- add(form,'p','Switching blocks pauses the timer on this device. Save to share reps, completion and notes.','p-muted');
+ add(form,'p','Changing drills pauses this timer. Tap Save so staff can see completed drills, repetitions and notes.','p-muted');
  field(form,'Practice recap','recap',data.recap,'textarea',2000);
  field(form,'Status','state',data.state,states);
  submit(form,'Save session',async v=>{
@@ -218,7 +218,7 @@ export function planView(ctx,item){
   button(tools,'Save as template',()=>{
    const form=ctx.screen('Save as template');
    field(form,'Template name','title',d.title).required=true;
-   add(form,'p','Copies the agenda and staff assignments. Attendance, session notes and completion stay with the original.');
+   add(form,'p','The template copies drills and staff assignments. Attendance, notes and results stay with this practice.');
    submit(form,'Save template',async v=>{
     await ctx.write('template',{...templateOf(d),title:v.title.trim()});
     ctx.home('Library');

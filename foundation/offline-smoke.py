@@ -66,6 +66,8 @@ with sync_playwright() as pw:
     guide=page.locator('dialog.coach-help')
     def learn(text):
         guide.get_by_role('button',name=text,exact=True).tap()
+    guide.get_by_text('What if Wi-Fi drops?',exact=True).tap()
+    expect(guide.locator('details[open]')).to_contain_text('Keep the game open')
     learn('Start practice game')
     learn('#12 Lee')
     expect(guide.locator('.lesson-feedback')).to_contain_text('No change')
@@ -169,7 +171,7 @@ with sync_playwright() as pw:
         page.locator('.fixture .match-more summary').first.tap()
     page.locator('[data-act=pregame]').first.tap()
     expect(page.locator('.tour .tipoff-steps')).to_contain_text('East')
-    expect(page.locator('.tour-status')).to_contain_text('Local saving passed')
+    expect(page.locator('.tour-status')).to_contain_text('This iPad can save plays')
     page.locator('.tour-top button').tap()
     page.tap('[data-act=walkthrough]')
     tour=page.locator('dialog.tour')
@@ -190,7 +192,7 @@ with sync_playwright() as pw:
     page.tap('[data-act=find]')
     page.get_by_label('Search all teams').fill('roster')
     expect(page.locator('.finder-links')).to_contain_text('Players')
-    for query,target in [('import schedule','Season setup'),('pair ipad','Settings'),('video','Film Room in History'),('help','Program walkthrough')]:
+    for query,target in [('How do I upload my roster?', 'Season setup'),('import schedule','Season setup'),('pair ipad','Settings'),('video','Film Room in History'),('help','Program walkthrough')]:
         page.get_by_label('Search all teams').fill(query)
         expect(page.locator('.finder-links')).to_contain_text(target)
     page.get_by_label('Search all teams').fill('East Varsity')
@@ -209,7 +211,7 @@ with sync_playwright() as pw:
     outsider=browser.new_context(has_touch=True)
     stranger=outsider.new_page()
     stranger.goto(link)
-    expect(stranger.locator('.staff-callout')).to_contain_text('staff account')
+    expect(stranger.locator('.staff-callout')).to_contain_text('email your coach approved')
     register(stranger,'unassigned@example.org')
     expect(stranger.locator('.launch-note')).to_contain_text('requires staff access')
     expect(stranger.locator('.fixture')).to_have_count(0)
@@ -365,7 +367,7 @@ with sync_playwright() as pw:
     old_frame.locator('[data-action=points][data-points="3"]').tap()
     expect(old_frame.locator('.scoreboard strong').first).to_have_text('9')
     context.set_offline(False)
-    expect(old_page.locator('[data-backup]')).to_contain_text('Another tracker',timeout=25000)
+    expect(old_page.locator('[data-backup]')).to_contain_text('Another device is recording',timeout=25000)
     replacement.set_offline(True)
     frame.locator('[data-action=points][data-points="2"]').tap()
     expect(frame.locator('.scoreboard strong').first).to_have_text('8')
@@ -422,7 +424,7 @@ with sync_playwright() as pw:
     patch_payload({'stringValue':'invalid'})
     try:
         center.get_by_text('Review cloud copies',exact=True).tap()
-        expect(recovery).to_contain_text('Latest save unavailable')
+        expect(recovery).to_contain_text('Can’t open the latest save')
         recovery.get_by_text('Previous cloud copies').tap()
         expect(recovery).to_contain_text('Varsity 6 – 2 East')
         expect(recovery.get_by_text('Take over on this device')).to_have_count(0)
@@ -641,7 +643,7 @@ with sync_playwright() as pw:
     tap('Attendance')
     expect(practice.locator('.p-marks')).to_contain_text('Taylor Hill')
     expect(practice.locator('.p-marks')).not_to_contain_text('Jordan Lee')
-    tap('Mark unmarked present')
+    tap('Mark everyone left as present')
     tap('Save attendance')
     tap('Run practice')
     tap('Success')
@@ -850,7 +852,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20E')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20F')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -870,7 +872,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 20E\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 20F\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1385,7 +1387,7 @@ with sync_playwright() as pw:
     guest.get_by_text('3 pts',exact=True).first.tap()
     guest.get_by_text('Coach',exact=True).tap()
     guest.get_by_text('Play calls, coverages & matchups',exact=True).tap()
-    expect(guest.locator('.coach-more[open]')).to_contain_text('3.00 PPP')
+    expect(guest.locator('.coach-more[open]')).to_contain_text('3.00 points per possession')
     guest.get_by_text('Entry',exact=True).tap()
     guest.get_by_role('button',name='Yes',exact=True).tap()
     guest.get_by_role('button',name='N/A',exact=True).tap()

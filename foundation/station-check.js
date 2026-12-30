@@ -68,7 +68,7 @@ export function openStationCheck(panel,add,tap,program,game,read,verify,duties,c
   'Use a separate test program and a fresh 0–0 game. Assign the manager defensive rebounds and personal fouls. Pick your team on both screens.',
   'Lead · Make 2 PT. Manager · Personal fouls. Both should show 2–0 and one foul.',
   'Manager · Disconnect Wi-Fi and cellular. Record one defensive rebound. Check Review pending plays. Keep Safari open.',
-  'Lead · Make FT while the manager is offline. Reconnect the manager and wait for both screens to show 3–0.',
+  'Lead · Record a made free throw while the manager is offline. Reconnect the manager and wait for both screens to show 3–0.',
   'Check both iPads again. Verify one rebound in Box score. Undo it once in Play log and verify it disappears from both totals.',
   'Confirm every iPad before the lead posts the test final. Manager access ends on posting.'
  ])add(details,'p',line);
@@ -83,10 +83,10 @@ export function openStationCheck(panel,add,tap,program,game,read,verify,duties,c
   const ready=result==='Server confirmed';
   status.dataset.ready=String(ready);
   status.textContent=ready?result+' · '+proof.at:result==='Run a server check'?(running?'Checking server…':error||result):result;
-  message.textContent=local===false?'Local saving failed. Pause entry and check available storage.':
+  message.textContent=local===false?'Stop recording plays. This device can’t save them. Check available storage.':
    result==='Check other tabs'?'Another tab may have unsent plays for this account. Open the game there and wait for Synced.':
-   ready?'No pending plays here. On every iPad, match the score, period, plan and revision. Check again after any change.':
-   pending?'Keep this tab open. Reconnect and review pending plays. Do not enter them again on another iPad.':
+   ready?'All plays on this iPad have been sent. Make sure the score, period, plan number and revision number match on every iPad.':
+   pending?'Keep this screen open. Reconnect and tap Review pending plays. Do not record them again on another iPad.':
    source?.failed?'Check the play log and sync warnings before posting.':
    'Wait for a connection and check again. If the plan differs, reopen the board online.';
   check.disabled=running||!navigator.onLine;

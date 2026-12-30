@@ -22,12 +22,12 @@ export function previewRoster(rows,players,teams,fallback,uuid=()=>crypto.random
   let old;
   if(id){
    old=players.find(p=>p.id===id);
-   if(!old)fail('Player ID is not in this program. Download a fresh roster.');
+   if(!old)fail('This player doesn’t match a record at this school. Download the current roster and edit that copy.');
   }else{
    const matches=[...result.values()].filter(p=>key(p.name)===key(name));
    if(matches.length){
     if(matches.length!==1||matches[0].team!==team||matches[0].jersey!==jersey)
-     fail('A player with this name exists. Download the current roster to edit by ID or add a namesake manually.');
+     fail('A player already has this name. Edit their row in the current roster file. If this is a different player, add them manually in Players.');
     old=matches[0];
    }
   }
@@ -35,7 +35,7 @@ export function previewRoster(rows,players,teams,fallback,uuid=()=>crypto.random
    position:choice(positions,position||old?.position||'Unspecified'),
    status:choice(statuses,status||old?.status||'Active'),year:year||old?.year||''};
   if(!next.position||!next.status)fail('Choose a position and status from the template menus.');
-  if(seen.has(next.id))fail('This player occurs twice. Use one row per player.');
+  if(seen.has(next.id))fail('This player appears twice. Keep one row and remove the duplicate.');
   seen.add(next.id);
   const same=old&&columns(old).every((v,i)=>v===columns(next)[i]);
   if(old&&!same&&!id)fail('Download the current roster to update existing players by ID.');

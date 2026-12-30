@@ -83,7 +83,7 @@ function possessions(parent,{game,log,periods}){
    add(row,'strong',isTurnover(p)?'Turnover':p.points+' pts');
    const events=(p.playEvents||[]).map(e=>(e.jersey!=null&&e.jersey!==''?'#'+e.jersey+' ':'')+
     (tags.get(e.type)||String(e.type).replace(/([A-Z0-9])/g,' $1').toLowerCase()));
-   add(row,'div',events.join(' · ')||'No event detail recorded');
+   add(row,'div',events.join(' · ')||'No play details recorded');
   }
   more.hidden=rows.length<=limit;
  }
@@ -101,7 +101,7 @@ function render(body,match,data){
  add(title,'small',match.day+' · FINAL · REV '+game.revision);
  add(title,'h2',game.team+' '+our+' – '+opponent+' '+game.opponent);
  if(changed)add(body,'aside','The posted score is now '+match.us+'–'+match.them+'. This report uses the original tracked final.');
- if(!reconciled)add(body,'aside','Recorded periods do not add up to the saved final. Check score adjustments and missing plays.');
+ if(!reconciled)add(body,'aside','The period scores don’t add up to the final score. Check for score corrections or missing plays.');
  if(quality.gaps)add(body,'aside','Tracking gaps remaining: '+quality.gaps+'. Possession statistics may be incomplete.');
  const nav=add(body,'nav'),content=add(body,'div');
  const tabs={

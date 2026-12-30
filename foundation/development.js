@@ -10,7 +10,7 @@ import {assignments} from './roster-data.js';
 export function development(ctx){
  const {area,team,season,players,records,write,screen,coach,uid}=ctx;
  const members=players.filter(p=>assignments(p).some(a=>a.team===team)||records.some(r=>r.data.team===team&&r.data.playerId===p.id));
- if(!members.length){add(area,'p','Add players in the program directory first.');return;}
+ if(!members.length){add(area,'p','Open Players and add your roster first.');return;}
  members.sort((a,b)=>Number(b.status==='Active')-Number(a.status==='Active')||a.name.localeCompare(b.name));
  const options=members.map(p=>[p.id,p.name+' · '+(assignments(p).find(a=>a.team===team)?.jersey?'#'+assignments(p).find(a=>a.team===team).jersey:'Former team')+' · '+p.status]);
  const summary=followUps(records,team,season,today());
@@ -60,7 +60,7 @@ export function development(ctx){
   add(focus,'h3',profile.focus+' · '+(goal?'Due '+goal.day:'Latest review'));
   add(focus,'p',goal?.action||profile.ratings.get(profile.focus)[0].action);
   if(season===ctx.current){
-   add(focus,'p','Draft a team session using only this skill. Player details and notes stay private.','p-muted');
+   add(focus,'p','Build a practice for this skill. The team plan leaves out player names and private notes.','p-muted');
    button(focus,'Plan 60 min · '+profile.focus,()=>planEditor(ctx,null,buildSession(profile.focus,60),ctx.day));
   }
   if(profile.ratings.size){
@@ -95,7 +95,7 @@ export function development(ctx){
   add(box,'p',g.action);
   if(g.log.length){
    const plot=group(box,'training-plot');
-   plot.setAttribute('aria-label','Baseline and latest readings');
+   plot.setAttribute('aria-label','First and most recent results');
    const points=[{day:'Start',value:g.baseline},...g.log.slice(-6)];
    const low=Math.min(g.target,...points.map(x=>x.value)),high=Math.max(g.target,...points.map(x=>x.value));
    for(const point of points){
@@ -125,7 +125,7 @@ export function development(ctx){
  }
  function editor(kind,old,seasonReview=false){
   const form=screen(person.name+' · '+({goal:'New goal',entry:'Log progress',evaluation:seasonReview?'Season review':'New evaluation'})[kind]);
-  add(form,'p','Shared with program staff who have development access. Avoid medical or sensitive personal details. Saved reviews and readings are permanent.','p-muted');
+  add(form,'p','Staff with development access can read this. Leave out medical and private personal details. Check your entries before saving. Saved reviews and results are permanent.','p-muted');
   if(old){
    add(form,'h3',old.data.title+' · '+old.data.unit);
    field(form,'Date','day',today(),'date').required=true;

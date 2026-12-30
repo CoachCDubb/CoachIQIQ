@@ -4,3 +4,15 @@ test('common courtside and setup questions find the relevant instructions',()=>{
 test('FT questions include make/miss and scorer instructions',()=>{const results=searchHelp('How do I choose who shot the free throw?');assert.ok(results.some(a=>a.id==='scorer'));assert.ok(results.some(a=>a.id==='free-throws'));assert.match(ARTICLES.find(a=>a.id==='free-throws').answer,/FT missed/);});
 test('empty, vague and unrelated questions do not manufacture an answer',()=>{for(const q of ['',null,'how do I','win a national title','upload video'])assert.deepEqual(searchHelp(q),[]);});
 test('search is bounded, deterministic and returns original curated answers',()=>{const input='turnover '.repeat(1000);assert.deepEqual(searchHelp(input),searchHelp(input));assert.ok(searchHelp(input).length<=3);for(const a of searchHelp(input))assert.equal(a.answer,ARTICLES.find(x=>x.id===a.id).answer);});
+test('coaches can ask about stats and choose the right way to save a game',()=>{
+ assert.equal(searchHelp('What does PPP mean?')[0].id,'stat-words');
+ assert.equal(searchHelp('How do I customize my Coach Board?')[0].id,'board');
+ const backup=searchHelp('download a backup')[0].answer;
+ assert.match(backup,/Download game backup/);
+ assert.match(backup,/Cloud recovery/);
+ assert.match(backup,/Standalone GameDay/);
+ const final=ARTICLES.find(x=>x.id==='finish');
+ assert.match(final.answer,/Finish on this iPad/);
+ assert.match(final.answer,/Send final to CoachIQ/);
+ assert.match(final.answer,/Export final result & lock/);
+});
