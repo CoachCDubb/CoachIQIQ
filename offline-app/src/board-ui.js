@@ -80,6 +80,10 @@ export function editBoard(store,{view='live',legacy={},saved=()=>{}}={}){
  d.className='cb-editor';
  d.setAttribute('aria-label','Customize Coach Board');
  const draft=store.read();
+ const initial=JSON.stringify(draft);
+ d.onBackdrop=()=>{
+  if(!busy&&((JSON.stringify(draft)===initial&&!d.querySelector('input:invalid'))||confirm('Discard your Coach Board changes?')))d.close();
+ };
  let where=store.game?'game':'program',busy=false;
  const publish=!store.remote||store.canPublish;
  const option=(key,label,value)=>'<option value="'+key+'" '+(value===key?'selected':'')+'>'+esc(label)+'</option>';

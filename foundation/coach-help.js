@@ -161,6 +161,7 @@ export function coachHelp(context={},open,initial=0){
  dialog.onclose=()=>{stop();dialog.remove();};
  const buttons=['Start here','Videos','Try a game'].map((label,i)=>button(tabs,label,()=>select(i)));
  function select(i){
+  dialog.onBackdrop=i===2?()=>{if(confirm('Leave this practice game and start over next time?'))select(0);}:null;
   stop();body.replaceChildren();dialog.scrollTop=0;
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
   if(i===2)return rehearsal(body,()=>select(0));
@@ -211,6 +212,7 @@ export function coachHelp(context={},open,initial=0){
  function watch(row){
   stop();body.replaceChildren();dialog.scrollTop=0;
   const [i,time,title]=row;
+  dialog.onBackdrop=()=>back.click();
   const back=button(body,'← All lessons',()=>{select(1);body.querySelector('input').focus();});
   add(body,'h3',title);
   const video=playing=add(body,'video');video.controls=true;video.playsInline=true;

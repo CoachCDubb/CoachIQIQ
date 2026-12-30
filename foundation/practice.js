@@ -118,6 +118,7 @@ function gameView(ctx,db,program){
  load.disabled=!matches.length;
 }
 
+import {canLeave,cancelPanel,resetEdits,markEdited} from '../offline-app/src/outside.js';
 export function openPractice(db,program,p,uid,games,initial,draft=null){
  const panel=add(document.body,'dialog',null,'watch practice training');
  panel.setAttribute('aria-label','Practice center');
@@ -152,6 +153,15 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
  };
  panel.onclose=()=>{subs.forEach(stop=>stop());panel.remove();};
  panel.oncancel=e=>{if(busy)e.preventDefault();};
+ panel.onBackdrop=()=>{
+  if(busy)return;
+  if(!editing)return cancelPanel(panel);
+  if(canLeave(panel))home(tab);
+ };
+ // Rep counts and drill ordering use buttons as well as form fields.
+ root.addEventListener('click',e=>{
+  if(editing&&e.target.closest('button'))markEdited(panel);
+ },true);
  panel.showModal();
  if(!ctx.team){status.textContent='Add a team in Teams to plan your first practice.';return panel;}
  function message(){
@@ -159,7 +169,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
   status.textContent=invalid?invalid+' records could not be displayed.':editing?'Return to the calendar for staff updates.':'Shared with authorized staff · Times are local to your gym.';
  }
  function screen(title,form=true){
-  editing=true;message();
+  resetEdits(panel);editing=true;message();
   root.replaceChildren();panel.scrollTop=0;
   button(root,'Back to '+tab,()=>home(tab));
   if(form)add(root,'h2',title);
@@ -188,7 +198,7 @@ export function openPractice(db,program,p,uid,games,initial,draft=null){
  }
  function home(next=tab){
   if(!panel.open||failed||!ctx.players||!collections.has('practices'))return;
-  editing=false;tab=next;message();updateRecords();
+  resetEdits(panel);editing=false;tab=next;message();updateRecords();
   root.replaceChildren();panel.scrollTop=0;
   if(draft){
    const source=draft;

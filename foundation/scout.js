@@ -244,6 +244,11 @@ export function openScout(db,program,p,uid,games,initial,results,startPractice,a
  };
  panel.onclose=()=>{stop?.();panel.remove();};
  panel.oncancel=e=>{if(busy)e.preventDefault();};
+ panel.onBackdrop=()=>{
+  if(busy)return;
+  if(!editing)panel.close();
+  else if(confirm('Discard your unsaved game plan edits?'))show();
+ };
  panel.showModal();
  function select(g){
   stop?.();

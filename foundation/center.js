@@ -32,9 +32,9 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
   const note=add(row,'p');
   note.setAttribute('role','status');
   const run=button(row,label,async()=>{
-   run.disabled=true;
+   run.disabled=true;run.setAttribute('aria-busy','true');
    try{note.textContent=await fn();}catch{note.textContent='Could not complete this change. Check site storage and connectivity, then try again.';}
-   finally{run.disabled=false;}
+   finally{run.disabled=false;run.removeAttribute('aria-busy');}
   });
   return run;
  }

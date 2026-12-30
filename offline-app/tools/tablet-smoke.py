@@ -284,6 +284,44 @@ def check_coach_brief(browser,url):
     expect(page.locator('.coach-banner,.tracker .coach-card')).to_have_count(0)
     page.tap('[data-action=pulse]')
     expect(page.locator('.pulse .cb-tile')).to_have_count(6)
+    # Dialog padding, dragging out and moving along the backdrop are not taps.
+    pane=page.locator('#modal')
+    bounds=pane.bounding_box()
+    assert bounds['x']>5
+    page.mouse.click(bounds['x']+12,bounds['y']+24)
+    page.mouse.move(bounds['x']+12,bounds['y']+24)
+    page.mouse.down()
+    page.mouse.move(5,240,steps=5)
+    page.mouse.up()
+    page.mouse.down()
+    page.mouse.move(5,360,steps=5)
+    page.mouse.up()
+    expect(pane).to_be_visible()
+    page.tap('.pulse [data-action=quick]')
+    expect(page.locator('.quick-tabs')).to_be_visible()
+    page.touchscreen.tap(5,360)
+    expect(page.locator('.pulse')).to_be_visible()
+    page.tap('[data-board-edit]')
+    page.touchscreen.tap(5,360)
+    expect(page.locator('dialog.cb-editor')).to_have_count(0)
+    expect(page.locator('.pulse')).to_be_visible()
+    # Finish the touch sequence, then move the mouse to a fresh target.
+    page.touchscreen.tap(5,360)
+    expect(pane).to_be_hidden()
+    page.tap('[data-action=pulse]')
+    expect(pane).to_be_visible()
+    page.evaluate('''()=>{
+      window.tapTrace=[];
+      for(const name of ['pointerdown','mousedown','pointerup','mouseup','click','pointercancel'])
+        document.addEventListener(name,e=>window.tapTrace.push([name,e.target.id||e.target.tagName,e.clientX,e.clientY,e.pointerId,e.isPrimary]),{capture:true,once:true});
+    }''')
+    page.mouse.move(40,310,steps=4)
+    page.mouse.click(40,310,delay=60)
+    try:
+        expect(pane).to_be_hidden()
+    except AssertionError as error:
+        raise AssertionError(str(page.evaluate('window.tapTrace'))) from error
+    page.tap('[data-action=pulse]')
     expect(page.locator('.pulse')).not_to_contain_text('outlet')
     page.tap('[data-card=losses] summary')
     expect(page.locator('[data-card=losses] .cb-lines')).to_contain_text('Unclassified · 3')
@@ -307,7 +345,12 @@ def check_coach_brief(browser,url):
     page.tap('[data-board-view=live]')
     page.tap('[data-board-edit]')
     editor.get_by_text('Build my own',exact=True).tap()
-    editor.get_by_text('Cancel',exact=True).tap()
+    page.once('dialog',lambda prompt:prompt.dismiss())
+    page.touchscreen.tap(5,360)
+    expect(editor).to_be_visible()
+    page.once('dialog',lambda prompt:prompt.accept())
+    page.touchscreen.tap(5,360)
+    expect(editor).to_have_count(0)
     expect(page.locator('.pulse .cb-label').first).to_contain_text('Rebounds')
     expect(page.locator('.play-detail')).not_to_have_attribute('open','')
     expect(page.locator('.pulse [data-close]')).to_be_in_viewport(ratio=1)
