@@ -180,8 +180,20 @@ const btn=(text,act,id='',cls='')=>`<button class="${cls}" data-act="${act}" dat
 const field=(label,key,value='',max=80,type='text')=>`<label>${safe(label)}<input name="${key}" required type="${type}" maxlength="${max}" value="${safe(value)}"></label>`;
 const select=(label,key,values,current)=>`<label>${safe(label)}<select name="${key}">${values.map(x=>`<option ${x===current?'selected':''}>${safe(x)}</option>`).join('')}</select></label>`;
 
+import {installOutsideTap,canLeave,cancelPanel,resetEdits} from '../offline-app/src/outside.js';
 const dialog=el('editor');
+installOutsideTap(panel=>{
+ // Only coach panels opt in. A live scoring workspace, pairing handoff,
+ // upload or recovery operation must never end on a stray tap.
+ if(panel.matches('.game-finder,.coach-help,.tour,.devices,.bench-brief,.station-check,.pending-sheet,.spot-picker,.view-picker,.book-sheet,.objective-trends,.season,.live-view,.full-photo,.score-art,.pilot')){
+  return cancelPanel(panel);
+ }
+ if(panel===dialog&&panel.querySelector('form button:disabled'))return;
+ if(panel.querySelector('[aria-busy=true]'))return;
+ if(panel.matches('#editor,.identity-panel:not(.athlete-editor),.individual-stats,.objective-editor,.repair-sheet,.coach-options,.team-media,.postgame,.center:not(.doc-review)')&&canLeave(panel))cancelPanel(panel);
+});
 function edit(title,html,save,verb='Save'){
+ resetEdits(dialog);
  delete dialog.dataset.resultsProgram;delete dialog.dataset.game;
  dialog.innerHTML=`<h2>${safe(title)}</h2><form>${html}<p role="alert"></p><button>${verb}</button></form><button id="cancel">Cancel</button>`;
  const form=dialog.querySelector('form'),button=form.querySelector('button');

@@ -40,7 +40,23 @@ function error(e){
  }
  toast(banner.textContent);
 }
-function modal(title,html,kicker='CoachIQ GameDay'){ $('coachFlash')?.remove();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
+import {installOutsideTap,resetEdits,canLeave,cancelPanel} from './outside.js';
+installOutsideTap(panel=>{
+ if(panel.id==='helpDialog')return cancelPanel(panel);
+ if(panel!==$('modal')||busy||current?.pendingCredit||current?.pendingShotCredit)return;
+ // Leave shot placement and rebound decisions open until the scorer chooses.
+ if(panel.querySelector('#reboundChoice,.shot-check,.shot-board,[data-action="skip-two"],[data-action="no-shot"],[aria-busy="true"]'))return;
+ if($('subs'))return $('subs').backToGame?.();
+ if(!canLeave(panel))return;
+ if(panel.returnToBoard&&panel.querySelector('.quick-tabs,#gameAnalytics,.huddle-report-heading'))return panel.returnToBoard();
+ const back=panel.querySelector('[data-action="back-report"]');
+ if(back)return back.click();
+ close();
+});
+function modal(title,html,kicker='CoachIQ GameDay'){
+ const panel=$('modal');
+ if(!panel.open||!panel.querySelector('.pulse,.quick-tabs,#gameAnalytics,.huddle-report-heading'))panel.returnToBoard=null;
+ resetEdits(panel); $('coachFlash')?.remove();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
 function close(){if($('modal').open)$('modal').close();editor=null;}
 function status(){
  if(desk){
@@ -794,6 +810,7 @@ function showPulse(scope='recent',side='offense',expanded=false,view='live'){
  <p class="field-note">● Make &nbsp; × Miss · ${shots.length} of ${fg.total} field goal attempts located.</p></div></div>`:'<p>No completed trips in this window.</p>'}
  </details><button type="button" class="primary" data-close>Back to game</button></div>`,'CoachIQ · Courtside');
  const body=$('modalBody');
+ $('modal').returnToBoard=()=>showPulse(scope,side,expanded,view);
  bindBoard(view,next=>showPulse(scope,side,false,next));
  if(!expanded)$('modal').scrollTop=0;
  // Keep keyboard focus and the scroll position when switching teams on a phone.
@@ -2714,6 +2731,7 @@ function unitBar(g){
 }
 function five(out=''){
  const selected=new Set(current.lineup||[]),players=knownShooters('offense');
+ const original=[...selected];
  const starting=selected.size!==5;
  let busy=false,drag,incoming='',addedNumber=false;
  modal(starting?'Choose our five':'Substitutions',`
@@ -2747,6 +2765,7 @@ function five(out=''){
   if(await mutate(g=>B.saveUnit(g,unit,players.map(p=>p.jersey)))&&panel===$('subs')&&$('modal').open){
    if(stay){
     addedNumber=false;
+    original.splice(0,original.length,...unit);
     selected.clear();
     unit.forEach(j=>selected.add(j));
     incoming=out='';
@@ -2796,6 +2815,11 @@ function five(out=''){
   if(!players.some(p=>p.jersey===j)){players.push({jersey:j,name:''});addedNumber=true;}
   $('subNumber').value='';
   if(!selected.has(j))choose(j);else draw();
+ };
+ $('subs').backToGame=()=>{
+  if(busy)return;
+  const changed=addedNumber||original.length!==selected.size||original.some(j=>!selected.has(j));
+  if(!changed||confirm('Leave without saving this lineup?'))close();
  };
  $('saveFive').onclick=()=>{if(busy)return;if(!starting&&!addedNumber)return close();out='';save([...selected]);};
  async function update(file){

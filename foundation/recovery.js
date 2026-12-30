@@ -165,6 +165,8 @@ export function checkFile(text,m){
 export async function recover(db,m,uid,open){
  const ref=refFor(db,m);
  const dlg=document.createElement('dialog');
+ dlg.onBackdrop=()=>{if(!takingOver)dlg.close();};
+ let takingOver=false;
  dlg.dataset.resultsProgram=m.program;
  dlg.dataset.game=m.id;
  document.body.append(dlg);
@@ -221,7 +223,7 @@ export async function recover(db,m,uid,open){
    list.append(take);
    take.onclick=async()=>{
     if(!confirm('Make this the active tracker using the displayed copy? Stop entering plays on the previous device.'))return;
-    take.disabled=true;
+    takingOver=take.disabled=true;
     try{
      const token={id:crypto.randomUUID(),epoch:saved.epoch+1};
      await stage(scopeFor(uid,m,token),game);
@@ -238,7 +240,7 @@ export async function recover(db,m,uid,open){
      if(!dlg.open)return;
      dlg.close();
      open();
-    }catch{note.textContent='Could not open that revision. Check storage and connection, then reopen Cloud recovery for the latest save.';}
+    }catch{takingOver=false;note.textContent='Could not open that revision. Check storage and connection, then reopen Cloud recovery for the latest save.';}
    };
   }
  }catch{note.textContent='Can’t open the latest save. Check Wi-Fi and the game date, then try again or review earlier saves.';}

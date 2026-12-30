@@ -47,6 +47,9 @@ export function quickSwap({panel,add,tap,jersey,name,five,numbers,label,apply}){
   confirm.textContent=confirm.disabled?'Choose one out and one in':'Confirm · #'+off+' out / #'+on+' in';
  }
  draw();
+ box.onBackdrop=()=>{
+  if((!off&&!on)||window.confirm('Leave without making this substitution?'))box.close();
+ };
  box.onclose=()=>box.remove();box.showModal();
  return box;
 }

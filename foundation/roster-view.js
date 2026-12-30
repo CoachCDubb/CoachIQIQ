@@ -1,3 +1,4 @@
+import {canLeave,resetEdits} from '../offline-app/src/outside.js';
 import {clubMarks} from './identity.js';
 import {playerIdentity} from './player-identity.js';
 import {brand,crest} from './branding.js';
@@ -123,7 +124,15 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
  let directory,loaded,team=teams.includes(initial)?initial:'',status='',search='',generation=0;
  panel.onclose=()=>panel.remove();
  panel.showModal();
+ let saving=false,inPlayer=false;
+ panel.onBackdrop=()=>{
+  if(saving)return;
+  if(!inPlayer)return panel.close();
+  if(canLeave(panel))list();
+ };
  function screen(){
+  resetEdits(panel);
+  inPlayer=true;saving=false;
   body.replaceChildren();
   panel.scrollTop=0;
   return ++generation;
@@ -208,7 +217,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   form.onsubmit=async e=>{
    e.preventDefault();
    if(save.disabled)return;
-   save.disabled=cancel.disabled=true;
+   saving=save.disabled=cancel.disabled=true;
    try{
     const values=Object.fromEntries(new FormData(form));
     const changes=bulk?roster(values.rows).map(row=>({...row,id:crypto.randomUUID(),team:values.team,year:'',position:positions[0],status:'Active'})):
@@ -220,7 +229,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     if(panel.open){team=status=search='';list();}
    }catch(err){
     alert.textContent=err.code?'Unable to save. Check owner access and connection.':err.message;
-    save.disabled=cancel.disabled=false;
+    saving=save.disabled=cancel.disabled=false;
    }
   };
  }
@@ -266,13 +275,13 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     table(preview,['Game jersey','Before','After'],diff);
     const save=button(preview,'Confirm links',async()=>{
      const controls=body.querySelectorAll('button,select');
-     controls.forEach(el=>el.disabled=true);
+     saving=true;controls.forEach(el=>el.disabled=true);
      try{
       await saveLinks(db,program,game,changes,directory);
       loaded=null;
       if(panel.open){list();add(body,'aside','Links saved. Choose Original and confirm to undo.');}
      }catch(err){
-      controls.forEach(el=>el.disabled=false);
+      saving=false;controls.forEach(el=>el.disabled=false);
       save.disabled=true;
       add(preview,'p',err.code?'Could not save links. Reopen Players and try again.':err.message);
      }
@@ -351,12 +360,12 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
    add(preview,'p',plan.next.players.filter(x=>x.status==='Active').length+' active players. This saves a permanent roster archive and changes the program season.');
    const save=button(preview,'Archive and start season',async()=>{
     const controls=body.querySelectorAll('button,input,select');
-    controls.forEach(el=>el.disabled=true);
+    saving=true;controls.forEach(el=>el.disabled=true);
     try{
      await rollSeason(db,program,p.season,directory,plan);
      if(panel.open)panel.close();
     }catch(err){
-     controls.forEach(el=>el.disabled=false);
+     saving=false;controls.forEach(el=>el.disabled=false);
      save.disabled=true;
      add(preview,'p',err.code?'Rollover failed. Check owner access and connection.':err.message);
     }
@@ -411,7 +420,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
     const n=changes.length-count('Keep');
     if(!n){add(preview,'p','Roster already matches. Nothing to save.');return;}
     const save=button(preview,'Save roster changes',async()=>{
-     usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=true;
+     saving=usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=true;
      message.textContent='Saving roster…';
      try{
       directory=await saveDirectory(db,program,teams,directory.version,players);
@@ -420,7 +429,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
       const done=add(body,'p','Saved '+n+' roster changes.');
       done.setAttribute('role','status');body.prepend(done);
      }catch(err){message.textContent=err.code?'Save failed. Check access and connection.':err.message;}
-     finally{usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=false;}
+     finally{saving=usePaste.disabled=paste.disabled=save.disabled=back.disabled=picker.disabled=group.disabled=false;}
     });
     save.className='primary';
    }catch(err){if(request===run&&active())message.textContent=err.message;}
@@ -429,7 +438,7 @@ export function openPlayers(db,program,p,owner,schedule,startUpload=false,initia
   picker.addEventListener('pastechange',()=>{run++;preview.replaceChildren();message.textContent='';});
  }
  function list(){
-  screen();
+  screen();inPlayer=false;
   if(!teams.length){add(body,'p','Add a team under Teams first.');return;}
   const controls=add(body,'div');
   controls.className='roster-grid';
