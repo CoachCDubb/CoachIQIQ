@@ -374,7 +374,7 @@ def station_matrix(browser, url, provision, compare_station, count):
         # on each client before asking the server for independent proof.
         expected_revision=recorded+q-1
         for b in boards:
-            expect(b.locator('.shared-score > small')).to_contain_text(f'Rev {expected_revision}',timeout=25000)
+            expect(b.locator('.shared-score > small:first-child')).to_contain_text(f'Rev {expected_revision}',timeout=25000)
             synced(b)
             expect(b.locator('.score-line strong')).to_have_text(f'{12*q} – {8*q}',timeout=15000)
         stamps=[compare_station(b) for b in boards]
