@@ -1,0 +1,109 @@
+"""Exercise the shipped bundled page in isolated offline contexts.
+Only the native file/transport bridge is substituted. Radios require iPads."""
+import json, os, shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+html=(Path(__file__).resolve().parents[1]/'App/Court.html').read_text()
+out=os.getenv('COURT_SHOTS')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
+    errors=[]
+    def pad(w,h):
+        page=browser.new_context(offline=True,has_touch=True,viewport={'width':w,'height':h}).new_page()
+        page.set_default_timeout(4000)
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value})=>{
+          if(op==='load')return localStorage.station||'';
+          if(op==='save')localStorage.station=value;
+          if(op==='host')return '123456789';
+          if(op==='send')sent.push(value);
+          if(op==='export')window.report=JSON.parse(value);
+          return '';
+        }}}}""")
+        url='http://localhost/Court.html'
+        page.route(url,lambda r:r.fulfill(content_type='text/html; charset=utf-8',body=html))
+        page.goto(url)
+        return page
+    a,b=pad(1024,768),pad(768,1024)
+    def tap(p,name):
+        p.get_by_role('button',name=name,exact=True).tap()
+    def shot(page,name):
+        if out:page.screenshot(path=Path(out)/(name+'.png'),full_page=True)
+    def event(page,t,value=''):
+        page.evaluate('a=>window.receive(...a)',[t,value])
+    def deliver():
+        for _ in range(15):
+            count=0
+            for left,right in [(a,b),(b,a)]:
+                for data in left.evaluate('sent.splice(0)'):
+                    event(right,'data',data)
+                    count+=1
+            if not count:return
+        raise AssertionError('Messages did not settle')
+    def state(page):
+        return page.evaluate('JSON.parse(localStorage.station)')
+    tap(a,'Host game')
+    file={'format':'CoachIQ matchup 1','team':'Emberbay','opponent':'Flintvale','day':'2027-01-01','roster':['00']+list(map(str,range(1,20)))}
+    a.locator('input[type=file]').set_input_files({'name':'game.json','mimeType':'application/json','buffer':json.dumps(file).encode()})
+    expect(a.get_by_label('Our team')).to_have_value('Emberbay')
+    tap(a,'Create game')
+    tap(b,'Join nearby game')
+    b.get_by_label('Game code').fill('123456789')
+    tap(b,'Join')
+    event(b,'connected');event(a,'connected');deliver()
+    tap(a,'Set our starting five')
+    for n in ['00','1','2','3','4']:tap(a.locator('dialog'),'#'+n)
+    tap(a,'Confirm five');deliver()
+    expect(b.get_by_text('Defensive rebounds',exact=True)).to_be_visible()
+    expect(b.get_by_text('Make 2 PT',exact=True)).to_have_count(0)
+    shot(a,'Lead');shot(b,'Manager')
+    for page in [a,b]:event(page,'lost')
+    tap(b,'#1');tap(b,'Defensive rebounds')
+    tap(a,'#00');tap(a,'Make 3 PT')
+    assert len(state(b)['pending'])==1
+    b.reload()
+    expect(b.get_by_text('Reconnect to lead',exact=True)).to_be_visible()
+    event(b,'connected');event(a,'connected')
+    # Commit the rebound, then lose the response and redeliver the request.
+    for data in a.evaluate('sent.splice(0)'):event(b,'data',data)
+    for data in b.evaluate('sent.splice(0)'):event(a,'data',data)
+    a.evaluate('sent.splice(0)')
+    for page in [a,b]:event(page,'lost')
+    event(b,'connected');event(a,'connected');deliver()
+    assert state(a)['game']==state(b)['game']
+    assert len(state(a)['game']['events'])==3 and not state(b)['pending']
+    for j in range(6):
+        tap(a,'Make 2 PT' if j%2 else 'Miss 2 PT')
+        tap(a,'Flintvale');tap(a,'Miss 3 PT' if j%2 else 'Make 2 PT');tap(a,'Emberbay')
+        tap(b,'Defensive rebounds' if j%2 else 'Offensive rebounds')
+        deliver()
+    tap(a,'Coach')
+    expect(a.locator('.five-row')).to_contain_text('#00')
+    tap(a,'Rebounding')
+    expect(a.locator('.five-row')).to_contain_text('Won 7 of 7')
+    tap(a,'Entry')
+    a.get_by_role('button',name='Change five').click()
+    for n in ['00','5']:tap(a.locator('dialog'),'#'+n)
+    tap(a,'Confirm five');deliver()
+    for j in range(6):
+        tap(a,'Miss 3 PT' if j%3 else 'Make 3 PT')
+        tap(a,'Flintvale');tap(a,'Make 3 PT' if j%2 else 'Miss 3 PT');tap(a,'Emberbay')
+        tap(b,'Flintvale' if j%3 else 'Emberbay')
+        tap(b,'Defensive rebounds' if j%2 else 'Offensive rebounds')
+        deliver()
+    tap(a,'Coach')
+    for metric in ['Best offense','Best defense','Scoring margin','Rebounding']:
+        tap(a,metric)
+        expect(a.locator('.five-row')).to_have_count(2)
+    shot(a,'Best-five')
+    for p in [a,b]:
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    tap(a,'Next period');tap(a,'Start period 2');deliver()
+    tap(b,'Ready for final');deliver()
+    tap(a,'Finish game');tap(a,'Save final');deliver()
+    assert state(a)['game']==state(b)['game'] and state(a)['game']['final']
+    tap(a,'Save game file')
+    assert a.evaluate('report.game.final')
+    assert not errors,errors
+    print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
+    browser.close()

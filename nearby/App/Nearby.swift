@@ -8,7 +8,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     static let service = "ciq-court"
     let host: Bool
     let code: String
-    private let peer = MCPeerID(displayName: "Court-" + UUID().uuidString.prefix(8))
+    private let peer = MCPeerID(displayName: "Court-" + String(UUID().uuidString.prefix(8)))
     private lazy var session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .required)
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?

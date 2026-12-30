@@ -50,3 +50,11 @@ test('finals require current acknowledged board and zero pending plays',()=>{
  assert.ok(!canFinish(ownerChange(g,['foul']),true,ack));
  assert.throws(()=>apply({...g,final:true},request(g,'x',{kind:'foul'}),true));
 });
+
+import {matchup} from '../Web/transfer.js';
+test('scheduled game transfer strips account, player and school document identifiers',()=>{
+ const fields={format:'CoachIQ matchup 1',team:'Varsity',opponent:'East',day:'2027-03-04',time:'19:30',roster:['0','00']};
+ assert.deepEqual(matchup({...fields,email:'private',names:['private'],id:'private'}),fields);
+ assert.throws(()=>matchup({...fields,roster:['0','0']}));
+ assert.throws(()=>matchup({...fields,format:'CoachIQ Nearby 1'}));
+});

@@ -5,7 +5,9 @@ import MultipeerConnectivity
 @main
 struct CoachIQNearby: App {
     var body: some Scene {
-        WindowGroup { Court().ignoresSafeArea(.keyboard) }
+        WindowGroup { Court().ignoresSafeArea(.keyboard)
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false } }
     }
 }
 

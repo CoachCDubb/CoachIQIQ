@@ -38,3 +38,5 @@ table{width:100%;text-align:right;font-variant-numeric:tabular-nums;border-colla
 td,th{padding:9px 4px;border-bottom:1px solid #dce2ec}
 td:first-child,th:first-child{text-align:left}
 @media(max-width:680px){main{padding:8px}.home{margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+header button{color:#102640}

@@ -23,7 +23,7 @@ jobs:
         run: |
           xcodegen generate
           set -o pipefail
-          xcodebuild -project CoachIQNearby.xcodeproj -scheme CoachIQNearby -destination 'generic/platform=iOS' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcode.log" || {
+          xcodebuild -project CoachIQNearby.xcodeproj -scheme CoachIQNearby -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcode.log" || {
             grep -E 'error:|fatal:' "$RUNNER_TEMP/xcode.log" | head -15 | while read -r line; do echo "::error::$line"; done
             exit 1
           }

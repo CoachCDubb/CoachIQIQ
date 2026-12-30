@@ -1,3 +1,4 @@
+import {matchup} from '../nearby/Web/transfer.js';
 import {removeGame} from './remove-game.js';
 import {watchBoard,programBoard} from './board-settings.js';
 import {openFilm} from './film.js';
@@ -936,6 +937,23 @@ function workspace(user){
     return;
    }
    if(act==='watch')watch(db,{...games.find(g=>g.id===id),program:active.id,scope:uid+":"+active.id},p.owner===uid);
+   if(act==='nearby-file'&&allowed(p,uid,'results')&&sportOf(p)==='basketball'){
+    const g=games.find(x=>x.id===id&&!x.crew&&x.us==null);
+    if(!g)return;
+    const filename='CoachIQ-'+g.day+'-'+(g.time||'game').replace(':','')+'.json';
+    edit('Save for nearby iPads','<p>'+safe(g.team+' vs '+g.opponent+' · '+matchupTime(g))+'</p>'+
+     '<p>Requires the CoachIQ Nearby iPad app. Save this file to Files and open it on the lead iPad. It contains team names, date, tip time and jersey numbers only.</p>'+
+     '<p>Use one tracking method. Nearby games stay separate from the school record. Enter the final manually after the game.</p>',async()=>{
+      const directory=await readDirectory(db,ref.id,p.teams);
+      if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Reopen the scheduled game and try again.');
+      const data=matchup({format:'CoachIQ matchup 1',team:g.team,opponent:g.opponent,day:g.day,time:g.time,roster:lineup(directory.players,g.team).map(r=>r.jersey)});
+      const a=document.createElement('a');
+      a.download=filename;
+      const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+     },'Save matchup');
+    return;
+   }
    if(act==='track'||act==='recover'){
     if(sportOf(p)!=='basketball')throw Error('Unsupported sport');
     const g=games.find(x=>x.id===id);

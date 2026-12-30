@@ -80,6 +80,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   action('Copy staff game link','staff-game'),
+  open&&basketball&&solo&&results?action('Save for nearby iPads','nearby-file'):'',
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',
   solo&&results?action('Cloud recovery','recover'):'',

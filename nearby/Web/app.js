@@ -1,10 +1,12 @@
+import {matchup} from './transfer.js';
 import {board,create,request,eventFor,apply,undo,receiveBoard,canFinish,ownerChange,duties,validate} from './game.js';
 import {bestFivePanel,sharedFives} from '../../offline-app/src/best-five.js';
 
 const main=document.querySelector('main');
 const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
-const id=()=>crypto.randomUUID();
+const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let station=null,online=false,ack=null,code='',message='',side=0,player='',view='Entry',approval='',compare='',problem='',started=false;
+let inFlight=null;
 let chain=Promise.resolve(),ui={open:true},activeSheet;
 function job(fn){
  chain=chain.then(fn).catch(error=>{message=error.message||'Check storage and reconnect.';render();});
@@ -15,7 +17,7 @@ async function save(next){
  station=next;
 }
 function offline(){
- online=false;ack=null;approval=compare='';
+ online=false;ack=null;inFlight=null;approval=compare='';
 }
 async function send(packet){
  if(!online)return;
@@ -28,7 +30,11 @@ async function sync(){
  if(host())await send({type:'board',game:g});
  else {
   await send({type:'ack',game:g.id,rev:g.rev,pending:station.pending.length,ready:station.ready===g.rev});
-  if(station.pending.length&&!problem)await send({type:'play',request:station.pending[0]});
+  const first=station.pending[0];
+  if(online&&first&&!problem&&inFlight!==first.id){
+   inFlight=first.id;
+   await send({type:'play',request:first});
+  }
  }
 }
 async function pair(role,pin=''){
@@ -123,6 +129,20 @@ function join(){
 }
 function setup(){
  const d=sheet('Host game');
+ const file=field(d,'Optional · Load a saved CoachIQ matchup');
+ file.type='file';file.accept='.json,application/json';
+ const date=add(d,'small');
+ let details;
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return;
+  try{
+   if(f.size>65536)throw Error();
+   details=matchup(JSON.parse(await f.text()));
+   team.value=details.team;opponent.value=details.opponent;roster.value=details.roster.join(' ');
+   date.textContent=[details.day,details.time].filter(Boolean).join(' · ');
+   feedback.textContent='';
+  }catch{details=null;date.textContent='';file.value='';feedback.textContent='Choose a matchup file from Game Day → More → Save for nearby iPads.';}
+ };
  const team=field(d,'Our team'),opponent=field(d,'Opponent');
  const roster=field(d,'Our jerseys, separated by spaces');roster.placeholder='00 1 2 3 4 5';
  const selection=chooseDuties(d,['oreb','dreb','foul']);
@@ -132,6 +152,8 @@ function setup(){
   let game;
   try{game=create(id(),team.value.trim(),opponent.value.trim(),roster.value.trim().split(/[ ,]+/).filter(Boolean),selection());}
   catch(error){feedback.textContent=error.message;return;}
+  if(details){game.day=details.day;game.time=details.time;}
+  else game.day=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   await save({role:'lead',game,pending:[],ready:null});d.close();
   await pair('lead');render();
  },'primary');
@@ -147,6 +169,7 @@ function exportGame(){return native('export',JSON.stringify({format:'CoachIQ Nea
 function manage(){
  const d=sheet('Game options');
  if(station.game){
+  add(d,'strong',[station.game.day,station.game.time,station.game.team+' vs '+station.game.opponent].filter(Boolean).join(' · '));
   add(d,'p','This game is stored on this iPad. Export before leaving. School records do not update automatically.');
   button(row(d),'Save game file',exportGame);
  }
@@ -184,7 +207,7 @@ async function record(play,base,token=id()){
  player='';message='';await sync();render();
 }
 function lineup(g,floor){
- const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...floor]);
+ const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
  const grid=row(d,'row jerseys'),bar=row(d),extra=field(bar,'Add jersey','',true);
  extra.maxLength=3;
  button(bar,'Add',()=>{if(/^\d{1,3}$/.test(extra.value)){numbers.add(extra.value);extra.value='';draw();}});
@@ -226,8 +249,8 @@ function entry(root,g,state){
  function stat(label,play){
   const selected={...play,side,player};
   button(grid,label,async()=>{
-   const key=JSON.stringify(selected);
-   if(lastTap===key&&performance.now()-lastTime<400)return;
+   const key=JSON.stringify({...play,side:selected.side});
+   if(!selected.player&&lastTap===key&&performance.now()-lastTime<400)return;
    lastTap=key;lastTime=performance.now();
    await record(selected,g);
   },play.made?'make':'');
@@ -304,9 +327,10 @@ function render(){
   button(row(panel),'Host game',setup,'primary');button(row(panel),'Join nearby game',join);
   add(panel,'p','Local games only. Save a game file before clearing this iPad.');return;
  }
+ head.firstChild.textContent+=' · '+(host()?'Lead':'Manager');
  const g=station.game;
  const matched=online&&g&&(host()?ack?.rev===g.rev&&ack.pending===0:!station.pending.length);
- add(head,'span',matched?'Connected · '+g.rev:online?'Syncing…':'Not connected',matched?'':'warn');
+ add(head,'span',matched?'Synced · Update '+g.rev:online?'Syncing…':'Not connected',matched?'':'warn');
  button(head,'Game options',manage);
  const state=g&&board(g);
  if(g){
