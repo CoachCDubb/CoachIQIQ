@@ -1,9 +1,10 @@
+import {gameBreak} from './game-break.js';
 import {preferences} from '../offline-app/src/boards.js';
 import {boardDefaults} from './board-settings.js';
 import {openBrief,stint} from './bench-brief.js';
 import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
-import {editable,editPlay,periodName,overtime} from './correction.js';
+import {creditLabel,creditSummary,editable,editPlay,periodName,overtime} from './correction.js';
 import {largeControls} from './coach-help.js';
 import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
@@ -162,6 +163,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  let side=initialSide,tab=game.us!=null?completed:initialTab,state,source,roster=crew.roster||[],locked=false;
  const draftBook=new Map();
  let last=null,half=0,lastPlay='',lastLineup='',defer=false;
+ let creditSide=null,splitOpen=false,splitPeriod=true;
  let periodOnly=false,filter='All',logLimit=30,playerFilter='',focusMode=false;
  const hint='Tap the team, then the jersey number, then the stat. Skip the number to count it for the team only.';
  const undoLast=tap(receipt,'Undo last',()=>{
@@ -274,7 +276,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const brief=tap(receipt,'Huddle',()=>{
    if(!state||game.us!=null)return;
    openBrief({boardStore,panel,add,tap,names,crew,read:()=>({state,source,roster,wakeStatus}),go:label=>{
-    if(label==='Play log'){filter='All';periodOnly=false;playerFilter='';logLimit=30;}
+    if(label==='Play log'){creditSide=null;filter='All';periodOnly=false;playerFilter='';logLimit=30;}
     buttons.find(b=>b.textContent===label)?.click();
    }});
   },'open-brief');
@@ -410,6 +412,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(!state||!can(kind))return false;
   const number=extra.answer||extra.five||tags[kind]||['timeout','clock','playClock','teamFoul','period','spot'].includes(kind)?'':extra.player??player.value.trim();
   if(!/^\d{0,3}$/.test(number))return note('Use a jersey number or leave it blank for a team stat.');
+  if(number&&editable({kind})&&state.teams[side].five.size===5&&!state.teams[side].five.has(number)){
+   if(!confirm(names[side]+' · #'+number+' is outside the recorded five. Credit this stat to #'+number+' anyway? Cancel to check the lineup.'))return false;
+  }
   if(kind==='sub'&&!extra.five){
    const five=state.teams[side].five,off=extra.out??out.value.trim();
    if(!number||five.has(number)||off&&!five.has(off)||!off&&five.size>=5)
@@ -671,6 +676,24 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     bookButton.focus({preventScroll:true});
    });
    if(final&&grades.length)huddle(info,grades,true);
+   if(lead()&&!final){
+    creditSummary(state.log).forEach((summary,i)=>{
+     if(!summary.count)return;
+     tap(info,'Review '+creditLabel(names[i],summary),()=>{
+      filter='No jersey';creditSide=i;periodOnly=false;playerFilter='';logLimit=30;
+      buttons.find(b=>b.textContent==='Play log').click();
+     },'credit-review');
+    });
+   }
+   const split=add(info,'details',null,'period-review');
+   add(split,'summary','Compare this period and the whole game');
+   split.open=splitOpen;
+   if(splitOpen)gameBreak(split,state,names,add,splitPeriod,v=>{splitPeriod=v;});
+   split.ontoggle=()=>{
+    if(!split.isConnected)return;
+    splitOpen=split.open;
+    if(split.open&&!split.querySelector('.break-card'))gameBreak(split,state,names,add,splitPeriod,v=>{splitPeriod=v;});
+   };
    box(info,state,names,roster,live);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
     const tracked=rotation(state.log);
@@ -702,7 +725,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     },active?'primary':'');
     b.setAttribute('aria-pressed',String(active));
    }
-   for(const name of ['All','Mine','Shots','Fouls','Subs','Corrected','Voided'])choice(name,filter===name,()=>{filter=name;});
+   for(const name of ['All','Mine','Shots','Fouls','Subs','No jersey','Corrected','Voided'])choice(name,filter===name,()=>{
+    filter=name;creditSide=null;if(name==='No jersey')playerFilter='';
+   });
    choice('This period',periodOnly,()=>{periodOnly=!periodOnly;});
    const who=add(options,'select');
    who.setAttribute('aria-label','Filter plays by player');
@@ -717,9 +742,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
     who.add(new Option(names[e.side]+' · #'+e.player+(name?' '+name:''),key));
    }
    if(!playersSeen.has(playerFilter))playerFilter='';
+   if(filter==='No jersey'){
+    who.hidden=true;
+    for(const i of [0,1])choice(names[i],creditSide===i,()=>{creditSide=creditSide===i?null:i;});
+    add(info,'p','Team totals already include these plays. Use Correct to add a jersey, or leave a team stat as it is.');
+   }
    who.value=playerFilter;
    who.onchange=()=>{playerFilter=who.value;logLimit=30;render();content.scrollTop=0;};
-   const rows=logSlice(state,filter,uid,periodOnly).filter(e=>!playerFilter||e.side+'/'+e.player===playerFilter);
+   const rows=logSlice(state,filter,uid,periodOnly).filter(e=>creditSide===null||e.side===creditSide).filter(e=>!playerFilter||e.side+'/'+e.player===playerFilter);
    add(info,'p',rows.length?Math.min(rows.length,logLimit)+' of '+rows.length+' plays · Newest first':'No plays match these filters.');
    showLog(info,rows.slice(0,logLimit));
    if(rows.length>logLimit)tap(info,'Show earlier plays',()=>{logLimit+=30;render();});

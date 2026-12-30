@@ -1,3 +1,4 @@
+import {missingJersey} from './correction.js';
 // Keep the same touch targets mounted through unrelated remote writes.
 export function lineupKey(side,five,numbers,roster){
  return JSON.stringify([side,[...five],[...numbers],side?[]:roster.map(p=>[p.jersey,p.name])]);
@@ -59,6 +60,7 @@ export function logSlice(state,filter,uid,periodOnly){
  return state.log.filter(e=>{
   if(periodOnly&&e.period!==state.period)return false;
   switch(filter){
+   case 'No jersey':return missingJersey(e);
    case 'Mine':return e.by===uid;
    case 'Shots':return ['fg','ft','spot'].includes(e.kind);
    case 'Fouls':return ['foul','teamFoul'].includes(e.kind);
