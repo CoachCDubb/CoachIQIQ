@@ -12,9 +12,16 @@ On the school sign-in page tap **Try iPad scoring**. Already signed in? Choose *
 
 This checks scoring skills. Test the connection separately with the installed app before relying on it at a game.
 
+## At a timeout or period break
+
+- On the installed iPad scoring screen tap **Coach**. Switch between this period and **Whole game**. The foul list counts the whole game. Four fouls is a reminder to check the book, regardless of your league’s disqualification limit.
+- On the website in **Shared stats**, open **Box score → Compare this period and the whole game**. To give a player credit for a team stat, tap the team's **Review** button. On the installed screen use **Box score → Find missing jerseys**. Use **Correct**, tap the jersey and check the score preview. The five shown are the players recorded at the time. A legitimate team rebound can stay blank.
+- After a lineup or assignment change on the installed screen, check the highlighted team. If asked, choose the jersey again or tap **Team only**. If a sent play is still waiting while connected, use **Retry waiting plays**. Repeating the stat would create a new play.
+- On the installed lead use **Next period** or **Finish game → Compare with paper scorebook**. Enter each team's running total including all periods. A mismatch pauses that button. Cancel and check the log before proceeding. The comparison is optional and cleared when the dialog closes. On the website use **Check scorebook** in Game settings, which also asks for points in each period.
+
 ## Before you travel
 
-1. Confirm **LIVE 23F** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
+1. Confirm **LIVE 23G** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
 2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.

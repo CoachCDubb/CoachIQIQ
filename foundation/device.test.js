@@ -894,3 +894,54 @@ test('games on one date show tip time and keep untimed games after scheduled tip
  const rows=['','19:30','16:00'].map((time,i)=>({day,time,id:String(i)}));
  assert.deepEqual(searchGames(rows,'1/3',day).map(matchupTime),['Jan 3, 2027 · 4:00 PM','Jan 3, 2027 · 7:30 PM','Jan 3, 2027']);
 });
+
+import {creditSummary,floorAt} from './correction.js';
+import {breakRows,foulWatch,paperCheck} from './game-break.js';
+test('earlier credit review uses the original five and ignores removed plays and non-player events',()=>{
+ const plays=[
+  {kind:'sub',five:['00','0','2','3','4']},
+  {kind:'fg',made:true,value:3},
+  {kind:'sub',out:'00',player:'5'},
+  {kind:'sub',out:'2',player:'6',void:true},
+  {kind:'teamFoul'},{kind:'timeout'},{kind:'dreb'},
+  {kind:'ft',made:true,value:1,void:true},
+  {kind:'fg',side:1,made:false,value:2}
+ ].map((e,i)=>({id:String(i),time:i,period:1,player:'',side:0,...e}));
+ const state=summarize(plays);
+ assert.deepEqual(floorAt(state.log,'1',0),['00','0','2','3','4']);
+ assert.deepEqual(floorAt(state.log,'6',0),['0','2','3','4','5']);
+ assert.deepEqual(floorAt(state.log,'6',1),[]);
+ assert.deepEqual(creditSummary(state.log),[{count:2,points:3},{count:1,points:0}]);
+ assert.deepEqual(logSlice(state,'No jersey','lead',false).map(e=>e.id),['8','6','1']);
+ plays[1]=corrected(plays[1],{player:'00',side:0,made:true,value:3},'lead');
+ const fixed=summarize(plays);
+ assert.equal(fixed.teams[0].total.pts,3);
+ assert.equal(fixed.teams[0].players.get('00').pts,3);
+ assert.deepEqual(creditSummary(fixed.log)[0],{count:1,points:0});
+});
+test('period and whole-game comparisons keep foul watch cumulative through overtime',()=>{
+ const state=summarize([
+  {kind:'sub',five:['00','0','2','3','4']},
+  ...Array.from({length:4},()=>({kind:'foul',player:'00'})),
+  {kind:'foul',player:'0',void:true},
+  {kind:'fg',made:true,value:3},
+  {kind:'period',period:5},{kind:'teamFoul',period:5},
+  {kind:'ft',made:true,value:1,side:1,period:5},
+  {kind:'oreb',period:5},{kind:'dreb',period:5}
+ ].map((e,time)=>({time,side:0,period:1,...e})));
+ const read=(period,key)=>breakRows(state,period).find(r=>r[0]===key).slice(1);
+ assert.deepEqual(read(true,'Points'),[0,1]);
+ assert.deepEqual(read(false,'Points'),[3,1]);
+ assert.deepEqual(read(true,'Team fouls'),[1,0]);
+ assert.deepEqual(read(false,'Team fouls'),[5,0]);
+ assert.deepEqual(read(true,'Rebounds'),[2,0]);
+ assert.deepEqual(read(true,'Field goals'),['0 / 0','0 / 0']);
+ assert.deepEqual(foulWatch(state.teams[0]),['#00 · 4 fouls (on court)']);
+});
+test('optional paper checks never accept one missing score or a reversed result',()=>{
+ const compare=pair=>paperCheck(pair,[0,101],['Comets','Owls']);
+ assert.ok(compare(['','']).ok);
+ assert.ok(compare(['0','101']).ok);
+ for(const pair of [['','101'],['0',''],['101','0'],['0','100'],['0','1e2'],['0','-1']])assert.equal(compare(pair).ok,false);
+ assert.match(compare(['0','100']).text,/Owls · Book 100 \/ CoachIQ 101/);
+});

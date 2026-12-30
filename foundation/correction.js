@@ -1,3 +1,27 @@
+import {substitute} from './rotation.js';
+
+// Both scoreboards supply the same newest-first play log. Reconstruct the
+// players at the whistle, even when correcting an earlier period.
+export function floorAt(log,id,side){
+ let floor=new Set();
+ for(let i=log.length-1;i>=0;i--){
+  const e=log[i];
+  if(e.id===id)return [...floor];
+  if(!e.void&&e.side===side&&e.kind==='sub')floor=substitute(floor,e);
+ }
+ return [];
+}
+export const missingJersey=e=>editable(e)&&!e.player;
+export function creditSummary(log){
+ return [0,1].map(side=>{
+  const plays=log.filter(e=>e.side===side&&missingJersey(e));
+  return {count:plays.length,points:plays.reduce((n,e)=>n+(e.made?e.value:0),0)};
+ });
+}
+export function creditLabel(name,{count,points}){
+ return name+' · '+count+(count===1?' play':' plays')+' without a jersey · '+points+(points===1?' point':' points');
+}
+
 // An edit stays on the original event. The ID anchors the shot location and
 // the timestamp anchors lineup, run and period calculations.
 export function editable(e){
@@ -51,6 +75,10 @@ export function editPlay({panel,add,tap,event,state,names,describe,uid,save}){
  player.value=event.player;player.inputMode='numeric';player.maxLength=3;
  player.placeholder='Blank for team credit';
  player.oninput=update;
+ const choices=add(sheet,'div',null,'credit-choices');
+ const caution=add(sheet,'div',null,'credit-caution');
+ caution.setAttribute('role','status');
+ let shown=-1,floor=[];
  const value=event.kind==='fg'?select('Shot value',[[2,'2 PT'],[3,'3 PT']],event.value):null;
  const made=event.value?select('Shot result',[[1,'Made'],[0,'Missed']],+event.made):null;
  const preview=add(sheet,'div',null,'repair-preview');
@@ -71,6 +99,18 @@ export function editPlay({panel,add,tap,event,state,names,describe,uid,save}){
   }finally{busy=false;}
  },'primary');
  function update(){
+  const team=Number(side.value),number=player.value.trim();
+  if(team!==shown){
+   shown=team;floor=floorAt(state.log,event.id,team);choices.replaceChildren();
+   if(floor.length){
+    add(choices,'strong',floor.length===5?'On court for this play':'Recorded on court for this play');
+    for(const n of floor)tap(choices,'#'+n,()=>{player.value=n;update();}).dataset.pick=n;
+   }
+   tap(choices,'Team only',()=>{player.value='';update();}).dataset.pick='';
+  }
+  for(const b of choices.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.pick===number));
+  caution.hidden=!number||floor.length!==5||floor.includes(number);
+  caution.textContent=caution.hidden?'':'Check #'+number+'. This jersey was outside the recorded five for this play.';
   const next=corrected(event,{player:player.value.trim(),side:Number(side.value),value:value?Number(value.value):event.value,made:made?.value==='1'},uid);
   preview.textContent=next?names[next.side]+' · '+describe(next)+' · Score '+scoreAfter(state,event,next).join(' – '):'Choose a change to review';
   message.textContent=/^\d{0,3}$/.test(player.value.trim())?'Keeps the original time, period and any mapped location. The previous credit stays in Play log.':'Use up to three digits or leave blank.';

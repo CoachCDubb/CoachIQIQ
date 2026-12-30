@@ -2379,3 +2379,24 @@ dialog.sample-court[open]{display:flex;flex-direction:column;width:100vw;height:
 .sample-court>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;color:#102640}
 .sample-court button{width:auto;margin:0;min-height:44px}
 .sample-court iframe{width:100%;flex:1;min-height:0;border:none}
+.credit-choices,.break-tabs{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0}
+.credit-choices strong{width:100%}
+.credit-choices button,.break-tabs button{min-height:46px;min-width:56px;margin:0;flex:1 0 auto;width:auto;padding:8px}
+.credit-choices button[aria-pressed=true],.break-tabs button[aria-pressed=true]{background:#1246ad;color:white}
+.credit-caution:not([hidden]),.foul-watch{color:#6a3600;background:#fff1d4;padding:10px;border-radius:10px;font-weight:650}
+.break-card{background:white;border:1px solid #c8d6e8;padding:10px 14px;border-radius:16px;color:#102640;margin:10px 0}
+.break-card table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.break-card table :is(td,th){text-align:center;white-space:normal;overflow-wrap:anywhere;padding:6px;border-bottom:1px solid #dbe5ef;font-size:16px;color:#122946}
+.break-card table th:first-child{text-align:left;width:39%}
+.break-card tr:nth-child(2){background:#dcf7ee;font-weight:bold}
+.break-card small{display:block;margin:8px 0;color:#335677}
+.shared-board .credit-review{display:block;background:#fff3d9;color:#603803;border:1px solid #e6bb71;min-height:48px;white-space:normal}
+.shared-board .period-review>summary{font-weight:750;cursor:pointer;padding:14px;color:#1246ad}
+.repair-sheet .device-tools{position:sticky;bottom:0;background:inherit;z-index:1;padding:6px 0}
+@media(min-width:680px){
+ .repair-sheet{width:min(620px,94vw);padding:16px}
+ .repair-sheet>label{display:inline-grid;width:49%;vertical-align:top;margin:4px 0}
+ .repair-sheet>label:nth-of-type(even){margin-left:2%}
+ .repair-sheet>label :is(input,select){min-width:0;width:100%;margin:2px 0}
+ .repair-sheet p{margin:6px 0}
+}

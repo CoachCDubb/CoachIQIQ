@@ -875,7 +875,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 23F')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 23G')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -895,7 +895,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 23F\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 23G\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1441,6 +1441,21 @@ with sync_playwright() as pw:
     shared_setup.get_by_text('Open stat entry',exact=True).tap()
     expect(primary.locator('.shared-score')).to_contain_text('Period fouls 1 – 0')
     expect(primary.locator('.stat-picks')).to_contain_text('On court · #00  #91  #92  #93  #94')
+    primary.get_by_role('button',name='Box score',exact=True).tap()
+    primary.locator('.period-review summary').tap()
+    primary.locator('.break-tabs').get_by_text('Whole game',exact=True).tap()
+    expect(primary.locator('.break-card')).to_contain_text('Team fouls')
+    primary.locator('.credit-review').first.tap()
+    expect(primary.locator('.log-options')).to_contain_text('No jersey')
+    foul=primary.locator('.stat-line',has_text='Personal fouls').first
+    foul.get_by_text('Correct',exact=True).tap()
+    sheet=primary.locator('.repair-sheet')
+    sheet.locator('.credit-choices').get_by_text('#00',exact=True).tap()
+    expect(sheet.get_by_label('Corrected jersey')).to_have_value('00')
+    sheet.get_by_text('Save correction',exact=True).tap()
+    expect(sheet).to_have_count(0,timeout=15000)
+    expect(primary.locator('.stat-line',has_text='Personal fouls')).to_have_count(0)
+    expect(primary.locator('.shared-score')).to_contain_text('Period fouls 1 – 0')
     primary.get_by_role('button',name='Game plan',exact=True).tap()
     expect(primary).to_contain_text('1 of 1 graded targets')
     primary.get_by_text('Halftime · 2 quarters',exact=True).tap()
