@@ -488,6 +488,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const surface=add(picker,'div');surface.innerHTML=chart(state,e.side);
   const svg=surface.querySelector('svg');
   let pointer=null;
+  // The dialog closes on release. Suppress the compatibility click that
+  // would otherwise land on the stat button underneath it.
+  svg.addEventListener('touchstart',ev=>ev.preventDefault(),{passive:false});
   svg.ondragstart=ev=>ev.preventDefault();
   svg.onpointerdown=ev=>{
    if(!ev.isPrimary||ev.button!==0||pointer!==null)return;

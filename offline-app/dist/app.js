@@ -1297,6 +1297,11 @@ function bindShotBoard(surface,place){
  function bindDrop(){
   // Capture before the browser can start a native photo drag. Use the
   // release event itself, even when no intermediate move was delivered.
+  // A release can immediately replace the dialog with a scoring prompt.
+  // Keep its synthetic touch click from choosing the next action too.
+  panel.addEventListener('touchstart',e=>{
+   if(surface.contains(e.target)||e.target.closest('.shooter-card'))e.preventDefault();
+  },{passive:false});
   panel.ondragstart=e=>e.preventDefault();
   surface.onclick=e=>{if(e.detail===0)drop(e);};
   panel.onpointerdown=e=>{

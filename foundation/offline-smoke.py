@@ -1248,8 +1248,16 @@ with sync_playwright() as pw:
     shared_setup.get_by_text('Open stat entry',exact=True).tap()
     expect(primary.locator('.shared-score')).to_contain_text('Period fouls 1 – 0',timeout=15000)
     primary.get_by_text('Miss 3 PT',exact=True).tap()
+    # Closing the location picker on release must never also tap the board.
+    primary.evaluate('''board=>{
+        board.dataset.strayClicks='0';
+        board.addEventListener('click',e=>{
+            if(!e.target.closest('.spot-picker'))board.dataset.strayClicks='1';
+        },{capture:true,once:true});
+    }''')
     primary.locator('.spot-picker svg').tap(position={'x':100,'y':90})
     expect(primary.locator('.shot-queue')).to_contain_text('1 of 1 marked')
+    expect(primary).to_have_attribute('data-stray-clicks','0')
     primary.get_by_text('Map later',exact=True).tap()
     primary.get_by_text('Miss 2 PT',exact=True).tap()
     expect(primary.locator('.spot-picker')).to_have_count(0)
