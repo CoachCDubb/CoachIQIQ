@@ -1,6 +1,6 @@
 import {preferences as boardPreferences,delivery} from './boards.js';
 import {editBoard,tools as boardTools,grid as boardGrid} from './board-ui.js';
-import {facts as boardFacts} from './board-data.js';
+import {facts as boardFacts,highlightCards} from './board-data.js';
 import {singleData} from './recap.js';
 import {mountRecap} from './recap-view.js';
 import {bindSeason} from './season-intel.js';
@@ -556,7 +556,11 @@ function alertText(h){
  const kind=h.key.split(':')[0];
  const title=h.title.replace(/\btrips\b/g,'possessions').replace(/\bPPP\b/g,'points per possession');
  if(kind==='kill')return title.split(' · ').at(-1);
- if(kind==='dry')return title.replace('empty offensive possessions','straight possessions without scoring');
+ if(kind==='ftMiss')return 'We missed '+title.split(' ')[0]+' free throws in a row';
+ if(kind==='periodLoss')return 'We had '+title.replace(/^1 turnovers/,'1 turnover');
+ if(kind==='boards')return 'Opponent grabbed '+title.replace(' allowed in 5 possessions',' in their last 5 possessions').replace(/^1 offensive rebounds/,'1 offensive rebound');
+ if(kind==='losses')return (/^\d+ turnovers/.test(title)?'We had ':'Our ')+title.replace(/in 5 (team )?possessions/,'in our last 5 possessions').replace('1 turnovers','1 turnover');
+ if(kind==='dry')return 'We had '+title.replace('empty offensive possessions','straight possessions without scoring');
  if(kind==='efficiency'&&h.evidence)return h.evidence.replace('in that stretch','in their last 10 possessions');
  if(kind==='run')return title.replace(/ · (\d+)–0 run$/, ' scored $1 straight points');
  return title;
@@ -617,7 +621,7 @@ function benchDashboard(g,half=false,checkpointId=null){
  const foul=live.find(h=>h.key.startsWith('foul:offense:'));
  if(foul&&!highlights.includes(foul))highlights.unshift(foul);
  highlights.length=Math.min(2,highlights.length);
- const focus=highlights.filter(h=>!h.key.startsWith('swing:')).map(h=>`<div class="bench-note"><b>${alertTone(h)}</b> ${esc(h.title)}</div>`).join('');
+ const focus=highlights.filter(h=>!h.key.startsWith('swing:')).map(h=>`<div class="bench-note"><b>${alertTone(h)}</b> ${esc(alertText(h))}</div>`).join('');
  const change=periods.map(t=>`<div class="bench-row"><b>${t.label}</b><strong>${t.points} – ${t.allowed}</strong><span>${t.losses} TO${t.def?' · '+t.stops+'/'+t.def+' stops':''}</span></div>`).join('');
  return `<section class="bench-read" aria-label="Courtside snapshot">
   ${focus?'<h3>Watch for</h3>'+focus:''}
@@ -745,16 +749,11 @@ document.addEventListener('keydown',event=>{
  target.click();
 });
 
-const flagCard={run:'run',losses:'losses',periodLoss:'losses',dry:'recent',leak:'recent',foul:'fouls',solo:'players',shot:'players',boards:'boards',glass:'boards',ftMiss:'ft',transition:'transition',rim:'paint',paint:'tags',outside:'shots',kill:'stops',goal:'goals',standard:'goals',pressure:'losses',swing:'recent'};
 function cardsFor(g,view,pending,checkpoint){
  const config=boardStore(current).read();
  const active=pending||view==='half'?[]:A.snapshot(g).live;
- const flags=new Set(active.map(h=>flagCard[h.key.split(':')[0]]));
  const data=boardFacts(g,view,pending,checkpoint);
- for(const h of active){
-  const card=data[flagCard[h.key.split(':')[0]]];
-  if(card)card[2]=[...new Set([alertText(h),...(card[2]||[])])];
- }
+ const flags=highlightCards(data,active,alertText);
  const half=g.gameFormat==='Halves'?1:2;
  const label=view==='half'?'First half'+(g.period<=half?' so far':''):view==='timeout'?'Timeout view · game to date':'Game to date';
  return '<small class="cb-period">'+label+' · Tap a card for details</small>'+

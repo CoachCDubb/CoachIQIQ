@@ -1,15 +1,15 @@
 export const rules={
- swing:['Point swing · last five vs previous five per side',5,20],
+ swing:['Change in points scored between two sets of 5 possessions',5,20],
  early:['First quarter · fouls',2,5],half:['First half · fouls',3,5],late:['Any period · fouls',4,6],
  kill:['Consecutive stops per alert',3,10],run:['Opponent scoring run',6,30],dry:['Our scoreless possessions',3,10],
- leak:['Opponent scoring possessions in a row',4,10],solo:['Consecutive team points by one player',6,30],
+ leak:['Opponent scoring possessions in a row',4,10],solo:['Team points in a row scored by one player',6,30],
  hot:['Consecutive makes by one player',3,10],cold:['Consecutive misses by one player',4,10],
- boards:['Offensive rebounds allowed in 5',3,10],glass:['Trips with an offensive rebound in 6',4,6],
- losses:['Turnovers in 5',3,5],pressure:['Turnovers forced in 7',4,7],
- paint:['Trips without a paint touch',4,12],lift:['Paint touch PPP advantage · minimum 4 each',0.5,3,0.1],
+ boards:['Opponent offensive rebounds in their last 5 possessions',3,10],glass:['How many of our last 6 possessions included an offensive rebound',4,6],
+ losses:['Our turnovers in our last 5 possessions',3,5],pressure:['Opponent turnovers in their last 7 possessions',4,7],
+ paint:['Our possessions without a paint touch',4,12],lift:['Paint touch PPP advantage · minimum 4 each',0.5,3,0.1],
  transition:['Transition points allowed this period',10,40],drive:['Straight scores off right-hand drives',3,8],
  rim:['Paint makes allowed in last 7 located shots',5,7],outside:['Missed threes in last 9 threes',7,9],
- efficiency:['Points allowed per trip over 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
+ efficiency:['Opponent points per possession over their last 10',1.2,4,0.1],goal:['On-target objectives · minimum total trips',10,50]
 };
 rules.periodLoss=['Our turnovers this period',4,20];
 rules.ftMiss=['Our consecutive missed free throws',3,12];
@@ -17,22 +17,22 @@ export const views={live:'Live',timeout:'Timeout',half:'Halftime'};
 export const limits={live:6,timeout:4,half:8};
 // Sample copy is never used as a fallback for unrecorded stats.
 export const catalog={
- recent:['Last five possessions','Scored on 2 of 5','Opponent scored on 4 of 5'],
- losses:['Turnovers','Us 4 · Them 7','2 bad passes · 2 unclassified'],
- boards:['Rebounds','Us 21 · Them 15','Offensive rebounds 6–3'],
- paint:['Paint points','Us 16 · Them 22','From mapped shots'],
- players:['Players to watch','Their #12 scored 9','Of their last 13 points'],
+ recent:['Last five possessions','We scored on 2 of 5','Opponent scored on 4 of 5'],
+ losses:['Turnovers','Us 4 · Opponent 7','1 turnover in our last 5 possessions'],
+ boards:['Rebounds','Us 21 · Opponent 15','Offensive rebounds · Us 6 · Opponent 3'],
+ paint:['Paint points','Us 16 · Opponent 22','Only shots with a recorded location'],
+ players:['Players to watch','Opponent #12 scored 9 of their 13 points','Each team’s last 5 possessions'],
  goals:['Game plan','2 of 3 on target','Limit turnovers · 4 of 10'],
  run:['Scoring run','Opponent 8–0','8 straight points'],
- second:['Second chances','Us 8 · Them 4','Points after offensive rebounds'],
- transition:['Transition','Us 10 · Them 4','Tagged fast breaks'],
- shots:['Shooting','Us 12/28 · Them 9/26','Threes 3/9 vs 2/8'],
- ft:['Free throws','Us 7/10 · Them 4/6','3 misses'],
+ second:['Second chances','Us 8 · Opponent 4','Points after offensive rebounds'],
+ transition:['Transition','Us 10 · Opponent 4','Tagged fast breaks'],
+ shots:['Shooting','Us 12/28 · Opponent 9/26','Threes 3/9 vs 2/8'],
+ ft:['Free throws','Us 7/10 · Opponent 4/6','3 misses'],
  stops:['Defensive stops','3 straight stops','4 stops in their last 5'],
  fouls:['Foul trouble','Our #23 · 4 fouls','Their #11 · 3 fouls'],
- five:['Current five','Us 12 · Them 6','Since the lineup change'],
+ five:['Current five','Us 12 · Opponent 6','Since the lineup change'],
  plays:['Play calls','Horns · 5 of 7','Possessions with a score'],
- since:['Since timeout','Us 8 · Them 2','Four stops in five possessions'],
+ since:['Since timeout','Us 8 · Opponent 2','Four stops in five possessions'],
  tags:['Program stats','Paint touches · 12','Recorded tags and custom goals']
 };
 export const presets={

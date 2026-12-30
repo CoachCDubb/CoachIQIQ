@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clean,preferences,delivery,defaults} from '../dist/boards.js';
-import {facts} from '../dist/board-data.js';
+import {facts,highlightCards} from '../dist/board-data.js';
 import * as A from '../dist/alerts.js';
 import * as M from '../dist/model.js';
 const game=()=>M.createGame({team:'Comets',opponent:'Flintvale',gameDate:'2026-12-26'});
@@ -39,7 +39,7 @@ test('only recorded turnover causes are displayed, and halftime ignores later pl
  assert.ok(live.losses[2].includes('Bad pass · 1'));
  assert.ok(live.losses[2].includes('Unclassified · 1'));
  assert.ok(!half.losses[2].includes('Unclassified · 1'));
- assert.equal(live.shots[0],'Us — · Them 1/1');
+ assert.equal(live.shots[0],'Us — · Opponent 1/1');
  assert.ok(!JSON.stringify(live).includes('outlet'));
  assert.equal(facts(g,'live',true).losses[0],half.losses[0]);
 });
@@ -59,4 +59,35 @@ test('free throw and period alerts honor threshold, reset, silence and highlight
  prefs.alerts.ftMiss[0]='popup';
  g.technicalFreeThrows.push({side:'our',made:true,boundarySequence:1,period:2});
  assert.ok(!A.evaluate(g).some(h=>h.key==='ftMiss'));
+});
+test('the alert names the player on a scoring streak even when the recent leader is different',()=>{
+ const g=game();
+ const scores=[[2,2,2,2,2,0,-1,2,3,2],[3,3,2,2,2,-1,0,3,-1,0]];
+ for(let i=0;i<10;i++)for(let side=0;side<2;side++){
+  const n=scores[side][i];
+  if(n>0)g.draft.jersey=side?'10':i===8?'14':i===7?'4':'2';
+  M.finishPossession(g,Math.max(0,n),n<0,undefined,n===2?{x:110,y:120}:undefined);
+ }
+ const data=facts(g,'live');
+ assert.equal(data.losses[1],'1 turnover in our last 5 possessions');
+ assert.match(data.paint[1],/outside the paint/);
+ assert.equal(data.players[0],'Our #14 scored 3 of our 7 points');
+ const flags=highlightCards(data,A.evaluate(g));
+ assert.ok(flags.has('players'));
+ assert.equal(data.players[0],'Opponent #10 scored their team’s last 15 points');
+ assert.ok(data.players[2].includes('Our #14 scored 3 of our 7 points'));
+ assert.equal(data.recent[0],'Opponent scored 3 points in their last 5 possessions');
+ assert.equal(data.recent[1],'12 points in the previous 5 possessions');
+ assert.equal(data.recent.improved,true);
+ assert.ok(data.recent[2].includes('Opponent scored on 1 of 5'));
+});
+test('missing shot information is distinct from confirmed shots outside the paint',()=>{
+ const g=game();
+ g.tracking={manualBoard:true};
+ M.recordMiss(g,2,null,false);
+ M.finishPossession(g,2,false,undefined,{x:110,y:120});
+ M.finishPossession(g,2);
+ const data=facts(g,'live');
+ assert.equal(data.boards[1],'No rebound recorded for 1 missed shot');
+ assert.equal(data.paint[1],'Missing locations for 1 made 2-point shot');
 });

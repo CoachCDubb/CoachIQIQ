@@ -186,7 +186,7 @@ export function evaluate(g){
    solo+=scores[i].n;individual.push(scores[i].event);
   }
   if(cfg.run&&run>=cfg.run)add('run:'+side,us?51:95,team+' · '+run+'–0 run',us?'What has worked on these trips?':'What has changed since our last score?',side,side,unanswered.every(e=>e.event)?shotDetail(unanswered.map(e=>e.event)):'Includes scoring without a shot breakdown.');
-  if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,team+' '+playerLabel(g,us?'us':'opponent',last.j)+' scored the last '+solo+' team points',us?'Can we keep creating the looks this player is converting?':'Where is this player finding scoring chances?',side,side,shotDetail(individual));
+  if(cfg.solo&&solo>=cfg.solo)add('solo:'+side+':'+last.j,us?54:91,(us?'Our ':'Opponent ')+playerLabel(g,us?'us':'opponent',last.j)+(us?' scored our last ':' scored their team’s last ')+solo+' points',us?'Can we keep creating the looks this player is converting?':'Where is this player finding scoring chances?',side,side,shotDetail(individual));
  }
  const stops=streak(theirs,p=>!p.points),kills=cfg.kill?Math.floor(stops/cfg.kill):0;
  if(cfg.kill&&kills)add('kill:'+kills,58,(g.program?.kill?g.program.kill+' × '+kills:kills===1?'Kill':kills===2?'Double kill':kills+' kills')+' · '+stops+' straight stops','Keep communicating and finish the next stop with a rebound.');
@@ -256,11 +256,11 @@ export function evaluate(g){
    const overlap=out.some(x=>x.key.startsWith('run:')||
     (x.side===side&&['dry','leak','losses','boards'].includes(x.key)));
    if(!overlap){
-    const label=side==='offense'?'Points scored':'Points allowed';
-    const detail=side==='offense'?recent.losses+' turnovers':recent.empty+' stops';
+    const label=side==='offense'?'We scored':'Opponent scored';
+    const detail=side==='offense'?recent.losses+' turnover'+(recent.losses===1?'':'s')+' by us':recent.empty+' defensive stop'+(recent.empty===1?'':'s')+' by us';
     add('swing:'+side+':'+(impact>0?'up':'down'),impact>0?50:75,
-     label+' · '+prior.points+' → '+recent.points+' per 5 trips','',side,side,
-     'Previous five vs last five · '+detail+' in the last five');
+     label+' '+recent.points+(recent.points===1?' point in ':' points in ')+(side==='offense'?'our':'their')+' last 5 possessions and '+prior.points+' in the previous 5','',side,side,
+     detail+' in the last 5 possessions');
    }
   }
  }

@@ -5,7 +5,7 @@ import {evaluate} from './objectives.js';
 import {summarize} from './shared-data.js';
 import {liveRead} from './live-read.js';
 import {rotation} from './rotation.js';
-const pair=(a,b)=>'Us '+a+' · Them '+b;
+const pair=(a,b)=>'Us '+a+' · Opponent '+b;
 export function eventFacts(state,crew,read,log,grades,unit){
  const {teams,ours,theirs,score,timeout}=read;
  const totals=teams.map(t=>t.total);
@@ -14,16 +14,17 @@ export function eventFacts(state,crew,read,log,grades,unit){
  if(crew.to)data.losses=[both(t=>t.to),'Recorded turnovers',['Shared stations record totals without a cause.']];
  if(crew.oreb&&crew.dreb)data.boards=[both(t=>t.oreb+t.dreb),'Recorded rebounds',['Offensive · '+both(t=>t.oreb),'Defensive · '+both(t=>t.dreb)]];
  if(crew.fg){
-  data.shots=[both(t=>t.fg+'/'+t.fga),'Field goals',['Threes · '+both(t=>t.three+'/'+t.threes)]];
+  data.shots=[both(t=>t.fg+'/'+t.fga),'Field goals made / attempted',['Threes · '+both(t=>t.three+'/'+t.threes)]];
   const attempts=[0,1].map(side=>log.filter(e=>e.kind==='fg'&&e.side===side).slice(0,5));
-  data.recent=[pair(...attempts.map(xs=>xs.filter(e=>e.made).length+'/'+xs.length)),'Last five shots per team',attempts.map((xs,i)=>(i?'Them':'Us')+' · '+xs.map(e=>e.made?'Made '+e.value:'Missed '+e.value).reverse().join(' → '))];
-  if(ours.mapped+theirs.mapped)data.paint=[pair(...[ours,theirs].map(t=>t.zones.get('Paint')?.pts||0)),'Mapped shots only',['Locations recorded · '+pair(ours.mapped,theirs.mapped)]];
+  data.recent=[...attempts.map((xs,i)=>(i?'Opponent':'We')+(xs.length?' made '+xs.filter(e=>e.made).length+' of '+xs.length:' have no shots recorded')),
+   ['Last 5 shots per team, oldest to newest',...attempts.map((xs,i)=>(i?'Opponent':'Us')+' · '+(xs.map(e=>(e.made?'Made ':'Missed ')+e.value+'-pointer').reverse().join(' · ')||'No shots'))]];
+  if(ours.mapped+theirs.mapped)data.paint=[pair(...[ours,theirs].map(t=>t.zones.get('Paint')?.pts||0)),'Only shots with a recorded location',['Locations recorded · '+pair(ours.mapped,theirs.mapped)]];
  }
- if(crew.ft)data.ft=[both(t=>t.ft+'/'+t.fta),'Free throws',['Misses · '+both(t=>t.fta-t.ft)]];
+ if(crew.ft)data.ft=[both(t=>t.ft+'/'+t.fta),'Free throws made / attempted',['Misses · '+both(t=>t.fta-t.ft)]];
  if(score.run)data.run=[(score.last?'Opponent':'Us')+' '+score.run+'–0','Unanswered points',['Scoring events only, in recorded order.']];
  for(const [k,metric,name] of [['players','pts','points'],['fouls','foul','fouls']]){
-  const list=teams.flatMap((team,i)=>[...team.players].filter(([,t])=>t[metric]).map(([j,t])=>({n:t[metric],text:(i?'Their':'Our')+' #'+j+' · '+t[metric]+' '+name}))).sort((a,b)=>b.n-a.n);
-  if(list.length)data[k]=[list[0].text,'Credited '+name,list.map(x=>x.text)];
+  const list=teams.flatMap((team,i)=>[...team.players].filter(([,t])=>t[metric]).map(([j,t])=>({n:t[metric],text:(i?'Their':'Our')+' #'+j+' · '+t[metric]+' '+(t[metric]===1?name.slice(0,-1):name)}))).sort((a,b)=>b.n-a.n);
+  if(list.length)data[k]=[list[0].text,'Player '+name+' in this view',list.map(x=>x.text)];
  }
  if(grades.length)data.goals=[grades.filter(g=>g.met).length+' of '+grades.length+' on target','Game plan',grades.map(g=>g.label+' · '+(g.value??'Waiting')+' · '+g.direction+' '+g.target)];
  if(timeout)data.since=[pair(...timeout.points),'Since timeout · full game',[timeout.focus]];
@@ -49,7 +50,14 @@ export function eventBoard(parent,{store,view,change,state,crew,scope,read,unit,
  const flags=new Set();
  for(const [id,card,value] of [['run','run',read.score.last?read.score.run:0],['late','fouls',Math.max(0,...[...read.teams[0].players.values()].map(p=>p.foul))],['periodLoss','losses',log.filter(e=>e.period===state.period&&e.kind==='to'&&e.side===0).length]]){
   const [mode,n]=ruleValue(config,id);
-  if(mode!=='off'&&value>=n)flags.add(card);
+  if(view==='half'&&id==='periodLoss'&&state.period>2)continue;
+  if(mode==='off'||value<n||!data[card])continue;
+  flags.add(card);
+  if(id==='periodLoss')data.losses[1]=value+' turnover'+(value===1?'':'s')+' by us in period '+state.period;
+  if(id==='late'){
+   const leaders=[...read.teams[0].players].filter(([,p])=>p.foul===value).map(([j])=>'#'+j);
+   data.fouls[0]='Our '+leaders.join(' and ')+' · '+value+' foul'+(value===1?'':'s')+(leaders.length>1?' each':'');
+  }
  }
  const el=document.createElement('div');
  el.className='event-board';

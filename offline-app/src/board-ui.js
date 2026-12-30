@@ -8,7 +8,7 @@ function styles(){
  .cb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
  .cb-grid .cb-tile,.cb-tile{display:block;min-width:0;overflow-wrap:anywhere;background:#102b45;color:white;border:1px solid #34516c;border-radius:13px;line-height:1.25}
  .cb-grid .cb-tile[open]{grid-column:1/-1}
- .cb-grid .cb-tile summary,.cb-sample{list-style:none;display:block;padding:13px;cursor:pointer;color:white;text-align:left}
+ .cb-grid .cb-tile summary,.cb-sample{list-style:none;display:block;padding:10px 12px;cursor:pointer;color:white;text-align:left}
  .cb-grid summary::-webkit-details-marker{display:none}
  .cb-grid .cb-tile summary:after{display:none}
  .cb-tile summary>i{float:right;color:white;font-size:19px;font-style:normal}
@@ -19,8 +19,10 @@ function styles(){
  .cb-tile .cb-note{display:block;color:#deebfc;font-size:15px;font-weight:500}
  .cb-tile.flag{border:2px solid #ffb65b;background:#382c27}
  .cb-tile.flag .cb-label{color:#ffcd90}
+ .cb-tile.improved{border:2px solid #58dcb7;background:#103b39}
  .cb-tile .cb-lines{border-top:1px solid #526a82;padding:7px 14px 12px;font-size:16px}
  .cb-tile .cb-lines div{padding:5px 0}
+ @media(min-width:750px) and (max-height:820px){.pulse .cb-grid{margin:6px 0;gap:7px}.pulse .cb-tile summary{padding:8px 12px}.pulse .cb-value{margin:3px 0}}
  .cb-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
  .cb-tools button,.cb-editor button,.cb-editor select,.cb-editor input{min-height:44px;font-size:15px;min-width:0;padding:7px 11px;border-radius:10px}
  .cb-tools button[aria-pressed=true],.cb-editor button[aria-pressed=true],.cb-editor button.cb-save{background:#103657;color:white;border-color:#103657}
@@ -57,17 +59,21 @@ export function grid(ids,data,flags=new Set()){
  return '<div class="cb-grid">'+ids.map(id=>{
   const [label,sample,sub]=catalog[id];
   const [value,note,lines=[]]=data?(data[id]||['No data yet','Needs tracking for this stat']):[sample,sub];
-  const tag=data?'details':'div',flag=flags.has(id);
-  return '<'+tag+' class="cb-tile'+(flag?' flag':'')+'" data-card="'+id+'">'+
+  const tag=data?'details':'div',flag=flags.has(id),improved=data?.[id]?.improved;
+  return '<'+tag+' class="cb-tile'+(improved?' improved':flag?' flag':'')+'" data-card="'+id+'">'+
    (data?'<summary><i aria-hidden="true"></i>':'<div class="cb-sample">')+
-   '<span class="cb-label">'+(flag?'Alert · ':'')+esc(label)+'</span><b class="cb-value">'+esc(value)+'</b><span class="cb-note">'+esc(note)+'</span>'+
+   '<span class="cb-label">'+(improved?'Improved · ':flag?'Alert · ':'')+esc(label)+'</span><b class="cb-value">'+esc(value)+'</b><span class="cb-note">'+esc(note)+'</span>'+
    (data?'</summary><div class="cb-lines">'+(lines.length?lines:[note||value]).map(line=>'<div>'+esc(line)+'</div>').join('')+'</div>':'</div>')+'</'+tag+'>';
  }).join('')+'</div>';
 }
 export function tools(view,edit=true){
  return '<div class="cb-tools no-print">'+Object.entries(views).map(([k,label])=>'<button type="button" data-board-view="'+k+'" aria-pressed="'+(k===view)+'">'+label+'</button>').join('')+(edit?'<button type="button" data-board-edit>Customize</button>':'')+'</div>';
 }
-const examples={run:'Opponent on a #–0 run',periodLoss:'# turnovers this period',ftMiss:'# misses in a row',dry:'# possessions without scoring',late:'Our player has # fouls',early:'# fouls in the first quarter',half:'# fouls before halftime',boards:'# offensive rebounds allowed in 5',losses:'# turnovers in 5 possessions',solo:'A player scored # straight team points',hot:'# makes in a row',cold:'# misses in a row',leak:'They scored on # straight possessions'};
+const examples={run:'Opponent scored # straight points',periodLoss:'We had # turnovers this period',ftMiss:'We missed # free throws in a row',dry:'# possessions without scoring',late:'Our player has # fouls',early:'# fouls in the first quarter',half:'# fouls before halftime',boards:'Opponent grabbed # offensive rebounds in their last 5 possessions',losses:'We had # turnovers in our last 5 possessions',solo:'A player scored # straight team points',hot:'# makes in a row',cold:'# misses in a row',leak:'Opponent scored on # straight possessions'};
+function sampleRule(key,value){
+ const line=(examples[key]||'Threshold · #').replace('#',value);
+ return Number(value)===1?line.replace(/1 (turnover|free throw|point|foul|offensive rebound|possession|make)s\b/g,'1 $1').replace('1 misses','1 miss'):line;
+}
 export function editBoard(store,{view='live',legacy={},saved=()=>{}}={}){
  styles();
  const d=document.createElement('dialog');
@@ -81,7 +87,7 @@ export function editBoard(store,{view='live',legacy={},saved=()=>{}}={}){
  const getRule=k=>ruleValue(draft,k,legacy);
  function row(k){
   const [label,,max,step=1]=rules[k],[mode,value]=getRule(k);
-  return '<div class="cb-item rule" data-rule="'+k+'"><span>'+esc(label)+'<small>'+esc((examples[k]||'Threshold · #').replace('#',value))+'</small></span>'+
+  return '<div class="cb-item rule" data-rule="'+k+'"><span>'+esc(label)+'<small>'+esc(sampleRule(k,value))+'</small></span>'+
    '<input aria-label="'+esc(label)+' threshold" type="number" min="'+step+'" max="'+max+'" step="'+step+'" value="'+value+'">'+
    '<select aria-label="'+esc(label)+' delivery">'+Object.entries({off:'Off',highlight:'Highlight only',popup:'Pop-up'}).map(([id,text])=>option(id,text,mode)).join('')+'</select></div>';
  }
@@ -117,7 +123,7 @@ export function editBoard(store,{view='live',legacy={},saved=()=>{}}={}){
   input.required=true;
   if(!input.validity.valid)return;
   draft.alerts[key]=[line.querySelector('select').value,input.valueAsNumber];
-  line.querySelector('small').textContent=(examples[key]||'Threshold · #').replace('#',input.value);
+  line.querySelector('small').textContent=sampleRule(key,input.value);
  };
  d.onchange=e=>{
   if(e.target.matches('[aria-label="Save for"]'))where=e.target.value;
