@@ -47,4 +47,3 @@ Compare groups that actually played together. Set the five before tipoff and upd
 - **Best offense** ranks the most field-goal points per shot. **Best defense** ranks the fewest opponent field-goal points per shot. Both require five attempts on the relevant side. Free throws are excluded from these two rates. The single-device possession tracker uses points per completed possession instead.
 - **Scoring margin** compares points scored minus points allowed, including free throws in Nearby. Five attempts per team are needed to rank. Longer shifts have more chances to build a lead.
 - **Rebounding** compares our share of all recorded rebounds, with five boards needed to rank. Record both teams’ rebounds for a fair comparison.
-

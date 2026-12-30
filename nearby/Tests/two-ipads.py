@@ -64,6 +64,7 @@ with sync_playwright() as pw:
     tap(a,'Confirm five');deliver()
     expect(b.get_by_text('Defensive rebounds',exact=True)).to_be_visible()
     expect(b.get_by_text('Make 2 PT',exact=True)).to_have_count(0)
+    assert a.evaluate("document.querySelector('.status .notice').getBoundingClientRect().top>=document.querySelector('.score').getBoundingClientRect().bottom")
     shot(a,'Lead');shot(b,'Manager')
     for page in [a,b]:event(page,'lost')
     tap(b,'#1');tap(b,'Defensive rebounds')
