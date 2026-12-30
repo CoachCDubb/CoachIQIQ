@@ -24,13 +24,13 @@ function checkMatch(g,m){
 export function checkWriter(old,token,uid,game){
  if(!old)return;
  if(old.writer!==uid||old.device!==token?.id||old.epoch!==token.epoch||old.source!==game.id)
-  throw Error('Another tracker owns this game. Stop and review Cloud recovery.');
- if(old.revision>game.revision)throw Error('Cloud copy is newer. Stop and review Cloud recovery.');
+  throw Error('Another device is recording this game. Stop here and open Cloud recovery.');
+ if(old.revision>game.revision)throw Error('A newer save is available. Stop recording and open Cloud recovery.');
 }
 export function encode(game,match){
  checkMatch(game,match);
  const payload=JSON.stringify(game);
- if(new TextEncoder().encode(payload).length>850000)throw Error('Over 850 KB. Save a manual backup.');
+ if(new TextEncoder().encode(payload).length>850000)throw Error('This game is too large to send automatically. Download a game backup now.');
  const valid=validateImportedGame(JSON.parse(payload));
  if(valid.id!==game.id||!Number.isSafeInteger(game.revision)||game.revision<1)throw Error('Invalid game revision.');
  return payload;
@@ -71,7 +71,7 @@ export function backupSession(db,match,uid,token,panel){
     const old=(await tx.get(ref)).data();
     checkWriter(old,token,uid,game);
     if(old?.revision===game.revision){
-     if(old.payload!==payload&&token.epoch===1)throw Error('Conflicting copy. Check Cloud recovery.');
+     if(old.payload!==payload&&token.epoch===1)throw Error('Two copies differ. Open Cloud recovery and check the score before continuing.');
      return;
     }
     if(old)tx.set(doc(ref,'history',String(old.revision%3)),old);
@@ -96,7 +96,7 @@ export function backupSession(db,match,uid,token,panel){
   if(!token)return;
   if(busy)return;
   if(dirty){blocked=false;reconnect();}
-  else alert('Wait for Synced before handing off. On the receiving device open Cloud recovery for this game.');
+  else alert('Wait for Synced on this device. Stop scoring here. On the next device, open Cloud recovery for this game.');
  };
  window.addEventListener('online',reconnect);
  window.addEventListener('offline',offline);
@@ -211,7 +211,7 @@ export async function recover(db,m,uid,open){
   list.after(history,earlier);
   const saved=(await getDocFromServer(ref)).data();
   if(!dlg.open)return;
-  if(!saved){note.textContent='No latest cloud copy. Check earlier saves or the original device.';return;}
+  if(!saved){note.textContent='No current save online. Check earlier saves or open the game on the original device.';return;}
   const game=decode(saved,m);
   summary(saved,game);
   note.textContent='Stop the other tracker first. Confirm the score and last sync. Unsent plays stay on that device. Store downloads privately.';
@@ -241,5 +241,5 @@ export async function recover(db,m,uid,open){
     }catch{note.textContent='Could not open that revision. Check storage and connection, then reopen Cloud recovery for the latest save.';}
    };
   }
- }catch{note.textContent='Latest save unavailable. Check access, game details and connection or review earlier copies.';}
+ }catch{note.textContent='Can’t open the latest save. Check Wi-Fi and the game date, then try again or review earlier saves.';}
 }

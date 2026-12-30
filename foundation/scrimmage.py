@@ -53,7 +53,7 @@ def full_game(browser, url, provision, compare_station, overtime=False):
     synced(lead)
     synced(helper)
     helper.locator('.my-stats summary').tap()
-    expect(helper.locator('.station-tips')).to_contain_text('Credit the team')
+    expect(helper.locator('.station-tips')).to_contain_text('Pick the team that got the rebound')
     helper.locator('.my-stats summary').tap()
     tap(helper, 'Focus')
     expect(helper.get_by_text('Exit focus', exact=True)).to_be_visible()

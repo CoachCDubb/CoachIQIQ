@@ -29,7 +29,7 @@ export function sharedData(game,state){
  const tactics=[];
  for(const [kind,map] of Object.entries(tracked.scouting)){
   for(const [label,row] of [...map].sort((a,b)=>b[1].count-a[1].count)){
-   tactics.push([tags[kind]+' · '+label,row.points+' pts '+(kind==='call'?'scored':'allowed')+' / '+row.count+' tags · '+(row.points/row.count).toFixed(2)+' PPP'+(row.count<4?' · Small sample':'')]);
+   tactics.push([tags[kind]+' · '+label,row.points+' pts '+(kind==='call'?'scored':'allowed')+' / '+row.count+' tags · '+(row.points/row.count).toFixed(2)+' points per possession'+(row.count<4?' · Small sample':'')]);
   }
  }
  const timeouts=[];

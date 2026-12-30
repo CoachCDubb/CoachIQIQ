@@ -37,13 +37,13 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   const issues=readiness(p,current(),connected(),waiting());
   const game=current();
   const gaps=game?.us==null?missingDuties(game?.crew):[];
-  if(!storage)issues.push('Local saving failed. Pause entry and check device storage.');
+  if(!storage)issues.push('This iPad can’t save plays. Pause scoring and check available storage.');
   if(gaps.length)issues.push('Missing duties · '+gaps.join(' · '));
   status.replaceChildren();
   status.classList.toggle('attention',!!issues.length);
-  add(status,'strong',issues.length?'Review before entry':'Schedule connected');
+  add(status,'strong',issues.length?'Check before you start scoring':'Schedule connected');
   for(const issue of issues)add(status,'p',issue);
-  if(!issues.length)add(status,'p','Local saving passed. Check every other iPad separately before entry.');
+  if(!issues.length)add(status,'p','This iPad can save plays. Run this check on every other iPad before the game.');
   if(!storage)button(status,'Retry local saving',()=>{probe();audit();});
  }
  function draw(){
@@ -56,13 +56,13 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   const box=group(area,'tour-duty');
   const mine=rows.find(r=>r.user===uid);
   add(box,'small',final?'FINAL':crew?'PLAN '+crew.version:'GAME DAY');
-  add(box,'h3',final?game.us+' – '+game.them:!game?'Choose a matchup':!crew?'Single tracker':mine?.valid?'Your assignments':'No entry duties assigned');
-  if(final)add(box,'p','Check the posted result against the official book. Review reports and save a backup before leaving.');
+  add(box,'h3',final?game.us+' – '+game.them:!game?'Choose a matchup':!crew?'Single tracker':mine?.valid?'Your assignments':'You have no stats assigned');
+  if(final)add(box,'p','Compare the final score with the official scorebook. Save a backup before you leave.');
   else if(mine?.valid)add(box,'p',mine.duties.join(' · '));
-  else if(game)add(box,'p',crew?'Ask the head coach before entering plays.':can('results')?'Use one scorer or publish assignments to share entry.':'Ask the head coach for a game assignment.');
+  else if(game)add(box,'p',crew?'Ask the head coach before entering plays.':can('results')?'Scoring alone? Tap Start / resume. For two or more scorers, assign each stat to one person first.':'Ask the head coach for a game assignment.');
   if(crew&&!final){
    const count=crew.roster?.length||0;
-   add(box,'p',count?'Game roster · '+count+' players. Confirm numbers in Rotation.':'No roster attached. Check the five and enter jerseys manually if needed.');
+   add(box,'p',count?'Game roster · '+count+' players. Confirm numbers in Rotation.':'No roster yet. Check the five players on the court and enter their jersey numbers.');
   }
   if(game&&!crew&&!final&&can('results'))action(box,'Start / resume','track',game.id);
   if(crew&&!final&&!mine?.valid)action(box,'View shared board','shared',game.id);

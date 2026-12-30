@@ -49,7 +49,7 @@ function calendar(ctx){
  }
  const selected=sessions.filter(r=>r.data.day===day);
  add(area,'h3',team+' · '+day);
- if(!selected.length)add(area,'p','No practices planned for this day.');
+ if(!selected.length)add(area,'p','No practice scheduled for this day.');
  for(const item of selected)card(area,item);
  for(const g of ctx.games.filter(g=>g.team===team&&g.day===day))
   add(area,'aside','Game day · '+g.opponent+' · '+g.site);
@@ -70,7 +70,7 @@ function attendanceView(ctx){
  for(const [label,n] of [['Completed',completed.length],['Minutes planned',completed.reduce((a,p)=>a+duration(p.blocks),0)],['Cancelled',plans.filter(p=>p.state==='Cancelled').length]])
   add(add(cards,'div',label),'b',n);
  add(area,'h3','Participation');
- add(area,'p','Completed practices only. Present, late and limited count as attended. Excused and unmarked are excluded from the rate.','p-muted');
+ add(area,'p','Attendance includes completed practices only. Present, late and limited count as attended. Excused and unmarked players are left out of the calculation.','p-muted');
  const rows=attendanceSummary(completed);
  if(rows.length)table(area,['Player','Attendance',...attendance],rows.map(x=>[x.name+' · '+x.playerId.slice(0,6),x.rate,...x.counts]));
  else add(area,'p','Take attendance on a saved practice and mark it Completed to see totals.');
@@ -89,7 +89,7 @@ function gameView(ctx,db,program){
  const {area,team,season}=ctx;
  const matches=candidates(ctx.games,team);
  add(area,'h3','From games to practice');
- add(area,'p','Check up to '+matches.length+' cloud finals for '+team+'. Suggestions use the selected season and require three or more games with comparable evidence.');
+ add(area,'p','Check up to '+matches.length+' saved final scores and game records for '+team+'. Suggestions need at least three games from this season that tracked the same stats.');
  const load=button(area,'Analyze finals',async()=>{
   load.disabled=true;
   const box=group(area);
@@ -105,7 +105,7 @@ function gameView(ctx,db,program){
     table(detail,['Date','Opponent','Review'],result.issues);
    }
    const notes=practiceNotes(games);
-   if(!notes.length)add(box,'p','No recurring edge yet. Use the drill library to plan a focus.');
+   if(!notes.length)add(box,'p','No pattern yet. Choose a drill from the library to plan practice.');
    for(const n of notes){
     add(box,'h3',n.label+' · '+(n.key==='ahead'?'Strength':'Priority'));
     add(box,'p',(n.key==='ahead'?'Ahead':'Behind')+' in '+n.count+' of '+n.total+' comparable games. '+n.action);
@@ -113,7 +113,7 @@ function gameView(ctx,db,program){
    if(notes.length&&season===ctx.current)button(box,'Draft practice from findings',()=>planEditor(ctx,null,{
     title:'Film to floor · '+team,focus:notes.map(n=>n.label+' · '+n.action).join('\n'),blocks:[library[0],...suggestedBlocks(notes),library[9]]
    },ctx.day),true);
-  }catch{box.textContent='Could not read finals. Check results access and connection.';load.disabled=false;}
+  }catch{box.textContent='Can’t load completed games. Check your connection and ask the coach if you have access to results.';load.disabled=false;}
  },true);
  load.disabled=!matches.length;
 }

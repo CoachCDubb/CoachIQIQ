@@ -122,16 +122,16 @@ const shooting=shots=>shootingSplits(shots).map(splitText);
 export function dashboard(games,previous,state,{esc,table,select}){
  const a=aggregate(games),b=aggregate(previous);
  if(!games.length)return '<section class="surface"><h2>No matching finals</h2><p>Clear filters or check game labels.</p></section>';
- const cards=[['Record',a.record,b.record],['Offensive PPP',a.attack,b.attack],['Defensive PPP',a.defense,b.defense],['Turnovers',a.lossRate,b.lossRate],['DREB',a.boards,b.boards]];
+ const cards=[['Record',a.record,b.record],['Points scored per possession',a.attack,b.attack],['Points allowed per possession',a.defense,b.defense],['Turnovers',a.lossRate,b.lossRate],['DREB',a.boards,b.boards]];
  const hero='<div class="season-kpis">'+cards.map(([label,value,prior])=>'<article><small>'+label+'</small><strong>'+value+'</strong>'+(previous.length?'<small>Previous '+previous.length+' · '+prior+'</small>':'')+'</article>').join('')+'</div>';
- const note='<p class="field-note">'+games.length+' finals · '+a.off+' offensive and '+a.def+' defensive trips · '+a.gaps+' games with tracking gaps. Records use final scores. Rates use recorded trips and attempts.'+(a.unknown?' DREB% hidden for '+a.unknown+' missing outcomes.':'')+'</p>';
+ const note='<p class="field-note">'+games.length+' finals · '+a.off+' offensive and '+a.def+' defensive possessions · '+a.gaps+' games with missing plays. Wins and losses use final scores. Averages use only recorded possessions and shots.'+(a.unknown?' DREB% hidden for '+a.unknown+' missing outcomes.':'')+'</p>';
  const perGame=games.map(g=>({g,data:aggregate([g])}));
  const tabs=['Trends','Shooting','Players','Lineups','Matchups'];
  const nav='<div class="stat-nav">'+tabs.map(t=>'<button data-view="'+t+'" aria-pressed="'+(state.tab===t)+'" class="'+(state.tab===t?'active':'')+'">'+t+'</button>').join('')+'</div>';
  function body(){
   if(state.tab==='Lineups'){
    const r=seasonUnits(games);
-   return '<h2>Five-player groups</h2><p>'+r.covered+' of '+r.total+' trips with a recorded five. Small samples can swing quickly.</p>'+table(['Lineup','Off / Def trips','+/−','Off PPP','Def PPP','TO%','OREB','DREB'],r.units.map(u=>[u.name,u.off+' / '+u.def,u.margin,ratio(u.scored,u.off),ratio(u.allowed,u.def),pct(u.losses,u.off),u.oreb,u.dreb]));
+   return '<h2>Five-player groups</h2><p>'+r.covered+' of '+r.total+' possessions with all five players recorded. A few plays can change these numbers quickly.</p>'+table(['Lineup','Off / Def trips','+/−','Off PPP','Def PPP','TO%','OREB','DREB'],r.units.map(u=>[u.name,u.off+' / '+u.def,u.margin,ratio(u.scored,u.off),ratio(u.allowed,u.def),pct(u.losses,u.off),u.oreb,u.dreb]));
   }
   if(state.tab==='Shooting'||state.tab==='Players'){
    const players=state.tab==='Players',options=[...a.scorers.keys()].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
@@ -144,7 +144,7 @@ export function dashboard(games,previous,state,{esc,table,select}){
    const rows=players?options.map(k=>[k,...playerStats(a,k),splitText(shootingSplits(b.scorers.get(k)||[])[0])]):
     [['Us',...shooting(a.shots)],['Opponents',...shooting(a.against)]];
    let html='<h2>'+(players?'Player development':'Shot profile')+'</h2>';
-   if(players)html+=select('Player','player',options,who,'All players')+ '<p>Recorded credits only. Select a player for game-by-game results. Previous FG uses the preceding group of games when a limit is selected.</p>';
+   if(players)html+=select('Player','player',options,who,'All players')+ '<p>Tap a player for game-by-game results. Only stats assigned to that player count here. Previous FG compares shooting in the earlier group of games.</p>';
    html+=table(players?['Player',...columns,'Previous FG']:['Team','FG','2FG','3FG','FT'],rows);
    if(who)html+=table(['Date','Opponent',...columns],perGame.map(({g,data})=>[g.gameDate,g.opponent,...playerStats(data,who)]));
    for(const [line,events] of a.charts){
@@ -161,7 +161,7 @@ export function dashboard(games,previous,state,{esc,table,select}){
    const x=aggregate(list);
    return [label,list.length,x.record,x.attack,x.defense,x.lossRate,x.boards];
   };
-  const header=['Split','Games','Record','Off PPP','Def PPP','TO%','DREB%'];
+  const header=['Group','Games','Record','Points scored per possession','Points allowed per possession','Turnover %','Defensive rebound %'];
   if(state.tab==='Matchups'){
    return '<h2>Opponent history</h2><p>Use the opponent filter above to review previous meetings across all tabs.</p>'+table(header,[...new Set(games.map(g=>g.opponent))].map(name=>row(name,games.filter(g=>g.opponent===name))))+
     table(header,[...venues,...leagues,'Win','Loss','Tie'].map(v=>[v,games.filter(g=>g.venue===v||g.league===v||result(g)===v)]).filter(([,list])=>list.length).map(([v,list])=>row(v,list)));
@@ -228,6 +228,6 @@ export function formChange(list){
  const clean=list.filter(g=>!g.trackingGaps?.some(x=>!x.resolved)&&['offense','defense'].every(s=>active(g).some(p=>p.teamSide===s)));
  if(clean.length<6)return [];
  const recent=aggregate(clean.slice(0,3)),prior=aggregate(clean.slice(3,6));
- return [['Points scored / trip','attack'],['Points allowed / trip','defense'],['Turnover rate','lossRate'],['Defensive rebound rate','boards']]
+ return [['Points scored per possession','attack'],['Points allowed per possession','defense'],['Turnover rate','lossRate'],['Defensive rebound rate','boards']]
   .filter(([,k])=>![recent[k],prior[k]].includes('—')).map(([title,k])=>[title,prior[k],recent[k]]);
 }

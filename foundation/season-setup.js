@@ -30,7 +30,7 @@ export function scheduleRows(text,team,existing){
   const us=/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/.exec(date);
   const day=us?[us[3],us[1].padStart(2,'0'),us[2].padStart(2,'0')].join('-'):date;
   if(!/^20\d\d-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)
-   fail('Check the date. Use YYYY-MM-DD or M/D/YYYY.');
+   fail('Enter the date like 11/15/2027 or 2027-11-15.');
   const site=['Home','Away','Neutral'].find(x=>key(x)===key(place));
   if(!site)fail('Use Home, Away or Neutral.');
   const game={team,day,opponent,site},id=identity(game),old=saved.get(id);
@@ -55,7 +55,7 @@ export function setupStore(db,id,uid,p){
   async save(plan,stillOpen){
    const refs=await Promise.all(plan.games.map(async g=>doc(root,'games',await gameId(g))));
    const roster=doc(root,'directory','players');
-   const changed=()=>{throw Error('Program, roster or schedule changed. Review again before saving.');};
+   const changed=()=>{throw Error('Someone updated the team, roster or schedule. Review the latest changes before saving.');};
    if(refs.length){
     const saved=new Set((await schedule()).map(identity));
     if(plan.games.some(g=>saved.has(identity(g))))changed();
@@ -107,12 +107,12 @@ export function seasonSetup(p,initial,store,go,live){
  }
  function input({directory,games}){
   const form=group(content,'setup-form');
-  const team=field(form,'Schedule team and default roster team','setup-team',p.teams.includes(initial)?initial:p.teams[0],p.teams);
+  const team=field(form,'Team for this schedule and for players with no team listed','setup-team',p.teams.includes(initial)?initial:p.teams[0],p.teams);
   const refresh=()=>summary.textContent=[p.season,team.value,lineup(directory.players,team.value).length+' active players',games.filter(g=>g.team===team.value).length+' games'].join(' · ');
   team.onchange=refresh;refresh();
   const roster=add(form,'section',null,'center-row');
   add(roster,'h3','01   Roster');
-  add(roster,'p','Choose a file or paste a table. Omitted players stay on your roster.');
+  add(roster,'p','Upload a file or paste a table. Players missing from the file stay on your roster.');
   const link=add(roster,'a','Download roster template ↓');
   link.href='/CoachIQ-Roster.xlsx';link.download='CoachIQ-Roster.xlsx';
   const file=field(roster,'Roster file','setup-roster','','file');
@@ -123,7 +123,7 @@ export function seasonSetup(p,initial,store,go,live){
   add(schedule,'h3','02   Schedule');
   const scheduleFile=field(schedule,'Schedule file','setup-schedule','','file');
   scheduleFile.accept=formats;
-  add(schedule,'p','Upload a document or paste cells with headings. For CoachIQ JSON use Competition setup.');
+  add(schedule,'p','Upload the schedule or paste the date, opponent and location for each game. Use Home, Away or Neutral. For a CoachIQ JSON file, open Competition setup.');
   const text=field(schedule,'Date, opponent, site','setup-rows','','textarea',20000);
   text.placeholder='11/12/2027, East, Home\n11/15/2027, Central, Away';
   text.rows=4;
@@ -143,7 +143,7 @@ export function seasonSetup(p,initial,store,go,live){
     if(!dlg.open||team.value!==selected||chosen!==file.files[0]||raw!==text.value||doc!==scheduleFile.files[0]||rosterText!==rosterPaste.value)return;
     note.textContent='';
     const edits=changes.filter(c=>c.action!=='Keep');
-    if(!edits.length&&!added.length)throw Error(skipped.length||changes.length?'Everything already matches. No changes needed.':'Choose a roster or paste a schedule first.');
+    if(!edits.length&&!added.length)throw Error(skipped.length||changes.length?'Everything already matches. No changes needed.':'Upload or paste a roster, a schedule or both before you review.');
     form.hidden=true;review.replaceChildren();
     add(review,'h2','Review changes');
     add(review,'p',edits.length+' player changes · '+added.length+' new '+(added.length===1?'game':'games')+' · '+skipped.length+' already scheduled');

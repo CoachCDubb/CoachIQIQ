@@ -1,19 +1,19 @@
 import {clips,lessons} from './coach-lessons.js';
 
 const words=text=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/ +/);
-const aliases={upload:'load',import:'load',connect:'pair',connected:'pair',substitutions:'substitution',subs:'substitution',sub:'substitution',wifi:'wi fi',syncing:'sync',mistake:'correct',mistakes:'correct',undo:'correct',recovery:'offline',pairing:'pair',managers:'manager',rosters:'roster',schedules:'schedule',excel:'documents',pdfs:'documents',scores:'score',ipads:'ipad'};
+const aliases={upload:'load',import:'load',connect:'pair',connected:'pair',substitutions:'substitution',subs:'substitution',sub:'substitution',wifi:'wi fi',internet:'wi fi',connection:'wi fi',dropped:'lost',drops:'lost',connectivity:'wi fi',ipads:'ipad',scoring:'score',syncing:'sync',mistake:'correct',mistakes:'correct',undo:'correct',recovery:'offline',pairing:'pair',managers:'manager',rosters:'roster',schedules:'schedule',excel:'documents',pdfs:'documents',scores:'score'};
 export function searchLessons(query){
- const filler=new Set(['a','an','to','i','is','can','how','do','does','my','the','we','where','our','on','for','in']);
+ const filler=new Set(['a','an','to','i','is','can','how','do','does','my','the','we','where','our','on','for','in','me','please','get','need','want','what','when','if']);
  const terms=words(query).filter(w=>!filler.has(w)).map(w=>Object.hasOwn(aliases,w)?aliases[w]:w);
  return lessons.filter(([chapter,,title,body])=>{
   const extra={
    'Set up your season':'load roster schedule spreadsheet',
    'Bring in your documents':'load roster schedule spreadsheet excel pdf',
    'Make a substitution':'swap change player sub players',
-   'Handle lost Wi-Fi':'lost internet wifi offline disconnected',
+   'Handle lost Wi-Fi':'lost internet wifi offline disconnected down stopped working lose out',
    'Record a basket':'points make shot score basket',
    'Choose your stations':'assign manager duties ipad',
-   'Pair the manager iPad':'second ipad pair device code login',
+   'Pair the manager iPad':'second ipad pair device code login manager sign in helper',
    'Correct a mistake':'correct points fix wrong score delete play undo',
    'Post the final':'end finish game final score',
   };
@@ -29,9 +29,9 @@ export function setupSteps({member=false,owner=false,teams=false,games=false}={}
   ['Keep stats for one game','Stay signed out. Choose Pair iPad and show the code to your coach.']];
  const steps=[];
  if(owner&&!teams)steps.push(['Add your first team','Start with one level, such as Varsity. You can add the others later.','team','Add a team']);
- if(owner&&teams)steps.push(['Check your roster and schedule','Choose one team. Import a file or paste rows with headings. Review jersey numbers and dates before saving.','onboard','Season setup']);
- if(teams)steps.push(['Find your game',games?'Check the opponent, team and date. Choose Start / resume for one scorer or Assign stats for shared entry.':'The schedule is empty. A coach with schedule access can use + Game.','nav','Game Day','Game Day']);
- if(games)steps.push(['Check the bench','Review the matchup, roster and duties. If someone is keeping stats, pair their signed-out iPad before tipoff.','walkthrough','Program walkthrough']);
+ if(owner&&teams)steps.push(['Check your roster and schedule','Pick a team. Upload your roster or schedule, or paste a table with headings. Check jersey numbers and dates before saving.','onboard','Season setup']);
+ if(teams)steps.push(['Find your game',games?'Check the opponent, team and date. Scoring alone? Tap Start / resume. Sharing the work? Ask the head coach to open Assign stats first.':'The schedule is empty. A coach with schedule access can use + Game.','nav','Game Day','Game Day']);
+ if(games)steps.push(['Get your other iPads ready','Check the opponent, players and who records each stat. A manager helping for one game stays signed out and taps Pair iPad.','walkthrough','Program walkthrough']);
  steps.push(['Check this iPad','Run checks online before going to the gym. Keep a paper scorebook at the table.','pilot','Device checks']);
  return steps;
 }
@@ -133,6 +133,16 @@ function rehearsal(root,finish){
  draw();
 }
 
+export const questions=[
+ ['Which button starts my game?', 'Open Game Day and check the team, opponent and date. If you’re scoring alone, tap Start / resume. If your coach already assigned stats, tap Shared stats. Use one scoring method for the whole game.'],
+ ['Does a manager need to sign in?', 'No. For one game, the coach opens Assign stats, adds the manager’s name and publishes the duties. The manager stays signed out and taps Pair iPad. The coach enters that code on the manager’s card.'],
+ ['What if Wi-Fi drops?', 'Keep the game open and stay signed in. On Shared stats, tap the connection status to review unsent plays. Reconnect and wait for Synced. Check the play log before recording a play again. If the device can’t save, switch to paper.'],
+ ['Can another iPad take over?', 'For one scorer, wait for Synced on the first iPad and stop entering plays there. On the next device, open the same game under Game Day → More → Cloud recovery. Compare the score and period before taking over. For shared stats, change duties in Assign stats instead.'],
+ ['How do I change the Coach Board?', 'In the single tracker, tap Coach → Customize. Pick Live, Timeout or Halftime, choose a layout and tap Save board. Choose Alerts to change which notices appear. The program owner can set a default in Settings → Customize Coach Board.'],
+ ['What do the numbers mean?', 'Points per possession (PPP) means points divided by possessions. Offensive rebounds keep a possession going. A stop means the opponent scored no points on a possession. A player gets credit only for stats recorded under their number.'],
+ ['Where did my finished game go?', 'Open History. Check the team filter and search for the opponent or date. Tap Box score for shared stats or Game report for a single scorer. If it’s missing, check the original device before entering the game again.']
+];
+
 export function coachHelp(context={},open,initial=0){
  const dialog=add(document.body,'dialog',null,'coach-help');
  dialog.setAttribute('aria-label','Coach help');
@@ -157,7 +167,7 @@ export function coachHelp(context={},open,initial=0){
   if(i===1)return library();
   const hero=add(body,'div',null,'lesson-score');
   add(hero,'strong','Learn by keeping score');
-  add(hero,'p','Try nine short plays and decisions with fictional teams. No sign-in or game clock needed.');
+  add(hero,'p','Try nine plays with sample teams. You won’t change your team’s records.');
   button(hero,'Start practice game',()=>select(2));
   const size=button(body,'',()=>largeControls(!document.body.classList.contains('coach-large')));
   size.dataset.coachSize='';
@@ -169,7 +179,13 @@ export function coachHelp(context={},open,initial=0){
    add(row,'b',title);add(row,'p',text);
    if(act&&open)button(row,label,()=>{dialog.close();open({act,id});});
   }
-  add(body,'p','Missing a tool? Check the program and team, then ask the head coach about your permissions.');
+  add(body,'h3','Common questions');
+  for(const [title,answer] of questions){
+   const item=add(body,'details');
+   add(item,'summary',title);
+   add(item,'p',answer);
+  }
+  add(body,'p','Can’t find a button? Check your school and team. Ask the head coach if you need access.');
  }
  function library(){
   const search=add(body,'input');search.type='search';search.placeholder='Search for a task, like “subs” or “pair”';
@@ -179,7 +195,7 @@ export function coachHelp(context={},open,initial=0){
   function filter(){
    query=search.value;results.replaceChildren();
    const rows=searchLessons(query);
-   count.textContent=rows.length?rows.length+' lessons · Video needs internet. Read the steps offline.':'No lessons found. Try one word.';
+   count.textContent=rows.length?rows.length+(rows.length===1?' lesson':' lessons')+' · Watch online or read the steps offline.':'Try a shorter search, like “score”, “roster” or “Wi-Fi”.';
    if(!rows.length)button(results,'Show all lessons',()=>{search.value='';filter();search.focus();});
    for(const [i,[,name]] of clips.entries()){
     const matches=rows.filter(r=>r[0]===i);

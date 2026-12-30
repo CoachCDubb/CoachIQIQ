@@ -52,7 +52,7 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
   const permissions=card('Your access',access.join(' · ')||'Program and schedule viewing');
   add(permissions,'p','Pair managers from Game Day. Share only their assigned game. Never lend them your staff sign-in.');
   if(owner)link(permissions,'Review staff','nav','Staff');
-  const device=card('On this device',pending+' Signing out leaves local games, keys and downloaded files on this browser or device.');
+  const device=card('On this device',pending+' Signing out does not remove saved games, access keys or downloads from this device.');
   task(device,'Use tab-only sign-in',async()=>{
    if(!confirm('Finish syncing first. Remove the offline shortcut and limit sign-in to this tab? Local games stay here.'))return 'No changes made.';
    await tabOnly();return 'Shortcut removed. Sign-in is limited to this tab.';
@@ -91,7 +91,7 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
   }
   link(card('Before tipoff','Check storage, access and offline reopening on each device.'),'Run device checks','pilot');
  }else{
-  const row=card('Choose a game',pending+' Shared games use the live play log. Single trackers can have a latest cloud copy and up to three earlier saves.');
+  const row=card('Choose a game',pending+' For shared stats, check the play log. For one scorer, look for the latest online save and up to three earlier copies.');
   const matches=searchGames(games,'',today());
   if(!matches.length)add(row,'p','No games available. Check the schedule and connection.');
   else{
@@ -124,7 +124,7 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
    };
    pick.onchange=render;render();
   }
-  add(panel,'p','Keep the original tracker until the score and last play agree. Game files exclude program settings, practice and development records. Ask your administrator about full project backups.');
+  add(panel,'p','Keep the original game on the first device until the score and last play match on both devices. Game files exclude program settings, practice and development records. Ask your administrator about full project backups.');
  }
  panel.showModal();
  return panel;

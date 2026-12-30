@@ -75,12 +75,12 @@ export function coachView({boardStore,add,tap,names,crew,lead,submit,render}){
   const benchGrid=fold('floor','Fouls, rest & lineups · full game');
   for(const [i,t] of r.teams.entries()){
    const el=card(benchGrid,names[i]+' · '+(final?'Last five':'On court'));
-   if(t.floor.size!==5)add(el,'p','A complete five is needed for lineup plus/minus.');
+   if(t.floor.size!==5)add(el,'p','Select all five players to see how the score changes while they play together.');
    for(const j of t.floor){
     const pf=state.teams[i].players.get(j)?.foul||0;
     time(line(el,'#'+j+' '+(!i?roster.find(p=>p.jersey===j)?.name||'':'')),x=>{
      const p=x.teams[i].players.get(j);
-     return duration(p.ms)+' · '+pf+' fouls';
+     return duration(p.ms)+' · '+pf+(pf===1?' foul':' fouls');
     });
    }
    for(const [j,p] of state.teams[i].players)if(!t.floor.has(j)&&p.foul>=3)line(el,'#'+j+' · bench',p.foul+' fouls');
@@ -96,7 +96,7 @@ export function coachView({boardStore,add,tap,names,crew,lead,submit,render}){
    const el=card(tactics,tags[kind]+(kind==='call'?' · scored':' · allowed'));
    if(!map.size)add(el,'small',crew[kind]?'No tagged possessions':'Unassigned');
    for(const [label,v] of [...map].sort((a,b)=>(kind==='call'?-1:1)*(a[1].points/a[1].count-b[1].points/b[1].count)))
-    line(el,label,v.points+' pts / '+v.count+' poss · '+(v.points/v.count).toFixed(2)+' PPP · '+Math.round(100*v.scores/v.count)+'% scored'+(v.count<4?' · Early sample':''));
+    line(el,label,v.points+(v.points===1?' point in ':' points in ')+v.count+(v.count===1?' possession · ':' possessions · ')+(v.points/v.count).toFixed(2)+' points per possession · '+Math.round(100*v.scores/v.count)+'% scored'+(v.count<4?' · Early sample':''));
   }
   add(parent,'small','Recorded plays only. Tactical cues require four tags. Lineup comparisons require two minutes per five.');
  };

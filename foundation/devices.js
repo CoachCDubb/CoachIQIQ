@@ -117,7 +117,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     next['goal'+i]=r.user;
    }
   }
-  if(shared(published)&&!confirm('Change assignments for all stations? Check that every iPad is synced first. Connected stations will refresh automatically.'))return;
+  if(shared(published)&&!confirm('Change assignments on all iPads? First check that every iPad says Synced. Connected iPads will update automatically.'))return;
   if(shared(rows)&&!shared(published)&&!confirm('Use shared entry for this game? Start before recording any plays. This replaces the solo tracker for this matchup and cannot import an existing game.'))return;
   const expected=base,payload=JSON.stringify(rows);
   saving=true;body.inert=true;close.disabled=true;message.textContent='Publishing…';
@@ -150,7 +150,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
    draft=null;dirty=false;draw();
   }catch(e){
    message.textContent=e.message==='conflict'?'Another iPad published a newer plan. Close and reopen Assign stats.':
-    'Could not publish. Check your connection and access. Games with a tracker backup or live feed cannot switch to shared entry.';
+    'Assignments weren’t published. Check Wi-Fi and your access. If the single tracker already has a backup or live feed, keep using it for this game.';
   }finally{saving=false;body.inert=false;close.disabled=false;}
  }
  function select(card,label,options,value,apply){
@@ -163,7 +163,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   group.open=showGoals;
   add(group,'summary','Game plan objectives · '+goals.length);
   group.ontoggle=()=>{if(group.isConnected)showGoals=group.open;};
-  add(group,'p','Only these objectives are shared with operators. The plan’s private notes stay with scouting staff. Published measures stay fixed so earlier plays keep their meaning.');
+  add(group,'p','Scorers see only the goals you choose here. Scouting notes stay private. After publishing, add a new goal to track something different.');
   goals.forEach((g,i)=>{
    const row=add(group,'div',null,'goal-row');
    add(row,'strong',g.label);
@@ -220,7 +220,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
   picker.setAttribute('aria-label','Individual assignments');
   add(picker,'small',r.name+' · THIS GAME');
   add(picker,'h2',operator(r));
-  add(picker,'p','Check a stat to move it here. Uncheck it to stop tracking it. Publish setup to update all iPads.');
+  add(picker,'p','Tap a stat to assign it to this iPad. This moves it from the other iPad. Uncheck it to stop recording it. Tap Publish setup to update everyone.');
   const selection=new Set(r.stats);
   const area=add(picker,'div',null,'stat-choices');
   for(const [key,label] of Object.entries(categories)){
@@ -286,7 +286,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const list=add(card,'datalist');list.id='operator-'+i;input.setAttribute('list',list.id);
     for(const name of savedNames())add(list,'option',name).value=name;
    }
-   add(card,'p','Name only. Publish, then pair the manager’s iPad. Changing their name disconnects a paired iPad.');
+   add(card,'p','Enter the manager’s name. No account needed. Tap Publish setup, then pair their iPad. Changing the name disconnects it.');
    const link=add(card,'details');
    add(link,'summary','Use an email invitation instead');
    link.open=!!emails[r.user];
@@ -303,7 +303,7 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     if(!confirm('Clear stat duties for '+operator(r)+' in this draft?'))return;
     const scroll=body.scrollTop;r.stats=[];dirty=true;draw();body.scrollTop=scroll;
    });
-   add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||'No stats assigned. This station can follow the game.','duty-list');
+   add(card,'p',r.stats.map(k=>categories[k]).join(' · ')||'No stats assigned. This iPad can watch the game.','duty-list');
   }else add(card,'p',duties[r.role][1]);
   if(draft.length>1)button(card,'Remove '+(i+1),()=>{draft.splice(i,1);dirty=true;draw();},'device-remove');
  }
@@ -432,12 +432,12 @@ export function openDevices(db,program,game,p,uid,launch,editing=false){
     const choices=add(body,'div',null,'assignment-list');
     draft.forEach(r=>stationTile(button(choices,'',()=>pickStats(r)),r));
    }
-   add(body,'p',draft?'Tap a station to move stats. Publish the setup when every role is ready.':'Shared entry · All stations sync automatically. Open your station on the assigned account.');
+   add(body,'p',draft?'Tap an iPad to choose its stats. When everyone has a job, tap Publish setup.':'Shared stats update automatically while connected. Open your assigned iPad to see what to record.');
    if(draft)goalEditor();
    const unused=Object.keys(categories).filter(k=>k!=='playClock'&&!rows.some(r=>r.stats.includes(k)));
    if(unused.length)add(body,'p','Not tracked · '+unused.map(k=>categories[k]).join(', '));
-  }else add(body,'p',draft?'Name each iPad and assign one scorer with results access. Viewers can share a role. Publishing does not change staff permissions.':
-   'Open your station on the matching iPad. Only the scorer enters plays. Viewers need the scorer to tap Share live. Changing assignments does not transfer a game.');
+  }else add(body,'p',draft?'Name each iPad. Choose one scorer who can save results. Everyone else watches. Publishing leaves staff permissions unchanged.':
+   'Only the scorer records plays. To let others watch, the scorer taps Share live. Changing assignments does not move the saved game.');
   const grid=add(body,'div',null,'device-grid');
   rows.forEach((r,i)=>{
    const card=add(grid,'div',null,'device-card');

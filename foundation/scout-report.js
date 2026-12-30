@@ -31,7 +31,7 @@ function tactics(root,report){
  if(!usable.length)return;
  if(report.tactics.length){
   const tags=fold(root,'Play calls & defensive coverages');
-  add(tags,'p','Points per tagged outcome. Our plays show points scored. Coverages and opponent actions show points allowed.');
+  add(tags,'p','For each play we called, see the points we scored. For each defense or opponent play, see the points we allowed.');
   table(tags,['Action','Games','Tags','Pts / tag','Film cue'],report.tactics.map(t=>[t.label,t.games,t.n,t.rate.toFixed(2),t.cue]));
   add(tags,'small','Suggestions require 8 tags over at least 2 games. Review outcomes below 0.90 or at least 1.10 points per tag. Tags may overlap.');
  }
@@ -47,8 +47,8 @@ function tactics(root,report){
 function playerChoices(root,usable,changed){
  if(!usable.length)return ()=>[];
  const games=usable.filter(r=>r.players.length);
- if(!games.length){add(root,'p','No opponent jerseys credited. Add matchups manually in the plan.');return ()=>[];}
- add(root,'h3','Personnel to verify');
+ if(!games.length){add(root,'p','No opponent stats were linked to jersey numbers. Add matchups in the game plan.');return ()=>[];}
+ add(root,'h3','Check opponent jersey numbers');
  add(root,'small','One meeting at a time. Check jersey numbers and roles against the current roster before using a matchup.');
  const picker=field(root,'Personnel from','meeting','0',games.map((r,i)=>[String(i),r.match.day+' · '+r.match.site+' · '+r.match.us+'–'+r.match.them]));
  const area=group(root,'prep-players');

@@ -31,7 +31,7 @@ function editor(ctx,data,version){
   const preset=field(box,'Opponent strength','preset','0',gamePlans.map((p,i)=>[String(i),p.name]));
   const cue=add(box,'p',gamePlans[0].focus);
   preset.onchange=()=>{cue.textContent=gamePlans[Number(preset.value)].focus;};
-  const note=add(box,'small','Only blank strategy sections will change. Review and edit before saving.');
+  const note=add(box,'small','Your notes stay in place. Check the suggestions in empty sections before you save.');
   note.setAttribute('role','status');
   button(box,'Fill empty sections',()=>{
    const current=Object.fromEntries(Object.entries(strategy).map(([k,el])=>[k,el.value]));
@@ -76,7 +76,7 @@ function editor(ctx,data,version){
   roster=lineup(directory.players,game.team).map(p=>('#'+p.jersey+' '+p.name).slice(0,80));
   for(const defender of form.querySelectorAll('[name=defender]'))rosterPicker(defender.closest('.p-grid'),defender);
  }).catch(()=>{ /* Manual entry is always available. */ });
- const matchups=rows('matchups','Personnel and coverage · Up to 20 matchups','matchup',{},(box,r)=>{
+ const matchups=rows('matchups','Who guards whom · Up to 20 matchups','matchup',{},(box,r)=>{
   const grid=group(box);
   const player=field(grid,'Opponent name or number','player',r.player,'text',80);
   const defender=field(grid,'Our defender','defender',r.defender,'text',80);
@@ -116,7 +116,7 @@ function editor(ctx,data,version){
 function evidence(ctx,rows,area,record){
  const {game,db,program,results}=ctx;
  if(game.us==null)quickStart(area,record,ctx.edit);
- if(!rows.length){add(area,'p','No earlier finals found.');return;}
+ if(!rows.length){add(area,'p','No previous completed games found for this matchup.');return;}
  const stats=series(rows);
  add(area,'h3','Previous meetings · '+stats.record);
  add(area,'small','Same team and opponent across seasons. Earlier dates only.');
