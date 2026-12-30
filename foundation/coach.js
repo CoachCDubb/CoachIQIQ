@@ -1,5 +1,7 @@
-import {categories,signals} from './signals.js';
+import {categories as allCategories,signals} from './signals.js';
 
+// Older feeds still include point differentials. Keep them out of live alerts.
+const {swing,lineup,...categories}=allCategories;
 function make(parent,tag,text){
  const el=document.createElement(tag);
  if(text!==undefined)el.textContent=text;
@@ -113,7 +115,7 @@ export function coach(panel,scope,initial='Alerts'){
   }
   function display(a,actions){
    const row=make(cards,'div');row.className='signal signal-'+a.tone;
-   make(row,'small',a.tone.toUpperCase());
+   if(actions)make(row,'small',a.tone==='positive'?'Keep doing':'Watch now');
    make(row,'strong',a.title);
    if(config.tips)make(row,'p',a.tip);
    if(actions){
@@ -125,7 +127,7 @@ export function coach(panel,scope,initial='Alerts'){
    for(const [name,positive] of [['Fix',false],['Keep Doing',true]]){
     make(cards,'h3',name);
     const group=current.filter(a=>a.state!=='Dismissed'&&(a.tone==='positive')===positive);
-    for(const a of group.slice(0,3))display(a,false);
+    for(const a of group.slice(0,1))display(a,false);
     if(!group.length)make(cards,'p','No active signals here.');
    }
   }else{
@@ -140,13 +142,8 @@ export function coach(panel,scope,initial='Alerts'){
  function update(next,isFresh,silent=false){
   data=next;
   box.hidden=false;
-  const m=next.metrics||next;
-  const run=m.run||0;
-  const threshold=config.run??categories.run[1];
-  progress.textContent=(!next.metrics?'Limited feed · update the tracking device. ':'')+
-   (run?(m.leader?'Opponent':'Our team')+' · '+run+' unanswered points':'No active scoring run')+
-   (threshold?' · Run alert at '+threshold:' · Run alerts off');
-  const rows=signals(next,config);
+  progress.textContent=next.metrics?'':'Limited feed · update the tracking device.';
+  const rows=signals(next,{...config,swing:0,lineup:0});
   const key=JSON.stringify([next.period,rows]);
   if(last===key&&fresh===isFresh&&!silent)return;
   const reconnected=!fresh&&isFresh;

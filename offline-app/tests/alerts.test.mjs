@@ -251,3 +251,12 @@ test('removing paint and switching off boards retires old tracking alerts',()=>{
  assert.ok(!find(g,'boards'));
  assert.ok(find(g,'dry'));
 });
+
+test('alert highlights leave room for a different issue without dropping history',()=>{
+ const live=['run:defense','leak','efficiency','losses','dry'].map(key=>({key}));
+ assert.deepEqual(A.alertHighlights(live),[live[0],live[3]]);
+ assert.equal(live.length,5);
+ assert.deepEqual(A.alertHighlights([]),[]);
+ const player=['solo:defense:3','shot:defense:3:true','foul:offense:3:4'].map(key=>({key}));
+ assert.deepEqual(A.alertHighlights(player),[player[0],player[2]]);
+});

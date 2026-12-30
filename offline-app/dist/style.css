@@ -84,7 +84,6 @@
 .player-shooting td strong{display:block;font-size:14px}
 .player-shooting td small{display:block;font-size:12px;color:#465c71;margin-top:2px}
 
-.coach-banner{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:8px 0}
 .coach-card{flex:1;min-width:0;overflow-wrap:anywhere;background:var(--coach-bg);border-left:5px solid var(--coach);border-radius:10px;margin:8px 0;padding:12px 16px;color:#162e44;break-inside:avoid}
 .coach-card small{display:block;font-size:11px;color:var(--coach);font-weight:850;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
 .coach-card strong{font-size:17px}
@@ -585,10 +584,6 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .pulse-options button{flex:1;min-width:0;font-size:14px;padding:8px;overflow-wrap:anywhere}
  .pulse-options button[aria-pressed=true]{background:var(--court-dark);color:var(--court-green)}
  .pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:12px 0}
- .pulse-chart{padding:16px;background:#102940;border-radius:15px;color:#fff}
- .pulse-chart small{font-weight:700;letter-spacing:.1em;color:#b2d7e2}
- .pulse-chart b{font-size:24px;float:right;line-height:1}
- .pulse-plot{display:block;width:100%;margin-top:10px}
  .pulse-comparison,.pulse-splits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
  .pulse-comparison article,.pulse-splits>div{font-size:14px;background:var(--bg);border-radius:10px;padding:11px;overflow-wrap:anywhere}
  .pulse-comparison small,.pulse-play small{color:var(--muted)}
@@ -728,4 +723,25 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .team-role svg{display:none}
  .team-role{grid-template-columns:minmax(0,1fr)}
  .ball-role{grid-column:1}
+}
+
+/* Courtside brief */
+.bench-call,.coach-empty{border-radius:14px;padding:16px 20px;background:var(--bg);margin:0 0 12px;overflow-wrap:anywhere}
+.bench-call{background:#102b46;color:white;border-left:6px solid #ffb261}
+.bench-call.keep{border-color:#77e3b9}
+.bench-call small{color:#ffcb90;font-size:13px;letter-spacing:.08em;font-weight:850;text-transform:uppercase}
+.bench-call.keep small{color:#9af4cb}
+.bench-call h3{font-size:clamp(21px,3vw,30px);line-height:1.13;color:white;margin:6px 0}
+.bench-call p{margin:0;color:#e3eef9;font-size:17px;line-height:1.35}
+.coach-tools{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px;margin:14px 0}
+.coach-tools button,.alert-inbox button,.pulse>.primary{min-height:48px;font-size:16px}
+.alert-inbox .coach-card strong{display:block;font-size:clamp(19px,2.5vw,24px);line-height:1.2}
+.alert-inbox .coach-card summary{min-height:44px;padding:12px 0;cursor:pointer;font-weight:650}
+.alert-inbox .coach-card p{font-size:16px}
+.alert-inbox>.actions{justify-content:space-between;margin-top:16px}
+.pulse>.primary{margin-top:12px}
+@media(max-width:520px){
+ .coach-tools{grid-template-columns:1fr 1fr}
+ .coach-tools button.primary{grid-column:1/-1;grid-row:1}
+ .coach-tools button{padding:6px}
 }

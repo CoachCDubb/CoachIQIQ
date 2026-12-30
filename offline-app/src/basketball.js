@@ -668,14 +668,15 @@ export function quickKey(event){
 // completed trips, so an old stretch cannot drown out a recent adjustment.
 export function benchCues(trips){
  const rows=[];
+ const cue=(side,title,detail,keep=false)=>rows.push([title,detail,side,keep]);
  const ours=trips.filter(p=>p.teamSide==='offense').slice(-5);
  const theirs=trips.filter(p=>p.teamSide==='defense').slice(-5);
  if(ours.length>=3){
   const losses=ours.filter(isTO).length;
   const total=sum(ours);
-  if(losses>=2)rows.push(['Give the handler an outlet',losses+' turnovers on our last '+ours.length+' trips.']);
-  else if(total===0)rows.push(['Get a paint touch first',ours.length+' straight empty offensive trips.']);
-  else if(ours.length===5&&total>=7)rows.push(['Stay with the action',total+' points in our last five trips.']);
+  if(losses>=2)cue('Offense','Give the handler an outlet',losses+' turnovers on our last '+ours.length+' trips.');
+  else if(total===0)cue('Offense','Get a paint touch first',ours.length+' straight empty offensive trips.');
+  else if(ours.length===5&&total>=7)cue('Offense','Stay with the action',total+' points in our last five trips.',true);
  }
  if(theirs.length>=3){
   const second=theirs.filter(p=>p.offensiveRebounds>0).length;
@@ -683,11 +684,11 @@ export function benchCues(trips){
   const stops=theirs.filter(p=>!p.points).length;
   const detail=' on their last '+theirs.length+' trips.';
   const scorer=opponentRead(theirs).find(x=>x.text.startsWith('#'));
-  if(scorer)rows.push(['Find '+scorer.text.split(' ')[0]+' early',scorer.text+detail]);
-  else if(threes>=2)rows.push(['Deny the next clean three',threes+' made threes'+detail]);
-  else if(second>=2)rows.push(['Make contact before pursuing the ball','Second chances on '+second+' of their last '+theirs.length+' trips.']);
-  else if(!stops)rows.push(['Set the defense early','They scored on all '+theirs.length+' recent trips.']);
-  else if(stops>=4)rows.push(['Keep the coverage',stops+' stops'+detail]);
+  if(scorer)cue('Defense','Find '+scorer.text.split(' ')[0]+' early',scorer.text+detail);
+  else if(threes>=2)cue('Defense','Deny the next clean three',threes+' made threes'+detail);
+  else if(second>=2)cue('Defense','Make contact before pursuing the ball','Second chances on '+second+' of their last '+theirs.length+' trips.');
+  else if(!stops)cue('Defense','Set the defense early','They scored on all '+theirs.length+' recent trips.');
+  else if(stops>=4)cue('Defense','Keep the coverage',stops+' stops'+detail,true);
  }
  return rows;
 }

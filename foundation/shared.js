@@ -782,7 +782,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(unit){
     const marker=add(feed,'div',null,'unit-marker');
     add(marker,'small','This stint');
-    add(marker,'strong',unit.points.join('–')+'  /  '+signed(unit.margin));
+    add(marker,'strong',unit.points.join('–'));
    }
   }
   add(feed,'h3','Latest plays');

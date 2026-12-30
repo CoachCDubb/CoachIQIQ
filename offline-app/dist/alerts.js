@@ -326,6 +326,22 @@ export function priorities(live){
  }
  return selected;
 }
+// Preserve rank within a topic. Show supporting patterns in More alerts.
+export function alertHighlights(live){
+ const topics=new Set(),out=[];
+ for(const item of live){
+  const [kind,side]=item.key.split(':');
+  const topic=kind==='run'?(side==='defense'?'allowed':'scored'):
+   ['leak','efficiency'].includes(kind)?'allowed':
+   ['dry','losses'].includes(kind)?'empty':
+   ['shot','solo'].includes(kind)?item.key.split(':').slice(0,3).join(':').replace(/^shot:/,'solo:'):item.key;
+  if(topics.has(topic))continue;
+  topics.add(topic);
+  out.push(item);
+  if(out.length===2)break;
+ }
+ return out;
+}
 export function sync(g){
  if(g.status==='live'&&!g.transferLocked)g.alertHistory=snapshot(g).history;
 }

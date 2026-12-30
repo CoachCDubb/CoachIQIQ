@@ -1,4 +1,4 @@
-import {rotation,signed} from './rotation.js';
+import {rotation} from './rotation.js';
 import {liveRead} from './live-read.js';
 import {evaluate} from './objectives.js';
 
@@ -92,7 +92,7 @@ export function openBrief({panel,add,tap,names,crew,read,go}){
   const recent=windowRead(state,crew,scope);
   const {points,run,last}=readout.score;
   const banner=add(body,'div',null,'brief-hero');
-  add(banner,'small',choices.find(b=>b.getAttribute('aria-pressed')==='true').textContent.toUpperCase()+'  /  MARGIN '+signed(points[0]-points[1]));
+  add(banner,'small',choices.find(b=>b.getAttribute('aria-pressed')==='true').textContent.toUpperCase());
   add(banner,'strong',points.join(' – '));
   add(banner,'div',run>=4?names[last]+' · '+run+' unanswered':'Recorded points in this stretch');
   const calls=add(body,'div',null,'brief-calls');
@@ -112,7 +112,7 @@ export function openBrief({panel,add,tap,names,crew,read,go}){
   if(unit){
    const card=add(body,'div',null,'brief-unit');
    add(card,'small','CURRENT FIVE · SINCE LINEUP CHANGE');
-   add(card,'b',unit.five.map(j=>'#'+j).join('   ')+'   /   '+unit.points.join('–')+' ('+signed(unit.margin)+')');
+   add(card,'b',unit.five.map(j=>'#'+j).join('   ')+'   /   '+unit.points.join('–'));
   }
  }
  dialog.refresh=refresh;dialog.onclose=()=>dialog.remove();
