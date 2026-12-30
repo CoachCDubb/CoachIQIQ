@@ -63,6 +63,7 @@ export function openCourt(auth,db,match,players=[],program){
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
  frame.coachDesk={
+  largeControls:document.body.classList.contains('coach-large'),
   boardScope:[uid,match.program],
   boardDefaults:boardDefaults(db,uid,match.program,program?.owner===uid),
   linkPlayers:game=>linkPlayers(game,match,players),

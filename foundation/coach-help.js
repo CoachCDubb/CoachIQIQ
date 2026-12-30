@@ -50,6 +50,11 @@ function button(parent,text,click,cls){
 const displayKey='coachiq.largeControls';
 export function largeControls(enabled){
  document.body.classList.toggle('coach-large',enabled);
+ const toggle=document.getElementById('sizeToggle');
+ if(toggle){
+  toggle.setAttribute('aria-pressed',String(enabled));
+  toggle.textContent=enabled?'✓ Larger buttons':'Larger buttons';
+ }
  for(const b of document.querySelectorAll('[data-coach-size],[data-act=larger]')){
   b.setAttribute('aria-pressed',String(enabled));
   b.textContent=enabled?'Larger controls · On':'Larger controls · Off';

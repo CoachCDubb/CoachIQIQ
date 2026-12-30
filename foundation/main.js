@@ -13,14 +13,14 @@ import {walkthrough} from './competition.js';
 import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
 import {center} from './center.js';
-import {staffRoute,connection,finder,pendingCounts} from './launch.js';
+import {staffRoute,connection,finder,pendingCounts,gameFilter,toolWords,matchupTime} from './launch.js';
 import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
 import {managerScreen} from './game-manager.js';
 import {openShared} from './shared.js';
 import {openDevices} from './devices.js';
-import {navigation,fixture,nextGame} from './workspace.js';
+import {navigation,fixture,nextGame,gameAction} from './workspace.js';
 import {gameGroups,icon,coachHome,formStrip} from './dashboard.js';
 import {today} from './practice-data.js';
 import {openPilot} from './pilot.js';
@@ -55,6 +55,7 @@ const view=el('view');
 import {coachHelp,largeControls,restoreSize} from './coach-help.js';
 restoreSize();
 const help=el('coachHelp');
+el('sizeToggle').onclick=()=>largeControls(!document.body.classList.contains('coach-large'));
 help.onclick=()=>coachHelp();
 const say=text=>el('status').textContent=text;
 let stop=()=>{};
@@ -267,8 +268,23 @@ function workspace(user){
  function find(){
   if(!active||document.querySelector('dialog[open]'))return;
   const links=()=>destinations(active?.data(),uid,active&&sportOf(active.data())==='basketball');
+  const programId=active.id;
+  function primary(g){
+   const p=active?.data();
+   return g&&active?.id===programId&&p?.members.includes(uid)&&sportOf(p)==='basketball'&&gameAction(g,allowed(p,uid,'results'));
+  }
   findPanel=finder(active.data().name,()=>games,today(),showGame,links,(act,id)=>{
    if(links().some(([,a,k])=>a===act&&k===id))perform({act,id});
+  },g=>{
+   const item=primary(g);
+   if(!item)return null;
+   const [label,act]=item;
+   return {label,run(){
+    const latest=games.find(row=>row.id===g.id);
+    const next=primary(latest);
+    if(next&&next[0]===label&&next[1]===act&&latest.team===g.team&&latest.opponent===g.opponent&&latest.day===g.day&&latest.time===g.time)return perform({act,id:g.id});
+    if(active?.id===programId&&latest)showGame(g.id);
+   }};
   });
  }
  function shortcut(e){
@@ -540,14 +556,16 @@ function workspace(user){
    if(page==='History'){
     html+='<h2>Game history</h2><div class="bar"><select id="filter" aria-label="Filter teams"><option value="">All teams</option>'+
      teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')+
-     `</select><input type="search" id="search" aria-label="Opponent or date" placeholder="Opponent or date" value="${safe(search)}"></div><div id="historyRows"></div>`;
+     `</select><input type="search" id="search" aria-label="Opponent or date" placeholder="Opponent or date, like 3/14" value="${safe(search)}"><button id="resetHistory">Clear filters</button></div><div id="historyRows"></div>`;
     bindHistory=()=>{
+     el('resetHistory').onclick=()=>{search=filter=highlight='';sizes.history=16;draw();el('search').focus();};
      function update(){
-      const rows=finals.filter(g=>(g.opponent+' '+g.day).toLowerCase().includes(search.trim().toLowerCase()));
+      el('resetHistory').hidden=!filter&&!search;
+      const rows=finals.filter(gameFilter(search,date));
       const avg=key=>(rows.reduce((sum,g)=>sum+g[key],0)/rows.length).toFixed(1);
       el('historyRows').innerHTML=rows.length?
        `<div class="counts"><div>Games<b>${rows.length}</b></div><div>Avg scored<b>${avg('us')}</b></div><div>Avg allowed<b>${avg('them')}</b></div></div>`+batch(rows,'history'):
-       '<p>No results match these filters. Clear the opponent or date and choose All teams. For unposted games, open Game Day.</p>';
+       '<p>No results found. History only shows final scores. Open Game Day for games still in progress.</p>';
      }
      el('search').oninput=e=>{search=e.target.value;sizes.history=16;update();};
      update();
@@ -594,14 +612,15 @@ function workspace(user){
    if(page==='Settings'){
     const available=options.basketball?gameGroups([...games].sort(byTip),date):null;
     const pending=available?[...available.future,...available.past]:[];
-    html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
+    const preferred=pending.find(g=>g.id===highlight)||pending.find(g=>g.team===filter);
+    html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Try iPad, roster or larger buttons"><button id="resetSettings">Clear search</button></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
     if(head&&options.basketball)html+=setting('Teams','Coach Board','Pick what your coaches see during play, at timeouts and at halftime. Set when alerts appear.',btn('Customize Coach Board','coach-board'));
     if(head&&options.basketball)html+=setting('Teams','Competition setup','Check rosters and prepare iPads. Use Season setup to import roster and schedule documents.',btn('Competition setup','launch','','primary')+(teams.length?btn('Season setup','onboard'):''));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
-     pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
+     pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option '+(g===preferred?'selected ':'')+'value="'+safe(g.id)+'">'+safe(matchupTime(g)+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change screen colors or check whether this iPad can save games without Wi-Fi.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
     if(options.basketball)html+=setting('Game Day','Coach help','Learn a task or rehearse without changing a score. Use the walkthrough to check your own program.',btn('Video lessons','lessons')+btn('Try a practice game','rehearse')+btn('Program walkthrough','walkthrough'));
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
@@ -628,10 +647,11 @@ function workspace(user){
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
   const setupGame=el('setup-game');
-  if(chosenGame!=null&&setupGame){
-   if([...setupGame.options].some(o=>o.value===chosenGame))setupGame.value=chosenGame;
+  const wrongTeam=setupGame&&filter&&!games.some(g=>g.id===setupGame.value&&g.team===filter);
+  if(setupGame&&(chosenGame!=null||wrongTeam)){
+   if(chosenGame&&[...setupGame.options].some(o=>o.value===chosenGame))setupGame.value=chosenGame;
    else{
-    setupGame.add(new Option('Game changed · select another matchup','',true,true),0);
+    setupGame.add(new Option(!chosenGame&&filter?'No open games for '+filter+' · Choose another team’s game':'Game changed · select another matchup','',true,true),0);
     setupGame.firstElementChild.disabled=true;
     const button=view.querySelector('[data-act=setup-game]');
     button.disabled=true;setupGame.onchange=()=>button.disabled=false;
@@ -663,11 +683,16 @@ function workspace(user){
   const settingsFilter=el('settings-filter');
   if(settingsFilter){
    settingsFilter.value=oldSettings;
+   el('resetSettings').onclick=()=>{settingsFilter.value='';settingsFilter.oninput();settingsFilter.focus();};
    settingsFilter.oninput=()=>{
-    const words=settingsFilter.value.trim().toLowerCase().split(/\s+/);
+    el('resetSettings').hidden=!settingsFilter.value;
+    const words=toolWords(settingsFilter.value);
     let count=0;
     for(const item of view.querySelectorAll('.settings-grid article')){
-     const terms=[...item.querySelectorAll('h3,p,button')].map(n=>n.textContent).join(' ').toLowerCase();
+     const hints=item.querySelector('[data-act=larger]')?' size text font buttons easier read make display big':
+      item.querySelector('[data-act=onboard]')?' upload excel pdf sheets add player':
+      item.querySelector('[data-act=setup-game], [data-act=schedule-list]')?' second device connect sync':'';
+     const terms=hints+' '+[...item.querySelectorAll('h3,p,button')].map(n=>n.textContent).join(' ').toLowerCase();
      item.hidden=!words.every(word=>terms.includes(word));
      if(!item.hidden)count++;
     }
@@ -919,11 +944,11 @@ function workspace(user){
     const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
      (g.us!=null?'<p>Final already posted. Use Game report for a backed-up final or reopen on the original device. Do not start another game.</p>':'')+
-     '<p>One tracking device per game. Keep the scheduled teams and date. Finish the game and confirm Send final to update the record.</p>'+
+     '<p><strong>Scoring on one iPad</strong> · Keep this tab open. After the game, tap Finish game, then Send final.</p>'+
      (g.us!=null?'':enabled?'<p>Automatic cloud backup enabled for this game.</p>':'<label><input type="checkbox" name="cloud"> Automatically back up this game</label><p>Includes player names, game details and notes. Only enable with school approval. Staff with results access can recover the game.</p>')+
-     (g.us!=null?'':'<p>Active players load automatically. Confirm names and numbers before starting. Changed rows stay unlinked.</p><label><input type="checkbox" name="manual"> Skip program roster for manual entry or offline use</label>')+
-     '<label><input type="checkbox" name="trusted"> Keep me signed in for offline reopening on this personal device</label>'+
-     '<p>Replaces your offline shortcut. Never select this on a shared device. Otherwise keep this tab open while offline.</p>',
+     (g.us!=null?'':'<p>Your roster loads automatically. Check names and numbers. Edited players won’t link to season stats.</p><label><input type="checkbox" name="manual"> Enter players myself or start without a roster</label>')+
+     '<label><input type="checkbox" name="trusted"> Keep me signed in to reopen offline</label>'+
+     '<p>Personal device only. This replaces your offline shortcut. Leave unchecked on a shared iPad.</p>',
      async({trusted,cloud,manual})=>{
       let players=[];
       if(!manual&&g.us==null){
@@ -931,7 +956,7 @@ function workspace(user){
         const data=await readDirectory(db,match.program,p.teams);
         players=lineup(data.players,g.team);
        }catch{
-        throw Error('Roster unavailable. Retry online or select Skip program roster to continue.');
+        throw Error('Could not load your roster. Reconnect and try again or check “Enter players myself or start without a roster”.');
        }
       }
       if(closed||active?.id!==match.program||!dialog.open)return;
@@ -972,7 +997,8 @@ function workspace(user){
     return;
    }
    if(act==='display-mode'){el('theme').click();draw();return;}
-   if(act==='nav'&&['Home','Game Day','History','Teams','Staff','Settings'].includes(id)){highlight='';page=id;view.querySelector('nav')?.classList.remove('expanded');draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});window.scrollTo(0,0);}
+   if(act==='nav'&&id==='Settings'&&highlight)filter=games.find(g=>g.id===highlight)?.team||filter;
+   if(act==='nav'&&['Home','Game Day','History','Teams','Staff','Settings'].includes(id)){if(id!=='Settings')highlight='';page=id;view.querySelector('nav')?.classList.remove('expanded');draw();view.querySelector('nav button.primary')?.focus({preventScroll:true});window.scrollTo(0,0);}
    if(act==='open'){page='Game Day';filter=id;draw();}
    if(act==='invite'){
     try{await navigator.clipboard.writeText(invite);say('Invitation copied. Send it privately to your staff.');}

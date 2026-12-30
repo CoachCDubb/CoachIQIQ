@@ -863,3 +863,34 @@ test('plain questions find permitted tools and never introduce extra staff actio
  assert.ok(questions.some(([q,a])=>q.includes('Wi-Fi')&&a.includes('Synced')));
  assert.ok(searchLessons('what if my internet drops').some(r=>r[2]==='Handle lost Wi-Fi'));
 });
+
+import {gameAction} from './workspace.js';
+import {gameFilter,searchGames,matchupTime} from './launch.js';
+test('search and game cards agree about who can open each game',()=>{
+ assert.deepEqual(gameAction({},true),['Start / resume','track']);
+ assert.deepEqual(gameAction({},false),['Watch live','watch']);
+ assert.equal(gameAction({us:0},false),null);
+ assert.deepEqual(gameAction({us:0},true),['Game report','report']);
+ for(const results of [true,false]){
+  assert.deepEqual(gameAction({crew:{}},results),['Shared stats','shared']);
+  assert.deepEqual(gameAction({crew:{},us:0},results),['Box score','shared']);
+ }
+ const program={...p,teams:['Varsity']};
+ const actions=uid=>destinations(program,uid,true).map(row=>row[1]);
+ for(const action of ['game','coach-board']){
+  assert.ok(actions('head').includes(action));
+  assert.ok(!actions('viewer').includes(action));
+ }
+});
+test('date searches use the schedule day, including leap days and year boundaries',()=>{
+ const matches=(q,day='2028-02-29')=>gameFilter(q,'2028-03-01')({day,team:'JV',opponent:'Comets'});
+ for(const q of ['Yesterday JV','Feb 29, 2028','February 29','2/29','02/29/28 Comets','2/29/2028'])assert.ok(matches(q),q);
+ for(const q of ['2/2','Feb 2','2/29/27','tomorrow'])assert.ok(!matches(q),q);
+ assert.ok(gameFilter('tomorrow','2026-12-31')({day:'2027-01-01'}));
+});
+
+test('games on one date show tip time and keep untimed games after scheduled tips',()=>{
+ const day='2027-01-03';
+ const rows=['','19:30','16:00'].map((time,i)=>({day,time,id:String(i)}));
+ assert.deepEqual(searchGames(rows,'1/3',day).map(matchupTime),['Jan 3, 2027 · 4:00 PM','Jan 3, 2027 · 7:30 PM','Jan 3, 2027']);
+});

@@ -745,3 +745,16 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .coach-tools button.primary{grid-column:1/-1;grid-row:1}
  .coach-tools button{padding:6px}
 }
+
+/* Keep the action within reach even with a full roster expanded. */
+@media(min-height:550px){
+ #newGameForm .form-footer{position:sticky;bottom:0;z-index:2;background:white;padding:12px 0;box-shadow:0 -6px 12px #1029420a}
+ #newGameForm :is(input,select,textarea,summary){scroll-margin-bottom:92px}
+}
+.coach-large :is(.live-heading,.settings-menu,.live-bottom,.form-footer,.timer-form) button,
+.coach-large #newGameForm :is(input:not([type=checkbox]),select,summary),
+.coach-large #finishForm input{min-height:52px;font-size:18px;white-space:normal}
+.coach-large :is(.field-note,.save-status,#newGameForm label){font-size:16px}
+.coach-large .live-heading .actions{flex-wrap:wrap}
+.timer-form label:has(#timerOn){display:flex;align-items:center;gap:8px;font-size:17px;min-height:48px;cursor:pointer}
+.coach-large .timer-form label{font-size:17px}

@@ -16,8 +16,10 @@ export function destinations(p,uid,basketball){
  if(p.owner===uid){
   if(p.teams?.length)entries.push(['Season setup','onboard','','import upload roster schedule spreadsheet excel pdf sheets documents add team list file load names']);
   entries.push(['Photos & logos','media','','school team picture opponent logo branding']);
+  if(basketball)entries.push(['Customize Coach Board','coach-board','','alerts timeout halftime change settings']);
   if(basketball)entries.push(['Competition setup','launch','','roster schedule checklists']);
  }
+ if(allowed(p,uid,'schedule')&&p.teams?.length)entries.push(['Schedule a game','game','','add new game opponent date']);
  if(allowed(p,uid,'results')){
   entries.push(['Players','nav','Players','roster profiles add player edit jersey number name']);
   if(basketball)entries.push(['Film Room in History','all-finals','film','video clips replay highlights teaching tape'],['Season analytics','season','','reports shooting shot charts trends lineup minutes statistics'],['Backup & recovery','backups','','restore lost saved copies download data']);
@@ -32,7 +34,7 @@ export function destinations(p,uid,basketball){
 
 export function assignmentSummary(p,game,uid){
  const crew=game.crew;
- if(!crew)return {title:'Single tracker',detail:allowed(p,uid,'results')?'One scorer? Tap Start / resume. Check the roster before you record a play.':'Tap Watch live to follow the game. Ask your coach to assign you stats.'};
+ if(!crew)return {title:'Single tracker',detail:allowed(p,uid,'results')?(p.owner===uid?'One iPad? Tap Start / resume. Using two or more? Tap Assign stats first.':'Tap Start / resume to score on this iPad. For multiple iPads, ask the head coach to assign stats.'):'Tap Watch live to follow the game. Ask your coach to assign you stats.'};
  const rows=stations(p,crew),mine=rows.find(r=>r.user===uid);
  const errors=missingDuties(crew);
  if(rows.some(r=>!r.valid))errors.push('operator access');

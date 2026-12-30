@@ -65,13 +65,18 @@ export const artwork=`<svg class="court-art" aria-hidden="true" viewBox="0 0 440
  </g>
 </svg>`;
 
+export function gameAction(g,results){
+ if(g.crew)return [g.us==null?'Shared stats':'Box score','shared'];
+ if(results)return g.us==null?['Start / resume','track']:['Game report','report'];
+ return g.us==null?['Watch live','watch']:null;
+}
+
 export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo},featured=false){
  const open=g.us==null,solo=!g.crew,results=can('results'),history=page==='History';
  const action=(label,key,primary=false)=>btn(label,key,g.id,primary?'primary':'');
  const date=gameDate(g.day,today),days=daysOut(today,g.day);
- const primary=!solo?action(open?'Shared stats':'Box score','shared',true):
-  results?open?action('Start / resume','track',true):action('Game report','report',true):
-  open?action('Watch live','watch',true):'';
+ const first=gameAction(g,results);
+ const primary=first?action(...first,true):'';
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   action('Copy staff game link','staff-game'),
