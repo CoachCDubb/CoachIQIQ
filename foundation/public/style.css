@@ -2373,3 +2373,9 @@ dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh
 .best-five .five-row strong{font-size:21px;white-space:pre-wrap;color:#0e2850}
 .best-five .five-row small{color:#1554a7;font-weight:800;font-size:14px;letter-spacing:.3px}
 .best-five .five-row b{font-size:17px;color:#075846}
+
+#tryScoring{background:#e0f5ef;border:1px solid #99d8c7;color:#104e45;margin-bottom:10px}
+dialog.sample-court[open]{display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#edf2f9}
+.sample-court>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 14px;color:#102640}
+.sample-court button{width:auto;margin:0;min-height:44px}
+.sample-court iframe{width:100%;flex:1;min-height:0;border:none}

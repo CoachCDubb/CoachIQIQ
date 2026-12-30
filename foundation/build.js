@@ -1,3 +1,4 @@
+import buildCourt from '../nearby/build.cjs';
 import {clips} from './coach-lessons.js';
 import {build} from 'esbuild';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,mkdtempSync} from 'node:fs';
@@ -22,7 +23,7 @@ if(production){
  mkdirSync(out);
  for(const asset of assets){
   if(asset.endsWith('.html')){
-   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 23E','LIVE 23E')
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 23F','LIVE 23F')
     .replaceAll(pilot.projectId,project)
     .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
    writeFileSync(out+'/'+asset,html);
@@ -30,6 +31,7 @@ if(production){
  }
 }
 await build({entryPoints:['main.js'],bundle:true,minify:true,outfile:out+'/app.js',define:{
+ PRACTICE_HTML:JSON.stringify(buildCourt(true)),
  GAME_DAY_HTML:JSON.stringify(tracker),FIREBASE_WEB:JSON.stringify(config),IS_PRODUCTION:String(production)
 }});
 await build({entryPoints:['document-worker.js'],bundle:true,minify:true,outfile:out+'/documents.js',format:'iife'});

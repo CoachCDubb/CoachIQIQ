@@ -156,6 +156,8 @@ with sync_playwright() as pw:
     expect(a.get_by_text('Final saved to school')).to_be_visible()
     a.reload()
     expect(a.get_by_text('Final saved to school')).to_be_visible()
+    from overtime import overtime
+    overtime(a,b,deliver,event,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

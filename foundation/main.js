@@ -56,7 +56,7 @@ if(local){
 }
 const el=id=>document.getElementById(id);
 const view=el('view');
-import {coachHelp,largeControls,restoreSize} from './coach-help.js';
+import {openScrimmage,coachHelp,largeControls,restoreSize} from './coach-help.js';
 restoreSize();
 const help=el('coachHelp');
 el('sizeToggle').onclick=()=>largeControls(!document.body.classList.contains('coach-large'));
@@ -93,7 +93,7 @@ function login(create=false){
  <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
  <h2>From practice<br>to tipoff.</h2>
  <p>Plan practice, prepare for opponents and track games with your staff.</p>
- ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try a practice game</button>':''}
+
  <svg viewBox="0 0 400 310"  fill="none" aria-hidden="true">
  <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
  <path d="M6 304V6h388v298M40 6v100a163 163 0 0 0 320 0V6M148 6v144h104V6"/>
@@ -108,6 +108,7 @@ function login(create=false){
  <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
  <p class="coach-intro">Coaches, sign in with your team account. Invited staff and players, open your private link first.</p>
+ ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · No sign-in</button>':''}
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -122,7 +123,7 @@ function login(create=false){
   view.querySelector('.coach-intro').textContent='Use your player email. Your coach will confirm your roster spot.';
   view.querySelector('.pair-entry').hidden=true;
  }
- if(el('tryScoring'))el('tryScoring').onclick=()=>coachHelp({},null,2);
+ if(el('tryScoring'))el('tryScoring').onclick=openScrimmage;
  el('reveal').onclick=()=>{
   const visible=el('password').type==='password';
   el('password').type=visible?'text':'password';
@@ -562,6 +563,7 @@ function workspace(user){
      html+='<div class="bench-next">'+fixture(selected,options,true)+pregame(p,selected,uid,btn,safe)+'</div>';
     }
     html+=
+    inApp()?'<details class="bench-guide"><summary>How to connect two iPads</summary><p>Use the installed CoachIQ app on both iPads. Turn on Wi-Fi and Bluetooth. Allow Local Network access.</p><ol><li>Program owner · Open an unused scheduled game while online. Tap Two iPads, choose the manager’s stats and tap Show join code.</li><li>Manager · Stay signed out. Open Game Day → Join game. Enter the lead’s code.</li><li>Lead coach · Compare both screens. Tap Numbers match only if the numbers agree. Wait for Synced.</li></ol></details>':
     '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and tap Find game or tool. Your coach can also send you a game link from More. You still need staff access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
    }
    if(page==='History'||page==='Game Day')html+=shortcuts;

@@ -22,16 +22,19 @@ export function searchLessons(query){
  });
 }
 
+const direct=()=>!!globalThis.webkit?.messageHandlers?.program;
+const joinTip='Stay signed out. In the installed app open Game Day → Join game. Enter the code shown on the lead iPad.';
+const leadTip='The program owner opens an unused scheduled game online. Tap Two iPads → choose duties → Show join code. Compare the numbers on both iPads before tapping Numbers match.';
 export function setupSteps({member=false,owner=false,teams=false,games=false}={}){
  if(!member)return [
   ['Join a staff','Open the private link from your head coach. Sign in with the invited email and request access. Wait for approval.'],
   ['Start a program','Head coach? Sign in and choose + Program. Enter the school, season and first team. Check for an existing program first.'],
-  ['Keep stats for one game','Stay signed out. Choose Pair iPad and show the code to your coach.']];
+  ['Keep stats for one game',direct()?joinTip:'Stay signed out. Choose Pair iPad and show the code to your coach.']];
  const steps=[];
  if(owner&&!teams)steps.push(['Add your first team','Start with one level, such as Varsity. You can add the others later.','team','Add a team']);
  if(owner&&teams)steps.push(['Check your roster and schedule','Pick a team. Upload your roster or schedule, or paste a table with headings. Check jersey numbers and dates before saving.','onboard','Season setup']);
- if(teams)steps.push(['Find your game',games?'Check the opponent, team and date. Scoring alone? Tap Start / resume. Sharing the work? Ask the head coach to open Assign stats first.':'The schedule is empty. A coach with schedule access can use + Game.','nav','Game Day','Game Day']);
- if(games)steps.push(['Get your other iPads ready','Check the opponent, players and who records each stat. A manager helping for one game stays signed out and taps Pair iPad.','walkthrough','Program walkthrough']);
+ if(teams)steps.push(['Find your game',games?direct()?'Check the date and opponent. The program owner can tap One iPad for solo scoring. '+leadTip:'Check the opponent, team and date. Scoring alone? Tap Start / resume. Sharing the work? Ask the head coach to open Assign stats first.':'The schedule is empty. A coach with schedule access can use + Game.','nav','Game Day','Game Day']);
+ if(games)steps.push(['Get your other iPads ready',direct()?joinTip:'Check the opponent, players and who records each stat. A manager helping for one game stays signed out and taps Pair iPad.','walkthrough','Program walkthrough']);
  steps.push(['Check this iPad','Run checks online before going to the gym. Keep a paper scorebook at the table.','pilot','Device checks']);
  return steps;
 }
@@ -152,6 +155,19 @@ export const questions=[
  ['Where did my finished game go?', 'Open History. Check the team filter and search for the opponent or date. Tap Box score for shared stats or Game report for a single scorer. If it’s missing, check the original device before entering the game again.']
 ];
 
+export function openScrimmage(){
+ const shell=add(document.body,'dialog',null,'sample-court');
+ shell.setAttribute('aria-label','Practice iPad scoring');
+ const bar=add(shell,'div');
+ add(bar,'strong','Sample game · Plays clear when you leave');
+ button(bar,'Exit practice',()=>shell.close());
+ const frame=add(shell,'iframe');
+ frame.title='Practice iPad scoring';
+ frame.setAttribute('sandbox','allow-scripts');
+ frame.srcdoc=PRACTICE_HTML;
+ shell.onclose=()=>shell.remove();
+ shell.showModal();
+}
 export function coachHelp(context={},open,initial=0){
  const dialog=add(document.body,'dialog',null,'coach-help');
  dialog.setAttribute('aria-label','Coach help');
@@ -177,7 +193,9 @@ export function coachHelp(context={},open,initial=0){
   if(i===1)return library();
   const hero=add(body,'div',null,'lesson-score');
   add(hero,'strong','Learn by keeping score');
-  add(hero,'p','Try nine plays with sample teams. You won’t change your team’s records.');
+  add(hero,'p','Run a short game on the lead iPad screen. Practice alone with both teams and all stats. No sign-in or second device needed.');
+  button(hero,'Try iPad scoring',openScrimmage);
+  add(hero,'p','Prefer a quick quiz? Try nine plays with sample teams. You won’t change your team’s records.');
   button(hero,'Start practice game',()=>select(2));
   button(hero,'Try without hints',()=>select(2,true));
   const size=button(body,'',()=>largeControls(!document.body.classList.contains('coach-large')));
@@ -191,7 +209,14 @@ export function coachHelp(context={},open,initial=0){
    if(act&&open)button(row,label,()=>{dialog.close();open({act,id});});
   }
   add(body,'h3','Common questions');
-  for(const [title,answer] of questions){
+  const help=direct()?[
+   [questions[0][0],'In Program → Game Day, the program owner can tap One iPad for solo scoring. '+leadTip],
+   [questions[1][0],'No. '+joinTip],
+   [questions[2][0],'Keep the game open. Leave Wi-Fi and Bluetooth on. The direct link works without internet. If disconnected, keep both apps open nearby. Check waiting plays before entering anything again.'],
+   ['How do we finish?','Check both scores and wait for Synced. Manager taps Ready for final. Lead taps Finish game → Save final. Go online and wait for Final saved to school before clearing either device.'],
+   ...questions.slice(4)
+  ]:questions;
+  for(const [title,answer] of help){
    const item=add(body,'details');
    add(item,'summary',title);
    add(item,'p',answer);

@@ -2,9 +2,19 @@
 
 Use a fictional program and a paper scorebook for the first scrimmage. CoachIQ has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
 
+## Hand the iPad to a first-time coach
+
+On the school sign-in page tap **Try iPad scoring**. Already signed in? Choose **Help → Try iPad scoring**. No pairing or school record is needed. This uses the two-iPad app’s lead screen with all stats assigned to one person. Safari’s live Shared stats and solo screens are different.
+
+1. Ask a new coach to run the short sample without a demonstration. Let them decide when to use **Show hint**. **Retry step** keeps the earlier correct plays.
+2. Check for Emberbay 3, Flintvale 2. Our #00 should have 2 points, #0 one defensive rebound and #5 one free throw. Flintvale has 2 points without a jersey.
+3. Ask which team gets the next stat, how to change a two to a three and where to check missing jerseys. Note any hesitation or mis-taps. Exit practice to discard the sample.
+
+This checks scoring skills. Test the connection separately with the installed app before relying on it at a game.
+
 ## Before you travel
 
-1. Confirm **LIVE 23E** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
+1. Confirm **LIVE 23F** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
 2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.

@@ -54,3 +54,26 @@ header button{color:#102640}
 .repair-sheet{width:520px}
 .repair-preview{font-weight:bold}
 @media(max-width:520px){.period-grid{grid-template-columns:1fr}.log{flex-wrap:wrap}}
+.guide{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;background:#dcf7ee;border-left:5px solid #08735a;border-radius:12px;padding:8px 14px}
+.guide>div:first-child{flex:1 1 300px}
+.guide small,.guide strong{display:block}
+.guide small{font-weight:800;letter-spacing:.08em;color:#075744}
+.guide strong{font-size:19px}
+.first-tip{color:#224c77;font-weight:600}
+@media(min-width:700px) and (max-height:850px){
+ main{padding:8px}
+ header,.score,section{padding:6px 12px;border-radius:12px}
+ .score,section{margin-top:6px}
+ .score .team{display:flex;align-items:center;justify-content:center;gap:14px}
+ .score strong{font-size:30px}
+ button{padding:7px 10px;min-height:46px}
+ .row,.grid,nav,h2,.first-tip{margin:4px 0}
+ .guide{margin-top:5px;padding-block:5px}
+ .grid button{line-height:1.22}
+ .log{padding:4px 0}
+}
+@media(min-width:980px){
+ .grid:has(>button:nth-child(13)){grid-template-columns:repeat(42,minmax(0,1fr));column-gap:0}
+ .grid:has(>button:nth-child(13)) button{grid-column:span 6;margin:0 3px;padding-inline:3px}
+ .grid:has(>button:nth-child(13)) button:nth-child(-n+6){grid-column:span 7}
+}
