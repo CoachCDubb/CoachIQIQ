@@ -153,7 +153,7 @@ test('seven straight points show actual scoring evidence without a play recommen
  g.technicalFreeThrows[0].jersey='24';
  A.sync(g);
  const h=find(g,'solo:offense:24');
- assert.match(h.title,/last 7 team points/);
+ assert.match(h.title,/Our #24 scored our last 7 points/);
  assert.deepEqual(A.details(g,h),['3 two-pointers · 1 free throw · 2 in the paint']);
  assert.doesNotMatch(h.tip,/screen/i);
  g.alertSettings={mode:'facts'};
