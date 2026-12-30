@@ -758,3 +758,15 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .coach-large .live-heading .actions{flex-wrap:wrap}
 .timer-form label:has(#timerOn){display:flex;align-items:center;gap:8px;font-size:17px;min-height:48px;cursor:pointer}
 .coach-large .timer-form label{font-size:17px}
+.best-five{background:#f1f5fc;color:#112745;border:1px solid #bccce1;border-radius:16px;margin:12px 0;overflow:hidden;line-height:1.4}
+.best-five>summary{padding:15px 16px;cursor:pointer;background:#14345c;color:white;font-size:18px;font-weight:800;list-style:inside disclosure-closed}
+.best-five[open]>summary{list-style:inside disclosure-open}
+.best-five>div{padding:0 14px 14px}
+.best-five p{font-size:16px;color:#34516a;margin:12px 0}
+.best-five .five-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:6px}
+.best-five .five-tabs button{background:white;color:#153562;min-height:50px;margin:0;padding:8px;font-size:16px;font-weight:750;border:1px solid #a6bbd8;border-radius:11px;white-space:normal}
+.best-five .five-tabs button[aria-pressed=true]{background:#1549ad;color:white}
+.best-five .five-row{display:grid;gap:4px;border-radius:12px;background:white;padding:14px;margin-top:8px;overflow-wrap:anywhere}
+.best-five .five-row strong{font-size:21px;white-space:pre-wrap;color:#0e2850}
+.best-five .five-row small{color:#1554a7;font-weight:800;font-size:14px;letter-spacing:.3px}
+.best-five .five-row b{font-size:17px;color:#075846}

@@ -1,0 +1,25 @@
+name: CoachIQNearby
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  CoachIQNearby:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.coachiq.basketball.nearby
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "5.0"
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.1"
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: CoachIQ Nearby
+        NSLocalNetworkUsageDescription: Pair two courtside iPads and exchange basketball stats directly.
+        NSBonjourServices: ["_ciq-court._tcp", "_ciq-court._udp"]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]

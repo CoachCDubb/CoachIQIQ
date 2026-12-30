@@ -1,3 +1,4 @@
+import {bestFivePanel,sharedFives} from '../offline-app/src/best-five.js';
 import {eventBoard} from './event-board.js';
 import {windowRead,shotStrip,stint} from './bench-brief.js';
 import {liveRead,focuses} from './live-read.js';
@@ -7,7 +8,7 @@ import {evaluate} from './objectives.js';
 
 export function coachView({boardStore,add,tap,names,crew,lead,submit,render}){
  let view='live',scope='game',chosen=focuses[0];
- const open=new Set();
+ const open=new Set(),fiveView={};
  return (parent,state,r,roster,final,time)=>{
   if(scope==='timeout'&&!state.log.some(e=>e.kind==='timeout'&&!e.void))scope='game';
   const read=liveRead(state,crew,r,scope,roster);
@@ -31,6 +32,7 @@ export function coachView({boardStore,add,tap,names,crew,lead,submit,render}){
   add(banner,'small',scope==='period'?'Period '+state.period:scope==='timeout'?'Since timeout':'Score');
   add(banner,'strong',score.points.join(' – '));
   add(banner,'small',names.join(' / '));
+  bestFivePanel(parent,sharedFives(state.log),{ui:fiveView,five:[...state.teams[0].five],roster});
   const recent=windowRead(state,crew,scope);
   const grades=evaluate(crew,state);
   eventBoard(parent,{store:boardStore,view,state,crew,scope,read,unit:stint(state),editable:!final,

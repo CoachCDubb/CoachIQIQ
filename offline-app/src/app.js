@@ -1,3 +1,4 @@
+import {bestFivePanel,trackerFives} from './best-five.js';
 import {preferences as boardPreferences,delivery} from './boards.js';
 import {editBoard,tools as boardTools,grid as boardGrid} from './board-ui.js';
 import {facts as boardFacts,highlightCards} from './board-data.js';
@@ -797,7 +798,7 @@ function showPulse(scope='recent',side='offense',expanded=false,view='live'){
  <small>${t.n} possessions · ${t.turnovers} turnovers</small></article>`).join('');
  const since=!pending&&scope==='recent'?B.sinceTimeout(g):null;
  modal('Coach Board',`<div class="pulse">
- ${boardTools(view)}${cardsFor(g,view,pending)}
+ ${boardTools(view)}<div id="compareFive"></div>${cardsFor(g,view,pending)}
  <div class="coach-tools">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}${button('Analytics','analytics')}</div>
  <details class="coach-fold play-detail" ${expanded?'open':''}><summary>Recent plays &amp; shot chart</summary>
  ${choices('window',[['recent','Last 10'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All plays']],scope)}
@@ -812,6 +813,8 @@ function showPulse(scope='recent',side='offense',expanded=false,view='live'){
  <p class="field-note">● Make &nbsp; × Miss · ${shots.length} of ${fg.total} field goal attempts located.</p></div></div>`:'<p>No completed trips in this window.</p>'}
  </details><button type="button" class="primary" data-close>Back to game</button></div>`,'CoachIQ · Courtside');
  const body=$('modalBody');
+ const log=M.activeLog(g);
+ bestFivePanel($('compareFive'),trackerFives(pending?log.slice(0,-1):log),{tracker:true,five:g.lineup||[],roster:g.ourRoster||[]});
  $('modal').returnToBoard=()=>showPulse(scope,side,expanded,view);
  bindBoard(view,next=>showPulse(scope,side,false,next));
  if(!expanded)$('modal').scrollTop=0;
