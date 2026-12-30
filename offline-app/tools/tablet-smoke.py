@@ -65,7 +65,10 @@ def check_courtside(browser, url):
     scores = page.locator('.scoreboard strong')
     expect(scores).to_have_text(['2', '0'])
     page.tap('[data-action=pulse]')
-    expect(page.locator('.pulse-plot')).to_be_visible()
+    expect(page.locator('.pulse-plot')).to_have_count(0)
+    expect(page.locator('.pulse-grid')).to_be_hidden()
+    expect(page.locator('.pulse .cb-tile')).to_have_count(6)
+    page.tap('.play-detail summary')
     page.keyboard.press('3')
     page.tap('[data-window=period]')
     page.tap('[data-shooting=defense]')
@@ -222,7 +225,7 @@ def check_bonus(browser, url):
     page.tap('[data-action=save-foul][data-jersey=""]')
     expect(page.locator(".bonus-step")).to_be_visible()
     expect(page.locator("[data-action=ft-finish]")).to_be_disabled()
-    for selector in [".free-throw-panel", ".possession-chip", ".alert-strip", "[data-action=ft-finish]"]:
+    for selector in [".free-throw-panel", ".possession-chip", ".role-strip", "[data-action=ft-finish]"]:
         item = page.locator(selector).first
         expect(item).to_be_visible()
         contrast = item.evaluate("""el => {
@@ -260,6 +263,75 @@ def open_player_game(browser, url):
     page.reload()
     page.locator("[data-action=open]").first.tap()
     return page
+
+
+def check_coach_brief(browser,url):
+    page=browser.new_page(viewport={"width":1024,"height":768},has_touch=True)
+    page.set_default_timeout(6000)
+    page.goto(url)
+    page.evaluate("""async()=>{
+        const M=await import('./model.js'), A=await import('./alerts.js'), D=await import('./db.js');
+        const g=M.createGame({team:'Emberbay Comets',opponent:'Flintvale',gameDate:'2026-12-26'});
+        for(let i=0;i<5;i++){
+            M.finishPossession(g,0,i<3);
+            M.finishPossession(g,i===4?3:2);
+        }
+        A.sync(g);
+        await D.putGame(g,0);
+    }""")
+    page.reload()
+    page.locator('[data-action=open]').first.tap()
+    expect(page.locator('.coach-banner,.tracker .coach-card')).to_have_count(0)
+    page.tap('[data-action=pulse]')
+    expect(page.locator('.pulse .cb-tile')).to_have_count(6)
+    expect(page.locator('.pulse')).not_to_contain_text('outlet')
+    page.tap('[data-card=losses] summary')
+    expect(page.locator('[data-card=losses] .cb-lines')).to_contain_text('Unclassified · 3')
+    page.tap('[data-card=losses] summary')
+    page.tap('[data-board-edit]')
+    editor=page.locator('dialog.cb-editor')
+    expect(editor).to_contain_text("Sample preview")
+    editor.get_by_text('Defensive Identity',exact=True).tap()
+    editor.get_by_role('button',name='Move Rebounds up').tap()
+    editor.get_by_text('Timeout',exact=True).tap()
+    editor.get_by_text('Fast-Paced',exact=True).tap()
+    editor.get_by_text('Alerts',exact=True).tap()
+    editor.locator('[data-rule=ftMiss] select').select_option('popup')
+    editor.locator('[data-rule=ftMiss] input').fill('2')
+    editor.get_by_text('Save board',exact=True).tap()
+    expect(page.locator('.pulse .cb-label').first).to_contain_text('Rebounds')
+    page.tap('[data-board-view=timeout]')
+    expect(page.locator('.pulse .cb-tile')).to_have_count(4)
+    page.tap('[data-board-view=half]')
+    expect(page.locator('.pulse .cb-tile')).to_have_count(8)
+    page.tap('[data-board-view=live]')
+    page.tap('[data-board-edit]')
+    editor.get_by_text('Build my own',exact=True).tap()
+    editor.get_by_text('Cancel',exact=True).tap()
+    expect(page.locator('.pulse .cb-label').first).to_contain_text('Rebounds')
+    expect(page.locator('.play-detail')).not_to_have_attribute('open','')
+    expect(page.locator('.pulse [data-close]')).to_be_in_viewport(ratio=1)
+    page.tap('.pulse [data-close]')
+    page.tap('[data-action=alerts]')
+    expect(page.locator('.alert-inbox > .coach-card')).to_have_count(2)
+    expect(page.locator('.alert-inbox')).to_contain_text('Flintvale scored 11 straight points')
+    expect(page.locator('.alert-inbox .coach-card:visible')).to_have_count(2)
+    expect(page.locator('.alert-inbox > .coach-card').last).to_contain_text('3 turnovers')
+    page.locator('[data-action=alert-dismiss]').first.tap()
+    expect(page.locator('.coach-history')).to_be_hidden()
+    page.get_by_text('History (1)',exact=True).tap()
+    expect(page.locator('.coach-history')).to_contain_text('Dismissed')
+    page.tap('.alert-inbox [data-action=close]')
+    expect(page.locator('.scoreboard strong')).to_have_text(['0','11'])
+    page.reload()
+    page.locator('[data-action=open]').first.tap()
+    page.tap('[data-action=pulse]')
+    expect(page.locator('.pulse .cb-label').first).to_contain_text('Rebounds')
+    page.tap('[data-board-edit]')
+    editor.get_by_text('Alerts',exact=True).tap()
+    expect(editor.locator('[data-rule=ftMiss] input')).to_have_value('2')
+    expect(editor.locator('[data-rule=ftMiss] select')).to_have_value('popup')
+    page.context.close()
 
 
 def check_moving_drop(browser, url):
@@ -361,6 +433,7 @@ def check_player_choices(browser, url):
 
 
 def exercise(browser, url):
+    check_coach_brief(browser, url)
     check_moving_drop(browser, url)
     check_player_choices(browser, url)
     check_desk(browser, url)
@@ -495,9 +568,10 @@ def exercise(browser, url):
     profile.keyboard.press("Escape")
     profile.tap("[data-action=pulse]")
     profile.tap("[data-action=report]")
-    expect(profile.locator(".instant .huddle-panel-label")).to_have_text(["Fix now", "Keep doing"])
+    expect(profile.locator(".instant .cb-tile")).to_have_count(4)
     expect(profile.locator(".instant")).to_be_visible()
     expect(profile.locator(".bench-read")).to_contain_text("Scored / trip")
+    profile.get_by_text("Game trends & coaching notes",exact=True).tap()
     expect(profile.locator(".bench-read .court-cards")).to_be_visible()
     expect(profile.locator(".huddle-return [data-action=close]")).to_be_in_viewport(ratio=1)
     expect(profile.locator(".game-brief")).to_contain_text("Second chance")
@@ -521,7 +595,7 @@ def exercise(browser, url):
     expect(profile.locator(".scoreboard strong")).to_have_text(["5", "2"])
     profile.tap("[data-action=pulse]")
     profile.tap("[data-action=quick]")
-    expect(profile.locator(".coach-score")).to_contain_text("Blue leads by 3")
+    expect(profile.locator(".coach-score strong")).to_have_text(["5","2"])
     expect(profile.locator(".quick-grid")).to_be_hidden()
     profile.tap('[data-tab="Situations"]')
     expect(profile.locator("#modalBody")).to_contain_text("First four possessions")
@@ -634,6 +708,8 @@ def exercise(browser, url):
     tap("period")
     expect(page.locator("#modalTitle")).to_contain_text("Halftime report")
     expect(page.locator(".bench-read")).to_contain_text("First half")
+    expect(page.locator(".instant .cb-tile")).to_have_count(8)
+    page.get_by_text("Game trends & coaching notes",exact=True).tap()
     expect(page.locator(".bench-read .court-cards")).to_be_visible()
     expect(page.locator(".bench-read")).to_contain_text("Q2")
     page.tap(".huddle-return [data-action=close]")

@@ -4,7 +4,7 @@ import {rotationClock,rotation,duration,signed,tags} from './rotation.js';
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
 
-export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,names,submit,render,note,panel,nav}){
+export function courtside({boardStore,add,tap,jersey,can,lead,gameSettings,playClock,crew,names,submit,render,note,panel,nav}){
  let side=0,base='',draft=null,manual=[new Set(),new Set()],state,timers=[],tick;
  const inputs=new Map();
  function field(parent,title,number=true){
@@ -124,7 +124,7 @@ export function courtside({add,tap,jersey,can,lead,gameSettings,playClock,crew,n
    });
   }
  }
- const coach=coachView({add,tap,names,crew,lead,submit,render});
+ const coach=coachView({boardStore,add,tap,names,crew,lead,submit,render});
  function draw(parent,tab,next,roster,final){
   strip.hidden=false;state=next;timers=[];
   shot.hidden=!playClock||final;

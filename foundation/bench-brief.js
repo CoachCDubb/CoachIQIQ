@@ -1,6 +1,7 @@
-import {rotation,signed} from './rotation.js';
+import {eventBoard} from './event-board.js';
+import {rotation} from './rotation.js';
 import {liveRead} from './live-read.js';
-import {evaluate} from './objectives.js';
+
 
 // Shared logs are newest first. Keep attempts distinct from possessions.
 // A lineup stint ends on our substitution, even if the same five later return.
@@ -36,7 +37,7 @@ export function windowRead(state,crew,scope){
  if(crew.oreb&&crew.dreb&&second>=3&&second*2>=rebounds.length)fixes.push({
   title:'Put a body on the first crasher',detail:'They grabbed '+second+' of the last '+rebounds.length+' recorded rebounds at our end in this stretch.'});
  if(threes>=3)fixes.push({title:'Call out shooters early',detail:'They made '+threes+' threes in their last '+attempts[1].length+' field goal attempts.'});
- if(unanswered>=6&&run[0].side===1)fixes.push({title:'Get organized before the first pass',detail:unanswered+' unanswered points allowed. Show the ball handler a second outlet.'});
+ if(unanswered>=6&&run[0].side===1)fixes.push({title:'Get organized before the first pass',detail:unanswered+' unanswered points allowed.'});
  if(attempts[0].length===6&&!attempts[0].some(e=>e.made))fixes.push({
   title:'Create a look at the rim',detail:'No makes on our last six field goal attempts. Try a cut behind the help.'});
  return {attempts,fixes,unanswered,leader:run[0]?.side};
@@ -58,7 +59,7 @@ export function shotStrip(parent,add,names,attempts){
  }
 }
 
-export function openBrief({panel,add,tap,names,crew,read,go}){
+export function openBrief({boardStore,panel,add,tap,names,crew,read,go}){
  const dialog=add(panel,'dialog',null,'bench-brief');
  dialog.setAttribute('aria-label','Huddle');
  const bar=add(dialog,'div',null,'brief-bar');
@@ -68,9 +69,9 @@ export function openBrief({panel,add,tap,names,crew,read,go}){
  status.setAttribute('role','status');
  const tabs=add(dialog,'div',null,'brief-tabs');
  const body=add(dialog,'div',null,'brief-body');
- let scope='period';
+ let scope='period',view='timeout';
  const choices=['Period','Game','Since timeout'].map((label,i)=>tap(tabs,label,()=>{
-  scope=['period','game','timeout'][i];refresh();dialog.scrollTop=0;
+  scope=['period','game','timeout'][i];if(view==='half')view='timeout';refresh();dialog.scrollTop=0;
  }));
  const links=add(dialog,'div',null,'brief-links');
  for(const [label,target] of [['Coach breakdown','Coach'],['Review plays','Play log'],['Box details','Box score']]){
@@ -92,28 +93,14 @@ export function openBrief({panel,add,tap,names,crew,read,go}){
   const recent=windowRead(state,crew,scope);
   const {points,run,last}=readout.score;
   const banner=add(body,'div',null,'brief-hero');
-  add(banner,'small',choices.find(b=>b.getAttribute('aria-pressed')==='true').textContent.toUpperCase()+'  /  MARGIN '+signed(points[0]-points[1]));
+  add(banner,'small',choices.find(b=>b.getAttribute('aria-pressed')==='true').textContent.toUpperCase());
   add(banner,'strong',points.join(' – '));
   add(banner,'div',run>=4?names[last]+' · '+run+' unanswered':'Recorded points in this stretch');
-  const calls=add(body,'div',null,'brief-calls');
-  function cue(label,item,cls){
-   const card=add(calls,'div',null,'coach-cue '+cls);
-   add(card,'small',label);add(card,'b',item.title);add(card,'div',item.detail);
-  }
-  const next=recent.fixes[0]||readout.fixes[0];
-  if(next)cue('NEXT PLAY',next,'fix');
-  if(readout.keeps.length)cue('KEEP DOING',readout.keeps[0],'keep');
-  if(!next&&!readout.keeps.length)cue('NEXT PLAY',{title:'No clear trend yet',detail:'Use the shot sequence below and confirm matchups.'},'keep');
-  const goal=evaluate(crew,state).find(g=>g.met===false);
-  if(goal)cue('GAME PLAN · FULL GAME',{title:goal.label,detail:goal.metric+' · '+goal.value+' · Target '+goal.direction.toLowerCase()+' '+goal.target},'watch');
-  if(readout.bench)cue('ROTATION · FULL GAME',readout.bench,'watch');
-  shotStrip(body,add,names,recent.attempts);
-  const unit=stint(state);
-  if(unit){
-   const card=add(body,'div',null,'brief-unit');
-   add(card,'small','CURRENT FIVE · SINCE LINEUP CHANGE');
-   add(card,'b',unit.five.map(j=>'#'+j).join('   ')+'   /   '+unit.points.join('–')+' ('+signed(unit.margin)+')');
-  }
+  eventBoard(body,{store:boardStore,view,state,crew,scope,read:readout,unit:stint(state),editable:false,
+   change:v=>{view=v;if(view==='half')scope='game';refresh();}});
+  const more=add(body,'details');
+  add(more,'summary','Recent shots');
+  shotStrip(more,add,names,recent.attempts);
  }
  dialog.refresh=refresh;dialog.onclose=()=>dialog.remove();
  refresh();dialog.showModal();

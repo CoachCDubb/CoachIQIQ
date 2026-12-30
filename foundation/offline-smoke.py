@@ -92,6 +92,12 @@ with sync_playwright() as pw:
     expect(page.locator("#status")).to_contain_text("Connected")
     expect(page.locator('.row')).to_contain_text('East')
     page.tap('nav [data-id=Settings]')
+    page.tap('[data-act=coach-board]')
+    board=page.locator('dialog.cb-editor')
+    expect(board).to_contain_text('Sample preview')
+    board.get_by_text('Defensive Identity',exact=True).tap()
+    board.get_by_text('Save board',exact=True).tap()
+    expect(board).to_have_count(0,timeout=15000)
     page.tap('[data-act=identity]')
     identity=page.locator('.identity-panel')
     identity.locator('[name=motto]').fill('Together on every play')
@@ -295,7 +301,10 @@ with sync_playwright() as pw:
     expect(viewer.locator('.watch tr').nth(1).locator('td').first).to_have_text('2')
     expect(viewer.locator('.watch svg')).to_have_count(2)
     frame.locator("[data-action=pulse]").tap()
+    expect(frame.locator(".pulse .cb-label").first).to_contain_text("Defensive stops")
     expect(frame.locator(".pulse-play")).to_have_count(1)
+    expect(frame.locator(".pulse-play")).to_be_hidden()
+    expect(frame.locator(".pulse-plot")).to_have_count(0)
     frame.locator(".pulse [data-close]").tap()
     coach=viewer.locator('.coach')
     coach.get_by_text('Test alert',exact=True).tap()
@@ -841,7 +850,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20C')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20D')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -861,7 +870,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 20C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 20D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1065,6 +1074,9 @@ with sync_playwright() as pw:
     expect(brief.locator('.form-shots .hit')).to_have_text('+2')
     brief.get_by_text('Back to board',exact=True).tap()
     primary.get_by_text('Coach',exact=True).tap()
+    expect(primary.locator('.coach-plot')).to_have_count(0)
+    expect(primary.locator('.coach-pulse strong')).to_have_text('2 – 0')
+    expect(primary.locator('.coach-more .form-shots')).to_be_hidden()
     primary.get_by_label('Timeout focus').select_option('Protect the paint')
     page.once('dialog',lambda d:d.accept())
     primary.get_by_text('Mark timeout',exact=True).tap()

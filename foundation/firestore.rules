@@ -121,6 +121,15 @@ service cloud.firestore {
         allow update: if owner() && validPage(request.resource.data) && request.resource.data.team == resource.data.team
           && request.time < resource.data.at + duration.value(7,'d');
       }
+      match /settings/coachBoard {
+        allow get: if member();
+        allow create, update: if member() && request.auth.uid == parent().owner
+          && request.resource.data.keys().hasOnly(['layout','version'])
+          && request.resource.data.layout is string && request.resource.data.layout.size() <= 4096
+          && request.resource.data.version is int
+          && request.resource.data.version == (request.method == 'create' ? 1 : resource.data.version + 1);
+        allow delete: if member() && request.auth.uid == parent().owner;
+      }
       match /identity/current {
         function validIdentity(d) {
           return d.keys().hasOnly(['version','motto','start','end','goal1','goal2','goal3','goal1Done','goal2Done','goal3Done'])

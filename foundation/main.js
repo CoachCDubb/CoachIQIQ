@@ -1,3 +1,4 @@
+import {watchBoard,programBoard} from './board-settings.js';
 import {openFilm} from './film.js';
 import {byTip} from './tip.js';
 import {programLaunch} from './program-launch.js';
@@ -380,6 +381,7 @@ function workspace(user){
   // Membership rules read the committed parent. Listening during a local
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
+   subs.push(watchBoard(next.ref,uid));
    subs.push(onSnapshot(doc(next.ref,'identity','current'),snap=>{
     if(closed||next.id!==active?.id)return;
     club=snap.data()||{};draw();
@@ -583,6 +585,7 @@ function workspace(user){
     html+='<div class="settings-title"><h2>Settings</h2><input id="settings-filter" type="search" aria-label="Search settings" placeholder="Find a setting"></div><div id="settings-hint" role="status"></div><div class="settings-grid">';
     html+='<article><h3>'+icon('Teams')+'Program identity</h3><p>'+(head?'Team motto, season dates and branding. ':'')+'Choose your Home layout and shortcuts.</p>'+btn('Customize Home','identity')+(head?btn('Photos & logos','media')+btn('School branding','settings'):'')+'</article>';
     const setting=(name,title,body,controls)=>'<article><h3>'+icon(name)+title+'</h3><p>'+body+'</p>'+controls+'</article>';
+    if(head&&options.basketball)html+=setting('Teams','Coach Board','Choose live, timeout and halftime cards and alerts for your program.',btn('Customize Coach Board','coach-board'));
     if(head&&options.basketball)html+=setting('Teams','Competition setup','Check rosters and prepare iPads. Use Season setup to import roster and schedule documents.',btn('Competition setup','launch','','primary')+(teams.length?btn('Season setup','onboard'):''));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
@@ -746,6 +749,7 @@ function workspace(user){
      })
     }});
    }
+   if(act==='coach-board'&&p?.owner===uid)return programBoard(db,uid,ref.id,()=>draw());
    if(act==='identity'&&p){
     const owner=p.owner===uid,key=homeKey(),original=club;
     return editIdentity({info:club,owner,prefs:preferences(key),links:choices(k=>allowed(p,uid,k),owner),

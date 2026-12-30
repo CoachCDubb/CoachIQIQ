@@ -20,6 +20,17 @@ test('verified staff, program isolation, restricted membership and revocation',a
  await assertFails(updateDoc(p,{owner:'other',members:['other']}));
  await assertSucceeds(updateDoc(p,{members:['head','assistant']}));
  await assertSucceeds(getDoc(program(assistant)));
+ const board=db=>doc(program(db),'settings','coachBoard');
+ const prefs={version:1,layout:'{"live":["recent"]}'};
+ await assertFails(setDoc(board(assistant),prefs));
+ await assertFails(setDoc(board(head),{...prefs,layout:'x'.repeat(4097)}));
+ await assertSucceeds(setDoc(board(head),prefs));
+ await assertSucceeds(getDoc(board(assistant)));
+ await assertFails(getDoc(board(other)));
+ await assertFails(setDoc(board(head),prefs));
+ await assertFails(updateDoc(board(assistant),{version:2}));
+ await assertSucceeds(updateDoc(board(head),{version:2}));
+ await assertSucceeds(deleteDoc(board(head)));
  const identity=db=>doc(program(db),'identity','current');
  const reader=env.unauthenticatedContext().firestore();
  const link=db=>doc(program(db),'athletePages','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');

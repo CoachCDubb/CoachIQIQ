@@ -1,3 +1,6 @@
+import {preferences as boardPreferences,delivery} from './boards.js';
+import {editBoard,tools as boardTools,grid as boardGrid} from './board-ui.js';
+import {facts as boardFacts} from './board-data.js';
 import {singleData} from './recap.js';
 import {mountRecap} from './recap-view.js';
 import {bindSeason} from './season-intel.js';
@@ -37,7 +40,7 @@ function error(e){
  }
  toast(banner.textContent);
 }
-function modal(title,html,kicker='CoachIQ GameDay'){ $('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
+function modal(title,html,kicker='CoachIQ GameDay'){ $('coachFlash')?.remove();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;$('modalBody').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
 function close(){if($('modal').open)$('modal').close();editor=null;}
 function status(){
  if(desk){
@@ -84,11 +87,11 @@ window.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId)endPress(
 window.addEventListener('blur',endPress);
 // Let the delegated click handler capture the old draft before releasing render.
 window.addEventListener('click',endPress);
-function mutate(command,offerBoard=false,quickLabel='',queue=false,arrowOnly=false){const gameId=current?.id;work=work.then(async()=>{if(!current||current.id!==gameId)throw Error('Open a game first.');busy=true;status();const previous=current,next=M.clone(previous);if(command(next)===false)return null;A.sync(next);// An arrow tap is independent of the last shot and its rebound prompt.
- const carry=arrowOnly&&liveBoard(previous)?{...pendingBoard,revision:previous.revision,arrow:next.arrow}:null;
+function mutate(command,offerBoard=false,quickLabel='',queue=false,preservePlay=false){const gameId=current?.id;work=work.then(async()=>{if(!current||current.id!==gameId)throw Error('Open a game first.');busy=true;status();const previous=current,next=M.clone(previous);if(command(next)===false)return null;A.sync(next);// Reading alerts or moving the arrow should not take away Quick Undo.
+ const carry=preservePlay&&liveBoard(previous)?{...pendingBoard,revision:previous.revision,arrow:next.arrow}:null;
  const saved=await putGame(next,previous.revision,carry||offerBoard,null,queue);
  if(press)await press.done;
- if(arrowOnly&&quickUndo?.after===previous){
+ if(preservePlay&&quickUndo?.after===previous){
   quickUndo={...quickUndo,before:{...quickUndo.before,arrow:saved.arrow},after:saved};
  }else quickUndo=quickLabel&&!liveBoard(previous)?{before:previous,after:saved,label:quickLabel}:null;
  pendingBoard=carry||(offerBoard&&!saved.pendingCredit&&saved.possessions.length===previous.possessions.length+1?previous:null);
@@ -549,16 +552,25 @@ function freeThrowControls(g){const d=g.draft,ft=M.freeThrowSummary(d),repeat=M.
 function alertTone(h){
  return h.rank>=80?'Critical':h.rank>=70||h.rank===64?'Watch':h.rank>=55&&h.rank!==58&&h.rank!==59?'Opportunity':'Positive';
 }
+function alertText(h){
+ const kind=h.key.split(':')[0];
+ const title=h.title.replace(/\btrips\b/g,'possessions').replace(/\bPPP\b/g,'points per possession');
+ if(kind==='kill')return title.split(' · ').at(-1);
+ if(kind==='dry')return title.replace('empty offensive possessions','straight possessions without scoring');
+ if(kind==='efficiency'&&h.evidence)return h.evidence.replace('in that stretch','in their last 10 possessions');
+ if(kind==='run')return title.replace(/ · (\d+)–0 run$/, ' scored $1 straight points');
+ return title;
+}
 function coachingCard(h,controls=false){
  const tone=alertTone(h),id='data-id="'+esc(h.id)+'"';
- return `<article class="coach-card tone-${tone}"><small>${tone}</small><strong>${esc(h.title)}</strong>${A.details(current,h).map(line=>'<p>'+esc(line)+'</p>').join('')}
- ${controls?'<div class="actions">'+(h.key.startsWith('check:')?'':button('Addressed','alert-address','',id))+button('Dismiss','alert-dismiss','quiet',id)+'</div>':''}</article>`;
-}
-function alertBanner(state){
- const h=state.live[0];
- if(!h)return '';
- return `<aside class="coach-banner" aria-live="polite">${h?coachingCard(h):''}
- ${button('Alerts'+(state.unread?' · '+state.unread+' new':''),'alerts',h?'primary':'quiet')}</aside>`;
+ const kind=h.key.split(':')[0];
+ const label=kind==='foul'?'Foul trouble':kind==='check'?'Follow-up':tone==='Positive'?'Keep doing':tone==='Opportunity'?'Opportunity':'Watch now';
+ const evidence=A.mode(current)!=='facts'&&kind!=='efficiency'&&h.evidence;
+ const tip=A.mode(current)==='suggestions'&&h.tip;
+ return `<article class="coach-card tone-${tone}"><small>${label}</small><strong>${esc(alertText(h))}</strong>
+ ${controls&&tip?'<p>'+esc(tip)+'</p>':''}
+ ${controls&&evidence?'<details><summary>Why this alert?</summary><p>'+esc(evidence)+'</p></details>':''}
+ ${controls?'<div class="actions">'+(kind==='check'?'':button('Addressed','alert-address','',id))+button('Dismiss','alert-dismiss','quiet',id)+'</div>':''}</article>`;
 }
 function courtsideCards(g){
  const {edges,players,swing,stretch,support=[]}=B.courtside(g);
@@ -621,52 +633,47 @@ function benchDashboard(g,half=false,checkpointId=null){
 }
 function showAlerts(){
  const {live,history}=A.snapshot(current);
- const top=A.priorities(live),others=live.filter(h=>!top.includes(h));
+ // One scoring run can trigger several rules. Give a different issue
+ // the other visible slot and keep every occurrence available below.
+ const top=A.alertHighlights(live),others=live.filter(h=>!top.includes(h));
  const past=history.filter(h=>!h.open||h.addressed||h.dismissed).reverse();
  const list=past.map(h=>{
   const c=h.addressed&&A.comparison(current,h);
-  const status=h.addressed?'Addressed':h.dismissed?'Dismissed':'No longer active';
-  const progress=c?`<p>${esc(c.label)} · Before: ${c.a} in 5 · After: ${c.b} in ${c.n} ${c.n<5?'(collecting 5)':''}</p>`:h.addressed?'<p>No comparable five-trip baseline.</p>':'';
-  return `<li><small>Period ${esc(h.period)} · ${status}</small><br>${esc(h.title)}${progress}</li>`;
+  const status=h.addressed?'Addressed':h.dismissed?'Dismissed':'Ended';
+  const progress=c?`<p>${esc(c.label)} · ${c.a} in the previous 5 possessions. ${c.n===5?c.b+' in the next 5.':'Tracking the next 5 ('+c.n+' of 5).'}</p>`:'';
+  return `<li><small>${esc(periodName({...current,period:h.period}))} · ${status}</small><br>${esc(alertText(h))}${progress}</li>`;
  }).join('');
- modal('Live coaching alerts',`<div class="actions">${button('Alert settings','alert-settings')}${button('Back to tracking','close','primary')}</div>
- <p class="field-note">Recorded play only. Runs exclude manual score adjustments. Streaks restart after a tracking gap. Addressed starts a five-trip check when enough data exists. Dismiss silences this occurrence.</p>
- ${live.length?top.map(h=>coachingCard(h,true)).join(''):'<p>No active alerts.</p>'}
- ${others.length?'<details><summary>Other active alerts ('+others.length+')</summary>'+others.map(h=>coachingCard(h,true)).join('')+'</details>':''}
- <h3>Game history</h3><ol class="coach-history">${list||'<li>No previous alerts.</li>'}</ol>`,periodName(current));
+ modal('Alerts',`<div class="alert-inbox">
+ ${live.length?top.map(h=>coachingCard(h,true)).join(''):'<p>No active alerts. Keep tracking.</p>'}
+ ${others.length?'<details class="coach-fold"><summary>More alerts ('+others.length+')</summary>'+others.map(h=>coachingCard(h,true)).join('')+'</details>':''}
+ ${list?'<details class="coach-fold"><summary>History ('+past.length+')</summary><ol class="coach-history">'+list+'</ol></details>':''}
+ <div class="actions">${button('Alert settings','alert-settings')}${button('Back to game','close','primary')}</div>
+ </div>`,periodName(current));
+ $('modal').scrollTop=0;
 }
-function alertSettings(){
- const cfg=A.settings(current);
- const fields=Object.entries(A.rules).map(([id,[label,base,max,step=1]])=>
-  `<div><label><input type="checkbox" data-enable="${id}" ${cfg[id]?'checked':''}>${esc(label)}</label>
-  <input type="number" aria-label="${esc(label)} threshold" name="${id}" required min="${step}" step="${step}" max="${max}" value="${cfg[id]||base}"></div>`).join('');
- modal('Alert settings',`<form id="coachRules"><label>Alert mode<select name="alertMode">${Object.entries(A.modes).map(([value,label])=>`<option value="${value}" ${A.mode(current)===value?'selected':''}>${label}</option>`).join('')}</select></label>
- <p class="field-note">Facts show what happened. Insights add recorded stats. Suggestions also include coaching ideas. Addressed works in every mode.</p><p>Adjust this game’s thresholds. Uncheck any alert to turn it off. The kill threshold affects alerts only. Official GameDay kills still count every three stops.</p>
- <div class="coach-rules">${fields}</div>
- <label class="keep-shot"><input name="follow" type="checkbox" ${current.alertSettings?.follow===false?'':'checked'}>Show adjustment updates</label>
- <div class="form-footer"><button class="primary" type="submit">Save alerts</button>${button('Reset defaults','alert-reset')}${button('Cancel','alerts')}</div></form>`);
- const form=$('coachRules');
- form.onsubmit=async e=>{
-  e.preventDefault();
-  const config={mode:form.elements.alertMode.value,follow:form.elements.follow.checked};
-  for(const input of form.querySelectorAll('[data-enable]')){
-   const id=input.dataset.enable;
-   config[id]=input.checked?form.elements.namedItem(id).valueAsNumber:0;
-  }
-  if(await mutate(g=>{g.alertSettings=config;}))showAlerts();
- };
+function boardStore(g){
+ return boardPreferences(desk?.boardScope||[practice?'practice':'local',g?.trackingProgram||programKey()],g?.id,desk?.boardDefaults);
+}
+A.boardReader(g=>boardStore(g).read());
+function customize(view='live',saved=()=>{}){
+ editBoard(boardStore(current),{view,legacy:current?.alertSettings,saved:()=>{
+  if(current)renderLive();
+  saved();
+  toast('Coach Board saved');
+ }});
 }
 let alertTimer;
 const announced=new Set();
 function announceAlert(){
- const unread=current?.status==='live'&&Array.isArray(current.alertHistory)?
+ const unread=current?.status==='live'&&!liveBoard(current)&&Array.isArray(current.alertHistory)?
   current.alertHistory.filter(a=>a?.open&&!a.read&&!a.dismissed&&!a.addressed).sort((a,b)=>b.rank-a.rank||b.created-a.created):[];
  const old=$('coachFlash');
- const updated=unread.find(a=>a.id===old?.dataset.alertId);
+ const updated=unread.find(a=>a.id===old?.dataset.alertId&&delivery(boardStore(current).read(),a,current)==='popup');
  if(updated&&old)old.innerHTML=coachingCard(updated);
  if(old&&!unread.some(a=>a.id===old.dataset.alertId))old.remove();
  if($('modal').open||current?.pendingCredit||current?.pendingShotCredit)return;
- const h=unread.find(a=>!announced.has(a.id));
+ const config=boardStore(current).read();
+ const h=unread.find(a=>!announced.has(a.id)&&delivery(config,a,current)==='popup');
  if(!h)return;
  for(const item of unread)announced.add(item.id);
  clearTimeout(alertTimer);
@@ -738,48 +745,62 @@ document.addEventListener('keydown',event=>{
  target.click();
 });
 
-function pulseGraph(margins){
- const peak=Math.max(1,...margins.map(Math.abs));
- const points=margins.map((n,i)=>[8+464*i/(margins.length-1),56-46*n/peak]);
- const last=points.at(-1);
- return `<svg class="pulse-plot" viewBox="0 0 480 112" role="img" aria-label="Our scoring margin across these possessions, starting at zero. Range ${Math.min(...margins)} to ${Math.max(...margins)}.">
-  <path d="M8 56H472" stroke="currentColor" stroke-dasharray="5 5" opacity=".38"/>
-  <path d="M${points.join(' L')}" fill="none" stroke="#82efc7" stroke-width="3" stroke-linejoin="round"/>
-  <circle cx="${last[0]}" cy="${last[1]}" r="5" fill="#ffb879"/></svg>`;
+const flagCard={run:'run',losses:'losses',periodLoss:'losses',dry:'recent',leak:'recent',foul:'fouls',solo:'players',shot:'players',boards:'boards',glass:'boards',ftMiss:'ft',transition:'transition',rim:'paint',paint:'tags',outside:'shots',kill:'stops',goal:'goals',standard:'goals',pressure:'losses',swing:'recent'};
+function cardsFor(g,view,pending,checkpoint){
+ const config=boardStore(current).read();
+ const active=pending||view==='half'?[]:A.snapshot(g).live;
+ const flags=new Set(active.map(h=>flagCard[h.key.split(':')[0]]));
+ const data=boardFacts(g,view,pending,checkpoint);
+ for(const h of active){
+  const card=data[flagCard[h.key.split(':')[0]]];
+  if(card)card[2]=[...new Set([alertText(h),...(card[2]||[])])];
+ }
+ const half=g.gameFormat==='Halves'?1:2;
+ const label=view==='half'?'First half'+(g.period<=half?' so far':''):view==='timeout'?'Timeout view · game to date':'Game to date';
+ return '<small class="cb-period">'+label+' · Tap a card for details</small>'+
+  (pending?'<p>Rebound pending. Showing completed plays.</p>':'')+
+  (g.trackingGaps?.some(x=>!x.resolved)?'<p>Tracking gap · recorded plays only.</p>':'')+
+  boardGrid(config[view],data,flags);
 }
-function showPulse(scope='recent',side='offense'){
+function bindBoard(view,draw){
+ const root=$('modalBody');
+ for(const b of root.querySelectorAll('[data-board-view]'))b.onclick=()=>draw(b.dataset.boardView);
+ const edit=root.querySelector('[data-board-edit]');
+ if(edit)edit.onclick=()=>customize(view,()=>draw(view));
+}
+function showPulse(scope='recent',side='offense',expanded=false,view='live'){
  const g=current,pending=liveBoard(g);
- const {trips,teams,margins,afterGap}=B.pulseWindow(g,scope,pending);
- const diff=margins.at(-1);
+ const {trips,teams,afterGap}=B.pulseWindow(g,scope,pending);
  const names=[g.team,g.opponent].map(esc);
  const choices=(key,options,value)=>'<div class="pulse-options">'+options.map(([id,label])=>
   '<button type="button" data-'+key+'="'+id+'" aria-pressed="'+(id===value)+'">'+label+'</button>').join('')+'</div>';
  const events=shootingAttempts(trips,side),shots=plottedShots(events);
  const [fg,two,three,ft]=shootingSplits(events);
- const counts=teams.map((t,i)=>`<article><b>${names[i]}</b><div>${t.points} pts · ${t.n} trips</div>
- <small>${t.empty} empty · ${t.turnovers} TO · ${t.n?(t.points/t.n).toFixed(2):'—'} PPP</small></article>`).join('');
- const cues=B.benchCues(trips);
+ const counts=teams.map((t,i)=>`<article><b>${names[i]}</b><div>${t.points} points</div>
+ <small>${t.n} possessions · ${t.turnovers} turnovers</small></article>`).join('');
  const since=!pending&&scope==='recent'?B.sinceTimeout(g):null;
- modal('Coach',`<div class="pulse">
- <div class="actions">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}</div>
- <h3>Game pulse</h3>
- ${choices('window',[['recent','Last 10 trips'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All trips']],scope)}
- ${cues.length?'<div class="bench-cues">'+cues.map(([title,evidence])=>'<article><b>'+esc(title)+'</b><div>'+esc(evidence)+'</div></article>').join('')+'</div>':''}
- ${since&&!since.gap?'<p><b>Since timeout report</b> · '+since.us+'–'+since.them+(since.theirs?' · '+since.stops+'/'+since.theirs+' stops':'')+(since.ppp?' · Defensive PPP, five before → five after '+since.ppp.map(x=>x.toFixed(2)).join(' → '):'')+'</p>':''}
- <p class="field-note">Completed trips across both teams. Excludes technical free throws and score corrections.${afterGap?' Starts after the latest open gap.':''}${pending?' Rebound pending.':''}</p>
- ${trips.length?`<div class="pulse-grid"><div><div class="pulse-chart"><small>OUR MARGIN · ${trips.length} ${trips.length===1?'TRIP':'TRIPS'}</small><b>${diff>0?'+':''}${diff}</b>${pulseGraph(margins)}</div>
+ modal('Coach Board',`<div class="pulse">
+ ${boardTools(view)}${cardsFor(g,view,pending)}
+ <div class="coach-tools">${button('Quick Stats','quick')}${button('Timeout report','report','primary')}${button('Analytics','analytics')}</div>
+ <details class="coach-fold play-detail" ${expanded?'open':''}><summary>Recent plays &amp; shot chart</summary>
+ ${choices('window',[['recent','Last 10'],['period',esc(periodName(g))],['all',afterGap?'Since gap':'All plays']],scope)}
+ ${since&&!since.gap?'<p>Since timeout · '+names[0]+' '+since.us+' – '+since.them+' '+names[1]+'</p>':''}
+ <p class="field-note">Completed possessions from both teams. Excludes technical free throws and score corrections.${afterGap?' Starts after the latest gap.':''}</p>
+ ${trips.length?`<div class="pulse-grid"><div>
  <div class="pulse-comparison">${counts}</div>
  <h3>Latest plays</h3>${trips.slice(-5).reverse().map(t=>`<div class="pulse-play"><small>${esc(periodName({...g,period:t.period}))}</small><span>${names[t.teamSide==='offense'?0:1]}</span><b>${t.turnover||t.forcedTurnover?'TO':t.points+' pts'}</b></div>`).join('')}</div>
  <div>${choices('shooting',[['offense',names[0]],['defense',names[1]]],side)}
  <div class="pulse-splits">${[fg,two,three,ft].map(s=>`<div>${s.label}<b>${s.made}/${s.total}</b>${s.pct}</div>`).join('')}</div>
  ${court(shots)}
  <p class="field-note">● Make &nbsp; × Miss · ${shots.length} of ${fg.total} field goal attempts located.</p></div></div>`:'<p>No completed trips in this window.</p>'}
- ${button('Explore analytics','analytics','mint')} <button type="button" class="primary" data-close>Back to game</button></div>`,'CoachIQ · Courtside');
+ </details><button type="button" class="primary" data-close>Back to game</button></div>`,'CoachIQ · Courtside');
  const body=$('modalBody');
+ bindBoard(view,next=>showPulse(scope,side,false,next));
+ if(!expanded)$('modal').scrollTop=0;
  // Keep keyboard focus and the scroll position when switching teams on a phone.
  for(const btn of body.querySelectorAll('[data-window],[data-shooting]'))btn.onclick=()=>{
   const filter=btn.dataset.window?'window':'shooting';
-  showPulse(btn.dataset.window||scope,btn.dataset.shooting||side);
+  showPulse(btn.dataset.window||scope,btn.dataset.shooting||side,true,view);
   body.querySelector('[data-'+filter+'][aria-pressed=true]').focus({preventScroll:true});
  };
 }
@@ -836,7 +857,7 @@ function scoreboard(g,a,score,live){
   <div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}${live?arrowControls(g)+stopProgress(g,a)+foulStatus(g):''}</div>
   ${team(g.opponent,a.defense,totals.opponent)}</section>`;
 }
-function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
+function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=g.status==='live'&&!g.transferLocked?null:M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
  ${scoreboard(g,a,score,live)}${live&&g.showPlayClock?clockBar(g):''}
  ${live?`<section class="surface tracker" data-ball="${d.teamSide}">
  <div class="tracker-heading">
@@ -854,7 +875,7 @@ function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,scor
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
  <div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" data-tag-key="${esc(t.type+':'+t.label)}" data-tone="${t.color||''}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div>
- ${liveBoard(g)?"":flowRead(g,true)}${liveBoard(g)?'':alertBanner(alertState)}${possessionBar(g)}${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}<div class="live-bottom"><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${quickUndo?.after===g&&quickEntryId===g.id?'':quickUndo?.after===g?button('Undo '+esc(quickUndo.label),'undo-quick','mint'):button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${desk?'<span id="finalControl">'+finalControl(g)+'</span>':''}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}${live&&!g.objectives?.length&&!g.objectiveEvents?.length?button('+ Add game objectives','objectives','compact-goals'):`<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>`}${review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?'':button('Game settings','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}.</p>`;}
+ ${liveBoard(g)?"":flowRead(g,true)}${possessionBar(g)}${B.config(g).situations?'<div class="actions">'+B.contexts.map(label=>button(label,'situation',d.situations?.includes(label)?'active':'','data-label="'+label+'"')).join('')+'</div>':''}<div class="live-bottom"><div class="actions">${button('Missed something?','missed','recovery-button')}${button('Undo tag','undo-tag')}${quickUndo?.after===g&&quickEntryId===g.id?'':quickUndo?.after===g?button('Undo '+esc(quickUndo.label),'undo-quick','mint'):button('Undo possession','undo-possession')}</div></div></section>`:`<section class="surface"><h3>${g.transferLocked?'Exported result · locked copy':'The game is saved.'}</h3><p class="field-note">${g.transferLocked?'Import the exported result in CoachIQ. Make later corrections there. You can still view reports and export backups here.':'Open the report to review strengths and concerns, or correct a saved possession before exporting.'}</p><div class="actions">${button('Open game report','report','primary')}${desk?'<span id="finalControl">'+finalControl(g)+'</span>':''}${!g.transferLocked?button('Export final result & lock','export-result','mint'):button('Download result again','export-result')}${button('Backup game','backup')}</div></section>`}${qualityNotice(M.trackingQuality(g),!g.transferLocked)}${live&&!g.objectives?.length&&!g.objectiveEvents?.length?button('+ Add game objectives','objectives','compact-goals'):`<section class="surface game-plan-panel"><div class="section-heading"><div><span class="eyebrow">Tonight’s game plan</span><h3>Objectives to track</h3><button type="button" class="quiet help-link" data-help-topic="objectives">How objectives work</button></div>${button((g.objectives||[]).some(o=>o.active!==false)?'Edit objectives':'+ Add objectives','objectives')}</div>${objectiveCards(g,live,true)}${live&&(g.objectiveEvents||[]).some(e=>!e.voided)?button('Undo last objective tap','objective-undo','quiet'):''}</section>`}${!live&&review.playerAlerts.length?'<div class="alert-strip">'+review.playerAlerts.map(p=>'<p>'+esc(p.text)+'</p>').join('')+'</div>':''}<nav class="game-action-bar" aria-label="Game actions">${button('Possessions','review')}${button('Scouting & rosters','scout')}${live?'':button('Game settings','game-more')}</nav><p class="footer-note">${a.intelligence.kills.total} defensive kills · ${a.intelligence.kills.currentStops} consecutive stops now · longest ${a.intelligence.kills.longestStops}.</p>`;}
 function guide(){modal('Set up your iPad, one step at a time',`<ol class="guide-steps"><li><strong>Open this link in Safari while online.</strong><p>${location.hostname.endsWith("chatgpt.site")?"Sign in with the same ChatGPT account that owns this private app if asked. This does not sign you into Google or move game data.":"This app saves games in this browser. Open the same Home Screen icon each time; importing a backup is required when changing app addresses."}</p></li><li><strong>Tap Prepare for offline.</strong><p>Wait until the app confirms that the app files and local database are available. If it reports a failure, stop and resolve it before using this for a game.</p></li><li><strong>Add it to your Home Screen.</strong><p>Safari → Share → Add to Home Screen. Open the new icon and prepare again there. Safari and Home Screen storage can behave differently.</p></li><li><strong>Set up a test game.</strong><p>Create a game manually, or import a CoachIQ preparation JSON file with rosters and scouting. Files already on the iPad can be imported offline.</p></li><li><strong>Run the airplane-mode test.</strong><p>Turn Wi-Fi and cellular off. Record possessions, repeated paint touches, rebounds, reports and period changes. Background, lock/unlock, close and reopen from the Home Screen. Confirm that all plays and the unfinished possession are still there.</p></li><li><strong>Export a backup, then finish the test.</strong><p>Confirm the JSON file saved in Files. Finish locally, export the locked final result, reconnect, and import that result in CoachIQ. Re-importing the identical result must not create a duplicate.</p></li></ol><div class="note-box">Use a disposable game for this test. This pilot is not certified for your iPad until you complete those steps. Your current Google-based CoachIQ remains separate and unchanged.</div>`);}
 function bindSetupRoster(seed){
  const team=$('newTeam'),box=$('newOurRoster'),note=$('rosterSource');
@@ -1695,7 +1716,7 @@ function situations(game){
 }
 function coachView(game,scope){
  const tiles=quickTiles(game),score=tiles.find(t=>t.id==='score'),delta=score.us-score.opp;
- const lead=delta?esc(delta>0?game.team:game.opponent)+' leads by '+Math.abs(delta):'Tied';
+ const lead=delta?'Score':'Tied';
  const log=M.activeLog(game),pending=liveBoard(game)&&log.at(-1)?.possessionId===current?.possessions.at(-1)?.possessionId;
  const edges=B.scoringEdges(log,game.technicalFreeThrows);
  const good=[],watch=[];
@@ -1705,8 +1726,8 @@ function coachView(game,scope){
   else if(h.key.startsWith('foul:offense:'))watch.push(h.title);
  }
  const advantage=edges.find(r=>r.diff>0),deficit=edges.find(r=>r.diff<0);
- if(advantage)good.push(advantage.label+' · +'+advantage.diff+' points');
- if(deficit)watch.push(deficit.label+' · '+deficit.diff+' points');
+ if(advantage)good.push(advantage.label+' · '+advantage.us+' to '+advantage.them);
+ if(deficit)watch.push(deficit.label+' · '+deficit.us+' to '+deficit.them);
  const opponent=B.opponentRead(log,game.trackingGaps).find(r=>r.text.startsWith('#'));
  if(opponent)watch.push(game.opponent+' · '+opponent.text+' in the last '+opponent.n+' possessions');
  for(const h of alerts)if(h.key.startsWith('standard:'))watch.push(h.title);
@@ -1853,12 +1874,7 @@ function lineupReport(game,{live=false,fold=false}={}){
   rotationHistory+highlights+'<details class="coach-fold"><summary>Advanced lineup stats</summary>'+details+'</details></section>';
 }
 function swing(g,full=true){
- const points=B.momentum(M.activeLog(g),g.technicalFreeThrows);
- const range=Math.max(1,...points.map(Math.abs));
- const path=points.map((p,i)=>[10+580*i/Math.max(points.length-1,1),100-90*p/range].join(',')).join(' ');
- return `${full?benchDashboard(g):''}${flowRead(g)}<h3>Scoring margin in this window · ${points.at(-1)>0?'+':''}${points.at(-1)}</h3>
- <svg viewBox="0 0 600 200" width="100%" role="img" aria-label="Running point differential"><rect width="600" height="100" fill="#def3ea"/><rect y="100" width="600" height="100" fill="#ffebe1"/><path d="M0 100H600" stroke="#657080"/><polyline fill="none" stroke="#153768" stroke-width="4" points="${path}"/></svg>
- <p>Above center favors ${esc(g.team)}. High +${Math.max(...points)} · low ${Math.min(...points)}. Each step is a completed trip or made technical FT. Score corrections excluded.</p>`;
+ return flowRead(g)+(full?benchDashboard(g):'');
 }
 function planRead(g){
  const periods=g.gameFormat==='Halves'?2:4,done=g.period-1;
@@ -2192,7 +2208,7 @@ if(action==='timer-start'){
  paintTimer();return;
 }
 if(action==='workspace-settings')return modal('Settings',`
- <h3>Future games</h3><div class="settings-menu">${button('Program setup','program-setup')}${button('CoachIQ team link','team-link')}</div>
+ <h3>Future games</h3><div class="settings-menu">${button('Coach Board','board-settings')+button('Program setup','program-setup')}${button('CoachIQ team link','team-link')}</div>
  <h3>This iPad</h3><div class="settings-menu">${button('Appearance','appearance')}${button('Backups & device check','device-health')}</div>
  <p class="field-note">For the play clock, tracking and alerts, open a game and tap Game settings.</p>`);
 if(action==='table-status')return tableStatus(current);
@@ -2314,11 +2330,13 @@ if(action==='adjustments')return await adjustments();
 if(action==='alerts'){
  await work;
  if(current.status!=='live'||current.transferLocked)return;
- if(await mutate(g=>{A.sync(g);g.alertHistory.forEach(h=>h.read=true);}))showAlerts();
+ if(liveBoard(current)){toast('Finish the rebound to update alerts.');return;}
+ if(!A.snapshot(current).unread||await mutate(g=>{A.sync(g);g.alertHistory.forEach(h=>h.read=true);},false,'',false,true))showAlerts();
  return;
 }
-if(action==='alert-settings'){alertSettings();return;}
-if(action==='alert-reset'){if(await mutate(g=>{delete g.alertSettings;}))showAlerts();return;}
+if(action==='board-settings')return customize();
+if(action==='alert-settings')return customize('alerts',()=>{if($('modalBody').querySelector('.alert-inbox'))showAlerts();});
+
 if(action==='alert-address'||action==='alert-dismiss'){
  if(await mutate(g=>A.respond(g,b.dataset.id,action==='alert-address'?'address':'dismiss')))showAlerts();
  return;
@@ -2451,7 +2469,7 @@ function showGameMore(){
  <button class="primary" type="submit">Save clock</button></form>
  <p class="field-note">Manual shot clock on this iPad. Reopening the game resets it to the full time.</p>
  <h3>Tracking & coaching</h3>
- <div class="settings-menu">${button('Tracking settings','tracking-settings')}${button('Buttons & layouts','focus')}${button('Player prompts','credit-settings')}${button('Alert settings','alert-settings')}${button('Game-plan objectives','objectives')}${button('Tag player','tag-player')}</div>`:''}
+ <div class="settings-menu">${button('Tracking settings','tracking-settings')}${button('Buttons & layouts','focus')}${button('Player prompts','credit-settings')}${button('Coach Board','board-settings')}${button('Alert settings','alert-settings')}${button('Game-plan objectives','objectives')}${button('Tag player','tag-player')}</div>`:''}
  ${live?'<h3>Game controls</h3><div class="settings-menu">'+button('Finish game','finish','mint')+button('Correct scoreboard','score')+button('Mark coaching adjustment','marker')+'</div>':''}
  <h3>Review and correct</h3>
  <div class="settings-menu">${button('Review possessions','review')}${current.transferLocked?'':button('Recover previous save','recover-save')}${button('Correct team for import','relink-team')}</div>
@@ -2485,7 +2503,7 @@ function playerReport(game,players){
  ]));
 }
 
-function showHuddleReport(title,reportGame,r,checkpointId){
+function showHuddleReport(title,reportGame,r,checkpointId,view=/half/i.test(title)?'half':'timeout'){
  const brief=M.huddleBrief(r.context),a=r.analytics,review=r.review;
  const fold=(label,content)=>`<details class="huddle-detail"><summary>${label}</summary><div>${content}</div></details>`;
  const {boards,tag}=B.coverage(r.objectiveGame);
@@ -2494,12 +2512,8 @@ function showHuddleReport(title,reportGame,r,checkpointId){
  const coaching=`<div class="report-columns"><article><h3>Keep doing</h3>${list(review.keepDoing,'No repeatable positive pattern yet.')}</article><article><h3>Address</h3>${list(review.address,'No clear concern in this sample yet.')}</article></div>${review.playerAlerts.length?'<h3>Player alerts</h3>'+list(review.playerAlerts.map(p=>p.text),''):''}${review.adjustments.map(m=>'<h3>'+esc(m.label)+'</h3>'+list(m.rows.map(row=>row.text),'')+'<small>'+esc(m.note)+'</small>').join('')}${a.intelligence.insights.map(i=>'<article class="report-pattern"><h4>'+esc(i.title)+'</h4><p>'+esc(i.text)+'</p></article>').join('')}`;
  const scouting=r.scout?'<p class="field-note">Free-text plans are not automatically graded.</p>'+r.scout.rows.map(row=>'<article class="report-pattern"><h4>'+esc(row.title)+' · '+esc(row.status.replaceAll('_',' '))+'</h4><p>'+esc(row.planned)+'</p><p>'+esc(row.actual)+'</p></article>').join(''):'';
  const watch=r.decision.watchlist.map(w=>'<article class="report-pattern"><h4>'+esc(w.title||w.label)+'</h4><p>'+esc(w.evidence)+'</p><small>'+esc(w.sample)+'</small></article>').join('');
- const panels=[brief.fix[0],brief.keep[0]].map((item,i)=>{
-  const label=i?'Keep doing':'Fix now';
-  const detail=item&&item.tone!=='neutral'?item:null;
-  return huddlePanel(label,detail?[detail]:[],i?'positive':'attention','No clear pattern yet.');
- }).join('');
- modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="huddle-panels instant">${panels}</div>${benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)}<div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}${button('Back up','save-copy','','title="Includes player data. Use private school storage."')}</div>${fold('Game trends & coaching notes',A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ modal(title,`<div class="print-brand">${reportBrand(current.team,current.season)}</div><div class="huddle-report-heading"><div><small>${esc(current.team)} vs. ${esc(current.opponent)} · ${esc(periodName(reportGame))}</small><p>${brief.unchanged?'Same saved report · no new recorded changes.':'Recent recorded possessions · small sample'}</p></div><b>${r.score.our} – ${r.score.opponent}</b></div>${r.quality?.gaps?'<p>Tracking gap · score and cues use recorded plays only.</p>':''}<div class="instant">${boardTools(view)}${cardsFor(reportGame,view,false,checkpointId)}</div><div class="form-footer huddle-return no-print">${button('Back to tracking','close','primary')}${button('Review possessions','review')}${button('Back up','save-copy','','title="Includes player data. Use private school storage."')}</div>${fold('Game trends & coaching notes',benchDashboard(r.objectiveGame,/half/i.test(title),checkpointId)+A.priorities(A.snapshot(r.objectiveGame).live).map(h=>coachingCard(h)).join('')+gameBrief(r.objectiveGame,{checkpointId}))}${/half/i.test(title)?fold('Halftime details',factors(r.objectiveGame)+defenseRead(r.objectiveGame)+button('Three adjustments · present to team','adjustments')):''}${lineupReport(r.objectiveGame,{fold:true,live:checkpointId===current.reportCheckpoints?.at(-1)?.id})}${playerBoards(M.activeLog(r.objectiveGame))}${flowRead(r.objectiveGame)}${programRead(r.objectiveGame)}${chartReport(r.objectiveGame)}<details class="huddle-detail"><summary>Full report & player stats</summary><div>${qualityNotice(r.quality,!current.transferLocked)}${fold('Recent changes & other priorities',renderReportContext(r.context))}${(r.objectiveGame.objectives||[]).some(o=>o.active!==false)?fold('Game-plan objectives',objectiveCards(r.objectiveGame)):''}${fold('Game totals & player stats',stats+scoreSources(r.objectiveGame)+impactReport(r.objectiveGame)+players+creditReport(r.objectiveGame.possessions)+technicalReport(r))}${fold('Strengths, concerns & tracked patterns',coaching)}${scouting||watch?fold('Scouting plan & watchlist',watch+scouting):''}${fold('Tracking coverage & notes','<p>'+esc(review.coverage)+'</p><p>'+esc(brief.scope)+'. '+esc(r.context.primary.sample||'')+'</p>'+(current.finalScore&&(current.finalScore.our!==a.offense.points||current.finalScore.opponent!==a.defense.points)?'<p>Confirmed final score differs from recorded-possession points.</p>':''))}<div class="form-footer no-print">${button('Print / save full report','print')}</div></div></details>`,'Courtside brief · local analysis');
+ bindBoard(view,next=>showHuddleReport(title,reportGame,r,checkpointId,next));
 }
 
 function huddlePanel(label,items,tone,empty){return `<section class="huddle-brief huddle-panel ${tone}"><h2 class="huddle-panel-label">${label}</h2>${items.length?items.map(item=>`<article class="huddle-item"><h3>${esc(item.headline)}</h3>${item.early?'<small class="observation-label">Recorded observation · not an established trend</small>':''}<p class="huddle-evidence">${esc(item.evidence)}</p>${A.mode(current)==='suggestions'?'<p class="huddle-cue">'+esc(item.action)+'</p>':''}</article>`).join(''):'<p class="huddle-empty">'+esc(empty)+'</p>'}</section>`;}
