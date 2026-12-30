@@ -69,7 +69,7 @@ function endPress(){
  press=null;
 }
 $('main').addEventListener('pointerdown',e=>{
- if(!e.isPrimary||!e.target.closest('.tracker button'))return;
+ if(!e.isPrimary||!e.target.closest('.tracker button, .scoreboard button'))return;
  endPress();
  let release;
  const done=new Promise(resolve=>{release=resolve;});
@@ -84,10 +84,14 @@ window.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId)endPress(
 window.addEventListener('blur',endPress);
 // Let the delegated click handler capture the old draft before releasing render.
 window.addEventListener('click',endPress);
-function mutate(command,offerBoard=false,quickLabel='',queue=false){const gameId=current?.id;work=work.then(async()=>{if(!current||current.id!==gameId)throw Error('Open a game first.');busy=true;status();const previous=current,next=M.clone(previous);if(command(next)===false)return null;A.sync(next);const saved=await putGame(next,previous.revision,offerBoard,null,queue);
+function mutate(command,offerBoard=false,quickLabel='',queue=false,arrowOnly=false){const gameId=current?.id;work=work.then(async()=>{if(!current||current.id!==gameId)throw Error('Open a game first.');busy=true;status();const previous=current,next=M.clone(previous);if(command(next)===false)return null;A.sync(next);// An arrow tap is independent of the last shot and its rebound prompt.
+ const carry=arrowOnly&&liveBoard(previous)?{...pendingBoard,revision:previous.revision,arrow:next.arrow}:null;
+ const saved=await putGame(next,previous.revision,carry||offerBoard,null,queue);
  if(press)await press.done;
- quickUndo=quickLabel&&!liveBoard(previous)?{before:previous,after:saved,label:quickLabel}:null;
- pendingBoard=offerBoard&&!saved.pendingCredit&&saved.possessions.length===previous.possessions.length+1?previous:null;
+ if(arrowOnly&&quickUndo?.after===previous){
+  quickUndo={...quickUndo,before:{...quickUndo.before,arrow:saved.arrow},after:saved};
+ }else quickUndo=quickLabel&&!liveBoard(previous)?{before:previous,after:saved,label:quickLabel}:null;
+ pendingBoard=carry||(offerBoard&&!saved.pendingCredit&&saved.possessions.length===previous.possessions.length+1?previous:null);
  current=saved;$('storageError').hidden=true;
  games=[saved,...games.filter(g=>g.id!==saved.id)];
  try{render();}catch(e){
@@ -801,23 +805,33 @@ function paintTimer(){
 function clockBar(g){
  return '<div class="timer-bar"><b>Play clock <output id="timerCount"></output></b>'+button('Start','timer-start','','id="timerStart"')+button('Reset '+(P.clean(g.program).clock||30),'timer-reset')+'</div>';
 }
+function arrowControls(g){
+ const arrow=(side,name,path)=>button(
+  '<svg aria-hidden="true" viewBox="0 0 40 24"><path d="'+path+'"/></svg>',
+  'live-arrow','','data-side="'+side+'" aria-label="Possession arrow for '+esc(name)+'" aria-pressed="'+(g.arrow===side)+'"');
+ return `<div class="jump-arrow" role="group" aria-label="Alternating possession">
+  <span>Possession arrow</span>
+  ${arrow('our',g.team,'M1 12 16 0v7h23v10H16v7Z')}
+  ${arrow('opponent',g.opponent,'M39 12 24 0v7H1v10h23v7Z')}</div>`;
+}
 function scoreboard(g,a,score,live){
  const totals=g.finalScore||score;
  function team(name,stats,points,side){
   const ball=live&&g.draft.teamSide===side;
   return `<div class="score-team ${ball?'on-ball':''}"><small>${esc(name)}</small><strong>${points}</strong>
+   ${live?'<span class="ball-role">'+(ball?'Offense':'Defense')+'</span>':''}
    <p>${stats.possessions} poss · ${stats.ppp==null?'—':stats.ppp.toFixed(2)} PPP</p></div>`;
  }
  return `<section class="scoreboard" aria-label="Scoreboard">
   ${team(g.team,a.offense,totals.our,'offense')}
-  <div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}${live?stopProgress(g,a)+foulStatus(g):''}</div>
+  <div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}${live?arrowControls(g)+stopProgress(g,a)+foulStatus(g):''}</div>
   ${team(g.opponent,a.defense,totals.opponent,'defense')}</section>`;
 }
 function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
  ${scoreboard(g,a,score,live)}${live&&g.showPlayClock?clockBar(g):''}
  ${live?`<section class="surface tracker" data-ball="${d.teamSide}">
  ${liveExtra(g)}
- <div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our ball':'Opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Help</button></div><div class="side-switch" role="group" aria-label="Possession controls">${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense"')}</div></div>
+ <div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our ball':'Opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Help</button></div><div class="side-switch" role="group" aria-label="Possession controls">${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense" aria-pressed="'+(d.teamSide==='offense')+'"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense" aria-pressed="'+(d.teamSide==='defense')+'"')}</div></div>
  ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${boardBar(g)}${freeThrowControls(g)}
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
@@ -1232,7 +1246,7 @@ function teamBanner(side){
 function shotBoard(draft){
  if(!B.config(current).players)return teamBanner(draft.teamSide)+'<p>Tap the shot location.</p><div class="shot-board court-only"><div id="shotSurface">'+court()+'</div></div>';
  return `${teamBanner(draft.teamSide)}
- <p class="shot-guide">Drag a player to the shot location, or tap a player and then the court.</p>
+ <p class="shot-guide">Drag a player and release on the court. Or tap a player, then tap the spot.</p>
  <div class="shot-board"><div class="shot-picker">
  ${playerChoices(draft.teamSide,'chart')}
  <div class="card-nav" hidden><button type="button" data-step="-1">↑ Previous</button><button type="button" data-step="1">↓ More</button></div>
@@ -1243,7 +1257,8 @@ function shotBoard(draft){
 function bindShotBoard(surface,place){
  const panel=surface.closest('.shot-board'),manual=$('manualCard'),number=$('boardNumber');
  let selected,drag;
- if(!manual){surface.onclick=drop;return ()=>undefined;}
+ bindDrop();
+ if(!manual)return ()=>undefined;
  const list=panel.querySelector('.shot-cards'),nav=panel.querySelector('.card-nav');
  function updateNav(){
   nav.hidden=list.scrollHeight<=list.clientHeight;
@@ -1279,31 +1294,49 @@ function bindShotBoard(surface,place){
   const spot=shotPoint(rect,e.clientX,e.clientY);
   place(spot,shotValue(spot,current.program?.line),selected);
  }
- surface.onclick=drop;
- panel.onpointerdown=e=>{
-  const card=e.target.closest('.shooter-card');
-  if(!card||card.disabled||drag||e.button!==0||!e.isPrimary)return;
-  card.setPointerCapture(e.pointerId);
-  const ghost=document.createElement('span');
-  ghost.className='shot-ghost';
-  ghost.textContent='#'+card.dataset.player;
-  ghost.hidden=true;
-  panel.append(ghost);
-  drag={card,ghost,id:e.pointerId,x:e.clientX,y:e.clientY};
- };
- panel.onpointermove=e=>{
-  if(drag?.id!==e.pointerId||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
-  drag.ghost.hidden=false;
-  drag.ghost.style.left=e.clientX+'px';
-  drag.ghost.style.top=e.clientY+'px';
- };
- panel.onpointercancel=panel.onlostpointercapture=panel.onpointerup=e=>{
-  if(drag?.id!==e.pointerId)return;
-  const {card,ghost}=drag;
-  drag=null;
-  ghost.remove();
-  if(e.type==='pointerup'){select(card);drop(e);}
- };
+ function bindDrop(){
+  // Capture before the browser can start a native photo drag. Use the
+  // release event itself, even when no intermediate move was delivered.
+  // A release can immediately replace the dialog with a scoring prompt.
+  // Keep its synthetic touch click from choosing the next action too.
+  panel.addEventListener('touchstart',e=>{
+   if(surface.contains(e.target)||e.target.closest('.shooter-card'))e.preventDefault();
+  },{passive:false});
+  panel.ondragstart=e=>e.preventDefault();
+  surface.onclick=e=>{if(e.detail===0)drop(e);};
+  panel.onpointerdown=e=>{
+   const card=e.target.closest('.shooter-card');
+   if((!card&&!surface.contains(e.target))||card?.disabled||drag||e.button!==0||!e.isPrimary)return;
+   if(e.pointerType==='mouse')e.preventDefault();
+   const source=card||surface;
+   source.setPointerCapture(e.pointerId);
+   const ghost=document.createElement('span');
+   ghost.className='shot-ghost';
+   ghost.setAttribute('aria-hidden','true');
+   ghost.hidden=true;
+   panel.append(ghost);
+   drag={card,ghost,id:e.pointerId,x:e.clientX,y:e.clientY};
+  };
+  panel.onpointermove=e=>{
+   if(drag?.id!==e.pointerId)return;
+   const {ghost,card,x,y}=drag;
+   if(ghost.hidden&&Math.hypot(e.clientX-x,e.clientY-y)<4)return;
+   const player=card?.dataset.player??selected;
+   ghost.textContent=player?'#'+player:'Shot';
+   ghost.style.left=e.clientX+'px';
+   ghost.style.top=e.clientY+'px';
+   ghost.hidden=false;
+  };
+  panel.onpointercancel=panel.onlostpointercapture=panel.onpointerup=e=>{
+   if(drag?.id!==e.pointerId)return;
+   const {card,ghost}=drag;
+   drag=null;
+   ghost.remove();
+   if(e.type!=='pointerup')return;
+   if(card)select(card);
+   drop(e);
+  };
+ }
  panel.onclick=e=>{
   const card=e.target.closest('.shooter-card');
   if(card&&!card.disabled)select(card);
@@ -2143,8 +2176,14 @@ if(action==='workspace-settings')return modal('Settings',`
  <h3>This iPad</h3><div class="settings-menu">${button('Appearance','appearance')}${button('Backups & device check','device-health')}</div>
  <p class="field-note">For the play clock, tracking and alerts, open a game and tap Game settings.</p>`);
 if(action==='table-status')return tableStatus(current);
-if(action==='set-arrow'){
- if(await mutate(g=>{g.arrow=b.dataset.side;}))close();
+if(action==='set-arrow'||action==='live-arrow'){
+ const side=b.dataset.side;
+ if(!['our','opponent',''].includes(side))return;
+ const saved=await mutate(g=>{
+  if(g.status!=='live'||g.transferLocked||g.arrow===side)return false;
+  g.arrow=side;
+ },false,'',false,true);
+ if(action==='set-arrow'&&(saved||current.arrow===side))close();
  return;
 }
 if(action==='toggle-practice'){

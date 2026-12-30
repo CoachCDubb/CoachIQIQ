@@ -1,4 +1,4 @@
-# CoachIQ release review · GameDay 2026.10.30.66
+# CoachIQ release review · GameDay 2026.10.30.67
 
 **Recommendation — supervised pilot after deployment checks. Hold public sales.** This is a repository and browser review. Live Google tenant behavior, device retention, privacy compliance and sustained multi-school load remain unverified.
 
@@ -20,7 +20,7 @@ For a project already running 2026.10.30.56, use the eleven changed Apps Script 
 - Tracking and reports — OfflineGameService.gs, GameService.gs, GameReviewService.gs, AnalyticsService.gs, ScoutingService.gs
 - Other workbook access — BackupService.gs, InsightService.gs, CoachTrainingService.gs, PracticeSessionService.gs
 
-Run checkGameDayInstall in the Apps Script editor. Expect GameDay ready · 2026.10.30.66. Deploy a new test version. Before rolling out, verify that Google supplies the signed-in email, the owner can configure staff and a registered Head Coach can reopen settings. Ownerless workbooks with no configured staff will fail setup. Invalid staff JSON must be restored from a trusted backup. Preserve the prior deployment for rollback.
+Run checkGameDayInstall in the Apps Script editor. Expect GameDay ready · 2026.10.30.67. Deploy a new test version. Before rolling out, verify that Google supplies the signed-in email, the owner can configure staff and a registered Head Coach can reopen settings. Ownerless workbooks with no configured staff will fail setup. Invalid staff JSON must be restored from a trusted backup. Preserve the prior deployment for rollback.
 
 ### Coach rehearsal
 
