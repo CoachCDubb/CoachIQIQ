@@ -1,3 +1,4 @@
+import {clips} from './coach-lessons.js';
 import {build} from 'esbuild';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,mkdtempSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -16,12 +17,12 @@ const tracker=Buffer.from(await trackerBundle(),'base64').toString('utf8');
 if(!tracker.includes('coachDesk'))throw Error('Missing GameDay bundle');
 const root=production?mkdtempSync('release-'+project+'-'):'.';
 const out=root+'/public';
-const assets=['index.html','style.css','court-lines.svg','CoachIQ-Roster.xlsx','ipad-check.html'];
+const assets=[...clips.map(([file])=>file),'index.html','style.css','court-lines.svg','CoachIQ-Roster.xlsx','ipad-check.html'];
 if(production){
  mkdirSync(out);
  for(const asset of assets){
   if(asset.endsWith('.html')){
-   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 19C','LIVE 19C')
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 20','LIVE 20')
     .replaceAll(pilot.projectId,project)
     .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
    writeFileSync(out+'/'+asset,html);

@@ -85,8 +85,8 @@ export function openStationCheck(panel,add,tap,program,game,read,verify,duties,c
   status.textContent=ready?result+' · '+proof.at:result==='Run a server check'?(running?'Checking server…':error||result):result;
   message.textContent=local===false?'Local saving failed. Pause entry and check available storage.':
    result==='Check other tabs'?'Another tab may have unsent plays for this account. Open the game there and wait for Synced.':
-   ready?'No pending plays here. Recheck after a change or interruption.':
-   pending?'Keep this tab open. Review pending plays and reconnect before posting.':
+   ready?'No pending plays here. On every iPad, match the score, period, plan and revision. Check again after any change.':
+   pending?'Keep this tab open. Reconnect and review pending plays. Do not enter them again on another iPad.':
    source?.failed?'Check the play log and sync warnings before posting.':
    'Wait for a connection and check again. If the plan differs, reopen the board online.';
   check.disabled=running||!navigator.onLine;

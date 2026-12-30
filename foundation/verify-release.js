@@ -1,9 +1,10 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {clips} from './coach-lessons.js';
 import {pilot} from './release.js';
 
-const files=['CoachIQ-Roster.xlsx','app.js','court-lines.svg','documents.js','index.html','ipad-check.html','style.css','sw.js'];
+const files=[...clips.map(([file])=>file),'CoachIQ-Roster.xlsx','app.js','court-lines.svg','documents.js','index.html','ipad-check.html','style.css','sw.js'].sort();
 export function inspectRelease(project,root){
  const live=project!==pilot.projectId;
  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project||'')||project.startsWith('demo-'))throw Error('Check the project ID.');
@@ -18,7 +19,11 @@ export function inspectRelease(project,root){
  const base=JSON.parse(readFileSync('firebase.json'));
  if(hosting.public!=='public'||firestore.rules!=='firestore.rules'||JSON.stringify(hosting)!==JSON.stringify(base.hosting))throw Error('Check the deployment configuration.');
  const assets=new Map(files.map(name=>[name,read('public/'+name)]));
- const label=live?'LIVE 19C':'PILOT 19C';
+ for(const [file] of clips){
+  const bytes=assets.get(file);
+  if(bytes.length>3000000||bytes.length<1024||bytes.toString('ascii',4,8)!=='ftyp')throw Error('Check coach video '+file);
+ }
+ const label=live?'LIVE 20':'PILOT 20';
  for(const name of ['index.html','ipad-check.html'])if(!assets.get(name).includes(label))throw Error('Wrong build label in '+name);
  if(!assets.get('app.js').includes(project+'.firebaseapp.com')||!assets.get('ipad-check.html').includes('https://'+project+'.web.app/')||
    live&&[...assets.values()].some(bytes=>bytes.includes(pilot.projectId)))throw Error('Firebase project mismatch.');

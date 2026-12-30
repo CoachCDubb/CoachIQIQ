@@ -24,7 +24,7 @@ export function destinations(p,uid,basketball){
  }
  if(allowed(p,uid,'practice'))entries.push(['Practice','nav','Practice','attendance development drills']);
  if(allowed(p,uid,'scout'))entries.push(['Scouting','nav','Scouting','game plan opponent']);
- if(basketball)entries.push(['Device checks','pilot','','ipad storage sync offline network gym rehearsal'],['Program walkthrough','walkthrough','','onboarding training help getting started checklist manager briefing']);
+ if(basketball)entries.push(['Coach help','coach-help','','getting started instructions larger controls big buttons text size'],['Video lessons','lessons','','tutorials how to learn watch clips'],['Try a practice game','rehearse','','demo trial sample scrimmage score undo substitution'],['Device checks','pilot','','ipad storage sync offline network gym rehearsal'],['Program walkthrough','walkthrough','','onboarding training help getting started checklist manager briefing']);
  entries.push(['Customize Home','identity','','shortcuts favorites layout'],['Account & privacy','privacy','','sign in password email account access sign out']);
  entries.push(['Teams','nav','Teams','levels'],['Staff','nav','Staff','invite permissions'],['Settings','nav','Settings','account branding display dark mode pair ipad assign stats devices manager setup play clock shot clock']);
  return entries;

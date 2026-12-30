@@ -1,0 +1,242 @@
+import {clips,lessons} from './coach-lessons.js';
+
+const words=text=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/ +/);
+const aliases={upload:'load',import:'load',connect:'pair',connected:'pair',substitutions:'substitution',subs:'substitution',sub:'substitution',wifi:'wi fi',syncing:'sync',mistake:'correct',mistakes:'correct',undo:'correct',recovery:'offline',pairing:'pair',managers:'manager',rosters:'roster',schedules:'schedule',excel:'documents',pdfs:'documents',scores:'score',ipads:'ipad'};
+export function searchLessons(query){
+ const filler=new Set(['a','an','to','i','is','can','how','do','does','my','the','we','where','our','on','for','in']);
+ const terms=words(query).filter(w=>!filler.has(w)).map(w=>Object.hasOwn(aliases,w)?aliases[w]:w);
+ return lessons.filter(([chapter,,title,body])=>{
+  const extra={
+   'Set up your season':'load roster schedule spreadsheet',
+   'Bring in your documents':'load roster schedule spreadsheet excel pdf',
+   'Make a substitution':'swap change player sub players',
+   'Handle lost Wi-Fi':'lost internet wifi offline disconnected',
+   'Record a basket':'points make shot score basket',
+   'Choose your stations':'assign manager duties ipad',
+   'Pair the manager iPad':'second ipad pair device code login',
+   'Correct a mistake':'correct points fix wrong score delete play undo',
+   'Post the final':'end finish game final score',
+  };
+  const haystack=words([clips[chapter][1],title,body,extra[title]].join(' ')).join(' ');
+  return terms.every(t=>haystack.includes(t));
+ });
+}
+
+export function setupSteps({member=false,owner=false,teams=false,games=false}={}){
+ if(!member)return [
+  ['Join a staff','Open the private link from your head coach. Sign in with the invited email and request access. Wait for approval.'],
+  ['Start a program','Head coach? Sign in and choose + Program. Enter the school, season and first team. Check for an existing program first.'],
+  ['Keep stats for one game','Stay signed out. Choose Pair iPad and show the code to your coach.']];
+ const steps=[];
+ if(owner&&!teams)steps.push(['Add your first team','Start with one level, such as Varsity. You can add the others later.','team','Add a team']);
+ if(owner&&teams)steps.push(['Check your roster and schedule','Choose one team. Import a file or paste rows with headings. Review jersey numbers and dates before saving.','onboard','Season setup']);
+ if(teams)steps.push(['Find your game',games?'Check the opponent, team and date. Choose Start / resume for one scorer or Assign stats for shared entry.':'The schedule is empty. A coach with schedule access can use + Game.','nav','Game Day','Game Day']);
+ if(games)steps.push(['Check the bench','Review the matchup, roster and duties. If someone is keeping stats, pair their signed-out iPad before tipoff.','walkthrough','Program walkthrough']);
+ steps.push(['Check this iPad','Run checks online before going to the gym. Keep a paper scorebook at the table.','pilot','Device checks']);
+ return steps;
+}
+
+function add(parent,tag,text,cls){
+ const node=document.createElement(tag);
+ if(text)node.textContent=text;
+ if(cls)node.className=cls;
+ parent.append(node);
+ return node;
+}
+function button(parent,text,click,cls){
+ const b=add(parent,'button',text,cls);
+ b.type='button';b.onclick=click;return b;
+}
+const displayKey='coachiq.largeControls';
+export function largeControls(enabled){
+ document.body.classList.toggle('coach-large',enabled);
+ for(const b of document.querySelectorAll('[data-coach-size],[data-act=larger]')){
+  b.setAttribute('aria-pressed',String(enabled));
+  b.textContent=enabled?'Larger controls · On':'Larger controls · Off';
+ }
+ try{localStorage.setItem(displayKey,enabled?'1':'0');}catch{}
+}
+export function restoreSize(){
+ try{if(localStorage.getItem(displayKey)==='1')largeControls(true);}catch{}
+}
+
+// The rehearsal is intentionally in-memory. No program, account or scorekeeper is connected.
+const rounds=[
+ ['Score a basket','The Comets win the tip. Tap #4 Reed, then Make 2 PT.',['#4 Reed','#12 Lee','#23 Ellis'],['Make 2 PT','Make 3 PT','Miss 2 PT'],['#4 Reed','Make 2 PT']],
+ ['Fix a mistake','That shot was a three. Tap Undo last to take the two points off the board.',['Undo last','Keep play'],[],['Undo last']],
+ ['Give the right credit','Choose Reed again and record the three.',['#4 Reed','#12 Lee','#23 Ellis'],['Make 2 PT','Make 3 PT','Miss 2 PT'],['#4 Reed','Make 3 PT']],
+ ['Track a rebound','Flintvale misses. Tap #12 Lee, then Defensive rebounds.',['#4 Reed','#12 Lee','#23 Ellis'],['Offensive rebounds','Defensive rebounds'],['#12 Lee','Defensive rebounds']],
+ ['Record a foul','Tap #23 Ellis, then Personal fouls.',['#4 Reed','#12 Lee','#23 Ellis'],['Team-only fouls','Personal fouls'],['#23 Ellis','Personal fouls']],
+ ['Make a substitution','Tap Quick sub. Take Ellis out and put Park in.',['Quick sub'],['Out #23 Ellis','Out #4 Reed'],['Quick sub','Out #23 Ellis','In #15 Park'],['In #15 Park','In #31 Page']],
+ ['Check both devices','One play is still pending. Keep the board open and reconnect. Never enter it twice.',['Reconnect','Re-enter play','Close board'],[],['Reconnect']],
+ ['Compare the score','Both iPads show 3–0 and zero pending. The book agrees. Where do you check the team totals?',['Play log','Box score','Rotation'],[],['Box score']],
+ ['Finish the rehearsal','The scorebook matches. In a real shared game the lead uses Game settings to post the final.',['Game settings','Entry'],['Next period','Post final'],['Game settings','Post final']]
+];
+const situations=[
+ 'Reed makes a two for the Comets.',
+ 'The referee signals a three. Remove the last basket.',
+ 'Credit the corrected basket to Reed.',
+ 'Flintvale misses. Lee secures the ball.',
+ 'The referee calls a personal foul on Ellis.',
+ 'Park checks in for Ellis.',
+ 'One play is waiting to upload. Wi-Fi is back.',
+ 'The book shows 3–0. Find the team totals.',
+ 'Time has expired. All devices agree. Finish the game.'
+];
+const outcomes=['Two points for Reed','Basket removed','Three points for Reed','Lee · 1 defensive rebound','Ellis · 1 personal foul','Park in for Ellis','Both iPads · 0 pending','Book matched · 3–0','Rehearsal complete'];
+export function drillState(step,part){
+ const round=rounds[step];
+ return {score:step===1?2:step>=3?3:0,done:!round,title:round?.[0],cue:round?.[1],
+  choices:round?.[part===2?5:2+part]||[],target:round?.[4][part],previous:outcomes[step-1]};
+}
+function rehearsal(root,finish){
+ let step=0,part=0,independent=false;
+ const score=add(root,'div',null,'lesson-score');
+ add(score,'small','PRACTICE ONLY  /  Nothing is saved');
+ const points=add(score,'strong');
+ const progress=add(root,'progress');progress.max=rounds.length;
+ progress.setAttribute('aria-label','Practice game progress');
+ const task=add(root,'div');task.tabIndex=-1;
+ const flash=add(root,'p','','lesson-feedback');flash.setAttribute('role','status');
+ const footer=add(root,'div',null,'lesson-row');
+ button(footer,'Start over',()=>{step=part=0;draw();});
+ button(footer,'Leave practice',finish);
+ function draw(){
+  const state=drillState(step,part);
+  points.textContent='Comets   '+state.score+' – 0   Flintvale';
+  progress.value=step;task.replaceChildren();flash.textContent='';
+  add(task,'small',state.done?'9 OF 9 COMPLETE':(independent?'YOUR TURN · ':'')+'STEP '+(step+1)+' OF '+rounds.length);
+  add(task,'h2',state.done?'Final score · Comets win 3–0':independent?'What would you tap?':state.title);
+  if(state.done){
+   add(task,'p','Reed scored 3. Lee had 1 rebound. Ellis had 1 foul. Park came in for Ellis.');
+   add(task,'p','You finished the sample game. For your first live game, check every iPad against the paper book before posting.');
+   button(task,independent?'Play again with hints':'Try again without hints',()=>{
+    independent=!independent;step=part=0;draw();
+   },'primary');
+  }else{
+   add(task,'p',independent?situations[step]:state.cue);
+   if(independent)button(task,'Show a hint',()=>{flash.textContent=state.cue;});
+   if(part)add(task,'b','Selected · '+rounds[step][4].slice(0,part).join(' → '));
+   const choices=add(task,'div',null,'lesson-row');
+   for(const name of state.choices)button(choices,name,()=>{
+    if(!choices.isConnected)return;
+    if(name!==state.target){
+     flash.textContent='No change. Try “'+state.target+'”.';return;
+    }
+    if(++part===rounds[step][4].length){step++;part=0;}
+    draw();
+   });
+  }
+  if(state.previous)flash.textContent='✓ '+state.previous;
+  task.focus({preventScroll:true});root.parentElement.scrollTop=0;
+ }
+ draw();
+}
+
+export function coachHelp(context={},open,initial=0){
+ const dialog=add(document.body,'dialog',null,'coach-help');
+ dialog.setAttribute('aria-label','Coach help');
+ const top=add(dialog,'div',null,'lesson-top');
+ const brand=add(top,'div');add(brand,'small','COACHIQ   /   BASKETBALL');add(brand,'h2','Coach help');
+ button(top,'Close',()=>dialog.close());
+ const tabs=add(dialog,'div',null,'lesson-tabs');
+ const body=add(dialog,'div',null,'lesson-body');
+ let query='',playing,request,url;
+ const stop=()=>{
+  request?.abort();
+  if(url)URL.revokeObjectURL(url);
+  url=null;
+  if(playing){playing.onloadedmetadata=playing.ontimeupdate=playing.onerror=null;playing.pause();playing.removeAttribute('src');playing.load();playing=null;}
+ };
+ dialog.onclose=()=>{stop();dialog.remove();};
+ const buttons=['Start here','Videos','Try a game'].map((label,i)=>button(tabs,label,()=>select(i)));
+ function select(i){
+  stop();body.replaceChildren();dialog.scrollTop=0;
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+  if(i===2)return rehearsal(body,()=>select(0));
+  if(i===1)return library();
+  const hero=add(body,'div',null,'lesson-score');
+  add(hero,'strong','Learn by keeping score');
+  add(hero,'p','Try nine short plays and decisions with fictional teams. No sign-in or game clock needed.');
+  button(hero,'Start practice game',()=>select(2));
+  const size=button(body,'',()=>largeControls(!document.body.classList.contains('coach-large')));
+  size.dataset.coachSize='';
+  const enabled=document.body.classList.contains('coach-large');
+  size.textContent='Larger controls · '+(enabled?'On':'Off');size.setAttribute('aria-pressed',String(enabled));
+  add(body,'h3',context.member?'Before your next game':'Which role is yours?');
+  for(const [title,text,act,label,id] of setupSteps(context)){
+   const row=add(body,'div',null,'lesson-step');
+   add(row,'b',title);add(row,'p',text);
+   if(act&&open)button(row,label,()=>{dialog.close();open({act,id});});
+  }
+  add(body,'p','Missing a tool? Check the program and team, then ask the head coach about your permissions.');
+ }
+ function library(){
+  const search=add(body,'input');search.type='search';search.placeholder='Search for a task, like “subs” or “pair”';
+  search.setAttribute('aria-label','Search coach lessons');search.value=query;
+  const count=add(body,'small');count.setAttribute('role','status');
+  const results=add(body,'div');
+  function filter(){
+   query=search.value;results.replaceChildren();
+   const rows=searchLessons(query);
+   count.textContent=rows.length?rows.length+' lessons · Video needs internet. Read the steps offline.':'No lessons found. Try one word.';
+   if(!rows.length)button(results,'Show all lessons',()=>{search.value='';filter();search.focus();});
+   for(const [i,[,name]] of clips.entries()){
+    const matches=rows.filter(r=>r[0]===i);
+    if(!matches.length)continue;
+    const group=add(results,'details');
+    group.open=!!query.trim()||i===0;
+    add(group,'summary',name+' · '+matches.length);
+    for(const row of matches)button(group,row[2],()=>watch(row));
+   }
+  }
+  search.oninput=filter;filter();
+ }
+ function watch(row){
+  stop();body.replaceChildren();dialog.scrollTop=0;
+  const [i,time,title]=row;
+  const back=button(body,'← All lessons',()=>{select(1);body.querySelector('input').focus();});
+  add(body,'h3',title);
+  const video=playing=add(body,'video');video.controls=true;video.playsInline=true;
+  video.setAttribute('aria-label',clips[i][1]);
+  const status=add(body,'small','Plays from the selected lesson through the rest of this chapter.');
+  const script=add(body,'div',null,'lesson-step');
+  const heading=add(script,'b'),text=add(script,'p');
+  const update=r=>{heading.textContent=r[2];text.textContent=r[3];};
+  update(row);
+  const chapter=lessons.filter(r=>r[0]===i);
+  video.ontimeupdate=()=>{
+   if(playing!==video||video.readyState<1)return;
+   const current=chapter.filter(r=>r[1]<=video.currentTime).pop();
+   if(current&&heading.textContent!==current[2]){update(current);advance(current);}
+  };
+  video.onerror=()=>{video.hidden=true;update(row);advance(row);status.textContent='Video unavailable. Read the steps below or reconnect and reopen the lesson.';};
+  // Load only the chosen small chapter. A local blob can seek even without HTTP range support.
+  status.textContent='Loading video… You can read the steps below.';
+  request=new AbortController();
+  if(navigator.onLine)fetch(clips[i][0],{signal:request.signal}).then(response=>{
+   if(!response.ok)throw Error('Video unavailable');
+   return response.blob();
+  }).then(blob=>{
+   if(playing!==video)return;
+   url=URL.createObjectURL(blob);
+   video.onloadedmetadata=()=>{
+    if(playing!==video)return;
+    video.currentTime=time;
+    status.textContent='Plays through the rest of this chapter.';
+    video.play().catch(()=>{if(!video.error)status.textContent='Tap Play to watch. The written steps are below.';});
+   };
+   video.preload='auto';video.src=url;video.load();
+  }).catch(()=>{if(playing===video)video.onerror();});
+  const next=button(body,'',()=>watch(next.row));
+  function advance(current){
+   next.row=lessons[lessons.indexOf(current)+1];next.hidden=!next.row;
+   if(next.row)next.textContent='Next · '+next.row[2];
+  }
+  advance(row);
+  if(!navigator.onLine)video.onerror();
+  back.focus({preventScroll:true});
+ }
+ dialog.showModal();select(initial);
+ return dialog;
+}

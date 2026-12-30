@@ -2238,3 +2238,79 @@ dialog.film-room{width:min(1420px,97vw);max-width:97vw;max-height:96dvh;padding:
 .film-breakdown b,.film-breakdown small{display:block}
 .film-breakdown small{font-size:11px;letter-spacing:0}
 .film-room .film-breakdown button[aria-pressed=true]{border-color:var(--link);box-shadow:inset 0 -3px var(--link)}
+
+/* Coach help and optional larger controls */
+#coachHelp{margin:0 0 0 auto;width:auto;min-height:46px;padding:8px 18px;background:#a9f5d6;color:#092d34;border:0;font-size:16px}
+#coachHelp:not([hidden])+#theme{margin-left:0}
+#coachHelp:focus-visible,.coach-help :focus-visible,#view :focus-visible,.shared-board button:focus-visible{outline:3px solid #468dff;outline-offset:2px;box-shadow:0 0 0 2px white}
+.first-program button:not(.primary){background:#fff;color:#123a56}
+dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;border-radius:20px;overscroll-behavior:contain;line-height:1.45}
+.coach-help .lesson-top,.coach-help .lesson-tabs,.coach-help .lesson-row{display:flex;align-items:center;gap:10px}
+.coach-help .lesson-top{background:#0e213d;color:#fff;justify-content:space-between;padding:14px 24px;position:sticky;top:0;z-index:2}
+.coach-help h2,.coach-help h3{color:inherit;line-height:1.2;margin:5px 0 10px;letter-spacing:-.5px}
+.coach-help .lesson-top h2{margin:2px 0;font-size:25px}
+.coach-help small{font-size:14px;color:var(--muted);font-weight:650}
+.coach-help .lesson-top small,.coach-help .lesson-score small{color:#9df2d8;font-size:13px;letter-spacing:1.2px}
+.coach-help button,.coach-help input{margin:5px 0;min-height:50px;font:inherit;font-weight:650;border-radius:12px;touch-action:manipulation}
+.coach-help button{background:var(--secondary);color:inherit;border:1px solid var(--line)}
+.coach-help .lesson-top button{width:auto;color:white;background:#274263;border-color:#607996;padding-inline:18px}
+.coach-help .lesson-tabs{border-bottom:1px solid var(--line);padding:8px 22px}
+.coach-help .lesson-tabs button{flex:1;padding:7px 3px;min-width:0}
+.coach-help .lesson-tabs [aria-pressed=true],.coach-help .lesson-row:first-of-type button,.coach-help .lesson-step button{background:#214dbb;color:white;border-color:#214dbb}
+.coach-help .lesson-body{padding:18px 24px 24px}
+.coach-help .lesson-score{background:linear-gradient(112deg,#122c56,#114882 65%,#126078);color:#fff;padding:19px 22px;border-radius:15px;margin-bottom:10px}
+.coach-help .lesson-score strong{display:block;font-size:clamp(21px,3.2vw,28px);line-height:1.25;letter-spacing:-.5px;margin:4px 0}
+.coach-help .lesson-score button{background:#a9f5d6;color:#082e34;border:none}
+.coach-help p{margin:6px 0 13px;line-height:1.5;font-size:inherit;color:inherit}
+.coach-help h3{font-size:22px;margin-top:18px}
+.coach-help .lesson-step,.coach-help details{padding:14px 0 8px;border-top:1px solid var(--line);margin:8px 0}
+.coach-help summary{padding:10px 0;min-height:48px;color:inherit;font-size:18px}
+.coach-help details button{text-align:left}
+.coach-help input{font-weight:400;border:1px solid var(--muted);margin-bottom:12px;font-size:18px}
+.coach-help video{display:block;background:#09182b;width:100%;aspect-ratio:16 / 9;border-radius:12px;margin:14px 0 10px}
+.coach-help progress{accent-color:#16866e;width:100%;height:12px;margin:0 0 10px}
+.coach-help .lesson-row{flex-wrap:wrap;align-items:stretch;margin:10px 0}
+.coach-help .lesson-row button{flex:1 1 130px;margin:0;min-height:56px;padding:10px 6px}
+.coach-help [tabindex] .lesson-row button{background:#204bb6;color:white;border-color:#204bb6}
+.coach-help .lesson-feedback{color:var(--link);font-weight:650;min-height:1.6em}
+.coach-help [tabindex="-1"]:focus{outline:0;box-shadow:none}
+.coach-help .lesson-body>button[aria-pressed=true]{border:2px solid var(--link);color:var(--link)}
+.coach-help button:active{filter:brightness(.85)}
+#view .pair-entry p{font-size:16px}
+#view .first-program p{font-size:17px}
+.coach-large #view :is(.workspace,.program-tools,.welcome,.first-program) :is(button,select,input:not([type=checkbox]):not([type=radio])),.coach-large .coach-help :is(button,input),.coach-large .shared-board :is(.scoring-pad,.stat-picks,.board-nav,.stat-fields) :is(button,input){font-size:18px;min-height:54px;white-space:normal}
+.coach-large .coach-help,.coach-large #view .settings-grid p,.coach-large #view .first-program p,.coach-large .coach-help summary{font-size:19px}
+.coach-large .coach-help small,.coach-large #view .settings-grid small,.coach-large .shared-board .stat-picks.five-set>button[data-line]::after{font-size:15px}
+.coach-large #view .program-tools,.coach-large .fixture .match-actions{flex-wrap:wrap}
+.coach-large .shared-board .board-nav button{flex-shrink:0}
+@media(max-width:550px){
+ body>header{gap:6px;padding-inline:9px}
+ body>header b{font-size:21px}
+ body>header svg{width:26px;margin-right:5px}
+ #coachHelp,#theme{padding-inline:10px;font-size:14px}
+ .coach-help .lesson-body,.coach-help .lesson-top{padding:14px}
+ .coach-help .lesson-tabs{gap:5px;padding:7px}
+ .coach-help .lesson-tabs button{font-size:16px}
+ .coach-help .lesson-score{padding:15px}
+ .coach-help .lesson-row button{flex-basis:105px}
+}
+#view #tryScoring{background:#a9f5d6;color:#092c35;border:0;min-height:50px;max-width:315px;margin:6px 0 16px}
+@media(min-width:741px){
+ .welcome:has(#tryScoring) .playbook{grid-row:1;grid-column:1;padding:26px 32px 0;justify-content:flex-start}
+ .welcome:has(#tryScoring) .sign-card{grid-column:2;grid-row:1/3;align-self:center}
+ .welcome:has(#tryScoring) .playbook svg{max-height:154px;margin:auto auto 0}
+ .welcome:has(#tryScoring) .playbook h2{font-size:clamp(32px,3.5vw,44px)}
+ .welcome:has(#tryScoring) .playbook p{margin:12px 0}
+ .welcome:has(#tryScoring) .pair-entry{grid-column:1;grid-row:2;padding:16px 28px 24px}
+ .welcome:has(#tryScoring) .pair-entry b{display:none}
+}
+@media(max-width:740px){
+ #view #tryScoring{font-size:15px;max-width:66%;padding-inline:4px;margin:4px 0;position:relative;z-index:1}
+ .playbook svg{pointer-events:none}
+}
+.coach-help video[hidden]{display:none}
+.coach-help .lesson-body button.primary{background:#204bb6;color:white}
+.shared-board .my-stats [data-coach-size]{min-height:48px;padding:10px 16px;font-size:16px}
+.coach-large .shared-board :is(.station-tips,.my-stats summary,.stat-warning,.station-check p,.station-stamp){font-size:17px}
+.coach-large .shared-board :is(.play-receipt,.entry-shortcuts,.device-head) button{font-size:16px;min-height:46px}
+.coach-large .devices .stat-choices label,.coach-large #editor :is(input:not([type=checkbox]),select,button){font-size:18px;min-height:52px}

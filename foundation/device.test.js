@@ -804,9 +804,45 @@ test('coach searches lead to permitted film, setup and training tools',()=>{
   query.split(' ').every(word=>(label+' '+hints).toLowerCase().includes(word))).map(d=>d[1]);
  assert.ok(find('head','import schedule').includes('onboard'));
  assert.ok(find('head','pair ipad').includes('nav'));
- assert.deepEqual(find('stat','video'),['all-finals']);
+ assert.deepEqual(find('stat','video'),['all-finals','lessons']);
  assert.deepEqual(find('viewer','film'),[]);
  assert.deepEqual(find('stat','season setup'),[]);
  assert.ok(find('viewer','help').includes('walkthrough'));
  assert.deepEqual(find('former','settings'),[]);
+});
+
+import {drillState,searchLessons,setupSteps} from './coach-help.js';
+import {clips,lessons} from './coach-lessons.js';
+
+test('practice game teaches undo, substitution, sync and finish without touching a real board',()=>{
+ const expected=[['#4 Reed','Make 2 PT'],['Undo last'],['#4 Reed','Make 3 PT'],['#12 Lee','Defensive rebounds'],['#23 Ellis','Personal fouls'],['Quick sub','Out #23 Ellis','In #15 Park'],['Reconnect'],['Box score'],['Game settings','Post final']];
+ expected.forEach((actions,step)=>actions.forEach((act,part)=>{
+  const state=drillState(step,part);
+  assert.equal(state.target,act);
+  assert.ok(state.choices.includes(act));
+  assert.equal(state.score,[0,2,0,3,3,3,3,3,3][step]);
+ }));
+ assert.equal(drillState(9,0).done,true);
+ assert.equal(drillState(0,0).score,0);
+});
+test('lesson chapters use unique local videos and searchable coach language',()=>{
+ assert.equal(clips.length,9);
+ assert.equal(new Set(clips.map(([file])=>file)).size,9);
+ assert.equal(searchLessons('').length,54);
+ for(const [i,[file]] of clips.entries()){
+  assert.match(file,/^coach-[1-9]\.mp4$/);
+  const rows=lessons.filter(([index])=>index===i);
+  assert.equal(rows[0][1],0);
+  assert.ok(rows.every(([,time],k)=>!k||time>rows[k-1][1]));
+ }
+ for(const [query,target] of [['How do I upload my roster?', 'Set up your season'],['connect my second iPad','Pair the manager iPad'],['fix the score','Correct a mistake'],['subs','Make a substitution'],['WiFi','Handle lost Wi-Fi'],['pairing','Pair the manager iPad'],['undo','Correct a mistake'],['Excel','Bring in your documents']])
+  assert.ok(searchLessons(query).some(r=>r[2]===target),query);
+ assert.deepEqual(searchLessons('nosuchlesson'),[]);
+});
+test('start steps never offer team creation or imports to assistants',()=>{
+ const links=ctx=>setupSteps(ctx).map(step=>step[2]).filter(Boolean);
+ assert.deepEqual(links({}),[]);
+ assert.deepEqual(links({member:true,owner:true}),['team','pilot']);
+ assert.deepEqual(links({member:true,teams:true,games:true}),['nav','walkthrough','pilot']);
+ assert.deepEqual(links({member:true,owner:true,teams:true}),['onboard','nav','pilot']);
 });

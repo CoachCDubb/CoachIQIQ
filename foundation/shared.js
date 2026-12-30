@@ -2,6 +2,7 @@ import {openBrief,stint} from './bench-brief.js';
 import {finalArt} from './final-art.js';
 import {clubMarks} from './identity.js';
 import {editable,editPlay,periodName,overtime} from './correction.js';
+import {largeControls} from './coach-help.js';
 import {stationTips} from './competition-data.js';
 import {creditLine} from './court-status.js';
 import {brand,applyBrand} from './branding.js';
@@ -159,7 +160,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const draftBook=new Map();
  let last=null,half=0,lastPlay='',lastLineup='',defer=false;
  let periodOnly=false,filter='All',logLimit=30,playerFilter='',focusMode=false;
- const hint='Select a jersey, then a stat. Leave blank for team credit.';
+ const hint='Choose team → jersey → stat. Skip the jersey for team credit.';
  const undoLast=tap(receipt,'Undo last',()=>{
   const e=undoTarget(state,lastPlay,source.pending,uid,can);
   if(e)undo(e);
@@ -286,6 +287,13 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  add(summary,'div',duties.join(' · '));
  const guide=add(summary,'ul',null,'station-tips');
  for(const tip of stationTips(crew,uid))add(guide,'li',tip);
+ add(guide,'li','A mistake? Use Undo last for your latest entry. For an older play, check Play log with the lead scorer.');
+ add(guide,'li','If an iPad goes offline, leave its board open. Tap the sync badge to check uploads before repeating a play.');
+ const size=tap(summary,'',()=>largeControls(!document.body.classList.contains('coach-large')));
+ size.dataset.coachSize='';
+ const large=document.body.classList.contains('coach-large');
+ size.textContent='Larger controls · '+(large?'On':'Off');
+ size.setAttribute('aria-pressed',String(large));
  const shortcuts=add(tools,'div',null,'entry-shortcuts');
  const focusButton=tap(shortcuts,'Focus',()=>{
   const active=panel.classList.toggle('court-focus');focusMode=active;
@@ -547,7 +555,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    backOnline&&wakeStatus?'Back online · Tap the sync badge to compare iPads.':
    backOnline?'Back online · No pending plays here. Tap Synced to compare iPads.':
    navigator.onLine?'Reconnecting · Keep this tab open until uploads finish.':
-   'Offline · Keep this tab open. Wait to change periods or assignments.';
+   'Offline · Keep this tab open. Don’t repeat plays on another iPad. Wait to change periods or assignments.';
   if(connection.firstChild?.textContent!==message)connection.textContent=message;
   if(backOnline&&!connection.querySelector('button')){
    const done=tap(connection,'Dismiss',()=>{backOnline=false;connection.hidden=true;});
