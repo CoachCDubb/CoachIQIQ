@@ -55,7 +55,7 @@ dialog.court[open]{display:flex;flex-direction:column;width:100%;height:100dvh;m
 .court iframe{display:block;width:100%;min-height:0;flex:1;border:none;background:white}
 .court>div{flex-wrap:wrap;gap:5px}
 .court small{flex:1;min-width:100px}
-.court button:last-child{background:#96efc3;color:#082f2a}
+.court button.share-live{background:#96efc3;color:#082f2a}
 .watch{width:min(100%,950px);max-height:95dvh;padding:0 18px 24px}
 .watch .bar{position:sticky;top:0;background:var(--surface);margin:0;padding:10px 0}
 .watch .delay{color:#c85d21}
@@ -1440,7 +1440,7 @@ dialog.book-sheet{width:min(510px,95vw);max-height:90dvh;overflow:auto;border-ra
  .school-theme #view nav button.primary,.school-theme #view .match-line time{background:var(--club-tint);color:var(--link)}
  .school-theme #view nav button.primary{box-shadow:inset 4px 0 var(--club-primary)}
  .school-theme #view .program-tools .primary,.school-theme #view .settings-grid .primary,.school-theme #view .match-actions button.primary,.school-theme #editor form>button,.school-theme .center .primary,.school-theme .game-recap .primary,.school-theme .live-columns section:first-child h3{background:var(--club-action);color:white;border-color:transparent}
- .school-theme #view .fixture.featured,.school-theme .device-head,.school-theme .game-recap .recap-head,.school-theme .directory .hero,.school-theme .postgame .hero,.school-theme .center-hero,.school-theme .scout .scout-mast,.school-theme .training .training-hero,.school-theme .first-program,.school-theme .pilot-banner,.school-theme .court>div:first-child{background:var(--club-banner);border-color:var(--club-primary);color:white}
+ .school-theme #view .fixture.featured,.school-theme .device-head,.school-theme .game-recap .recap-head,.school-theme .directory .hero,.school-theme .postgame .hero,.school-theme .center-hero,.school-theme .scout .scout-mast,.school-theme .training .training-hero,.school-theme .first-program,.school-theme .pilot-banner{background:var(--club-banner);border-color:var(--club-primary);color:white}
  .school-theme .directory .hero,.school-theme .postgame .hero{--school:var(--club-primary)}
  .school-theme .fixture.featured .eyebrow,.school-theme .device-head small,.school-theme .center-hero small,.school-theme .training .training-hero small,.school-theme .game-recap .recap-head small,.school-theme .scout .scout-mast small,.school-theme .score-line strong,.school-theme .first-program small{color:white}
  .school-theme .fixture.featured .eyebrow i{background:var(--club-secondary)}
@@ -2399,4 +2399,19 @@ dialog.sample-court[open]{display:flex;flex-direction:column;width:100vw;height:
  .repair-sheet>label:nth-of-type(even){margin-left:2%}
  .repair-sheet>label :is(input,select){min-width:0;width:100%;margin:2px 0}
  .repair-sheet p{margin:6px 0}
+}
+
+/* Pin both sides of each color pair, including disabled Safari controls. */
+dialog.court[open]>div:first-child{background:#0b2038;color:#fff;gap:7px}
+dialog.court[open]>div:first-child button{
+ background:#f4f8ff;color:#102943;-webkit-text-fill-color:currentColor;
+ border:1px solid #c8d6e6;min-height:46px;opacity:1;line-height:1.25;
+}
+dialog.court[open]>div:first-child button:is(.share-live,[aria-pressed=true]){background:#98f1cb;color:#07372e;border-color:#98f1cb}
+dialog.court[open]>div:first-child button:disabled{background:#213e5c;color:#eff6ff;border-color:#66809a;cursor:default}
+dialog.court[open]>div:first-child button:focus-visible{outline:3px solid #ffc55b;outline-offset:1px}
+dialog.court[open]>div:first-child small{font-size:14px;color:#e5effc;text-align:center}
+@media(max-width:720px){
+ dialog.court[open]>div:first-child small{order:1;flex:1 1 100%;font-size:13px}
+ dialog.court[open]>div:first-child button{flex:1 1 0;min-width:0;overflow-wrap:anywhere;padding:6px}
 }

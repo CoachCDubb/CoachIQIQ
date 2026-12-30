@@ -37,6 +37,7 @@ export function publisher(db,match,uid,panel,token){
  const ref=board(db,match);
  const button=document.createElement('button');
  const bar=panel.querySelector('div');
+ button.className='share-live';
  bar.append(button);
  let enabled=false,latest=null,busy=false,dirty=false,closed=false,timer,heartbeat,source;
  function label(text){button.textContent=text;}

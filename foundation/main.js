@@ -760,7 +760,7 @@ function workspace(user){
   if(menu)menu.open=false;
   return perform(button.dataset);
  };
- async function perform({act,id,live=false}){
+ async function perform({act,id,live=false,rosterFailed=false}){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
@@ -985,17 +985,35 @@ function workspace(user){
      },'Save matchup');
     return;
    }
-   if(act==='track'||act==='recover'){
+   if(act==='track'||act==='tracker-options'||act==='recover'){
     if(sportOf(p)!=='basketball')throw Error('Unsupported sport');
     const g=games.find(x=>x.id===id);
+    if(!g||g.crew||!allowed(p,uid,'results')||document.querySelector('dialog.court[open]'))return;
     const match={program:active.id,id,team:g.team,opponent:g.opponent,day:g.day,season:p.season||''};
     if(act==='recover')return await recover(db,{...match,us:g.us,them:g.them},uid,()=>{
      if(!closed&&auth.currentUser?.uid===uid&&canResume(match))openCourt(auth,db,match,[],p);
     });
+    const valid=()=>!closed&&auth.currentUser?.uid===uid&&active?.id===match.program&&canResume(match)&&
+     games.some(x=>x.id===id&&!x.crew&&x.us===g.us&&x.team===match.team&&x.opponent===match.opponent&&x.day===match.day);
+    if(act==='track'&&g.us==null&&valid()){
+     // Open the local save first. A roster request must never delay a resume.
+     return openCourt(auth,db,match,[],p,{loadRoster:async panel=>{
+      try{
+       const data=await readDirectory(db,match.program,p.teams);
+       if(valid())return lineup(data.players,g.team);
+       panel.close();
+      }catch{
+       if(!panel.open)return;
+       panel.close();
+       if(valid())await perform({act:'tracker-options',id,rosterFailed:true});
+      }
+     }});
+    }
     const enabled=deviceFor(uid,match);
     edit(g.team+' vs '+g.opponent,
      (g.us!=null?'<p>Final already posted. Use Game report for a backed-up final or reopen on the original device. Do not start another game.</p>':'')+
-     '<p><strong>Scoring on one iPad</strong> · Keep this tab open. After the game, tap Finish game, then Send final.</p>'+
+     (rosterFailed?'<p><strong>Roster unavailable.</strong> Reconnect and try again, or choose manual entry below.</p>':'')+
+     '<p><strong>Tracker options</strong> · Choose what to save and how to load the roster.</p>'+
      (g.us!=null?'':enabled?'<p>Automatic cloud backup enabled for this game.</p>':'<label><input type="checkbox" name="cloud"> Automatically back up this game</label><p>Includes player names, game details and notes. Only enable with school approval. Staff with results access can recover the game.</p>')+
      (g.us!=null?'':'<p>Your roster loads automatically. Check names and numbers. Edited players won’t link to season stats.</p><label><input type="checkbox" name="manual"> Enter players myself or start without a roster</label>')+
      '<label><input type="checkbox" name="trusted"> Keep me signed in to reopen offline</label>'+
@@ -1010,10 +1028,11 @@ function workspace(user){
         throw Error('Could not load your roster. Reconnect and try again or check “Enter players myself or start without a roster”.');
        }
       }
-      if(closed||active?.id!==match.program||!dialog.open)return;
+      if(!valid()||!dialog.open)return;
       if(trusted)await remember(auth,match);
+      if(!valid()||!dialog.open)return;
       if(cloud)enable(uid,match);
-      if(!closed&&active?.id===match.program&&dialog.open&&canResume(match))openCourt(auth,db,match,players,p);
+      openCourt(auth,db,match,players,p,{direct:g.us==null});
      },'Open tracker');
     dialog.dataset.resultsProgram=match.program;dialog.dataset.game=match.id;
    }

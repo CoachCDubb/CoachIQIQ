@@ -71,7 +71,7 @@ article,details,footer{scroll-margin-top:185px}
 }
 </style>
 <main>
-<header><small>COACHIQ  /  PILOT 23G</small>
+<header><small>COACHIQ  /  PILOT 23H</small>
 <h1>Two-iPad gym check</h1>
 <p>Check the iPads, run four periods, then test your staff and backups.</p>
 <p>Use your gym network and a separate test program. Keep this guide on a phone or print it. A posted test game counts in its program.</p>
@@ -81,7 +81,7 @@ article,details,footer{scroll-margin-top:185px}
 <div id="next"></div><button id="resume">Continue</button> <a href="#pair">Compare files</a> · <a href="#drill">Scrimmage</a> · <a href="#staff">Final checks</a></nav>
 <section>
 <article><h2>01 · Start fresh</h2>
-<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 23G</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
+<p>On both iPads use regular Safari, automatic date and time, and the same GameDay site. Confirm <b>PILOT 23H</b>. If an older version appears, close and reopen Safari tabs after syncing any previous games. Keep a paper scorebook.</p>
 <p><b>Lead</b> · Sign in as owner. Open Settings → Device checks → Run checks. Compare This screen with Hosting under App update. Resolve connection or storage warnings. <b>Manager</b> · Start signed out. No account required.</p></article>
 <article><h2>02 · Create a test matchup</h2>
 <p><b>Lead</b> · Settings → Program → + Program. Use Gym Test and a season. Home → Add your first team → Blue. Game Day → + Game. Enter Gold and today’s date. Save. Use fictional details only.</p></article>
@@ -160,13 +160,13 @@ const tasks=[
  return {title,check,label};
 });
 staff.onchange=()=>save();
-const rows=[...document.querySelectorAll('article')],key='gameday-gym-23G';
+const rows=[...document.querySelectorAll('article')],key='gameday-gym-23H';
 const pair=document.querySelector('#pair'),result=pair.querySelector('#comparison'),files=[...pair.querySelectorAll('input')];
 let epoch=0,expiry;
 function stamp(text){
  const [title,time,version,stamp,pending,online,local,status,board,browser,display]=text.trim().split(/\r?\n/);
  if(title!=='CoachIQ · Device check'||!Number.isFinite(Date.parse(time)))throw Error('Select a CoachIQ device check.');
- if(version!=='PILOT 23G')throw Error('Update both devices to PILOT 23G and save new checks.');
+ if(version!=='PILOT 23H')throw Error('Update both devices to PILOT 23H and save new checks.');
  const age=Date.now()-Date.parse(time);
  if(age< -30000||age>=300000)throw Error('Check device clocks and save fresh checks within five minutes.');
  if(pending!=='Pending entries · 0')throw Error('Review pending entries. Wait for zero on both devices.');
@@ -309,7 +309,7 @@ window.addEventListener('afterprint',()=>{if(beforePrint)[drill.open,staff.open]
 document.querySelector('#print').onclick=()=>window.print();
 document.querySelector('#save').onclick=()=>{
  draw();
- const report=['CoachIQ · PILOT 23G · Manual gym check',new Date().toISOString(),
+ const report=['CoachIQ · PILOT 23H · Manual gym check',new Date().toISOString(),
   'Started · '+(started?new Date(started).toISOString():'No entries'),document.querySelector('#next').textContent,
   document.querySelector('#readiness').textContent,
   ...tasks.map(t=>t.title+' · '+(t.check.checked?'Confirmed by coach':'Unchecked')),
