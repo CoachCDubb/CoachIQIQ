@@ -1,4 +1,4 @@
-name: CoachIQ Nearby
+name: CoachIQ iPad
 on:
   pull_request:
     paths: ['nearby/**', 'foundation/**', 'offline-app/**', '.github/workflows/nearby.yml']
@@ -9,8 +9,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm ci --prefix foundation
@@ -28,3 +28,12 @@ jobs:
             exit 1
           }
           test -s DerivedData/Build/Products/Debug-iphoneos/CoachIQNearby.app/Court.html
+      - name: Package ready-to-open Mac project
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoachIQ-Mac-project
+          path: |
+            nearby/App
+            nearby/Support/Info.plist
+            nearby/CoachIQNearby.xcodeproj
+            nearby/README.md

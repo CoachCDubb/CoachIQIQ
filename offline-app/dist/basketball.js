@@ -54,6 +54,7 @@ function group(map,key,p){
  row.n++;row.points+=p.points;map.set(key,row);
 }
 export function study(log,side,technical=[]){
+ log=log.filter(p=>!p.voided);
  const trips=log.filter(p=>p.teamSide===side);
  const attempts=shootingAttempts(trips,side,technical);
  const [fg,two,three,ft]=shootingSplits(attempts);
@@ -669,26 +670,26 @@ export function quickKey(event){
 export function benchCues(trips){
  const rows=[];
  const cue=(side,title,detail,keep=false)=>rows.push([title,detail,side,keep]);
- const ours=trips.filter(p=>p.teamSide==='offense').slice(-5);
- const theirs=trips.filter(p=>p.teamSide==='defense').slice(-5);
+ const ours=trips.filter(p=>!p.voided&&p.teamSide==='offense').slice(-5);
+ const theirs=trips.filter(p=>!p.voided&&p.teamSide==='defense').slice(-5);
  if(ours.length>=3){
   const losses=ours.filter(isTO).length;
   const total=sum(ours);
-  if(losses>=2)cue('Offense','Give the handler an outlet',losses+' turnovers on our last '+ours.length+' trips.');
-  else if(total===0)cue('Offense','Get a paint touch first',ours.length+' straight empty offensive trips.');
-  else if(ours.length===5&&total>=7)cue('Offense','Stay with the action',total+' points in our last five trips.',true);
+  if(losses>=2)cue('Offense','Our turnovers',losses+' turnovers on our last '+ours.length+' possessions.');
+  else if(total===0)cue('Offense','Our scoring drought',ours.length+' straight empty offensive trips.');
+  else if(ours.length===5&&total>=7)cue('Offense','Our scoring',total+' points in our last five possessions.',true);
  }
  if(theirs.length>=3){
   const second=theirs.filter(p=>p.offensiveRebounds>0).length;
   const threes=shootingAttempts(theirs,'defense').filter(e=>e.type==='made3').length;
   const stops=theirs.filter(p=>!p.points).length;
-  const detail=' on their last '+theirs.length+' trips.';
+  const detail=' on their last '+theirs.length+' possessions.';
   const scorer=opponentRead(theirs).find(x=>x.text.startsWith('#'));
-  if(scorer)cue('Defense','Find '+scorer.text.split(' ')[0]+' early',scorer.text+detail);
-  else if(threes>=2)cue('Defense','Deny the next clean three',threes+' made threes'+detail);
-  else if(second>=2)cue('Defense','Make contact before pursuing the ball','Second chances on '+second+' of their last '+theirs.length+' trips.');
-  else if(!stops)cue('Defense','Set the defense early','They scored on all '+theirs.length+' recent trips.');
-  else if(stops>=4)cue('Defense','Keep the coverage',stops+' stops'+detail,true);
+  if(scorer)cue('Defense','Opponent '+scorer.text.split(' ')[0],scorer.text+detail);
+  else if(threes>=2)cue('Defense','Opponent three-pointers',threes+' made threes'+detail);
+  else if(second>=2)cue('Defense','Opponent second chances','Second chances on '+second+' of their last '+theirs.length+' possessions.');
+  else if(!stops)cue('Defense','Opponent scoring','They scored on all '+theirs.length+' recent trips.');
+  else if(stops>=4)cue('Defense','Our stops',stops+' stops'+detail,true);
  }
  return rows;
 }

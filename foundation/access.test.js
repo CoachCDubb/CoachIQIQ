@@ -643,3 +643,46 @@ test('PlayerIQ requires a single-use verified claim, owner approval and self-onl
  await assertFails(updateDoc(path(a),{reply:freshReply()}));
  await assertFails(setDoc(path(a),claim));
 });
+
+import {publishCourt} from './ipad-sync.js';
+import {create as newCourt,request as playRequest,apply as playCourt,undo as undoCourt,repair as repairCourt} from '../nearby/Web/game.js';
+import {sharedFinal as finalStats} from './growth.js';
+test('one app syncs a live iPad, correction and offline catch-up into one school final',async t=>{
+ const assert=(await import('node:assert/strict')).default;
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const db=env.authenticatedContext('lead',{email_verified:true}).firestore();
+ const p=doc(db,'programs','ipads'),m=doc(p,'games','one'),b=doc(p,'statBoards','one');
+ await setDoc(p,{owner:'lead',members:['lead'],name:'School',teams:['West']});
+ const game={day:'2027-01-01',site:'Home',team:'West',opponent:'East',us:null,them:null,by:'lead',at:serverTimestamp()};
+ await setDoc(m,game);
+ const station={role:'lead',binding:{uid:'lead',program:'ipads',fixture:'one',site:'Home',roster:[{name:'A. Test',jersey:'00'}]},
+  game:{...newCourt('native','West','East',['00','1','2','3','4'],['dreb']),day:game.day}};
+ const sync=()=>publishCourt(db,'lead','ipads',station);
+ let serial=0;
+ const add=play=>station.game=playCourt(station.game,playRequest(station.game,String(++serial).padStart(32,'0'),play),play.kind==='dreb');
+ add({kind:'sub',five:station.game.roster});
+ add({kind:'fg',player:'00',value:3,made:true});
+ await assert.rejects(publishCourt(db,'other','ipads',station));
+ await sync();await sync();
+ assert.equal((await getDoc(b)).data().revision,2);
+ // Two offline corrections to a posted shot. The school must preserve
+ // the first version and each change before it can apply the undo.
+ const fix=patch=>{station.game=repairCourt(station.game,station.game.events[1],patch);};
+ fix({player:'1',side:0,value:2,made:true});
+ fix({player:'2',side:1,value:3,made:true});
+ await sync();await sync();
+ const original=Object.values((await getDoc(b)).data().events).find(e=>e.kind==='fg');
+ assert.deepEqual(original.edits.map(e=>e.player),['00','1']);
+ assert.equal(original.side,1);
+ station.game=undoCourt(station.game,station.game.events[1].id);
+ add({kind:'period'});add({kind:'fg',player:'00',value:2,made:true});
+ add({kind:'dreb',player:'00'});add({kind:'ft',side:1,value:1,made:true});
+ station.game.final=true;
+ await sync();await sync();
+ const saved=(await getDoc(m)).data(),board=(await getDoc(b)).data();
+ assert.deepEqual([saved.us,saved.them,board.revision],[2,1,9]);
+ assert.equal(finalStats(saved,board).people[0].dreb,1);
+ station.game.id='different';
+ await assert.rejects(sync());
+});

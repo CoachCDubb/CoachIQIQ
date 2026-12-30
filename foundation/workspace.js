@@ -76,18 +76,21 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const action=(label,key,primary=false)=>btn(label,key,g.id,primary?'primary':'');
  const date=gameDate(g.day,today),days=daysOut(today,g.day);
  const first=gameAction(g,results);
- const primary=first?action(...first,true):'';
+ const ipad=!!globalThis.webkit?.messageHandlers?.program&&head&&results&&basketball&&open;
+ const primary=ipad&&g.crew?.ipad?action('Resume on lead iPad','ipad-game',true):
+  ipad&&solo?action('One iPad','track',true)+action('Two iPads','ipad-game',true):first?action(...first,true):'';
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   action('Copy staff game link','staff-game'),
-  open&&basketball&&solo&&results?action('Save for nearby iPads','nearby-file'):'',
+  ipad&&solo?action('Online staff setup','devices'):'',
+  open&&basketball&&solo&&results&&!ipad?action('Save for nearby iPads','nearby-file'):'',
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',
   solo&&results?action('Cloud recovery','recover'):'',
   solo&&results?action(open?'Enter score':'Edit score','score'):''
  ].join('');
  const remove=head?action('Remove game','delete'):'';
- const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
+ const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball&&!ipad&&!g.crew?.ipad?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
  const mark=opponentLogo?.(g);

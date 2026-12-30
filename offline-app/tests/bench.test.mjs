@@ -159,3 +159,28 @@ test('period scoring excludes voided possessions and counts technical makes once
  M.recordTechnicalFreeThrow(g,'opponent',false);
  assert.deepEqual(M.periodScores(g),[{period:1,our:3,opponent:1}]);
 });
+
+test('finish review separates free throws, uncredited points and manual changes without double counting',()=>{
+ const g=game();
+ g.possessions=[
+  {teamSide:'offense',points:4,playEvents:[{type:'made3',jersey:'00'},{type:'ftMade'}]},
+  {teamSide:'defense',points:2,playEvents:[{type:'made2',jersey:'0'}]},
+  {teamSide:'offense',points:2,playEvents:[{type:'made2'}],voided:true}
+ ];
+ g.scoreAdjustments=[{id:'a',delta:1,period:1,side:'our'},{id:'b',delta:-1,side:'opponent'}];
+ g.technicalFreeThrows=[{scoreAdjustmentId:'a',period:1,side:'our',made:true,jersey:'00'},
+  {made:true,side:'our',voided:true}];
+ const book=M.scoringLedger(g);
+ assert.deepEqual(book.our,{credited:4,unassigned:1,adjustment:0,unexplained:0});
+ assert.deepEqual(book.opponent,{credited:2,unassigned:0,adjustment:-1,unexplained:0});
+ g.possessions[0].points=3;
+ assert.equal(M.scoringLedger(g).our.unexplained,1);
+});
+test('a rejected extra rebound cannot leave a phantom missed shot or undo step',()=>{
+ const g=game();
+ g.draft.offensiveRebounds=10;
+ const original=structuredClone(g);
+ assert.throws(()=>M.recordMiss(g,2,null,true,'00',{rebound:'offensive'}));
+ assert.deepEqual(g,original);
+ assert.throws(()=>M.finishGame(g,1000,1));
+});

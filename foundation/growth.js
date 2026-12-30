@@ -1,7 +1,7 @@
 import {trackerShots,boardShots} from './shot-data.js';
 import {summarize,counters} from './shared-data.js';
 import {validId} from './roster-data.js';
-import {reboundRows,playerImpact} from '../offline-app/dist/basketball.js';
+import {reboundRows,playerImpact,creditPlays} from '../offline-app/dist/basketball.js';
 import {courtFouls,shootingAttempts,shootingSplits} from '../offline-app/dist/court.js';
 
 const keys=Object.keys(counters());
@@ -24,6 +24,20 @@ function single(g,program){
  const log=g.possessions.filter(p=>!p.voided);
  const attempts=['offense','defense'].map(side=>shootingAttempts(log,side,g.technicalFreeThrows));
  const teams=attempts.map(list=>shots(shootingSplits(list)));
+ // Team counts include plays recorded without a player. A steal or
+ // block belongs to the defending team only when explicitly credited.
+ for(const p of log){
+  const side=p.teamSide==='offense'?0:1;
+  if(p.turnover||p.forcedTurnover)teams[side].to++;
+  teams[side].oreb+=p.offensiveRebounds??(p.playEvents||[]).filter(e=>e.type==='offensiveRebound').length;
+  for(const e of p.playEvents||[])if(e.rebound==='defensive')teams[1-side].dreb++;
+  for(const c of creditPlays(p)){
+   const field={assist:'ast',steal:'stl',block:'blk'}[c.kind];
+   if(field&&/^\d{1,3}$/.test(c.value))teams[c.side==='offense'?0:1][field]++;
+  }
+ }
+ teams[0].foul=courtFouls(log,'offense').total;
+ teams[1].foul=courtFouls(log,'defense').total;
  const people=new Map();
  function ensure(j){
   if(!people.has(j)){

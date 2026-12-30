@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.73';
+export const VERSION='2026.10.30.74';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -71,7 +71,7 @@ export function correctPossession(g,pid,data,reason){editable(g);if(!reason?.tri
   }
  }
  g.corrections.push({id:id('EDIT-'),possessionId:pid,reason:reason.trim().slice(0,240),at:new Date().toISOString(),before:clone(original),after:clone(after)});Object.assign(original,after);}
-export function finishGame(g,our,opponent){live(g);if(g.draft.situations?.length||g.draft.playEvents.length||g.draft.transition||g.draft.rightHandDrive)throw Error('Finish the current possession first.');if(!Number.isInteger(our)||!Number.isInteger(opponent)||our<0||opponent<0||our===opponent)throw Error('Enter valid final scores with a winner.');g.status='completed';g.finalScore={our,opponent};g.completedAt=new Date().toISOString();}
+export function finishGame(g,our,opponent){live(g);if(g.draft.situations?.length||g.draft.playEvents.length||g.draft.transition||g.draft.rightHandDrive)throw Error('Finish the current possession first.');if(!Number.isInteger(our)||!Number.isInteger(opponent)||our<0||opponent<0||our>999||opponent>999||our===opponent)throw Error('Enter valid final scores with a winner.');g.status='completed';g.finalScore={our,opponent};g.completedAt=new Date().toISOString();}
 export function recordReportCheckpoint(g,kind='timeout',period=g.period){if(!['timeout','period','postgame'].includes(kind)||!Number.isInteger(period)||period<1||period>20)throw Error('Choose a valid report checkpoint.');const checkpoints=g.reportCheckpoints||(g.reportCheckpoints=[]),fingerprint=reportFingerprint(g,kind,period),last=checkpoints.at(-1);if(last?.fingerprint===fingerprint&&last.kind===kind&&last.period===period){g.lastReportReused=true;return last.id;}const context=buildReportContext(g,{kind,period}),offsets={our:0,opponent:0};g.scoreAdjustments.forEach(a=>offsets[a.side]+=a.delta);const checkpoint={id:id('REPORT-'),kind,period,boundarySequence:g.possessions.length,at:new Date().toISOString(),fingerprint,correctionCount:g.corrections.length,snapshot:{...context.snapshot,offsets,objectivePlan:clone(g.objectives||[]),objectiveEventCount:(g.objectiveEvents||[]).length,technicalEventCount:(g.technicalFreeThrows||[]).length,gapCount:(g.trackingGaps||[]).length,draftPending:!!(g.draft?.playEvents?.length||g.draft?.transition||g.draft?.rightHandDrive),scoreAdjustmentCount:g.scoreAdjustments.length}};checkpoints.push(checkpoint);g.reportCheckpoints=checkpoints.slice(-200);g.lastReportReused=false;return checkpoint.id;}
 export function gameReport(g,options={}){const checkpoint=options.checkpointId?(g.reportCheckpoints||[]).find(c=>c.id===options.checkpointId):null,period=options.period??checkpoint?.period??g.period,trackingGaps=checkpoint?(g.trackingGaps||[]).slice(0,checkpoint.snapshot.gapCount||0):g.trackingGaps,log=offlineGapLog_(g.possessions.filter(p=>!checkpoint||p.sequence<=checkpoint.boundarySequence),trackingGaps),analytics=buildLiveAnalyticsSummary_(log,period),offset={our:0,opponent:0};g.scoreAdjustments.forEach(a=>offset[a.side]+=a.delta);const offsets=checkpoint?.snapshot?.offsets||offset,score=g.finalScore&&(!checkpoint||checkpoint.kind==='postgame')?g.finalScore:{our:analytics.offense.points+offsets.our,opponent:analytics.defense.points+offsets.opponent},review=buildLiveReviewInsights_(log,g.markers),decision=buildLiveNextAdjustment_(analytics,g.scoutingWatchlist||[],analytics.intelligence.recommendations,[]),scout=g.scouting?buildGameScoutingComparison_(g.scouting,{analytics,finalScore:g.finalScore},'offline'):null;const technicalFreeThrows=checkpoint?(g.technicalFreeThrows||[]).slice(0,checkpoint.snapshot.technicalEventCount||0):g.technicalFreeThrows,technical=addOfflineTechnicalTotals_(analytics,technicalFreeThrows);return{analytics,technical,technicalFreeThrows,trackingGaps,quality:offlineTrackingQuality_(log,technicalFreeThrows,trackingGaps),score,review,decision,scout,objectiveGame:{...g,trackingGaps,technicalFreeThrows,possessions:log,objectives:checkpoint?(checkpoint.snapshot.objectivePlan||[]):g.objectives,objectiveEvents:checkpoint?(g.objectiveEvents||[]).slice(0,checkpoint.snapshot.objectiveEventCount||0):g.objectiveEvents},context:options.context===false?null:buildReportContext(g,{...options,period,overallDecision:decision.nextAdjustment})};}
 
@@ -143,10 +143,11 @@ export function recordMiss(g,points,spot,keep,shooter=g.draft.jersey,meta={}){
  live(g);
  const d=g.draft;
  if(![2,3].includes(points)||d.playEvents.length>=98)throw Error('Check the shot and possession length.');
+ if(meta.rebound==='offensive'&&d.offensiveRebounds>=10)throw Error('Up to ten offensive rebounds per possession.');
+ const miss={...meta,...credited('miss'+points,shooter,d.teamSide),spot};
  rememberPlay(g);
- d.playEvents.push({...credited('miss'+points,shooter,d.teamSide),spot,...meta});
+ d.playEvents.push(miss);
  if(meta.rebound==='offensive'){
-  if(d.offensiveRebounds>=10)throw Error('Up to ten offensive rebounds per possession.');
   d.offensiveRebounds++;
   d.playEvents.push(credited('offensiveRebound','',d.teamSide));
   return;
@@ -341,4 +342,32 @@ export function periodScores(g){
   if(row)row[a.side]+=a.delta;
  }
  return rows;
+}
+
+// Independent shot ledger for review. Technical makes already contribute
+// via scoreAdjustments, so only manual changes belong in the last column.
+export function scoringLedger(g){
+ const row=()=>({credited:0,unassigned:0,adjustment:0,unexplained:0});
+ const result={our:row(),opponent:row()},technical=new Set();
+ for(const p of g.possessions){
+  if(p.voided)continue;
+  const side=result[p.teamSide==='offense'?'our':'opponent'];
+  let recorded=0;
+  for(const e of p.playEvents||[]){
+   const n=e.type==='ftMade'?1:/^made[123]$/.test(e.type)?Number(e.type.at(-1)):0;
+   side[e.jersey?'credited':'unassigned']+=n;
+   recorded+=n;
+  }
+  side.unexplained+=Math.abs(p.points-recorded);
+ }
+ for(const e of g.technicalFreeThrows||[]){
+  if(e.voided||!e.made)continue;
+  const side=result[e.side];
+  side[e.jersey?'credited':'unassigned']++;
+  const match=g.scoreAdjustments.find(a=>a.id===e.scoreAdjustmentId&&a.side===e.side&&a.delta===1&&a.period===e.period);
+  if(!match||technical.has(match.id))side.unexplained++;
+  else technical.add(match.id);
+ }
+ for(const a of g.scoreAdjustments)if(!technical.has(a.id))result[a.side].adjustment+=a.delta;
+ return result;
 }

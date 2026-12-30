@@ -1,3 +1,4 @@
+import {corrected} from '../../foundation/correction.js';
 import {summarize} from '../../foundation/shared-data.js';
 
 export const duties={fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks'};
@@ -19,7 +20,27 @@ export function validate(g){
      !(Object.hasOwn(duties,e.kind)||['period','sub'].includes(e.kind))||
      (e.kind==='sub'&&!unique(e.five))||typeof e.player!=='string'||e.player&&!number(e.player)||
      ![0,1,2,3].includes(e.value)||typeof e.made!=='boolean'))throw Error('Invalid game file.');
+ let period=1;
+ const seen=new Set();
+ for(const e of g.events){
+  if(e.kind==='period')period++;
+  if(seen.has(e.id)||e.period!==period||!['lead','manager'].includes(e.by)||typeof e.void!=='boolean'||
+     (e.kind==='period'&&e.void)||e.edits!==undefined&&!Array.isArray(e.edits))throw Error('Invalid play history.');
+  seen.add(e.id);
+  for(const row of [e,...(e.edits||[])]){
+   if(![0,1].includes(row.side)||row.player!==''&&!number(row.player)||typeof row.made!=='boolean'||
+      (e.kind==='fg'?![2,3].includes(row.value):e.kind==='ft'?row.value!==1:row.value!==0||row.made))throw Error('Check the shot value and player.');
+  }
+ }
+ if(period!==g.period)throw Error('Check the period log.');
  return g;
+}
+export function repair(g,original,patch){
+ const event=g.events.find(e=>e.id===original.id);
+ if(g.final||!event||event!==original)throw Error('Play changed. Reopen the log.');
+ const updated=corrected(event,patch,'lead');
+ if(!updated)throw Error('Select a different team, jersey or result.');
+ return {...g,rev:g.rev+1,events:g.events.map(e=>e===event?updated:e)};
 }
 export function request(g,id,play){
  return {game:g.id,id,plan:g.plan,period:g.period,line:g.line,play};

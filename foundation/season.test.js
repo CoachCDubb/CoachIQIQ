@@ -250,3 +250,103 @@ test('period shooting separates opponent attempts and exact player keys without 
  const [player]=periodLines(shots,'00');
  assert.equal(player.ours.perShot,3);assert.equal(player.theirs.perShot,null);
 });
+
+import {gameCheck as verifyGame} from './game-check.js';
+import {summarize as replayStats} from './shared-data.js';
+import {study as readPossessions} from '../offline-app/dist/basketball.js';
+
+// One independent book, two differently shaped inputs. Never use a
+// production counter or one tracker as the expected value for the other.
+test('24 scorebooks reconcile solo, shared, player, period and season statistics',()=>{
+ const blank=()=>({pts:0,fg:0,fga:0,three:0,threes:0,ft:0,fta:0,oreb:0,dreb:0,ast:0,to:0,stl:0,blk:0,foul:0});
+ const season=[blank(),blank()],rows=[];
+ const check=(actual,want)=>{for(const key in want)assert.equal(actual[key],want[key],key);};
+ for(let game=0;game<24;game++){
+  const book=[blank(),blank()],players=new Map(),periods=[[],[]];
+  const events=[],possessions=[],technicalFreeThrows=[];
+  let period=1;
+  function add(side,jersey,values){
+   const lines=[book[side],season[side]];
+   if(!side&&jersey){
+    if(!players.has(jersey))players.set(jersey,blank());
+    lines.push(players.get(jersey));
+   }
+   for(const row of lines)for(const [k,v] of Object.entries(values))row[k]+=v;
+   periods[side][period-1]+=values.pts||0;
+  }
+  function event(kind,side,player='',data={}){
+   const time=events.length+1;
+   events.push({kind,time,period,side,player,id:String(time),...data});
+  }
+  for(period=1;period<=4+game%3;period++){
+   periods.forEach(s=>s.push(0));
+   if(period>1)event('period',0);
+   for(let i=0;i<28+game%7;i++){
+    const side=i%2,opp=1-side,j=['0','00','14','23',''][Math.floor(i/2+game+period)%5],other='8';
+    const playEvents=[],extraCredits={};
+    const p={teamSide:side?'defense':'offense',period,playEvents,extraCredits,points:0,offensiveRebounds:0};
+    const play=(type,jersey,extra={})=>playEvents.push({type,jersey,...extra});
+    switch((Math.floor(i/2)+side+game+period)%8){
+     case 0:
+      add(side,j,{pts:3,fg:1,fga:1,three:1,threes:1});add(side,other,{ast:1});
+      event('fg',side,j,{made:true,value:3});event('ast',side,other);
+      play('made3',j);extraCredits['assist-0']=other;p.points=3;break;
+     case 1:
+      add(side,j,{fga:1,threes:1});add(opp,other,{dreb:1,blk:1});
+      event('fg',side,j,{made:false,value:3});event('blk',opp,other);event('dreb',opp,other);
+      play('miss3',j,{rebound:'defensive',rebounder:other});extraCredits['block-0']=other;break;
+     case 2:
+      add(side,j,{fga:2,fg:1,pts:2});add(side,other,{oreb:1});
+      event('fg',side,j,{made:false,value:2});event('oreb',side,other);event('fg',side,j,{made:true,value:2});
+      play('miss2',j,{rebound:'offensive'});play('offensiveRebound',other);play('made2',j);
+      p.offensiveRebounds=1;p.points=2;break;
+     case 3:
+      add(side,j,{to:1});add(opp,other,{stl:1});
+      event('to',side,j);event('stl',opp,other);
+      p[side?'forcedTurnover':'turnover']=true;play('turnoverCommitted',j);extraCredits['steal-0']=other;break;
+     case 4:
+      add(side,j,{fta:2,ft:1,pts:1});add(opp,other,{foul:1});
+      event('foul',opp,other);event('ft',side,j,{value:1,made:false});event('ft',side,j,{value:1,made:true});
+      play('foulFreeThrows',other);play('ftMiss',j);play('ftMade',j);p.points=1;break;
+     case 5:
+      add(side,j,{fta:1,ft:1,pts:1});event('ft',side,j,{value:1,made:true});
+      technicalFreeThrows.push({side:side?'opponent':'our',made:true,jersey:j,period});continue;
+     case 6:
+      event('fg',side,j,{made:true,value:3,void:true});play('made3',j);p.voided=true;p.points=3;break;
+     case 7:
+      add(side,'',{to:1});event('to',side);p.ball='Dead';p[side?'forcedTurnover':'turnover']=true;break;
+    }
+    possessions.push(p);
+   }
+  }
+  const fixture={id:String(game),us:book[0].pts,them:book[1].pts,crew:{roster:[]},revision:events.length};
+  const shared=sharedFinal(fixture,{events,revision:events.length});
+  const solo=combine([{...fixture,crew:null}],[{matchId:fixture.id,possessions,technicalFreeThrows}],new Map())[0];
+  const audit=verifyGame(replayStats(events),{});
+  assert.deepEqual(audit.issues,[]);
+  assert.deepEqual(audit.sides.map(s=>s.periods),periods);
+  for(const report of [solo,shared]){
+   for(let i=0;i<2;i++)check(report.teams[i],book[i]);
+   for(const [jersey,credits] of players)check(report.people.find(p=>p.jersey===jersey),credits);
+  }
+  assert.equal(readPossessions(possessions,'offense').points,book[0].pts-technicalFreeThrows.filter(t=>t.side==='our').length);
+  rows.push(solo);
+ }
+ const combined=snapshot(rows);
+ check(combined.our,season[0]);check(combined.their,season[1]);
+});
+
+import {versionAt,pendingChange} from './ipad-sync.js';
+test('a late correction is replayed one version at a time and never overwrites a different school decision',()=>{
+ const target={id:'shot',player:'00',side:0,kind:'fg',value:2,made:true,void:false,period:1,time:7,by:'coach',
+  edits:[{editor:'coach',player:'4',side:1,value:3,made:false},{editor:'coach',player:'3',side:0,value:3,made:true}]};
+ const first=versionAt(target,0),middle=pendingChange(first,target);
+ assert.equal(middle.player,'3');
+ assert.equal(middle.edits.length,1);
+ assert.deepEqual(pendingChange(middle,target),target);
+ assert.equal(pendingChange(target,target),null);
+ assert.throws(()=>pendingChange({...first,player:'8'},target));
+ assert.throws(()=>pendingChange({...middle,void:true},target));
+ assert.throws(()=>pendingChange({...target,edits:[{...target.edits[0],editor:'other'},target.edits[1]]},target));
+ assert.equal(pendingChange(target,{...target,void:true}).void,true);
+});
