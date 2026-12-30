@@ -8,7 +8,7 @@ out=os.getenv('COURT_SHOTS')
 with sync_playwright() as pw:
     browser=pw.webkit.launch() if os.getenv("BROWSER")=="webkit" else pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
     for w,h in [(768,1024),(1024,768)]:
-        page=browser.new_context(offline=True,has_touch=True,viewport={'width':w,'height':h}).new_page()
+        page=browser.new_context(has_touch=True,viewport={'width':w,'height':h}).new_page()
         page.set_default_timeout(7000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -18,6 +18,9 @@ with sync_playwright() as pw:
         shell='<!doctype html><style>body{margin:0}iframe{height:calc(100vh - 56px);width:100%;border:none}</style><iframe sandbox="allow-scripts"></iframe>'
         page.route(url,lambda route:route.fulfill(content_type='text/html',body=shell))
         page.goto(url)
+        # WebKit refuses even a locally fulfilled navigation in offline mode.
+        # Disconnect before injecting any CoachIQ code or starting the drill.
+        page.context.set_offline(True)
         page.locator('iframe').evaluate('(f,html)=>f.srcdoc=html',html)
         court=page.frame_locator('iframe')
         def tap(name,root=court):
