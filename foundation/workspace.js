@@ -83,9 +83,9 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',
   solo&&results?action('Cloud recovery','recover'):'',
-  solo&&results?action(open?'Enter score':'Edit score','score'):'',
-  head&&page==='Game Day'?action('Remove','delete'):''
+  solo&&results?action(open?'Enter score':'Edit score','score'):''
  ].join('');
+ const remove=head?action('Remove game','delete'):'';
  const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
@@ -102,7 +102,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
    </div>
    ${open?'':'<strong class="final-score"><i class="mark-'+result+'">'+result+'</i> '+g.us+'–'+g.them+'</strong>'}
   </div>
-  ${actions||extras?'<div class="match-actions">'+actions+(extras?'<details class="match-more"><summary aria-label="More options for '+safe(g.opponent)+'">More</summary><div>'+extras+'</div></details>':'')+'</div>':''}
+  ${actions||extras||remove?'<div class="match-actions">'+actions+(extras?'<details class="match-more"><summary aria-label="More options for '+safe(g.opponent)+'">More</summary><div>'+extras+'</div></details>':'')+remove+'</div>':''}
  </div>`;
 }
 
