@@ -39,6 +39,7 @@ struct Program: UIViewRepresentable {
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
+        view.uiDelegate = controller
         controller.school = view
         controller.loadSchool()
         return view
@@ -79,6 +80,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     func loadSchool() { school?.load(URLRequest(url: home)) }
     func retrySchool() { if failed && school?.isLoading == false { loadSchool() } }
     private func lostSchool() {
+
         failed = true
         DispatchQueue.main.asyncAfter(deadline: .now()+15) { [weak self] in self?.retrySchool() }
     }
@@ -96,7 +98,12 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     private let page = Bundle.main.url(forResource: "Court", withExtension: "html")!
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     private var saveFile: URL { directory.appendingPathComponent("station.json") }
-    func start() { web?.loadFileURL(page, allowingReadAccessTo: page) }
+    func start() {
+        web?.loadFileURL(page, allowingReadAccessTo: page)
+        if let data = try? Data(contentsOf: saveFile), !data.isEmpty {
+            DispatchQueue.main.async { self.onCourt = true }
+        }
+    }
     func stop() { link?.stop(); link = nil }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if webView === school { loadSchool() } else { stop(); start() }
@@ -193,5 +200,28 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             }
             reply("",nil)
         } catch { reply(nil,"Device operation failed") }
+    }
+}
+
+// WKWebView does not present JavaScript confirmations by itself. Keep
+// the school's existing destructive-action and unsaved-work prompts.
+extension Controller: WKUIDelegate {
+    private func presentDialog(_ view: WKWebView, _ message: String, confirm: Bool,
+                               answer: @escaping (Bool) -> Void) {
+        guard !onCourt, let root = view.window?.rootViewController, root.presentedViewController == nil else {
+            answer(false); return
+        }
+        let dialog = UIAlertController(title:"CoachIQ",message:message,preferredStyle:.alert)
+        if confirm { dialog.addAction(UIAlertAction(title:"Cancel",style:.cancel) { _ in answer(false) }) }
+        dialog.addAction(UIAlertAction(title:"OK",style:.default) { _ in answer(true) })
+        root.present(dialog,animated:true)
+    }
+    func webView(_ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        presentDialog(view,message,confirm:true,answer:completionHandler)
+    }
+    func webView(_ view: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        presentDialog(view,message,confirm:false) { _ in completionHandler() }
     }
 }

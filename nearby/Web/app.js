@@ -77,7 +77,14 @@ async function handle(packet){
 }
 window.receive=(type,value)=>job(async()=>{
  if(type==='schedule'){
-  if(station){message='There is already a game here. Finish and save it before opening another.';render();return;}
+  if(station){
+   if(host()&&station.binding&&station.game.final&&station.published===station.game.rev){
+    decision('Open the next game?','The last final is saved in school History. Replace this iPad’s copy?','Open next game',async()=>{
+     await leave();window.receive('schedule',value);
+    });
+   }else{message='Game already open. Finish and save it before opening another. See Game options.';render();}
+   return;
+  }
   const {data,binding}=JSON.parse(value);
   const fixture=matchup(data);
   const d=sheet(fixture.team+' vs '+fixture.opponent);
@@ -337,7 +344,7 @@ function status(root){
   const published=station.published===g.rev;
   add(root,'strong',published?(g.final?'Final saved to school':'Saved to school'):schoolNote||'Saved on this iPad · Waiting for school sync',published?'saved':'notice');
  }
- if(!started)button(row(root),host()?'Resume hosting':'Reconnect to lead',resume,'primary');
+ if(!started&&!(g?.final&&!station.pending.length&&!host()))button(row(root),host()?'Resume hosting':'Reconnect to lead',resume,'primary');
  if(approval){
   add(root,'b','Check the number on the manager’s screen');add(root,'div',approval,'code');
   const proof=approval,bar=row(root);
@@ -428,6 +435,10 @@ function render(){
 }
 job(async()=>{
  const file=await native('load');
- if(file){station=JSON.parse(file);if(station.game)validate(station.game);}
+ if(file){
+  station=JSON.parse(file);
+  if(station.game)validate(station.game);
+  if(host()&&station.binding&&!station.game.final)await pair('lead');
+ }
  render();
 });

@@ -930,6 +930,9 @@ function workspace(user){
      '<p>CoachIQ will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async()=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
+      const records=await Promise.all(['live','recovery','devicePlans','statBoards'].map(key=>getDocFromServer(doc(ref,key,id))));
+      if(records.some(s=>s.exists()))throw Error('A tracker or device plan already exists. Continue with the original setup.');
+      if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid)throw Error('Reopen this game.');
       const roster=gameRoster(lineup(directory.players,g.team));
       const data=matchup({format:'CoachIQ matchup 1',team:g.team,opponent:g.opponent,day:g.day,time:g.time,roster:roster.map(r=>r.jersey)});
       await nativeProgram('start',{value:JSON.stringify({data,binding:{program:ref.id,uid,fixture:id,site:g.site,roster}})});

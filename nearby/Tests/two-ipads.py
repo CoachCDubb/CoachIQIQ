@@ -47,6 +47,14 @@ with sync_playwright() as pw:
     a.locator('input[type=file]').set_input_files({'name':'game.json','mimeType':'application/json','buffer':json.dumps(file).encode()})
     expect(a.get_by_label('Our team')).to_have_value('Emberbay')
     tap(a,'Create game')
+    # Repeat the start via the school schedule and ensure account metadata
+    # never crosses the device link or leaves via the game share sheet.
+    a.evaluate('localStorage.clear()')
+    a.reload()
+    expect(a.get_by_text('Join game',exact=True)).to_be_visible()
+    event(a,'schedule',json.dumps({'data':file,'binding':{'uid':'private-id','program':'school','fixture':'abc','roster':[]}}))
+    tap(a,'Show join code')
+    expect(a.get_by_text('Saved on this iPad · Waiting for school sync')).to_be_visible()
     tap(b,'Join game')
     b.get_by_label('Game code').fill('123456789')
     tap(b,'Join')
@@ -106,7 +114,21 @@ with sync_playwright() as pw:
     tap(a,'Finish game');tap(a,'Save final');deliver()
     assert state(a)['game']==state(b)['game'] and state(a)['game']['final']
     tap(a,'Save game file')
-    assert a.evaluate('report.game.final')
+    assert a.evaluate('report.game.final') and 'private-id' not in a.evaluate('JSON.stringify(report)')
+    assert 'private-id' not in json.dumps(state(b))
+    g=state(a)['game']
+    def receipt(game,rev):
+        event(a,'receipt',json.dumps({'id':game,'rev':str(rev)}))
+    receipt('wrong',g['rev'])
+    receipt(g['id'],g['rev']-1)
+    expect(a.get_by_text('Final saved to school')).to_have_count(0)
+    tap(a,'Game options')
+    expect(a.get_by_text('Leave and clear this iPad')).to_have_count(0)
+    tap(a,'Back')
+    receipt(g['id'],g['rev'])
+    expect(a.get_by_text('Final saved to school')).to_be_visible()
+    a.reload()
+    expect(a.get_by_text('Final saved to school')).to_be_visible()
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

@@ -1501,6 +1501,36 @@ with sync_playwright() as pw:
     setup.get_by_text('Save changes',exact=True).tap()
     expect(setup).to_contain_text('Changes saved',timeout=15000)
     setup.get_by_text('Close',exact=True).tap()
+    # A signed-in school screen starts a linked native game. Simulate
+    # the protected native save and reconnect while the web app is open.
+    ipad=browser.new_page(has_touch=True,viewport={'width':1024,'height':768})
+    ipad.add_init_script("""window.webkit={messageHandlers:{program:{postMessage:async msg=>{
+      if(msg.op==='start')window.schedule=JSON.parse(msg.value);
+      if(msg.op==='pull'&&window.saved&&msg.uid===saved.binding.uid&&msg.program===saved.binding.program)return JSON.stringify(saved);
+      if(msg.op==='receipt')window.receipt=msg;
+      if(msg.op==='notice')window.notice=msg;
+      return '';
+    }}}}""")
+    ipad.goto(url)
+    provision(ipad,'ipad-test@example.org')
+    ipad.tap('nav [data-id="Game Day"]')
+    ipad.tap('[data-act=ipad-game]')
+    ipad.tap('#editor form button')
+    ipad.wait_for_function('!!window.schedule',timeout=10000)
+    ipad.context.set_offline(True)
+    ipad.evaluate("""()=>{
+      const {data,binding}=schedule;
+      window.saved={binding,role:'lead',game:{...data,id:'court',manager:['dreb'],rev:2,period:1,plan:1,line:0,final:true,
+       events:[{id:'1'.repeat(32),kind:'fg',time:1,period:1,side:0,player:'00',made:true,value:3,void:false,by:'lead'}]}};
+      window.dispatchEvent(new Event('coachSync'));
+    }""")
+    assert not ipad.evaluate('!!window.receipt')
+    ipad.context.set_offline(False)
+    ipad.wait_for_function('window.receipt?.rev==="2"',timeout=45000)
+    ipad.tap('nav [data-id=History]')
+    expect(ipad.locator('.fixture').first).to_contain_text('East')
+    expect(ipad.locator('.fixture [data-act=shared]').first).to_have_text('Box score')
+    ipad.close()
     # Owner can back out, remove just one duplicate, and explicitly remove a final.
     removal=browser.new_page(has_touch=True,viewport={'width':1024,'height':768})
     removal.goto(url)
