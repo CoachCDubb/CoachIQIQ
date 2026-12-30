@@ -13,7 +13,7 @@ import {walkthrough} from './competition.js';
 import {applyBrand,brand,brandEditor} from './branding.js';
 import {seasonSetup,setupStore} from './season-setup.js';
 import {center} from './center.js';
-import {staffRoute,connection,finder,pendingCounts,gameFilter,toolWords} from './launch.js';
+import {staffRoute,connection,finder,pendingCounts,gameFilter,toolWords,matchupTime} from './launch.js';
 import {trends} from './objective-view.js';
 import {pairingScreen} from './pairing.js';
 import {managerRoute} from './manager-data.js';
@@ -282,7 +282,7 @@ function workspace(user){
    return {label,run(){
     const latest=games.find(row=>row.id===g.id);
     const next=primary(latest);
-    if(next&&next[0]===label&&next[1]===act&&latest.team===g.team&&latest.opponent===g.opponent&&latest.day===g.day)return perform({act,id:g.id});
+    if(next&&next[0]===label&&next[1]===act&&latest.team===g.team&&latest.opponent===g.opponent&&latest.day===g.day&&latest.time===g.time)return perform({act,id:g.id});
     if(active?.id===programId&&latest)showGame(g.id);
    }};
   });
@@ -620,7 +620,7 @@ function workspace(user){
     if(head&&options.basketball)html+=setting('Teams','Competition setup','Check rosters and prepare iPads. Use Season setup to import roster and schedule documents.',btn('Competition setup','launch','','primary')+(teams.length?btn('Season setup','onboard'):''));
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
-     pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option '+(g===preferred?'selected ':'')+'value="'+safe(g.id)+'">'+safe(g.day+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
+     pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option '+(g===preferred?'selected ':'')+'value="'+safe(g.id)+'">'+safe(matchupTime(g)+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
     html+=setting('Settings','This device','Change screen colors or check whether this iPad can save games without Wi-Fi.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
     if(options.basketball)html+=setting('Game Day','Coach help','Learn a task or rehearse without changing a score. Use the walkthrough to check your own program.',btn('Video lessons','lessons')+btn('Try a practice game','rehearse')+btn('Program walkthrough','walkthrough'));
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));

@@ -1,3 +1,5 @@
+import {tip,byTip} from './tip.js';
+
 // Links identify a schedule entry only. Membership and the game list must
 // both be confirmed by the server before resolving a link.
 export function staffRoute(hash){
@@ -5,6 +7,10 @@ export function staffRoute(hash){
  return match?{program:match[1],game:match[2]}:null;
 }
 // Match calendar days in UTC so a late game never moves to the next day.
+const dayLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+export function matchupTime(g){
+ return [dayLabel.format(new Date(g.day)),tip(g.time)].filter(Boolean).join(' · ');
+}
 const monthName=new Intl.DateTimeFormat('en-US',{month:'long',timeZone:'UTC'});
 export function gameFilter(query,day){
  const terms=query.toLowerCase().replace(/,/g,' ').trim();
@@ -27,7 +33,7 @@ export function gameFilter(query,day){
 }
 export function searchGames(games,query,day){
  const group=g=>g.us!=null?2:g.day<day?1:0;
- return games.filter(gameFilter(query,day)).sort((a,b)=>group(a)-group(b)||(group(a)===0?a.day.localeCompare(b.day):b.day.localeCompare(a.day))||a.id.localeCompare(b.id));
+ return games.filter(gameFilter(query,day)).sort((a,b)=>group(a)-group(b)||(group(a)===0?byTip(a,b):byTip(b,a))||a.id.localeCompare(b.id));
 }
 export function connection(status,online){
  if(!online)return {label:'Offline',note:'Keep this tab open. Reconnect before changing assignments or posting a final.'};
@@ -72,8 +78,8 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
    const button=document.createElement('button');
    const name=document.createElement('strong'),meta=document.createElement('small'),state=document.createElement('b');
    name.textContent=g.opponent;
-   meta.textContent=g.team+' · '+g.day+' · '+g.site;
-   state.textContent=g.us!=null?g.us+'–'+g.them:g.crew?'Shared stats':g.day===day?'Today':'Scheduled';
+   meta.textContent=[g.team,matchupTime(g),g.site].filter(Boolean).join(' · ');
+   state.textContent=g.us!=null?g.us+'–'+g.them:g.day===day?'Today':g.day<day?'No final':'Scheduled';
    button.append(name,meta,state);
    button.onclick=()=>{modal.close();open(g.id);};
    const action=quick(g);
@@ -82,7 +88,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
    row.className='found-actions';
    jump.className='primary';
    jump.textContent=action.label;
-   jump.setAttribute('aria-label',action.label+' · '+g.team+' vs '+g.opponent+' · '+g.day);
+   jump.setAttribute('aria-label',action.label+' · '+g.team+' vs '+g.opponent+' · '+matchupTime(g));
    jump.onclick=()=>{modal.close();action.run();};
    row.append(button,jump);
    list.append(row);
@@ -90,7 +96,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
   if(found.length>limit){
    const more=document.createElement('button');
    more.textContent='Show more games · '+(found.length-limit)+' remaining';
-   more.onclick=()=>{const next=limit;limit+=16;render();const row=list.children[next];(row.querySelector('button')||row).focus();};
+   more.onclick=()=>{const next=limit;limit+=16;render();const row=list.children[next];(row?.querySelector('button')||row||input).focus();};
    list.append(more);
   }
  }
