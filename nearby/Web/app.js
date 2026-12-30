@@ -222,7 +222,7 @@ function manage(){
  const d=sheet('Game options');
  if(station.game){
   add(d,'strong',[station.game.day,station.game.time,station.game.team+' vs '+station.game.opponent].filter(Boolean).join(' · '));
-  add(d,'p',station.binding?'Open Program and stay signed in to your school to finish syncing.':'This game is stored on this iPad. Export before leaving. School records do not update automatically.');
+  add(d,'p',station.binding?'Open Program and stay signed in to your school to finish syncing.':'This game is stored on this iPad. Export before leaving. Check with the lead for school sync.');
   button(row(d),'Save game file',exportGame);
  }
  if(host()&&!station.game.final){
@@ -392,7 +392,7 @@ function render(){
  head.firstChild.textContent+=' · '+(host()?'Lead':'Manager');
  const g=station.game;
  const matched=online&&g&&(host()?ack?.rev===g.rev&&ack.pending===0:received&&!station.pending.length);
- add(head,'span',matched?'Synced · Update '+g.rev:online?'Syncing…':'Not connected',matched?'':'warn');
+ add(head,'span',matched?'Synced · Both iPads':online?'Syncing iPads…':'iPads disconnected',matched?'':'warn');
  button(head,'Game options',manage);
  const state=g&&board(g);
  if(g){

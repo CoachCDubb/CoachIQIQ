@@ -1,32 +1,44 @@
-# CoachIQ Nearby · Two-iPad pilot
+# CoachIQ · One app for two iPads
 
-Use this build in a scrimmage with a paper scorebook. The direct connection needs the native app installed on both iPads. The school site and its Home Screen shortcut still use internet sync. Deploying the website alone will not install Nearby.
+Use a fictional program and a paper scorebook for the first scrimmage. CoachIQ has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
 
-## Prepare the iPads
+## Before you travel
 
-Have someone with a Mac, Xcode and an Apple signing team install the same build on both devices. Use iPadOS 16 or later. For a managed school device, check with the device administrator.
+1. Confirm **LIVE 23D** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
+2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
+3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
+4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.
+5. On the manager iPad tap **Game Day → Join game**. Enter the nine digits from the lead. Compare the second number on both screens and tap **Numbers match** only if identical. Allow Local Network access on both iPads. Keep codes private.
 
-1. Open Xcode once, accept the license and install iOS support. Add your Apple account in Xcode settings. Install XcodeGen with Homebrew using `brew install xcodegen`.
-2. The downloaded source kit includes the bundled court screen. If building from the repository instead, run `npm ci --prefix foundation && node nearby/build.cjs` from the repository root, then `cd nearby`.
-3. In Terminal, in the folder containing project.yml, run `xcodegen generate && open CoachIQNearby.xcodeproj`.
-4. Select the CoachIQNearby target. In Signing & Capabilities select your team and automatic signing. Use a unique bundle identifier registered to your team. Connect each iPad in turn, trust the Mac, enable Developer Mode if prompted, select the iPad as the destination and press Run. A development build can expire. TestFlight distribution requires Apple Developer Program membership.
+## At the gym
 
-## Set up one game
+- Keep Wi-Fi and Bluetooth switched on. You can disconnect from the gym network and turn off cellular and Personal Hotspot. The direct connection carries plays even when neither device has internet.
+- Wait for **Synced** on both. On the lead tap **Set our starting five**. Select five jerseys and confirm. Select the team and jersey before each stat. The team stays selected. A stat without a jersey goes to the team only.
+- Use **Change five** after substitutions. The lead can reassign stats in **Game options** and correct the play log with **Undo**. Wait for both iPads to sync before changing the five, duties or period.
+- **Synced** refers to the two iPads. **Saved on this iPad · Waiting for school sync** means the school account is behind. Keep scoring. The lead retries automatically when online, signed in with the same program open.
+- If the iPads separate, plays wait locally. Keep both apps open. If the link does not return, use **Game options → Pair again** on both and enter the new code. After a restart use the lead’s new code and **Reconnect to lead** on the manager. Never enter a waiting play twice. If duties, period or lineup changed, compare the play with your book before discarding or correcting it.
 
-1. Optional before leaving school, open a scheduled game that has no shared tracker. Choose **More → Save for nearby iPads → Save matchup**. Store the file locally on the lead iPad in Files. It carries the teams, date, time and up to 20 jersey numbers. Player names and staff credentials stay out of the file.
-2. Leave Wi-Fi and Bluetooth switched on in Settings. No router, Wi-Fi network, cellular service or personal hotspot should be needed. For a real test disconnect both from networks, disable cellular data and turn off Personal Hotspot. Allow Local Network access when prompted. Keep both apps in front and both devices charged.
-3. Lead taps **Host game**. Load the matchup file or type the teams and jerseys. Check what the manager will record for both teams. Tap **Create game**.
-4. Manager taps **Join nearby game** and types the nine digits on the lead iPad. Compare the second number on both screens. Lead taps **Numbers match** only if identical. Keep codes private.
-5. Wait for **Synced** on both. Lead taps **Set our starting five**, selects five jerseys and confirms. Tap a team, jersey and stat for each play. Choosing no jersey gives the stat to the team only. The team stays selected. Select the jersey again for each play.
-6. Lead uses **Change five** before recording plays for a new group. **Game options → Apply duties** changes responsibilities when synced. The lead can correct the play log with **Undo**. Use **Next period** after comparing scores.
+## Finish and check
 
-## Test the connection and finish
+1. Check both box scores and logs against paper. Manager taps **Ready for final**. Lead taps **Finish game → Save final**. Wait for FINAL on both.
+2. Use **Save game file → Save to Files** on both iPads. The JSON file is for review. There is no in-app file restore. Protect it like a school record.
+3. Reconnect the lead to the internet. Keep the app open. If necessary open **Program**, sign back in and select the original school. Return to **Game Day** and wait for **Final saved to school**. A long game can take several minutes. Check **Program → History → Box score** and season player totals. Do not enter a separate score.
+4. Only after verification, clear the manager’s copy in **Game options**. The lead can replace a confirmed final when starting the next game. If sync is blocked, keep the app installed and both game copies intact. Check the original account and school game before trying again.
 
-- Have the manager record a rebound. Check both box scores. Move out of range or close the manager app for a test. While disconnected record one play per device with the same five. Wait for both to sync and verify each appears exactly once. Never re-enter a waiting play just because the score has not changed.
-- If pairing stalls, keep both game copies. Lead uses **Game options → Pair again** or **Resume hosting**. Manager uses **Pair again** or **Reconnect to lead** with the new code. After a restart repeat pairing on both iPads. Check Settings → Privacy & Security → Local Network if discovery fails.
-- A change of five, period or duties can leave an earlier play waiting for review. Compare the paper book and log first. Save the game file before discarding. Discard removes a queued play. It does not restore a missing play to its original lineup. Record any discrepancy separately. Avoid changing lineups while plays are waiting.
-- Check the score, both teams’ totals, player credits and the play log against paper. Manager taps **Ready for final**. Lead taps **Finish game → Save final**. Wait for both iPads to show FINAL and the same score. Use **Save game file → Save to Files** on both before clearing either. Protect these files like school records.
-- One game is stored per device. The JSON export is for review, with no in-app restore yet. The app excludes its internal save from device backup. Do not delete or reinstall during a game. A lost lead or a missing manager can prevent a synced final. Keep the paper book.
+**Host local game** is for unlinked games. It never uploads to school. The full Program screen needs internet. The direct game is designed for one lead and one manager. Both are required to finish. There is one local game per device. A lost lead device or unresolved server conflict can prevent completion. Keep a paper book until physical device testing passes.
+
+## Mac installation for the pilot
+
+The website and the native app are released separately. Deploy the verified school build to coachiq-production-33346 first. The app is pinned to that school origin. TestFlight requires a signed distribution build and an Apple Developer team. No TestFlight invitation has been issued by this build.
+
+1. Install Xcode with iOS support. Add your Apple account in Xcode settings. Use iPadOS 16 or later and check school device restrictions.
+2. Download the **CoachIQ-Mac-project** artifact from the successful **CoachIQ iPad** GitHub Actions run. Extract it and open **CoachIQNearby.xcodeproj**. The project retains its internal name for compatibility. The Home Screen label is **CoachIQ**.
+3. Select the CoachIQNearby app target and **Signing & Capabilities**. Choose automatic signing and your team. Set a unique bundle identifier for your team if required. Connect an iPad, trust the Mac, enable Developer Mode if prompted, select the device and press Run. Repeat for the other iPad. Development builds can expire.
+4. If building from source instead of the artifact, install XcodeGen with Homebrew. From the repository root run `npm ci --prefix foundation && node nearby/build.cjs`, then `cd nearby && xcodegen generate && open CoachIQNearby.xcodeproj`. The source kit already includes the bundled App/Court.html and starts in the nearby folder.
+
+## What to verify before competition
+
+With both radios on and both devices disconnected from networks, record a made shot on the lead and a rebound on the manager. Compare scores and player credits. Interrupt the link, restore it, and verify each waiting play arrives once. Correct a play, substitute, advance a period and finish offline. Reconnect only the lead. Check one final, one box score and the correct player credits on a laptop. Confirm the same final survives reopening the app. Check real device discovery, range, interruptions, files and school account access separately from automated checks.
 
 ## Coach → Best five
 
@@ -36,8 +48,3 @@ Compare groups that actually played together. Set the five before tipoff and upd
 - **Scoring margin** compares points scored minus points allowed, including free throws in Nearby. Five attempts per team are needed to rank. Longer shifts have more chances to build a lead.
 - **Rebounding** compares our share of all recorded rebounds, with five boards needed to rank. Record both teams’ rebounds for a fair comparison.
 
-## Scope and verification
-
-This pilot covers one lead and one manager, period changes, core box-score stats, substitutions and lineup comparisons. Keep using the scoreboard for time. There is no shot chart or automatic school upload in Nearby. Enter the final score manually in the school schedule. Do not run a second school tracker for the same game. Nearby player stats do not populate school season totals.
-
-From the repository root after building, run `npm --prefix nearby test` and `python nearby/Tests/two-ipads.py` with Playwright and Chromium available. The page test replaces the Apple transport and file bridge. Only a physical rehearsal can verify discovery, permissions, background interruptions and radio range. Verify both devices without internet before relying on this in competition.
