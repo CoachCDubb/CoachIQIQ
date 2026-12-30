@@ -30,14 +30,20 @@ export function installOutsideTap(back){
  window.addEventListener('blur',clear);
  document.addEventListener('pointercancel',clear,true);
  document.addEventListener('contextmenu',clear,true);
+ function begin(event){
+  const d=event.target;
+  if(event.button===0&&d.matches?.('dialog[open]')&&outside(d,event))
+   start={dialog:d,id:event.pointerId,x:event.clientX,y:event.clientY};
+ }
  document.addEventListener('pointerdown',event=>{
   clear();
-  const d=event.target;
-  if(event.isPrimary&&event.button===0&&d.matches?.('dialog[open]')&&outside(d,event))
-   start={dialog:d,id:event.pointerId,x:event.clientX,y:event.clientY};
+  if(event.isPrimary)begin(event);
  },true);
+ // WebKit can deliver mousedown without pointerdown after a touchscreen tap.
+ // Never restart a completed touch on its compatibility mouse events.
+ document.addEventListener('mousedown',e=>{if(!start)begin(e);},true);
  function moved(e){
-  return e.pointerId!==start.id||Math.hypot(e.clientX-start.x,e.clientY-start.y)>10;
+  return (start.id!=null?e.pointerId!==start.id:e.pointerType!=='mouse')||Math.hypot(e.clientX-start.x,e.clientY-start.y)>10;
  }
  document.addEventListener('pointermove',e=>{if(start&&!start.up&&moved(e))clear();},true);
  document.addEventListener('pointerup',e=>{
