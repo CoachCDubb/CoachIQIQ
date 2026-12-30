@@ -814,24 +814,42 @@ function arrowControls(g){
   ${arrow('our',g.team,'M1 12 16 0v7h23v10H16v7Z')}
   ${arrow('opponent',g.opponent,'M39 12 24 0v7H1v10h23v7Z')}</div>`;
 }
+function teamRole(g){
+ const attack=g.draft.teamSide==='offense';
+ const icon=attack
+  ? '<circle cx="20" cy="20" r="17"/><path d="M3 20h34M20 3v34M8 8q15 12 0 24M32 8q-15 12 0 24"/>'
+  : '<path d="M20 3Q28 8 35 8v10q0 12-15 19Q5 30 5 18V8Q12 8 20 3Z"/><path d="M13 20l5 5 10-11"/>';
+ return `<div class="team-role" role="status" aria-atomic="true">
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">${icon}</svg>
+  <span class="role-team">${esc(g.team)}</span>
+  <b class="ball-role">${attack?'Offense':'Defense'}</b>
+ </div>`;
+}
 function scoreboard(g,a,score,live){
  const totals=g.finalScore||score;
- function team(name,stats,points,side){
-  const ball=live&&g.draft.teamSide===side;
-  return `<div class="score-team ${ball?'on-ball':''}"><small>${esc(name)}</small><strong>${points}</strong>
-   ${live?'<span class="ball-role">'+(ball?'Offense':'Defense')+'</span>':''}
+ function team(name,stats,points){
+  return `<div class="score-team"><small>${esc(name)}</small><strong>${points}</strong>
    <p>${stats.possessions} poss · ${stats.ppp==null?'—':stats.ppp.toFixed(2)} PPP</p></div>`;
  }
  return `<section class="scoreboard" aria-label="Scoreboard">
-  ${team(g.team,a.offense,totals.our,'offense')}
+  ${team(g.team,a.offense,totals.our)}
   <div class="period">${g.status==='completed'?'FINAL':esc(periodName(g))}${live?arrowControls(g)+stopProgress(g,a)+foulStatus(g):''}</div>
-  ${team(g.opponent,a.defense,totals.opponent,'defense')}</section>`;
+  ${team(g.opponent,a.defense,totals.opponent)}</section>`;
 }
 function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved here · rev ${g.revision}${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
  ${scoreboard(g,a,score,live)}${live&&g.showPlayClock?clockBar(g):''}
  ${live?`<section class="surface tracker" data-ball="${d.teamSide}">
+ <div class="tracker-heading">
+  <div class="role-strip" data-role="${d.teamSide}">
+   ${teamRole(g)}
+   ${button('Switch sides','side','','data-side="'+(d.teamSide==='offense'?'defense':'offense')+'"')}
+  </div>
+  <div class="side-switch" role="group" aria-label="Tracker tools">
+   ${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}
+   <button type="button" data-help-topic="tracking">Help</button>
+  </div>
+ </div>
  ${liveExtra(g)}
- <div class="tracker-heading"><div><span class="eyebrow">Current possession</span><h3>${d.teamSide==='offense'?'Our ball':'Opponent ball'}</h3><button type="button" class="quiet help-link" data-help-topic="tracking">Help</button></div><div class="side-switch" role="group" aria-label="Possession controls">${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}${button('Offense','side',d.teamSide==='offense'?'active':'','data-side="offense" aria-pressed="'+(d.teamSide==='offense')+'"')}${button('Defense','side',d.teamSide==='defense'?'active':'','data-side="defense" aria-pressed="'+(d.teamSide==='defense')+'"')}</div></div>
  ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${boardBar(g)}${freeThrowControls(g)}
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
@@ -1244,8 +1262,10 @@ function teamBanner(side){
  return `<div class="court-team ${ours?'home-court':'away-court'}"><small>${ours?'OUR TEAM · OFFENSE':'OPPONENT · OUR DEFENSE'}</small><strong>${esc(ours?current.team:current.opponent)}</strong></div>`;
 }
 function shotBoard(draft){
- if(!B.config(current).players)return teamBanner(draft.teamSide)+'<p>Tap the shot location.</p><div class="shot-board court-only"><div id="shotSurface">'+court()+'</div></div>';
- return `${teamBanner(draft.teamSide)}
+ const heading=`<div class="role-strip shot-role" data-role="${draft.teamSide}">${teamRole(current)}
+  <div class="shot-for">Shooting<b>${esc(draft.teamSide==='offense'?current.team:current.opponent)}</b></div></div>`;
+ if(!B.config(current).players)return heading+'<p>Tap the shot location.</p><div class="shot-board court-only"><div id="shotSurface">'+court()+'</div></div>';
+ return `${heading}
  <p class="shot-guide">Drag a player and release on the court. Or tap a player, then tap the spot.</p>
  <div class="shot-board"><div class="shot-picker">
  ${playerChoices(draft.teamSide,'chart')}
