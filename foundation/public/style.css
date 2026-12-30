@@ -2335,3 +2335,12 @@ dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh
  body>header:has(#coachHelp:not([hidden])) b{width:100%}
  #coachHelp:not([hidden]){margin-left:0}
 }
+
+#view .fixture .match-actions button[data-act=delete]{color:#992614;background:#fff2ef;border:1px solid #ebaea3;min-height:46px}
+.remove-game strong{font-size:21px}
+.remove-game .when{margin-top:5px;color:var(--ink)}
+.remove-game label:not([hidden]){display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer}
+.remove-game input[type=checkbox]{width:26px;height:26px;flex-shrink:0;margin:0}
+.remove-game button{min-height:50px;font-size:18px}
+.remove-game .erase{background:#a72118;color:white;border-color:transparent}
+.remove-game .erase:disabled{opacity:.48}

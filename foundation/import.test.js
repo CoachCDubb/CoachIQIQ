@@ -61,7 +61,7 @@ test('featured game preserves local dates, escapes names and separates recovery 
  assert.match(html,/East &lt;A>/);
  assert.match(html,/Start \/ resume.*Assign stats.*Game plan.*<details.*Cloud recovery/);
  assert.match(html,/Previous meetings · 1–0/);
- assert.doesNotMatch(html,/Remove/);
+ assert.match(html,/<\/details>.*Remove game/);
 });
 test('match controls follow access, assignment mode and final status',()=>{
  const limited={...workspace,head:false,can:()=>false};
@@ -74,7 +74,14 @@ test('match controls follow access, assignment mode and final status',()=>{
  const final=fixture({...match,crew:{},us:51,them:56},{...workspace,page:'History'});
  assert.match(final,/mark-L.*51–56/);
  assert.match(final,/Box score/);
- assert.doesNotMatch(final,/Assign stats|<details|Remove/);
+ assert.doesNotMatch(final,/Assign stats|<details/);
+ assert.match(final,/Remove game/);
+ for(const page of ['Home','Game Day','History']){
+  for(const game of [match,{...match,us:0,them:1,crew:{}}]){
+   assert.doesNotMatch(fixture(game,{...limited,page}),/Remove game/);
+   assert.equal(fixture(game,{...workspace,page}).split('Remove game').length,2);
+  }
+ }
  assert.match(fixture(match,{...workspace,page:'Game Day'}),/Remove/);
 });
 test('compact navigation keeps the three main pages first and respects staff permissions',()=>{

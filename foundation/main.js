@@ -1,3 +1,4 @@
+import {removeGame} from './remove-game.js';
 import {watchBoard,programBoard} from './board-settings.js';
 import {openFilm} from './film.js';
 import {byTip} from './tip.js';
@@ -1051,21 +1052,17 @@ function workspace(user){
      await batch.commit();
     });
    }
-   if(act==='delete'&&waiting()?.has(id)){
-    alert('Open Shared stats and check for unsent plays before removing this game.');return;
-   }
-   if(act==='delete'&&confirm('Remove this game, score, game plan and all cloud backups?')){
-    const batch=writeBatch(db);
-    batch.delete(doc(ref,'live',id));
-    batch.delete(doc(ref,'scouts',id));
-    batch.delete(doc(ref,'devicePlans',id));
-    if(games.find(g=>g.id===id)?.crew)batch.delete(doc(ref,'managerAccess',id));
-    if(games.find(g=>g.id===id)?.crew)batch.delete(doc(ref,'statBoards',id));
-    batch.delete(doc(ref,'games',id));
-    batch.delete(doc(ref,'recovery',id));
-    batch.delete(doc(ref,'playerLinks',id));
-    for(const slot of ['0','1','2'])batch.delete(doc(ref,'recovery',id,'history',slot));
-    await batch.commit();
+   if(act==='delete'&&p?.owner===uid){
+    const game=games.find(g=>g.id===id);
+    if(!game)return;
+    return removeGame(db,ref,game,()=>{
+     if(closed||active?.id!==ref.id||active.data().owner!==uid||auth.currentUser?.uid!==uid)return 'Only the program owner can remove this game.';
+     if(!navigator.onLine)return 'Reconnect to the internet before removing a game.';
+     const pending=waiting();
+     if(!pending)return 'Could not check for unsent plays. Check storage on this device first.';
+     if(pending.has(id))return 'Open Shared stats and sync the unsent plays on this device first.';
+     return '';
+    });
    }
    if(act==='decline')await deleteDoc(doc(ref,'requests',id));
    if(act==='remove'&&confirm('Remove this person from all program teams?'))await updateDoc(ref,{members:arrayRemove(id),['staff.'+id]:deleteField()});
