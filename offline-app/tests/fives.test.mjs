@@ -26,3 +26,11 @@ test('short runs do not displace qualified groups and unknown rebounds are omitt
  assert.deepEqual(rankFives(rows,'defense'),[]);
  assert.equal(rankFives(rows,'rebounds')[0].score,.5);
 });
+
+test('a free throw alone is visible in the margin but not ranked as a full shift',()=>{
+ const rows=sharedFives([{kind:'ft',side:0,made:true,value:1},{kind:'sub',side:0,five:['0','1','2','3','4']}]);
+ const [entry]=rankFives(rows,'margin');
+ assert.equal(entry.score,1);
+ assert.equal(entry.n,0);
+ assert.deepEqual(rankFives(rows,'offense'),[]);
+});

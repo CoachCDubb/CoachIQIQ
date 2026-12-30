@@ -51,7 +51,7 @@ export function rankFives(rows,key){
   const n=key==='margin'?Math.min(...r.samples):key==='rebounds'?sum(r.boards):r.samples[side];
   const score=key==='margin'?r.points[0]-r.points[1]:key==='rebounds'?r.boards[0]/n:r.production[side]/n;
   return {r,n,score};
- }).filter(x=>x.n>0).sort((a,b)=>Number(b.n>=5)-Number(a.n>=5)||
+ }).filter(x=>x.n>0||key==='margin'&&(sum(x.r.points)>0||sum(x.r.samples)>0)).sort((a,b)=>Number(b.n>=5)-Number(a.n>=5)||
    (side?a.score-b.score:b.score-a.score)||b.n-a.n||a.r.id.localeCompare(b.r.id));
 }
 const titles={offense:'Best offense',defense:'Best defense',margin:'Scoring margin',rebounds:'Rebounding'};

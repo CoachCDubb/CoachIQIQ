@@ -739,7 +739,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .alert-inbox .coach-card summary{min-height:44px;padding:12px 0;cursor:pointer;font-weight:650}
 .alert-inbox .coach-card p{font-size:16px}
 .alert-inbox>.actions{justify-content:space-between;margin-top:16px}
-.pulse>.primary{margin-top:12px}
+.pulse>.primary{margin-top:12px;position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 5px white}
 @media(max-width:520px){
  .coach-tools{grid-template-columns:1fr 1fr}
  .coach-tools button.primary{grid-column:1/-1;grid-row:1}
