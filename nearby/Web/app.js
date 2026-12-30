@@ -6,6 +6,7 @@ const main=document.querySelector('main');
 const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let station=null,online=false,ack=null,code='',message='',side=0,player='',view='Entry',approval='',compare='',problem='',started=false;
+let schoolNote="",wake;
 let inFlight=null,received=false;
 let chain=Promise.resolve(),ui={open:true},activeSheet;
 function job(fn){
@@ -15,6 +16,10 @@ const host=()=>station?.role==='lead';
 async function save(next){
  await native('save',next?JSON.stringify(next):'');
  station=next;
+ if(next?.binding&&next.published!==next.game.rev){
+  clearTimeout(wake);
+  wake=setTimeout(()=>native('sync').catch(()=>{}),400);
+ }
 }
 function offline(){
  online=false;received=false;ack=null;inFlight=null;approval=compare='';
@@ -71,6 +76,34 @@ async function handle(packet){
  }
 }
 window.receive=(type,value)=>job(async()=>{
+ if(type==='schedule'){
+  if(station){message='There is already a game here. Finish and save it before opening another.';render();return;}
+  const {data,binding}=JSON.parse(value);
+  const fixture=matchup(data);
+  const d=sheet(fixture.team+' vs '+fixture.opponent);
+  add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
+  const selected=chooseDuties(d,['oreb','dreb','foul']),bar=row(d);
+  button(bar,'Cancel',()=>d.close());
+  button(bar,'Show join code',async()=>{
+   if(station||activeSheet!==d)return;
+   const game=create(id(),fixture.team,fixture.opponent,fixture.roster,selected());
+   game.day=fixture.day;game.time=fixture.time;
+   await save({role:'lead',game,binding,pending:[],ready:null});
+   d.close();await pair('lead');render();
+  },'primary');
+  return;
+ }
+ if(type==='receipt'||type==='notice'){
+  const data=JSON.parse(value);
+  if(!station?.binding||station.game.id!==data.id)return;
+  if(type==='notice')schoolNote=data.value;
+  else {
+   const revision=Number(data.rev);
+   if(!Number.isSafeInteger(revision)||revision>station.game.rev||revision<=(station.published??-1))return;
+   await save({...station,published:revision});schoolNote='';
+  }
+  render();return;
+ }
  if(!station)return;
  if(type==='connected'){
   offline();online=true;message='';problem='';
@@ -172,14 +205,17 @@ function resume(){
 }
 async function leave(){
  await native('stop');await save(null);offline();started=false;
- message=problem=code=player='';view='Entry';side=0;ui={open:true};render();
+ schoolNote=message=problem=code=player='';view='Entry';side=0;ui={open:true};render();
 }
-function exportGame(){return native('export',JSON.stringify({format:'CoachIQ Nearby 1',...station}));}
+function exportGame(){
+ const {binding,...local}=station;
+ return native('export',JSON.stringify({format:'CoachIQ Nearby 1',...local}));
+}
 function manage(){
  const d=sheet('Game options');
  if(station.game){
   add(d,'strong',[station.game.day,station.game.time,station.game.team+' vs '+station.game.opponent].filter(Boolean).join(' · '));
-  add(d,'p','This game is stored on this iPad. Export before leaving. School records do not update automatically.');
+  add(d,'p',station.binding?'Open Program and stay signed in to your school to finish syncing.':'This game is stored on this iPad. Export before leaving. School records do not update automatically.');
   button(row(d),'Save game file',exportGame);
  }
  if(host()&&!station.game.final){
@@ -194,7 +230,10 @@ function manage(){
  const bar=row(d);
  button(bar,'Back',()=>d.close());
  button(bar,'Pair again',()=>{d.close();return resume();});
- if(!station.pending.length)button(row(d),'Leave and clear this iPad',()=>{
+ if(station.binding&&(!station.game.final||station.published!==station.game.rev)){
+  add(d,'p','Keep this copy until the final is saved to school.');
+  button(row(d),'Retry school sync',()=>{d.close();return native('sync');});
+ }else if(!station.pending.length)button(row(d),'Leave and clear this iPad',()=>{
   decision('Clear this game?','This deletes this iPad’s copy. Save a game file first. It cannot be undone.','Clear local copy',async()=>{
    if(station.pending.length)throw Error('Send pending plays before leaving.');
    await leave();
@@ -294,6 +333,10 @@ function stats(root,g,state){
 }
 function status(root){
  const g=station.game;
+ if(station.binding){
+  const published=station.published===g.rev;
+  add(root,'strong',published?(g.final?'Final saved to school':'Saved to school'):schoolNote||'Saved on this iPad · Waiting for school sync',published?'saved':'notice');
+ }
  if(!started)button(row(root),host()?'Resume hosting':'Reconnect to lead',resume,'primary');
  if(approval){
   add(root,'b','Check the number on the manager’s screen');add(root,'div',approval,'code');
@@ -326,16 +369,18 @@ function status(root){
 }
 function render(){
  main.replaceChildren();
- const head=add(main,'header');add(head,'strong','CoachIQ  /  Nearby');
+ const head=add(main,'header');add(head,'strong','CoachIQ  /  Game Day');
  if(message)add(main,'div',message,'notice');
  if(!station){
   const home=row(main,'home');
   const panel=add(home,'section');
   add(panel,'small','BASKETBALL   /   TWO IPADS');
-  add(panel,'h1','Keep score together.');
+  add(panel,'h1','Join your coach.');
   add(panel,'p','Turn on Wi-Fi and Bluetooth. No router or internet needed. Allow Local Network access on both iPads.');
-  button(row(panel),'Host game',setup,'primary');button(row(panel),'Join nearby game',join);
-  add(panel,'p','Local games only. Save a game file before clearing this iPad.');return;
+  button(row(panel),'Join game',join,'primary');
+  add(panel,'p','Lead coach? Open Program, choose your scheduled game and tap Two iPads.');
+  button(row(panel),'Host local game',setup);
+  add(panel,'p','Local games stay on this iPad. Only scheduled games started from Program sync to school.');return;
  }
  head.firstChild.textContent+=' · '+(host()?'Lead':'Manager');
  const g=station.game;

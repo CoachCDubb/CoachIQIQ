@@ -1,3 +1,5 @@
+import {autoPublish,inApp,nativeProgram} from './ipad-sync.js';
+import {gameRoster} from './rotation.js';
 import {matchup} from '../nearby/Web/transfer.js';
 import {removeGame} from './remove-game.js';
 import {watchBoard,programBoard} from './board-settings.js';
@@ -129,9 +131,16 @@ function login(create=false){
  };
  el('switch').onclick=()=>{say('');login(!create);};
  click('pairBench',async()=>{
+  if(inApp())return nativeProgram('court');
   try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
   catch{return 'This iPad could not connect. Check Wi-Fi and try Pair iPad again. If it still fails, ask your CoachIQ administrator to check Anonymous sign-in.';}
  });
+ if(inApp()){
+  el('google').hidden=true;
+  el('google').nextElementSibling.textContent='Use your CoachIQ email and password';
+  el('pairBench').textContent='Join game on this iPad';
+  el('pairBench').previousElementSibling.querySelector('p').textContent='No sign-in needed. Enter the code from the lead iPad.';
+ }
  click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
  submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
  if(!create)click('reset',async()=>{
@@ -242,6 +251,7 @@ function workspace(user){
  }
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
+ const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid?active.id:null);
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
  const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
  function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
@@ -910,6 +920,22 @@ function workspace(user){
     }
    }
    if(act==='trends'&&allowed(p,uid,'results'))return trends(games,p,filter);
+   if(act==='ipad-game'&&inApp()&&p.owner===uid&&sportOf(p)==='basketball'){
+    const g=games.find(x=>x.id===id&&x.us==null);
+    if(!g)return;
+    if(g.crew?.ipad)return await nativeProgram('court');
+    if(g.crew)return;
+    edit('Two iPads · '+g.team+' vs '+g.opponent,
+     '<p>Use this iPad as the lead. On the other iPad, tap Join game. Both devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>'+
+     '<p>CoachIQ will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async()=>{
+      const directory=await readDirectory(db,ref.id,p.teams);
+      if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
+      const roster=gameRoster(lineup(directory.players,g.team));
+      const data=matchup({format:'CoachIQ matchup 1',team:g.team,opponent:g.opponent,day:g.day,time:g.time,roster:roster.map(r=>r.jersey)});
+      await nativeProgram('start',{value:JSON.stringify({data,binding:{program:ref.id,uid,fixture:id,site:g.site,roster}})});
+     },'Set up two iPads');
+    return;
+   }
    if(act==='shared'){
     const game=games.find(g=>g.id===id);
     if(game?.crew)openShared(db,active.id,game,p,uid,()=>perform({act:'assign',id,live:true}));
@@ -917,7 +943,7 @@ function workspace(user){
    }
    if(act==='devices'||act==='assign'&&p.owner===uid){
     const game=games.find(g=>g.id===id);
-    if(!game||game.us!=null||sportOf(p)!=='basketball')return;
+    if(!game||game.crew?.ipad||game.us!=null||sportOf(p)!=='basketball')return;
     const program=active.id;
     const setup=openDevices(db,program,game,p,uid,role=>{
      if(closed||active?.id!==program||auth.currentUser?.uid!==uid)return;
@@ -1149,7 +1175,7 @@ function workspace(user){
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
   help.hidden=true;help.onclick=()=>coachHelp();
-  closed=true;unsubscribe();clear();view.onclick=null;
+  closed=true;stopPublishing();unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
 }

@@ -42,12 +42,12 @@ with sync_playwright() as pw:
         raise AssertionError('Messages did not settle')
     def state(page):
         return page.evaluate('JSON.parse(localStorage.station)')
-    tap(a,'Host game')
+    tap(a,'Host local game')
     file={'format':'CoachIQ matchup 1','team':'Emberbay','opponent':'Flintvale','day':'2027-01-01','roster':['00']+list(map(str,range(1,20)))}
     a.locator('input[type=file]').set_input_files({'name':'game.json','mimeType':'application/json','buffer':json.dumps(file).encode()})
     expect(a.get_by_label('Our team')).to_have_value('Emberbay')
     tap(a,'Create game')
-    tap(b,'Join nearby game')
+    tap(b,'Join game')
     b.get_by_label('Game code').fill('123456789')
     tap(b,'Join')
     event(b,'connected');event(a,'connected');deliver()

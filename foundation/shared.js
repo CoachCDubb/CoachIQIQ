@@ -87,7 +87,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  const names=[game.team,game.opponent],crew=game.crew;
  const boardStore=preferences([uid,program],game.id,boardDefaults(db,uid,program,p.owner===uid));
  if(!p.owner&&crew.colors)applyBrand(panel,crew.colors);
- const can=key=>game.us==null&&crew[['clock','timeout'].includes(key)?'period':key]===uid&&contributor(p,uid);
+ const can=key=>!crew.ipad&&game.us==null&&crew[['clock','timeout'].includes(key)?'period':key]===uid&&contributor(p,uid);
  const lead=()=>can('period')&&allowed(p,uid,'results');
  const keys=Object.keys(categories).filter(can);
  const goals=crew.goals||[],mine=goals.filter((g,i)=>can('goal'+i));
@@ -240,9 +240,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(!gameSettings.hidden&&state&&reviewScore){reviewScore(gameCheck(state,crew),names,source);refreshBook();}
  });
  let stopScreen=game.us==null?screenControl(panel,gameSettings):null;
- config.hidden=!(stopScreen||lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
+ config.hidden=!(stopScreen||lead()||can('playClock')||!crew.ipad&&assign&&p.owner===uid&&game.us==null);
  config.setAttribute('aria-expanded','false');
- if(assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
+ if(!crew.ipad&&assign&&p.owner===uid&&game.us==null)tap(gameSettings,'Assign stats',()=>{
   if(atRisk()||!source?.data||source.cached||!navigator.onLine){note('Reconnect and sync before reassigning stats.');return;}
   panel.close();assign();
  }).dataset.assign='yes';
