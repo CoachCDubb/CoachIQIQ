@@ -95,6 +95,9 @@ with sync_playwright() as pw:
     expect(page.locator("#status")).to_contain_text("Connected")
     expect(page.locator('.row')).to_contain_text('East')
     page.tap('nav [data-id=Settings]')
+    page.fill('#settings-filter','How do I make the buttons bigger?')
+    expect(page.locator('[data-act=larger]')).to_be_visible()
+    page.tap('#resetSettings')
     page.tap('[data-act=coach-board]')
     board=page.locator('dialog.cb-editor')
     expect(board).to_contain_text('Sample preview')
@@ -196,6 +199,13 @@ with sync_playwright() as pw:
     for query,target in [('How do I upload my roster?', 'Season setup'),('import schedule','Season setup'),('pair ipad','Settings'),('video','Film Room in History'),('help','Program walkthrough')]:
         page.get_by_label('Search all teams').fill(query)
         expect(page.locator('.finder-links')).to_contain_text(target)
+    page.get_by_label('Search all teams').fill('12/1/26 East')
+    quick=page.locator('.found-actions .primary')
+    expect(quick).to_have_text('Start / resume')
+    quick.tap()
+    expect(page.locator('#editor')).to_contain_text('Scoring on one iPad')
+    page.keyboard.press('Escape')
+    page.tap('[data-act=find]')
     page.get_by_label('Search all teams').fill('East Varsity')
     page.locator('.finder-results button').first.tap()
     expect(page.locator('.found-game')).to_contain_text('East')
@@ -496,6 +506,10 @@ with sync_playwright() as pw:
     review.select_option('#filter','Varsity')
     review.fill('#search','missing')
     expect(review.locator('#historyRows')).to_contain_text('No results')
+    review.tap('#resetHistory')
+    expect(review.locator('#filter')).to_have_value('')
+    expect(review.locator('#search')).to_have_value('')
+    review.select_option('#filter','Varsity')
     review.fill('#search','east')
     expect(review.locator('#historyRows .counts')).to_contain_text('8.0')
     review.tap('[data-act=season]')
@@ -853,7 +867,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20G')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 20H')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -873,7 +887,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 20G\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 20H\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))

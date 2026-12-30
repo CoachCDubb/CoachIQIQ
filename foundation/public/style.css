@@ -2314,3 +2314,24 @@ dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh
 .coach-large .shared-board :is(.station-tips,.my-stats summary,.stat-warning,.station-check p,.station-stamp){font-size:17px}
 .coach-large .shared-board :is(.play-receipt,.entry-shortcuts,.device-head) button{font-size:16px;min-height:46px}
 .coach-large .devices .stat-choices label,.coach-large #editor :is(input:not([type=checkbox]),select,button){font-size:18px;min-height:52px}
+
+/* Coach shortcuts */
+#sizeToggle{width:auto;margin:0;min-height:46px;padding:8px 14px;color:white;background:#183958;border:1px solid #7792af;font-size:15px}
+#sizeToggle[aria-pressed=true]{background:#fff;color:#102942}
+#coachHelp[hidden]+#sizeToggle{display:none}
+#coachHelp:not([hidden])~#theme{margin-left:0}
+#view #resetSettings{width:auto;margin:0}
+#view .settings-title input{margin-left:auto}
+.found-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,30%);align-items:stretch;gap:6px}
+.finder-results .found-actions .primary{display:block;text-align:center;line-height:1.25;white-space:normal;padding:10px}
+.coach-large :is(.game-finder,.sign-card,.pair-entry,.playbook) :is(button,input){font-size:18px;min-height:52px}
+.coach-large .game-finder :is(small,b){font-size:16px}
+@media(max-width:700px){
+ body>header{flex-wrap:wrap}
+ #sizeToggle{font-size:14px;padding-inline:9px}
+ .found-actions{grid-template-columns:minmax(0,1fr) 108px}
+}
+@media(max-width:510px){
+ body>header:has(#coachHelp:not([hidden])) b{width:100%}
+ #coachHelp:not([hidden]){margin-left:0}
+}

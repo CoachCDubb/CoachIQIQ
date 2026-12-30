@@ -4,13 +4,30 @@ export function staffRoute(hash){
  const match=/^#game=([A-Za-z0-9]{20})\/([A-Za-z0-9]{20})$/.exec(hash);
  return match?{program:match[1],game:match[2]}:null;
 }
+// Match calendar days in UTC so a late game never moves to the next day.
+const monthName=new Intl.DateTimeFormat('en-US',{month:'long',timeZone:'UTC'});
+export function gameFilter(query,day){
+ const terms=query.toLowerCase().replace(/,/g,' ').trim();
+ const tokens=terms.split(/\s+/);
+ const named=/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})\b/.exec(terms);
+ const today=Date.parse(day);
+ return g=>{
+  const date=new Date(g.day),m=date.getUTCMonth()+1,d=date.getUTCDate(),y=date.getUTCFullYear();
+  if(!Number.isFinite(+date))return false;
+  if(named&&(d!==+named[2]||!monthName.format(date).toLowerCase().startsWith(named[1])))return false;
+  const delta=(date-today)/86400000;
+  const relative=delta===0?'today':delta===1?'tomorrow':delta===-1?'yesterday':'';
+  const value=[g.day,g.opponent,g.team,g.site,g.crew?'shared':'',g.us!=null?'final':'scheduled',relative,monthName.format(date)].join(' ').toLowerCase();
+  return tokens.every(t=>{
+   const numeric=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/.exec(t);
+   if(numeric)return +numeric[1]===m&&+numeric[2]===d&&(!numeric[3]||+numeric[3]===(numeric[3].length===2?y%100:y));
+   return value.includes(t);
+  });
+ };
+}
 export function searchGames(games,query,day){
- const tokens=query.toLowerCase().trim().split(/\s+/);
  const group=g=>g.us!=null?2:g.day<day?1:0;
- return games.filter(g=>{
-  const value=[g.day,g.opponent,g.team,g.site,g.crew?'shared':'',g.us!=null?'final':'scheduled',g.day===day?'today':''].join(' ').toLowerCase();
-  return tokens.every(t=>value.includes(t));
- }).sort((a,b)=>group(a)-group(b)||(group(a)===0?a.day.localeCompare(b.day):b.day.localeCompare(a.day))||a.id.localeCompare(b.id));
+ return games.filter(gameFilter(query,day)).sort((a,b)=>group(a)-group(b)||(group(a)===0?a.day.localeCompare(b.day):b.day.localeCompare(a.day))||a.id.localeCompare(b.id));
 }
 export function connection(status,online){
  if(!online)return {label:'Offline',note:'Keep this tab open. Reconnect before changing assignments or posting a final.'};
@@ -28,11 +45,11 @@ export function toolWords(query){
  return query.toLowerCase().replace(/\bwi[ -]?fi\b/g,'wifi').replace(/\bback up\b/g,'backup').replace(/\blog in\b/g,'sign in').split(/[^a-z0-9]+/).filter(w=>w&&!filler.has(w)).map(w=>Object.hasOwn(aliases,w)?aliases[w]:w);
 }
 
-export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
+export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>null){
  const modal=document.createElement('dialog');
  modal.className='game-finder';
  modal.setAttribute('aria-label','Find a game');
- modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Team, opponent, date or tool" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
+ modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Try a team, tomorrow, 3/14 or a task" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
  modal.querySelector('small').textContent=program+' · All teams';
  const input=modal.querySelector('input'),list=modal.querySelector('.finder-results');
  modal.querySelector('button').onclick=()=>modal.close();
@@ -59,12 +76,21 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{}){
    state.textContent=g.us!=null?g.us+'–'+g.them:g.crew?'Shared stats':g.day===day?'Today':'Scheduled';
    button.append(name,meta,state);
    button.onclick=()=>{modal.close();open(g.id);};
-   list.append(button);
+   const action=quick(g);
+   if(!action){list.append(button);continue;}
+   const row=document.createElement('div'),jump=document.createElement('button');
+   row.className='found-actions';
+   jump.className='primary';
+   jump.textContent=action.label;
+   jump.setAttribute('aria-label',action.label+' · '+g.team+' vs '+g.opponent+' · '+g.day);
+   jump.onclick=()=>{modal.close();action.run();};
+   row.append(button,jump);
+   list.append(row);
   }
   if(found.length>limit){
    const more=document.createElement('button');
    more.textContent='Show more games · '+(found.length-limit)+' remaining';
-   more.onclick=()=>{const next=limit;limit+=16;render();list.children[next]?.focus();};
+   more.onclick=()=>{const next=limit;limit+=16;render();const row=list.children[next];(row.querySelector('button')||row).focus();};
    list.append(more);
   }
  }

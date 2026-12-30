@@ -742,6 +742,7 @@ def exercise(browser, url):
     expect(page.locator(".bench-read")).to_contain_text("Season · 5 completed games")
     page.tap(".huddle-return [data-action=close]")
     tap("game-more")
+    expect(page.locator("[data-action=period]")).to_have_text("Start Quarter 2")
     tap("period")
     page.tap(".huddle-return [data-action=close]")
     tap("quick-entry")
