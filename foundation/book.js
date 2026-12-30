@@ -40,18 +40,22 @@ export function bookReminder(state,draft){
  if(result.differences.length)return 'Scorebook differs · '+result.differences.join('\n')+'\nCancel to review in Box score.';
  return result.missing.length?'Scorebook check incomplete. Cancel to finish in Box score.':'';
 }
-export function openBook(panel,read,draft=new Map()){
+export function openBook(panel,read,draft=new Map(),onDone=()=>{}){
  const sheet=add(panel,'dialog',null,'book-sheet');
  sheet.setAttribute('aria-label','Compare scorebook');
  const head=group(sheet,'book-head');
  add(head,'strong','Compare scorebook');
  button(head,'Done',()=>sheet.close());
  const {game}=read();
- add(sheet,'p','Enter points scored in each period, then the overall score. The last four rows are optional. Both sides are required for any row you use.');
+ add(sheet,'p','Use the official book. Enter points for each period separately, then the final running score. The last four rows are optional. Fill both teams or leave the whole row blank.');
  const grid=group(sheet,'book-grid');
  const status=add(sheet,'div',null,'book-result');
  status.setAttribute('role','status');
  const details=add(sheet,'div');
+ const jump=button(sheet,'Go to first issue',()=>{
+  const target=grid.querySelector('[aria-invalid=true]')||grid.querySelector('[data-missing]');
+  target?.focus();target?.select();
+ });
  const save=button(sheet,'Download comparison',()=>{
   const report=refresh();
   const a=add(sheet,'a');
@@ -92,6 +96,16 @@ export function openBook(panel,read,draft=new Map()){
   }
   const inputs=new Map([...cells].map(([k,v])=>[k,v.map(i=>i.value)]));
   const result=compareBook(rows,inputs);
+  for(const row of rows){
+   const values=inputs.get(row.label);
+   cells.get(row.label).forEach((input,i)=>{
+    const entered=values[i]!=='';
+    const wrong=entered&&(!/^\d{1,3}$/.test(values[i])||Number(values[i])!==row.values[i]);
+    input.setAttribute('aria-invalid',String(wrong));
+    input.toggleAttribute('data-missing',!entered&&(row.required||values.some(Boolean)));
+   });
+  }
+  jump.hidden=!result.differences.length&&!result.missing.length;
   const warning=bookStatus(state,game,source,navigator.onLine);
   const clear=!warning&&!result.differences.length&&!result.missing.length;
   status.dataset.match=String(clear);
@@ -105,7 +119,7 @@ export function openBook(panel,read,draft=new Map()){
  }
  sheet.refresh=refresh;
  window.addEventListener('offline',refresh);
- sheet.onclose=()=>{window.removeEventListener('offline',refresh);sheet.remove();};
+ sheet.onclose=()=>{window.removeEventListener('offline',refresh);sheet.remove();onDone();};
  panel.addEventListener('close',()=>sheet.close(),{once:true,signal:cleanupSignal(sheet)});
  refresh();sheet.showModal();
 }

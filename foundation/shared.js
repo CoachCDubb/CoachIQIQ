@@ -237,7 +237,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   gameSettings.hidden=!gameSettings.hidden;
   config.setAttribute('aria-expanded',String(!gameSettings.hidden));
   content.scrollTop=0;
-  if(!gameSettings.hidden&&state&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
+  if(!gameSettings.hidden&&state&&reviewScore){reviewScore(gameCheck(state,crew),names,source);refreshBook();}
  });
  let stopScreen=game.us==null?screenControl(panel,gameSettings):null;
  config.hidden=!(stopScreen||lead()||can('playClock')||assign&&p.owner===uid&&game.us==null);
@@ -280,7 +280,8 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   },'open-brief');
   brief.setAttribute('aria-haspopup','dialog');
  }
- const drawCourt=courtside({boardStore,add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
+ const manual=[new Set(),new Set()];
+ const drawCourt=courtside({manual,boardStore,add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  // Keep navigation accessible even far down the play log.
  panel.insertBefore(nav,receipt);
  const tools=add(entry,'div',null,'entry-tools');
@@ -369,8 +370,19 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   if(shot)pickShot(shot);
  }):null;
  locations.hidden=!can('spot');
- const reviewScore=lead()?checkPanel(gameSettings,add):null;
- const periodBar=add(gameSettings,'div',null,'device-tools');
+ const finishArea=add(gameSettings,'div',null,'finish-area');
+ gameSettings.prepend(finishArea);
+ finishArea.hidden=!lead();
+ const reviewScore=lead()?checkPanel(finishArea,add):null;
+ const periodBar=add(finishArea,'div',null,'device-tools');
+ const compare=()=>openBook(panel,()=>({state,game,source}),draftBook,refreshBook);
+ const bookButton=lead()?tap(periodBar,'Check scorebook',compare):null;
+ function refreshBook(){
+  if(!bookButton||!state)return;
+  const reminder=bookReminder(state,draftBook);
+  bookButton.classList.toggle('review-book',!!reminder);
+  bookButton.textContent=reminder?'Review scorebook':draftBook.size&&[...draftBook.values()].some(pair=>pair.some(Boolean))?'Scorebook matches':'Check scorebook';
+ }
  if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
   readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
  }
@@ -382,7 +394,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
  function openSwap(){
   const team=state.teams[side];
   if(team.five.size!==5)return note('Set the starting five in Rotation first.');
-  const numbers=new Set([...(side?[]:roster.map(p=>p.jersey)),...team.players.keys()]);
+  const numbers=new Set([...(side?[]:roster.map(p=>p.jersey)),...team.players.keys(),...manual[side]]);
   const dialog=quickSwap({panel,add,tap,jersey,name:names[side],five:team.five,numbers,label,apply(off,on){
    const current=state.teams[side].five;
    if(!can('sub')||!swapAllowed(current,off,on)||[...team.five].some(j=>!current.has(j))){
@@ -462,7 +474,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
      ...(seconds?{action:'overtime',seconds}:{})});
   }
   tap(periodBar,'Next period',()=>advance());
-  extraTime=add(gameSettings,'div',null,'extra-time');
+  extraTime=add(finishArea,'div',null,'extra-time');
   periodBar.before(extraTime);extraTime.hidden=true;
   add(extraTime,'strong','Tied · If regulation has ended, choose overtime');
   const options=add(extraTime,'div',null,'device-tools');
@@ -474,9 +486,9 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    if(audit.issues.length)return note('Check the play log · '+audit.issues.join(' · '));
    if(audit.running)return note('Pause the game clock before posting the final.');
    const reminder=bookReminder(state,draftBook);
-   if(reminder)audit.notes.unshift(reminder);
+   if(reminder)return compare();
    const revision=source.data.revision;
-   if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Confirm every station shows Synced · Plan '+crew.version+' · Revision '+revision+'. Post '+state.teams.map(t=>t.total.pts).join(' – ')+' and lock the shared box score? Unsynced plays cannot be added afterward.'))return;
+   if(!confirm((audit.notes.length?audit.notes.join('\n')+'\n\n':'')+'Post this final score?\n'+names.map((name,i)=>name+'  '+audit.sides[i].score).join('\n')+'\n\nCheck every iPad shows Synced. After posting, you cannot add plays.\nPlan '+crew.version+' · Revision '+revision))return;
    locked=true;entry.inert=true;
    try{await store.finish(revision);note('Final posted.');}
    catch(error){note(error.message==='Other tab'?'Check other tabs for pending plays. Reopen this game online before posting.':'Could not post. Check for new plays, access or connection changes. Review the score and retry.');}
@@ -583,7 +595,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    done.setAttribute('aria-label','Dismiss sync message');
   }
 
-  if(!gameSettings.hidden&&reviewScore)reviewScore(gameCheck(state,crew),names,source);
+  if(!gameSettings.hidden&&reviewScore){reviewScore(gameCheck(state,crew),names,source);refreshBook();}
   const target=undoTarget(state,lastPlay,pending,uid,can);
   undoLast.hidden=!target||final||failed;
   if(target)undoLast.title=describePlay(target)+' · '+names[target.side];
@@ -650,7 +662,12 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    }
   }
   if(tab==='Box score'){
-   if(reports)tap(info,'Compare scorebook',()=>openBook(panel,()=>({state,game,source}),draftBook));
+   if(reports)tap(info,'Compare scorebook',compare);
+   if(!final&&lead())tap(info,'Review final',()=>{
+    if(gameSettings.hidden)config.click();
+    finishArea.scrollIntoView({block:'nearest'});
+    bookButton.focus({preventScroll:true});
+   });
    if(final&&grades.length)huddle(info,grades,true);
    box(info,state,names,roster,live);
    if(allowed(p,uid,'results'))tap(info,'Export box score CSV',()=>{
@@ -715,7 +732,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const five=state.teams[side].five;
   if(swap)swap.hidden=five.size!==5;
   picks.classList.toggle('five-set',five.size===5);
-  const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys()]);
+  const numbers=new Set([...five,...(side?[]:roster.map(r=>r.jersey)),...state.teams[side].players.keys(),...manual[side]]);
   const fingerprint=lineupKey(side,five,numbers,roster);
   if(fingerprint!==lastLineup){
    lastLineup=fingerprint;

@@ -30,6 +30,7 @@ export function quickSwap({panel,add,tap,jersey,name,five,numbers,label,apply}){
   for(const n of list){
    const b=tap(grid,label(n),()=>{choose(n);draw();});
    b.dataset.number=n;
+   b.setAttribute('aria-label',(groups.length===1?'Take out ':'Put in ')+label(n));
   }
  }
  choices('Out · on court',five,n=>off=n);
@@ -44,7 +45,7 @@ export function quickSwap({panel,add,tap,jersey,name,five,numbers,label,apply}){
    for(const b of grid.children)b.setAttribute('aria-pressed',String(b.dataset.number===(i?on:off)));
   });
   confirm.disabled=!swapAllowed(five,off,on);
-  confirm.textContent=confirm.disabled?'Choose one out and one in':'Confirm · #'+off+' out / #'+on+' in';
+  confirm.textContent=confirm.disabled?(off&&on?'Choose a different player from the bench':off?'#'+off+' out · Choose who comes in':on?'#'+on+' in · Choose who comes out':'Choose one out and one in'):'Confirm · #'+off+' out / #'+on+' in';
  }
  draw();
  box.onBackdrop=()=>{

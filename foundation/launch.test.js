@@ -5,7 +5,7 @@ import {gameCheck,pendingSummary} from './game-check.js';
 import {rotation} from './rotation.js';
 import {archiveDamaged,restoreWrites,projectedEvents,disposition} from './outbox.js';
 import {sharedData} from './shared-recap.js';
-import {sharedFinal,combine} from './growth.js';
+import {sharedFinal,combine,profiles,snapshot} from './growth.js';
 import {seasonShots} from './shot-data.js';
 import {evaluate} from './objectives.js';
 
@@ -16,7 +16,7 @@ const shot={id:id(1),by:'lead',time:100,side:0,kind:'fg',value:2,made:true,perio
 const write=(entry,undo=false)=>({entry,undo,id:entry.id+(undo?'-undo':''),version:1});
 
 // Scorekeeper's ledger built independently of the application's reducers.
-function simulate(seed,periods,minutes){
+function simulate(seed,periods,minutes,season){
  let serial=0,time=1000,period=1;
  function random(n){
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -116,7 +116,9 @@ function simulate(seed,periods,minutes){
  const recap=sharedData(final,state);
  assert.equal(recap.events.reduce((n,e)=>n+e.points,0),final.us+final.them);
  const board=sharedFinal(final,{revision:serial,events});
- const shots=seasonShots(combine([final],[],new Map([[game.id,board]])));
+ const rows=combine([final],[],new Map([[game.id,board]]));
+ season.push({line:rows[0],book});
+ const shots=seasonShots(rows);
  assert.equal(shots.filter(s=>s.spot).length,mapped);
  assert.equal(shots.length,Math.min(4,periods)*40+Math.max(0,periods-4)*20);
  return serial;
@@ -124,7 +126,26 @@ function simulate(seed,periods,minutes){
 for(const [periods,minutes] of [[2,20],[4,8],[4,10],[4,12],[5,8],[6,10]]){
  test('six-station full game · '+periods+' periods · '+minutes+' minute regulation periods',t=>{
   let count=0;
-  for(let seed=1;seed<=10;seed++)count+=simulate(seed,periods,minutes);
+  const season=[];
+  for(let seed=1;seed<=10;seed++)count+=simulate(seed,periods,minutes,season);
+  const rows=season.map(g=>g.line),summary=snapshot(rows);
+  const wins=season.filter(g=>g.book[0].score>g.book[1].score).length;
+  assert.equal(summary.covered,10);
+  assert.equal(summary.record,wins+'–'+(10-wins));
+  for(const side of [0,1]){
+   const expected=season.reduce((n,g)=>n+g.book[side].score,0);
+   assert.equal((side?summary.their:summary.our).pts,expected);
+   assert.equal(side?summary.allowed:summary.scored,expected/10);
+  }
+  const credits={};
+  for(const {book} of season)for(const [jersey,pts] of Object.entries(book[0].players))
+   credits[jersey]=(credits[jersey]||0)+pts;
+  const actual={};
+  for(const {rows:games} of profiles(rows)){
+   const pts=games.reduce((n,g)=>n+g.pts,0);
+   if(pts)actual[games[0].jersey]=pts;
+  }
+  assert.deepEqual(actual,credits);
   t.diagnostic('10 games · '+count+' unique events');
  });
 }

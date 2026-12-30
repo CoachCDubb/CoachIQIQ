@@ -2344,3 +2344,19 @@ dialog.coach-help{padding:0;width:min(730px,96vw);max-width:96vw;max-height:94vh
 .remove-game button{min-height:50px;font-size:18px}
 .remove-game .erase{background:#a72118;color:white;border-color:transparent}
 .remove-game .erase:disabled{opacity:.48}
+
+/* Match review and training */
+.shared-board .finish-area{border-bottom:1px solid var(--line);margin-bottom:14px}
+.shared-board .finish-area .device-tools button{min-height:50px;font-size:16px}
+.shared-board .finish-area .review-book{background:#fff0ce;color:#793401;border:2px solid #b85e00}
+.book-sheet .book-grid input[aria-invalid=true]{border:2px solid #b43324;background:#fff0e9;color:#792408}
+.book-sheet button[hidden],.coach-help .lesson-controls button[hidden],.coach-help .lesson-chapter[hidden]{display:none}
+.shared-board .quick-swap .primary{position:sticky;bottom:0;box-shadow:0 -4px 14px #061e4326;opacity:1}
+.shared-board .quick-swap .primary:disabled{background:#e3ebfa;color:#203e5e}
+.shared-board .quick-swap .swap-options button{scroll-margin-bottom:85px;overflow-wrap:anywhere}
+.coach-help .lesson-chapter{display:grid;gap:6px;padding:16px 20px;border-radius:16px;background:linear-gradient(115deg,#0d203b,#184bac);color:white;margin:12px 0}
+.coach-help .lesson-chapter small{letter-spacing:1px;color:#b2f5da;text-transform:uppercase;font-weight:750}
+.coach-help .lesson-chapter strong{font-size:22px}
+.coach-help .lesson-controls{display:flex;gap:8px;flex-wrap:wrap}
+.coach-help .lesson-controls button{width:auto;flex:1 1 115px;min-height:52px}
+.coach-help .lesson-controls button.primary{flex-grow:3}

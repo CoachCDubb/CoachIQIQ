@@ -622,7 +622,7 @@ function workspace(user){
     if(head)html+=setting('Teams','Public team update','Anyone with this link can read the update. Use PlayerIQ for private information.',btn('Athlete page','athletes'));
     html+=setting('Game Day','Game & iPads','Choose a game to pair iPads, assign stats and set the optional shot clock. Game managers start signed out and tap Pair iPad.',
      pending.length?'<select id="setup-game" aria-label="Game for iPad settings">'+pending.map(g=>'<option '+(g===preferred?'selected ':'')+'value="'+safe(g.id)+'">'+safe(matchupTime(g)+' · '+g.team+' vs '+g.opponent)+'</option>').join('')+'</select>'+btn(head?'Assign stats':'My iPad','setup-game','','primary'):btn('Open Game Day','schedule-list'));
-    html+=setting('Settings','This device','Change screen colors or check whether this iPad can save games without Wi-Fi.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot'));
+    html+=setting('Settings','This device','Change screen colors or check whether this iPad can save games without Wi-Fi.',btn(el('theme').textContent,'display-mode')+btn('Larger controls · '+(document.body.classList.contains('coach-large')?'On':'Off'),'larger')+btn('Device checks','pilot')+(options.basketball?btn('Two-iPad gym check ↗','gym'):''));
     if(options.basketball)html+=setting('Game Day','Coach help','Learn a task or rehearse without changing a score. Use the walkthrough to check your own program.',btn('Video lessons','lessons')+btn('Try a practice game','rehearse')+btn('Program walkthrough','walkthrough'));
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
@@ -877,6 +877,7 @@ function workspace(user){
     return await signOut(auth);
    }
    if(act==='setup-game')return perform({act:'devices',id:el('setup-game').value});
+   if(act==='gym')return window.open('/ipad-check.html','_blank','noopener,noreferrer');
    if(act==='pilot'){
     pilotPanel=openPilot(auth,db,active.id,p,games,draw);
     return;

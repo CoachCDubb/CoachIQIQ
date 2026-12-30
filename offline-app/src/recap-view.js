@@ -1,4 +1,4 @@
-import {recap} from './recap.js';
+import {recap,quickReport} from './recap.js';
 
 // Use the browser's font fallback for player names. One reusable canvas keeps
 // iPad memory bounded. Each page is a JPEG image on a US Letter sheet.
@@ -119,6 +119,7 @@ export function mountRecap(parent,data,school){
  const audience=add(tools,'select');
  audience.setAttribute('aria-label','Report audience');
  audience.add(new Option('Coach report','coach'));
+ audience.add(new Option('Quick coach report','quick'));
  audience.add(new Option('Player report · Team','team'));
  for(const p of data.players)audience.add(new Option('Player · '+p.name,p.jersey));
  const download=add(tools,'button','Download PDF','primary');
@@ -128,7 +129,7 @@ export function mountRecap(parent,data,school){
  let report;
  function draw(){
   const open=new Set([...body.querySelectorAll('details[open] summary')].map(e=>e.textContent));
-  report=recap(data,audience.value==='coach'?null:audience.value);
+  report=audience.value==='quick'?quickReport(data):recap(data,audience.value==='coach'?null:audience.value);
   body.replaceChildren();status.textContent='';
   const hero=add(body,'div',null,'recap-head');
   if(school){
@@ -141,7 +142,7 @@ export function mountRecap(parent,data,school){
   add(hero,'div',report.summary);
   for(const [i,section] of report.sections.entries()){
    const fold=add(body,'details');
-   fold.open=i===0||open.has(section.title);
+   fold.open=audience.value==='quick'||i===0||open.has(section.title);
    add(fold,'summary',section.title);
    for(const [name,value] of section.rows){
     const row=add(fold,'div',null,'recap-row');

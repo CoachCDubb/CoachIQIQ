@@ -41,3 +41,18 @@ test('scoring from behind does not make a lead for the trailing team',()=>{
  const story=gameStory([0,0,0,1].map(side=>({side,points:3,period:1})));
  assert.deepEqual(story.peak,[9,0]);
 });
+
+import {quickReport} from '../dist/recap.js';
+test('quick staff report includes scoreless periods, correction warnings and no individual player lines',()=>{
+ const data={day:'2027-03-01',names:['Comets','Falcons'],periodCount:4,final:[4,3],
+  events:[{period:1,side:0,points:2},{period:1,side:0,points:2},{period:4,side:1,points:3}],
+  edges:[{label:'Twos',us:4,them:0},{label:'Threes',us:0,them:3}],units:[],notes:[],grades:[],tactics:[],opponent:[],timeouts:[],players:[{name:'Private player',line:'Private details'}]};
+ const report=quickReport(data);
+ assert.equal(report.headline,'Win by 1 point');
+ assert.deepEqual(report.sections.find(s=>s.title.includes('each period')).rows[1],['Period 2','Comets 0 · Falcons 0']);
+ assert.doesNotMatch(JSON.stringify(report),/Private/);
+ assert.match(JSON.stringify(report),/4 straight points/);
+ const edited=quickReport({...data,final:[4,6]});
+ assert.match(edited.summary,/do not add up/);
+ assert.equal(edited.sections[0].title,'Check these details');
+});

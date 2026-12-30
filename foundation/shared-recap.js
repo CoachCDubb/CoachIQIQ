@@ -51,6 +51,6 @@ export function sharedData(game,state){
  const attempts=read.ours.fg.length+read.theirs.fg.length;
  if(attempts)staffNotes.push((read.ours.mapped+read.theirs.mapped)+' of '+attempts+' shots located across both teams.');
  if(timeouts.length)staffNotes.push('Timeout intervals end at the next marker or the final. They do not establish cause.');
- return {day:game.day,names:[game.team,game.opponent],final:[game.us,game.them],events,edges,players,units,grades,timeouts,tactics,opponent,notes,staffNotes,
+ return {periodCount:state.period,day:game.day,names:[game.team,game.opponent],final:[game.us,game.them],events,edges,players,units,grades,timeouts,tactics,opponent,notes,staffNotes,
   rule:'At least 2 minutes together',keep:read.keeps[0],fix:read.fixes[0]};
 }
