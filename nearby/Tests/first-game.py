@@ -12,7 +12,12 @@ with sync_playwright() as pw:
         page.set_default_timeout(7000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.set_content('<style>body{margin:0}iframe{height:calc(100vh - 56px);width:100%;border:none}</style><iframe sandbox="allow-scripts"></iframe>')
+        # Give the sandbox a real parent origin like the hosted sign-in page.
+        # Chromium can crash creating a sandboxed srcdoc under about:blank.
+        url='http://localhost/first-game'
+        shell='<!doctype html><style>body{margin:0}iframe{height:calc(100vh - 56px);width:100%;border:none}</style><iframe sandbox="allow-scripts"></iframe>'
+        page.route(url,lambda route:route.fulfill(content_type='text/html',body=shell))
+        page.goto(url)
         page.locator('iframe').evaluate('(f,html)=>f.srcdoc=html',html)
         court=page.frame_locator('iframe')
         def tap(name,root=court):
