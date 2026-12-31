@@ -385,6 +385,8 @@ with sync_playwright() as pw:
     partner.tap('[data-g=half]')
     expect(partner.locator('.gi-half')).to_contain_text('Halftime report')
     expect(partner.locator('.gi-half')).to_contain_text('Silver Bay 7')
+    partner.select_option('[data-gi=priority1]',value='pressure')
+    expect(partner.locator('.sc-half')).to_contain_text('1 pressured')
     # Leave the partner in the report. The live header updates independently.
     football.tap('[data-g=Kickoff]')
     grid.locator('form button.gd-main').tap()
@@ -403,6 +405,18 @@ with sync_playwright() as pw:
     expect(football.locator('.fb-game').filter(has_text='Silver Bay')).to_contain_text('Lost 0')
     football.tap('.fb-tabs [data-id=Analytics]')
     expect(football.locator('.ga-bar')).to_contain_text('Doubles test')
+    football.tap('[data-ga=trend]')
+    expect(football.locator('.sc-chart')).to_contain_text('Silver Bay')
+    football.tap('[data-game-ga]')
+    expect(football.locator('.ga-bar')).to_contain_text('Doubles test')
+    football.tap('[data-ga=scout]')
+    expect(football.locator('.sc-banner')).to_contain_text('How often do we run')
+    football.tap('[data-ga=week]')
+    expect(football.locator('.sc-report')).to_contain_text('Doubles test')
+    football.locator('[data-report-note]').first.fill('Check protection')
+    football.tap('[data-ga=trend]')
+    football.tap('[data-ga=week]')
+    expect(football.locator('[data-report-note]').first).to_have_value('Check protection')
     partner.tap('[data-g=analysis]')
     expect(partner.locator('.ga-panel')).not_to_contain_text('Doubles test')
     partner.close()
@@ -1240,7 +1254,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 30B')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 30D')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1260,7 +1274,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 30B\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 30D\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
