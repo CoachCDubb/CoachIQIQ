@@ -5,20 +5,41 @@ import MultipeerConnectivity
 @main
 struct CoachIQ: App {
     @StateObject private var controller = Controller()
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("keepCourtAwake") private var awake = true
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 0) {
-                HStack {
-                    Text("CoachSense").bold().italic().lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer()
-                    Button("Program") { controller.onCourt = false; controller.retrySchool() }
-                        .disabled(!controller.onCourt)
-                    Button("Game Day") { controller.onCourt = true }
-                        .disabled(controller.onCourt)
-                }.frame(minHeight: 52).padding(.horizontal).buttonStyle(.bordered)
+                HStack(spacing: 12) {
+                    ViewThatFits {
+                        Text("CoachSense").font(.title3.bold().italic()).fixedSize()
+                        Text("CS").bold().italic()
+                    }.foregroundColor(.mint)
+                    Spacer(minLength: 0)
+                    Picker("Workspace", selection: $controller.onCourt) {
+                        Text("Program").tag(false)
+                        Text("Game Day").tag(true)
+                    }.pickerStyle(.segmented).frame(maxWidth: 340).colorScheme(.dark)
+                    Button { awake.toggle() } label: {
+                        ViewThatFits {
+                            Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
+                                .fixedSize()
+                            Image(systemName: awake ? "sun.max.fill" : "moon.fill")
+                        }.frame(minWidth: 44, minHeight: 44)
+                    }.foregroundColor(awake ? .mint : .white)
+                     .accessibilityLabel("Keep screen awake")
+                     .accessibilityValue(awake ? "On" : "Off")
+                }.padding(.horizontal, 14).frame(minHeight: 54)
+                 .background(Color(red: 0.035, green: 0.1, blue: 0.17))
                 if controller.failed && !controller.onCourt {
-                    Text("School offline. Open Game Day to keep scoring.").padding()
-                    Button("Try again") { controller.retrySchool() }
+                    VStack(spacing: 12) {
+                        Label("School connection unavailable", systemImage: "wifi.slash").font(.headline)
+                        Text("Game Day can still open a saved basketball game or pair two iPads nearby. Football needs a school connection.")
+                        HStack {
+                            Button("Try again") { controller.retrySchool() }
+                            Button("Open Game Day") { controller.onCourt = true }.buttonStyle(.borderedProminent)
+                        }.buttonStyle(.bordered)
+                    }.padding()
                 }
                 ZStack {
                     Program(controller: controller).opacity(controller.onCourt ? 0 : 1)
@@ -26,7 +47,16 @@ struct CoachIQ: App {
                     Court(controller: controller).opacity(controller.onCourt ? 1 : 0)
                         .allowsHitTesting(controller.onCourt).accessibilityHidden(!controller.onCourt)
                 }
-            }.onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            }.onAppear { UIApplication.shared.isIdleTimerDisabled = awake }
+             .onChange(of: awake) { UIApplication.shared.isIdleTimerDisabled = $0 }
+             .onChange(of: controller.onCourt) { court in
+                 if !court { controller.retrySchool() }
+                 else { controller.event("wake") }
+             }
+             .onChange(of: phase) { state in
+                 UIApplication.shared.isIdleTimerDisabled = state == .active && awake
+                 if state == .active { controller.wake() }
+             }
              .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         }
     }
@@ -97,10 +127,19 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     var link: Nearby?
     private let page = Bundle.main.url(forResource: "Court", withExtension: "html")!
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    private var saveFile: URL { directory.appendingPathComponent("station.json") }
+    private var store: StationStore { StationStore(directory: directory) }
+    private var courtReady = false
+    private var pendingStart: String?
+    func wake() {
+        retrySchool()
+        link?.resumeDiscovery()
+        event("wake")
+        school?.evaluateJavaScript("window.dispatchEvent(new Event('coachSync'))", completionHandler: nil)
+    }
     func start() {
+        courtReady = false
         web?.loadFileURL(page, allowingReadAccessTo: page)
-        if let data = try? Data(contentsOf: saveFile), !data.isEmpty {
+        if let data = try? store.load(), !data.isEmpty {
             DispatchQueue.main.async { self.onCourt = true }
         }
     }
@@ -134,10 +173,11 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             case "start":
                 guard let value = input["value"], value.utf8.count < 32000 else { reply(nil,"Check the roster"); return }
                 onCourt = true
-                event("schedule",value)
+                if courtReady { event("schedule",value) }
+                else { pendingStart = value }
             case "court": onCourt = true
             case "pull":
-                if let data = try? Data(contentsOf: saveFile),
+                if courtReady, let data = try? store.load(),
                    let station = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
                    station["role"] as? String == "lead",
                    let binding = station["binding"] as? [String:Any],
@@ -160,18 +200,20 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
         let value = body["value"] ?? ""
         do {
             switch op {
-            case "load":
-                if FileManager.default.fileExists(atPath: saveFile.path) {
-                    reply(try String(contentsOf: saveFile, encoding: .utf8), nil); return
+            case "ready":
+                courtReady = true
+                if let value = pendingStart {
+                    pendingStart = nil
+                    event("schedule", value)
                 }
+            case "load":
+                if let data = try store.load() {
+                    reply(String(decoding: data, as: UTF8.self), nil); return
+                }
+            case "recovery":
+                reply(try store.recovery(),nil); return
             case "save":
-                guard value.utf8.count <= 4000000 else { reply(nil,"Save too large"); return }
-                var folder = directory
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                var flags = URLResourceValues()
-                flags.isExcludedFromBackup = true
-                try folder.setResourceValues(flags)
-                try Data(value.utf8).write(to: saveFile, options: [.atomic, .completeFileProtection])
+                if try store.write(Data(value.utf8)) == false { reply("single",nil); return }
             case "sync":
                 school?.evaluateJavaScript("window.dispatchEvent(new Event('coachSync'))", completionHandler:nil)
             case "host","join":
@@ -187,7 +229,9 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             case "approve": link?.approve(value)
             case "reject": link?.disconnect()
             case "stop": stop()
-            case "send": try link?.send(value)
+            case "send":
+                guard let link = link else { reply(nil,"Disconnected"); return }
+                try link.send(value)
             case "export":
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("CoachIQ-Nearby.json")
                 try Data(value.utf8).write(to: file, options: [.atomic,.completeFileProtection])

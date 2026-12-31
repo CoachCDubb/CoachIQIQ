@@ -2,3 +2,5 @@
 Support/
 App/Court.html
 DerivedData/
+
+__pycache__/

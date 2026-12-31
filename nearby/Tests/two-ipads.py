@@ -13,8 +13,15 @@ with sync_playwright() as pw:
         page.set_default_timeout(4000)
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value})=>{
+          if(op==='load'&&localStorage.locked)throw Error('protected');
           if(op==='load')return localStorage.station||'';
-          if(op==='save')localStorage.station=value;
+          if(op==='recovery')return localStorage.mirror||'';
+          if(op==='save'){
+            if(window.diskFull)throw Error('full');
+            localStorage.station=value;
+            if(window.mirrorFull)return 'single';
+            localStorage.mirror=value;
+          }
           if(op==='host')return '123456789';
           if(op==='send')sent.push(value);
           if(op==='export')window.report=JSON.parse(value);
@@ -42,6 +49,8 @@ with sync_playwright() as pw:
         raise AssertionError('Messages did not settle')
     def state(page):
         return page.evaluate('JSON.parse(localStorage.station)')
+    expect(a.get_by_text('Join game',exact=True)).to_be_visible()
+    shot(a,'Start')
     tap(a,'Host local game')
     file={'format':'CoachIQ matchup 1','team':'Emberbay','opponent':'Flintvale','day':'2027-01-01','roster':['00']+list(map(str,range(1,20)))}
     a.locator('input[type=file]').set_input_files({'name':'game.json','mimeType':'application/json','buffer':json.dumps(file).encode()})
@@ -68,15 +77,35 @@ with sync_playwright() as pw:
     shot(a,'Lead');shot(b,'Manager')
     for page in [a,b]:event(page,'lost')
     tap(b,'#1');tap(b,'Defensive rebounds')
+    a.evaluate('window.diskFull=true')
+    tap(a,'#00');tap(a,'Make 3 PT')
+    expect(a.locator('main')).to_contain_text('Could not save this change')
+    assert len(state(a)['game']['events'])==1
+    a.evaluate('window.diskFull=false')
     tap(a,'#00');tap(a,'Make 3 PT')
     assert len(state(b)['pending'])==1
+    before=state(b)
+    b.evaluate("localStorage.station='damaged'")
     b.reload()
+    expect(b.get_by_text('Check the saved game')).to_be_visible()
+    expect(b.get_by_text('Host local game')).to_have_count(0)
+    shot(b,'Recovery')
+    tap(b,'Use recovery copy')
+    tap(b,'Restore game')
     expect(b.get_by_text('Reconnect to lead',exact=True)).to_be_visible()
     event(b,'connected');event(a,'connected')
+    assert before==state(b)
     # Commit the rebound, then lose the response and redeliver the request.
     for data in a.evaluate('sent.splice(0)'):event(b,'data',data)
     for data in b.evaluate('sent.splice(0)'):event(a,'data',data)
     a.evaluate('sent.splice(0)')
+    tap(b,'Sync details')
+    expect(b.locator('dialog')).to_contain_text('1 waiting')
+    shot(b,'Sync')
+    tap(b,'Back to game')
+    event(b,'wake')
+    automatic=[json.loads(x) for x in b.evaluate('sent.splice(0)')]
+    assert any(x['type']=='play' and x['request']==before['pending'][0] for x in automatic)
     # Retry while still connected, losing that response as well. The original
     # ID must survive both a manual retry and reconnection.
     tap(b,'Retry waiting plays')
@@ -197,8 +226,27 @@ with sync_playwright() as pw:
     expect(a.get_by_text('Final saved to school')).to_be_visible()
     a.reload()
     expect(a.get_by_text('Final saved to school')).to_be_visible()
+    a.evaluate("localStorage.locked='true'")
+    a.reload()
+    expect(a.get_by_text('Retry saved game')).to_be_visible()
+    expect(a.get_by_text('Use recovery copy')).to_have_count(0)
+    a.evaluate("localStorage.removeItem('locked')")
+    event(a,'wake')
+    expect(a.get_by_text('Final saved to school')).to_be_visible()
+    # Missing both copies must not offer an empty game over a damaged file.
+    b.evaluate("localStorage.station='bad';localStorage.mirror='bad'")
+    b.reload()
+    expect(b.get_by_text('Retry saved game')).to_be_visible()
+    expect(b.get_by_text('Host local game')).to_have_count(0)
+    expect(b.get_by_text('Use recovery copy')).to_have_count(0)
     from overtime import overtime
     overtime(a,b,deliver,event,state,shot)
+    # Expired link status cannot continue to claim that both iPads agree.
+    event(b,'connected');event(a,'connected');deliver()
+    expect(a.locator('header')).to_contain_text('Synced')
+    a.evaluate('''()=>{const now=Date.now();Date.now=()=>now+25000;}''')
+    event(a,'wake')
+    expect(a.locator('header')).to_contain_text('iPads disconnected')
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

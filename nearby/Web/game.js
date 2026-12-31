@@ -82,6 +82,10 @@ export function receiveBoard(local,game){
  validate(game);
  if(local.game&&local.game.id!==game.id)throw Error('Different game. Keep this game open and rejoin the right host.');
  if(local.game?.rev>game.rev)throw Error('Lead has an older save. Compare the two game logs.');
+ if(local.game?.rev===game.rev&&JSON.stringify(local.game)!==JSON.stringify(game))throw Error('Same revision, different game logs. Compare both iPads before continuing.');
+ // Corrections and undo keep each original ID and position. A restored
+ // lead must never silently erase a newer manager log by scoring ahead.
+ if(local.game?.events.some((e,i)=>game.events[i]?.id!==e.id||game.events[i].by!==e.by))throw Error('Different play history. Keep both copies and compare the play logs.');
  const known=new Set(game.events.filter(e=>e.by==='manager').map(e=>e.id));
  const pending=local.pending.filter(req=>!known.has(req.id));
  return {...local,game,pending,ready:local.ready===game.rev&&!pending.length?game.rev:null};
@@ -93,4 +97,28 @@ export function ownerChange(g,manager){
  create(g.id,g.team,g.opponent,g.roster,manager);
  if(g.final)throw Error('Game is final.');
  return {...g,manager,plan:g.plan+1,rev:g.rev+1};
+}
+
+// Validate the entire device record before enabling scoring or school sync.
+// Pending requests may legitimately belong to an older lineup or period.
+export function readStation(text){
+ const s=JSON.parse(text);
+ if(!['lead','manager'].includes(s?.role)||!Array.isArray(s.pending))throw Error('Invalid iPad save.');
+ if(s.role==='lead'&&(!s.game||s.pending.length)||s.role==='manager'&&s.binding)throw Error('Check this device role.');
+ if(!s.game){
+  if(s.game!==null||s.pending.length||s.ready!=null)throw Error('Missing game.');
+  return s;
+ }
+ const g=validate(s.game);
+ if(s.binding&&(!['uid','program','fixture'].every(k=>typeof s.binding[k]==='string'&&s.binding[k])||!Array.isArray(s.binding.roster)))throw Error('Missing school details.');
+ if(s.published!=null&&(!Number.isSafeInteger(s.published)||s.published>g.rev))throw Error('Check the school revision.');
+ if(s.ready!=null&&(s.role!=='manager'||s.ready!==g.rev||s.pending.length))throw Error('Check final status.');
+ const seen=new Set(g.events.map(e=>e.id));
+ for(const r of s.pending){
+  if(!r?.play||r.game!==g.id||!validId(r.id)||seen.has(r.id)||!Object.hasOwn(duties,r.play.kind)||
+   ![r.plan,r.line,r.period].every(Number.isSafeInteger))throw Error('Invalid waiting play.');
+  eventFor({...g,manager:[r.play.kind],period:r.period,plan:r.plan,line:r.line,final:false},r,true);
+  seen.add(r.id);
+ }
+ return s;
 }

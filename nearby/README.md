@@ -1,6 +1,17 @@
-# CoachIQ · One app for two iPads
+# CoachSense · One app for two iPads
 
-Use a fictional program and a paper scorebook for the first scrimmage. CoachIQ has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
+Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
+
+## Phase 32A + 32B · 0.6 build 7
+
+Install the same build on both iPads. The Program tab opens your school website. The Game Day tab runs the bundled basketball scorer. Football remains online. The sun button keeps the screen awake while the app is active. Tap it to allow normal auto-lock.
+
+- **Sync details** shows the local play count, connection, waiting plays and school upload separately. Plays waiting on the manager are saved there. Never enter them a second time on the lead.
+- Keep the app open on both devices. If a reply is missing the manager retries the original play ID. After a prolonged silence, check the lead and use **Pair again**. After relaunch, the lead opens a new code. On the manager use **Reconnect to lead**. Always compare the confirmation numbers.
+- If a save fails, compare the play log with paper before entering a missing play. A backup warning alone means the primary save succeeded. Make room on the device.
+- If a saved game cannot open, unlock and tap **Retry saved game** first. When a valid recovery copy is available, check its teams, score, period and waiting count against paper. Only then choose **Use recovery copy → Restore game**. The last plays may be missing. If neither copy opens, preserve both devices, use the paper book and ask for support. Never reinstall or clear storage to fix this.
+- Each new save replaces the on-device recovery copy. Clearing the game clears both copies. Export separately before clearing. The recovery copy cannot help with a lost or wiped device.
+- A conflicting log pauses pairing. Preserve both logs and compare with the book before choosing what to correct. No automatic merge of unrelated play histories.
 
 ## Hand the iPad to a first-time coach
 
@@ -21,8 +32,8 @@ This checks scoring skills. Test the connection separately with the installed ap
 
 ## Before you travel
 
-1. Confirm **LIVE 31C** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
-2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
+1. Confirm **LIVE 31C** on the school sign-in screen. Install the same signed CoachSense build on both iPads. A Safari shortcut cannot use the direct connection.
+2. Sign in on the lead iPad with the head coach’s CoachSense email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.
 5. On the manager iPad tap **Game Day → Join game**. Enter the nine digits from the lead. Compare the second number on both screens and tap **Numbers match** only if identical. Allow Local Network access on both iPads. Keep codes private.
@@ -49,7 +60,7 @@ This checks scoring skills. Test the connection separately with the installed ap
 The website and the native app are released separately. Deploy the verified school build to coachiq-production-33346 first. The app is pinned to that school origin. TestFlight requires a signed distribution build and an Apple Developer team. No TestFlight invitation has been issued by this build.
 
 1. Install Xcode with iOS support. Add your Apple account in Xcode settings. Use iPadOS 16 or later and check school device restrictions.
-2. Download the **CoachIQ-Mac-project** artifact from the successful **CoachIQ iPad** GitHub Actions run. Extract it and open **CoachIQNearby.xcodeproj**. The project retains its internal name for compatibility. The Home Screen label is **CoachIQ**.
+2. Download the **CoachIQ-Mac-project** artifact from the successful **CoachIQ iPad** GitHub Actions run. Extract it and open **CoachIQNearby.xcodeproj**. The project retains its internal name for compatibility. The Home Screen label is **CoachSense**.
 3. Select the CoachIQNearby app target and **Signing & Capabilities**. Choose automatic signing and your team. Set a unique bundle identifier for your team if required. Connect an iPad, trust the Mac, enable Developer Mode if prompted, select the device and press Run. Repeat for the other iPad. Development builds can expire.
 4. If building from source instead of the artifact, install XcodeGen with Homebrew. From the repository root run `npm ci --prefix foundation && node nearby/build.cjs`, then `cd nearby && xcodegen generate && open CoachIQNearby.xcodeproj`. The source kit already includes the bundled App/Court.html and starts in the nearby folder.
 
