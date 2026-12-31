@@ -1,12 +1,14 @@
 # CoachSense · One app for two iPads
 
-Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
+Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has three tabs. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
 
-## Phase 32C + 32D · 0.7
+## Phase 33C + 33D · 0.8
+
+[Rehearse local football](FRIDAY.md) with one lead and one assistant. Use separate saves and pairing channels for each sport. Switching sports disconnects the current pair.
 
 [Start here for TestFlight](TESTFLIGHT.md). Tap the question mark in the iPad toolbar for the installed version and pairing guide.
 
-Install the same build on both iPads. The Program tab opens your school website. The Game Day tab runs the bundled basketball scorer. Football remains online. The sun button keeps the screen awake while the app is active. Tap it to allow normal auto-lock.
+Install the same build on both iPads. The Program tab opens your school website. Use the Basketball tab for the following steps. The sun button keeps the screen awake while the app is active. Tap it to allow normal auto-lock.
 
 - **Sync details** shows the local play count, connection, waiting plays and school upload separately. Plays waiting on the manager are saved there. Never enter them a second time on the lead.
 - Keep the app open on both devices. If a reply is missing the manager retries the original play ID. After a prolonged silence, check the lead and use **Pair again**. After relaunch, the lead opens a new code. On the manager use **Reconnect to lead**. Always compare the confirmation numbers.
@@ -38,7 +40,7 @@ This checks scoring skills. Test the connection separately with the installed ap
 2. Sign in on the lead iPad with the head coach’s CoachSense email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.
-5. On the manager iPad tap **Game Day → Join game**. Enter the nine digits from the lead. Compare the second number on both screens and tap **Numbers match** only if identical. Allow Local Network access on both iPads. Keep codes private.
+5. On the manager iPad tap **Basketball → Join game**. Enter the nine digits from the lead. Compare the second number on both screens and tap **Numbers match** only if identical. Allow Local Network access on both iPads. Keep codes private.
 
 ## At the gym
 
@@ -52,7 +54,7 @@ This checks scoring skills. Test the connection separately with the installed ap
 
 1. Check both box scores and logs against paper. Manager taps **Ready for final**. Lead taps **Finish game → Save final**. Wait for FINAL on both.
 2. Use **Save game file → Save to Files** on both iPads. The JSON file is for review. There is no in-app file restore. Protect it like a school record.
-3. Reconnect the lead to the internet. Keep the app open. If necessary open **Program**, sign back in and select the original school. Return to **Game Day** and wait for **Final saved to school**. A long game can take several minutes. Check **Program → History → Box score** and season player totals. Do not enter a separate score.
+3. Reconnect the lead to the internet. Keep the app open. If necessary open **Program**, sign back in and select the original school. Return to **Basketball** and wait for **Final saved to school**. A long game can take several minutes. Check **Program → History → Box score** and season player totals. Do not enter a separate score.
 4. Only after verification, clear the manager’s copy in **Game options**. The lead can replace a confirmed final when starting the next game. If sync is blocked, keep the app installed and both game copies intact. Check the original account and school game before trying again.
 
 **Host local game** is for unlinked games. It never uploads to school. The full Program screen needs internet. The direct game is designed for one lead and one manager. Both are required to finish. There is one local game per device. A lost lead device or unresolved server conflict can prevent completion. Keep a paper book until physical device testing passes.

@@ -22,18 +22,22 @@ struct BenchGuide: View {
                         }
                     }
                 }
-                Section("Lead iPad") {
+                Section("Local football") {
+                    Text("Open Football on both iPads. Start a local game on the lead. Choose Pair iPads, enter the code on the assistant and compare both numbers. Use Staff to assign offense, defense and special teams.")
+                    Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
+                }
+                Section("Basketball lead") {
                     Text("For a school game, sign in online. Open Program → Basketball → Game Day and choose Two iPads. Assign stats and show the join code. Wait for Saved to school before going offline.")
-                    Text("For a practice run, open Game Day → Host local game. Local games stay on the iPad.")
+                    Text("For a practice run, open Basketball → Host local game. Local games stay on the iPad.")
                 }
                 Section("Manager iPad") {
-                    Text("Stay signed out of the school. Open Game Day → Join game. Type the nine digits from the lead. Compare the second number on both screens before the lead approves.")
+                    Text("Stay signed out of the school. Open Basketball → Join game. Type the nine digits from the lead. Compare the second number on both screens before the lead approves.")
                 }
                 Section("If the connection drops") {
                     Text("Open Sync details. Waiting plays retry automatically. Never enter them twice. Use Pair again on both if needed. After a restart, use the lead’s new code.")
-                    Text("Only nearby basketball scoring works without internet. Football and school uploads need a connection.")
+                    Text("Switching sports pauses the link. Reopen the sport on both iPads and pair again.")
                 }
-                Section("Before leaving") {
+                Section("Basketball final") {
                     Text("Compare both logs with the book. Manager taps Ready for final. Lead saves the final. Export both copies. For school games verify Final saved to school and check History before clearing either device.")
                 }
             }.navigationTitle("Two-iPad setup")

@@ -49,9 +49,10 @@ def check_app(app, bundle, number, signed):
                        ('CFBundleDisplayName', 'CoachSense'), ('UIDeviceFamily', [2])]:
         require(info.get(key) == value, f'Check {key} in the app archive.')
     require(info.get('CFBundleShortVersionString') and info.get('NSLocalNetworkUsageDescription')
-            and set(info.get('NSBonjourServices', [])) == {'_ciq-court._udp','_ciq-court._tcp'}, 'Missing version or nearby permissions.')
+            and set(info.get('NSBonjourServices', [])) == {'_ciq-court._udp','_ciq-court._tcp','_ciq-field._tcp','_ciq-field._udp'}, 'Missing version or nearby permissions.')
     require(int(info['DTSDKName'].removeprefix('iphoneos').split('.')[0]) >= 26, 'Select Xcode 26 or newer.')
     require((app/'Court.html').read_bytes() == Path('App/Court.html').read_bytes(), 'Offline court missing or outdated.')
+    require((app/'Football.html').read_bytes() == Path('App/Football.html').read_bytes(), 'Offline football missing or outdated.')
     require((app/'Assets.car').is_file(), 'Check the app icon catalog.')
     manifest = plistlib.loads((app/'PrivacyInfo.xcprivacy').read_bytes())
     require(any(item.get('NSPrivacyAccessedAPIType') == 'NSPrivacyAccessedAPICategoryUserDefaults' and

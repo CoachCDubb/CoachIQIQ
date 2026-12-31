@@ -1,0 +1,145 @@
+"""Exercise the shipped bundled page in isolated offline contexts.
+Only the native file/transport bridge is substituted. Radios require iPads."""
+import json, os, shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+html=(Path(__file__).resolve().parents[1]/'App/Football.html').read_text()
+out=os.getenv('FIELD_SHOTS')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
+    errors=[]
+    def pad(w,h):
+        page=browser.new_context(offline=True,has_touch=True,viewport={'width':w,'height':h}).new_page()
+        page.set_default_timeout(4000)
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value})=>{
+          if(op==='load'&&localStorage.locked)throw Error('protected');
+          if(op==='load')return localStorage.station||'';
+          if(op==='recovery')return localStorage.mirror||'';
+          if(op==='save'){
+            if(window.diskFull)throw Error('full');
+            localStorage.station=value;
+            if(window.mirrorFull)return 'single';
+            localStorage.mirror=value;
+          }
+          if(op==='host')return '123456789';
+          if(op==='send')sent.push(value);
+          if(op==='export')window.report=JSON.parse(value);
+          return '';
+        }}}}""")
+        url='http://localhost/Football.html'
+        page.route(url,lambda r:r.fulfill(content_type='text/html; charset=utf-8',body=html))
+        page.goto(url)
+        return page
+    a,b=pad(1024,768),pad(768,1024)
+    def read(p):return p.evaluate('JSON.parse(localStorage.station)')
+    def emit(p,t,v=''):p.evaluate('([t,v])=>window.receive(t,v)',[t,v])
+    def relay():
+        for i in range(14):
+            sent=False
+            for x,y in ((b,a),(a,b)):
+                for msg in x.evaluate('sent.splice(0)'):
+                    sent=True
+                    emit(y,'data',msg)
+            if not sent:return
+        raise AssertionError('Transport did not settle')
+    def g(p,t):p.tap('[data-g="'+t+'"]')
+    def do(p,t):p.tap('[data-do="'+t+'"]')
+    def shot(p,name):
+        if out:p.screenshot(path=str(Path(out)/(name+'.png')))
+    def save(p):
+        p.tap('.gd-sheet form button.gd-main')
+        expect(p.locator('.gd-sheet')).to_have_count(0)
+    def play(p,t,selector=None):
+        g(p,t)
+        if selector:p.tap('.gd-sheet '+selector)
+        save(p)
+        relay()
+        assert read(a)['book']==read(b)['book']
+    def connect():
+        emit(a,'approve','432123')
+        emit(b,'compare','432123')
+        do(a,'match')
+        emit(a,'connected')
+        emit(b,'connected')
+        relay()
+    a.fill('[name=team]','Emberbay')
+    a.fill('[name=opponent]','Silver Bay')
+    shot(a,'Setup')
+    a.tap('#new button')
+    g(a,'Start')
+    a.tap('.gd-sheet summary')
+    a.select_option('[name=crew1]','assistant')
+    save(a)
+    g(a,'close')
+    do(a,'host')
+    b.fill('[name=pin]','123456789')
+    b.tap('#join button')
+    connect()
+    do(a,'open')
+    play(a,'Kickoff')
+    play(a,'Run','[data-end="30"]')
+    play(a,'Complete','[data-move=TD]')
+    play(a,'PAT good')
+    play(a,'Kickoff')
+    shot(b,'Defense')
+    # Lose confirmation after the lead committed, then restart the assistant.
+    g(b,'Run')
+    b.tap('[data-end="30"]')
+    save(b)
+    for msg in b.evaluate('sent.splice(0)'):emit(a,'data',msg)
+    a.evaluate('sent=[]')
+    assert read(b)['pending']
+    emit(a,'lost')
+    b.reload()
+    g(b,'close')
+    b.fill('[name=pin]','123456789')
+    b.tap('#join button')
+    g(a,'close')
+    connect()
+    do(a,'open')
+    assert not read(b)['pending']
+    assert len(read(a)['book']['log'])==7
+    # Simultaneous recording on different devices. Only the lead entry survives.
+    g(b,'Incomplete')
+    save(b)
+    b.evaluate('sent=[]')
+    g(a,'Incomplete')
+    save(a)
+    relay()
+    assert read(b)['pending']
+    g(b,'close')
+    do(b,'resolve')
+    do(b,'open')
+    play(b,'Punt')
+    play(a,'Period')
+    play(a,'Interception','[data-at="20"]')
+    play(b,'Complete','[data-move=TD]')
+    play(a,'PAT good')
+    play(a,'Period')
+    g(a,'half')
+    expect(a.locator('.gi-half')).to_contain_text('Halftime report')
+    shot(a,'Half')
+    g(a,'Track')
+    play(a,'Kickoff')
+    play(b,'Sack','[data-end="20"]')
+    play(b,'Punt')
+    play(a,'Run','[data-end="35"]')
+    play(a,'Period')
+    play(a,'Field goal')
+    play(a,'Kickoff')
+    play(b,'Fumble lost')
+    play(a,'finish')
+    for p in [a,b]:
+        expect(p.locator('.gd-board')).to_contain_text('FINAL')
+        assert p.locator('.gd-score strong').all_text_contents()==['10','7']
+        g(p,'close')
+        do(p,'export')
+        assert p.evaluate('report.book.final')
+    a.evaluate("localStorage.station='bad'")
+    a.reload()
+    do(a,'restore')
+    expect(a.locator('.gd-board')).to_contain_text('FINAL')
+    assert read(a)['book']==read(b)['book']
+    assert not errors,errors
+    print('FRIDAY NIGHT · both offline pages agree 10–7 after restart, collision, lost receipt and recovery')

@@ -1,0 +1,215 @@
+import {gridView} from '../../foundation/grid-view.js';
+import {replay,period,spot,series} from '../../foundation/gridiron.js';
+import {createBook,update,accept,follow,propose,readCopy,protocol} from './field-book.js';
+
+const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
+const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+const root=document.querySelector('#field');
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let copy,view,backup,blocked=true,single=false,chain=Promise.resolve(),message='',confirming=false;
+let code='',proof='',connected=false,paired=false,ack=-1,last=0,waiting=false;
+const lead=()=>copy?.role==='lead';
+let review=false;
+const conflict=()=>copy?.pending&&copy.book.version!==copy.pending.version;
+const encode=c=>JSON.stringify({format:protocol,...c});
+function run(fn){
+ const task=chain.then(fn);
+ chain=task.catch(e=>{message=e.message||'Check the connection and storage.';draw();});
+ return task;
+}
+async function persist(next){
+ let result;
+ try{result=await native('save',next?encode(next):'');}
+ catch{throw Error('Save failed. Check iPad storage and the last play before retrying.');}
+ single=result==='single';
+ copy=next;
+}
+function reset(){
+ connected=paired=review=false;ack=-1;last=0;proof='';
+}
+async function stop(){
+ reset();waiting=false;code='';
+ await native('stop');
+}
+async function send(payload){
+ if(!connected)return;
+ try{await native('send',JSON.stringify({protocol,...payload}));}
+ catch{reset();message='Connection lost. Pair again from Devices.';}
+}
+// The lead sends full snapshots only while unacknowledged. Assistants send
+// one durable request at a time, based on the last confirmed revision.
+async function sync(){
+ if(!connected)return;
+ if(!lead()){
+  await send({type:'hello',game:copy?.book.id,base:copy?.book.trail.at(-1),version:copy?.book.version??-1,request:copy?.pending||null});
+ }else if(paired){
+  const book=copy.book;
+  await send(ack===book.version?{type:'current',game:book.id,version:ack}:{type:'board',book});
+ }
+}
+async function packet(data){
+ if(!connected||data.protocol!==protocol)return;
+ if(lead()&&data.type==='hello'){
+  const b=copy.book;
+  if(data.game&&data.game!==b.id){await send({type:'wrong'});await stop();throw Error('Assistant has another game saved. Check both devices.');}
+  if(data.game&&(data.version>b.version||data.base!==b.trail[data.version-1])){
+   await send({type:'diverged'});await stop();throw Error('Copies disagree. Compare exported logs before continuing.');
+  }
+  const redraw=!paired||ack!==data.version||review!==!!data.request;
+  review=!!data.request;
+  paired=true;ack=data.game===b.id?data.version:-1;last=Date.now();
+  if(data.request&&data.request.version===b.version){
+   const next=accept(b,data.request);
+   if(next!==b)await persist({...copy,book:next});
+  }
+  await sync();if(redraw)draw();
+ }else if(!lead()&&data.type==='board'){
+  const next=follow(copy,data.book);
+  const entering=!paired;
+  if(!copy||copy.book.version!==next.book.version)await persist(next);
+  last=Date.now();paired=true;waiting=false;
+  message='';
+  if(!view&&entering)openGame();
+  await sync();draw();
+ }else if(!lead()&&data.type==='current'&&copy&&copy.book.id===data.game&&copy.book.version===data.version){
+  last=Date.now();if(!paired){paired=true;waiting=false;draw();}
+ }else if(data.type==='diverged'){await stop();throw Error('Copies disagree. Compare exported logs.');}
+ else if(data.type==='wrong'){await stop();throw Error('Different game. Check the lead code.');}
+}
+function status(){
+ if(!copy)return 'Local football';
+ if(conflict())return 'Review play · Devices';
+ if(copy.pending)return 'Waiting for lead';
+ if(lead()&&review)return 'Check assistant play';
+ if(!paired)return lead()?'Saved on lead':'Disconnected';
+ return lead()&&ack!==copy.book.version?'Sending to assistant…':'Both iPads synced';
+}
+function note(){
+ if(single)return 'Saved. Recovery copy unavailable. Check iPad storage.';
+ if(conflict())return 'Lead changed the game. Open Devices to compare your waiting play.';
+ if(copy?.pending)return 'Play saved on this iPad. Wait for the lead before recording another.';
+ if(copy&&!lead()&&!paired)return 'Entry paused. The lead can score. Open Devices to reconnect.';
+ return message;
+}
+function openGame(){
+ if(view||!copy)return;
+ const p={owner:'lead',name:'Local football',members:['lead','assistant'],staff:{assistant:{name:'Assistant iPad',role:'Assistant coach'}}};
+ const {team,opponent,day,id}=copy.book;
+ view=gridView({uid:copy.role,game:{id,team,opponent,day},p,local:{status,note},program:'local-football',
+  onClose(){view.close();view=null;draw();},
+  save:change=>run(async()=>{
+   message='';
+   if(change.final&&paired&&(review||ack!==copy.book.version))throw Error('Wait for both iPads to agree before finishing.');
+   if(lead())await persist({...copy,book:update(copy.book,change)});
+   else{
+    if(!paired||copy.pending)throw Error('Reconnect to the lead first.');
+    await persist({...copy,pending:propose(copy.book,change,newId())});
+   }
+   await sync();draw();
+  })});
+ draw();
+}
+
+const btn=(action,text,kind='')=>'<button class="'+kind+'" data-do="'+action+'">'+text+'</button>';
+const join='<form id="join"><label>Lead’s nine-digit code<input name="pin" required inputmode="numeric" maxlength="9" pattern="[0-9]{9}"></label><button>Join game</button></form>';
+function draw(){
+ if(view){view.refresh(copy.book,!lead()&&(!paired||!!copy.pending));return;}
+ const b=copy?.book,s=b?.log.length?replay(b.log):null;
+ const title=b?esc(b.team)+' '+(s?.scores[0]??0)+' – '+(s?.scores[1]??0)+' '+esc(b.opponent):'Friday night';
+ let html='<header><small>COACHSENSE &nbsp; / &nbsp; FOOTBALL</small><h1>'+title+'</h1>'+
+  (s?'<p>'+(b.final?'Final':period(s.q)+' · '+esc(s.side?b.opponent:b.team)+' · '+(s.phase==='Play'?series(s)+' · '+spot(s.ball):s.phase))+'</p>':'')+
+  '<p>Local game · No school upload</p></header>';
+ if(blocked){
+  html+='<section><h2>Check your saved game</h2>Unlock this iPad and try again. Your files have not been cleared.'+btn('retry','Try again');
+  if(backup){
+   const score=backup.book.log.length?replay(backup.book.log).scores.join(' – '):'Before kickoff';
+   html+='<p>Recovery copy · '+esc(backup.book.team)+' '+score+' '+esc(backup.book.opponent)+'</p>'+btn('restore','Restore this copy');
+  }
+  root.innerHTML=html+'</section>';return;
+ }
+ html+='<section><b>'+status()+'</b><p role="status">'+esc(note())+'</p>';
+ if(copy)html+=btn('open',b.final?'Open final report':'Open GameDay','go');
+ if(!copy&&!waiting&&!connected){
+  html+='<h2>Lead iPad</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label><button class="go">Start local game</button></form>';
+ }
+ if(conflict()){
+  const e=copy.pending.play;
+  html+='<h2>Waiting play</h2><p>'+esc(e.type+' '+(e.yards!=null?e.yards+' yd':e.spot?spot(e.spot):'')+' '+(e.note||''))+'</p><p>Compare Drives on the lead. If missing, have the lead correct the log before dismissing this request.</p>'+btn('resolve','I checked with the lead');
+ }
+ html+='</section><section><h2>'+(lead()?'Pair iPads':'Assistant iPad')+'</h2><p>Turn on Wi-Fi and Bluetooth. Allow Local Network on both. No internet or hotspot required.</p>';
+ if(proof)html+='<h3>Compare on both screens</h3><output>'+esc(proof)+'</output>'+(lead()?btn('match','Numbers match','go'):'Wait for the lead to approve.')+btn('stop','Cancel');
+ else if(paired)html+='<p>Use Staff in GameDay to assign plays. Keep both iPads in Football.</p>'+btn('stop','Disconnect');
+ else if(code||waiting)html+=(lead()?'<p>Enter this code on the assistant iPad</p><output>'+esc(code)+'</output>':'Looking for the lead…')+btn('stop','Cancel pairing');
+ else html+=lead()?btn('host','Pair iPads'):join;
+ html+='</section>';
+ if(copy){
+  html+='<section><h2>Game file</h2>Export to approved storage before clearing. The file contains play details and notes.'+btn('export','Export game file');
+  if(!copy.pending&&(!lead()||b.final||!b.log.length))html+=confirming?'<p>Delete this local copy? This cannot be undone.</p>'+btn('clear','Delete this copy')+btn('cancel','Cancel'):btn('remove','Clear local copy');
+  html+='</section>';
+ }
+ root.innerHTML=html;
+}
+async function boot(){
+ blocked=true;backup=null;
+ try{
+  const text=await native('load');
+  copy=text?readCopy(text):null;
+ }catch{
+  try{backup=readCopy(await native('recovery'));}catch{}
+  draw();return;
+ }
+ blocked=false;await native('ready');
+ if(copy)openGame();else draw();
+}
+root.onsubmit=e=>{
+ e.preventDefault();
+ const data=Object.fromEntries(new FormData(e.target));
+ run(async()=>{
+  message='';
+  if(e.target.id==='new'&&!copy&&!waiting){
+   if(!data.team.trim()||!data.opponent.trim())throw Error('Enter both teams.');
+   const now=new Date(),day=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+   await persist({role:'lead',book:createBook(newId(),data.team.trim(),data.opponent.trim(),day)});
+   openGame();
+  }else if(e.target.id==='join'&&!lead()){
+   await stop();await native('join',data.pin);waiting=true;draw();
+  }
+ });
+};
+root.onclick=e=>{
+ const action=e.target.closest('[data-do]')?.dataset.do;
+ if(!action)return;
+ run(async()=>{
+  message='';
+  if(action==='retry')return boot();
+  if(action==='restore'&&backup){await persist(backup);return boot();}
+  if(action==='open')return openGame();
+  if(action==='host'&&lead()){await stop();code=await native('host');}
+  if(action==='match'&&proof)await native('approve',proof);
+  if(action==='stop')await stop();
+  if(action==='export')await native('export',encode(copy));
+  if(action==='resolve'&&conflict())await persist({...copy,pending:null});
+  if(action==='clear'&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);}
+  confirming=action==='remove';
+  draw();
+ });
+};
+window.receive=(type,value)=>run(async()=>{
+ if(blocked)return;
+ if(type==='approve'||type==='compare')proof=value;
+ if(type==='connected'){connected=true;proof='';last=Date.now();message='';await sync();}
+ if(type==='data')return packet(JSON.parse(value));
+ if(type==='lost'){reset();message='Link lost. Keep scoring on the lead. Pair again if needed.';}
+ if(type==='failed'){await stop();message=value;}
+ if(type==='wake'){if(!connected)return;await sync();}
+ draw();
+});
+setInterval(()=>{
+ if(!connected)return;
+ run(async()=>{
+  if(!connected)return;
+  if(Date.now()-last>15000){await stop();message='No response. Pair again from Devices.';draw();}
+  else if(!lead()||ack!==copy.book.version)await sync();
+ });
+},3000);
+run(boot);
