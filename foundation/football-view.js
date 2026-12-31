@@ -35,7 +35,7 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  if(page==='Settings'){
   html+='<h3>'+safe(p.ruleset)+' · '+safe(rulesets[p.ruleset])+'</h3><p>Default quarter length for planning. Confirm local rules with your league.</p>'+
    (head?'<div class="fb-actions">'+btn('Branding & rules','settings')+btn('Photos & logos','media')+btn('Add team','team')+'</div>':'')+
-   '<h3>Team levels</h3>'+p.teams.map(safe).join(' · ')+ '<p>Each team has its own roster. All staff can see the schedule.</p>'+btn(preferred?'Remove default program':'Open this program by default','fb-default')+btn('Account & privacy','privacy');
+   '<h3>Team levels</h3>'+p.teams.map(safe).join(' · ')+ '<p>Each team has its own roster. All staff can see the schedule.</p>'+btn(preferred?'Remove default program':'Open this program by default','fb-default')+btn('Account & privacy','privacy')+btn('Development Hub','hub');
  }
  return html;
 }

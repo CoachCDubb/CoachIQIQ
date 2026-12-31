@@ -260,3 +260,17 @@ test('football separates combined positions and refuses mixed-team sheets',()=>{
  assert.deepEqual([p.offense,p.defense,p.special],['WR','CB','KR']);
  assert.throws(()=>rosterPreview(rows,[],'JV'),/one team/);
 });
+
+import {hubLink,filtered,brief} from './hub-data.js';
+test('private Hub links never match school staff invitations and a copied brief omits identities',()=>{
+ const id='12345678901234567890';
+ assert.equal(hubLink('#hub='+id),id);
+ assert.equal(hubLink('#join='+id),undefined);
+ assert.equal(hubLink('#hub='+id+'/other'),undefined);
+ const first={title:'Depth chart',description:'Test description',author:'private',kind:'Feature',priority:'High',stage:'New',votes:[],assigned:'guest',note:'Review filter'};
+ const second={...first,title:'Rotation',priority:'Low',votes:['guest'],assigned:''};
+ assert.equal(filtered([second,first],'guest','','All','Priority')[0],first);
+ assert.deepEqual(filtered([first,second],'guest','review','Assigned to me','Newest'),[first]);
+ assert.equal(filtered([first,second],'guest','','All','Most votes')[0],second);
+ assert.doesNotMatch(brief('Football',first),/private|guest/);
+});
