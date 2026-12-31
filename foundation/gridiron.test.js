@@ -49,3 +49,49 @@ test('large game with 200 scrimmage plays replays deterministically',()=>{
  assert.deepEqual(s.stats.map(a=>a.attempts),[100,100]);
  assert.deepEqual(game(...entries),s);
 });
+
+import {fromField,destination,spotPreview} from './grid-spot.js';
+import {boxScore} from './grid-players.js';
+const totals=log=>boxScore(log,replay(log));
+test('tap and typed spots agree in either direction including goal lines',()=>{
+ for(let i=0;i<=100;i++){
+  assert.equal(fromField(i/100,0),i);
+  assert.equal(fromField(i/100,1),100-i);
+  assert.equal(destination(i>50?'opp':'own',String(Math.min(i,100-i))),i);
+ }
+ assert.throws(()=>destination('own','51'));
+ assert.throws(()=>destination('own',''));
+ const s=game(run(20));
+ assert.equal(spotPreview(s,destination('opp','43')),'+12 yd · 1st & 10');
+ assert.match(spotPreview(game(inc,inc,inc),27),/Turnover on downs/);
+ assert.match(spotPreview(s,95),/goal/);
+ assert.match(spotPreview(s,0),/Safety/);
+});
+test('passing, targets, touchdowns, sacks and credit corrections leave team totals intact',()=>{
+ const log=[start,{type:'Incomplete',credit:{qb:'12',target:'9',breakup:'2'}},
+  {type:'Sack',yards:-5,credit:{qb:'12',sack:'2',split:'4'}},
+  {type:'Complete',yards:80,credit:{qb:'12',target:'9'}}];
+ const {teams:[us,them],missing}=totals(log);
+ assert.equal(missing.length,0);
+ const [qb,wr]=us;
+ assert.deepEqual([qb.passing,qb.att,qb.cmp,qb.passTD,qb.taken],[80,2,1,1,1]);
+ assert.deepEqual([wr.targets,wr.rec,wr.recTD,wr.perCatch],[2,1,1,'80.0']);
+ assert.equal(them[0].breakups,1);
+ assert.deepEqual(them.map(a=>a.sacks),[0.5,0.5]);
+ const before=replay(log);log[3].credit.target='0';
+ assert.deepEqual(replay(log),before);assert.equal(totals(log).teams[0][2].recTD,1);
+ assert.equal(totals(log.slice(0,-1)).teams[0][0].passing,0);
+});
+test('shared jerseys stay distinct, unattributed plays stay visible and opponents are separated',()=>{
+ const a='4@11111111-1111-1111-1111-111111111111',b='4@22222222-2222-2222-2222-222222222222';
+ const log=[start,{...run(-2),credit:{runner:a,tackle:'4',assist:'8'}},{...run(15),credit:{runner:b}},inc,
+  {type:'Interception',credit:{qb:a,pick:'4'},spot:45},{type:'Fumble lost',spot:60,credit:{lost:'4',recovery:a,forced:b}}];
+ const {teams:[us,them],missing}=totals(log);
+ assert.equal(us.length,2);assert.equal(us[0].rushLong,-2);assert.equal(us[1].rush,15);
+ assert.equal(us[0].int,1);assert.equal(us[0].recovered,1);assert.equal(us[1].forced,1);
+ assert.equal(them[0].tfl,0.5);assert.equal(them[0].lost,1);assert.equal(them[0].picks,1);
+ assert.equal(missing.length,1);
+ assert.throws(()=>game({...run(2),credit:{tackle:'9',assist:'9'}}));
+ assert.throws(()=>game({...run(75),credit:{tackle:'9'}}));
+ assert.throws(()=>game({...run(2),credit:{qb:'9'}}));
+});
