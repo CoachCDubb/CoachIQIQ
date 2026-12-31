@@ -25,7 +25,7 @@ export function openFilm(db,program,match,uid){
  panel.setAttribute('aria-label','Film Room');
  const head=add(panel,'div',null,'film-head');
  const title=add(head,'div');
- add(title,'small','COACHIQ   /   FILM ROOM     ·     '+match.day);
+ add(title,'small','COACHSENSE   /   FILM ROOM     ·     '+match.day);
  add(title,'h2',match.team+'  '+match.us+' – '+match.them+'  '+match.opponent);
  button(head,'Close',()=>panel.close());
  const loading=add(panel,'p','Getting the final play log…','film-loading');

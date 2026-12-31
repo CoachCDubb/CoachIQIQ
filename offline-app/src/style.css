@@ -804,3 +804,12 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .quick-player strong{padding:0 6px;font-size:15px}
 .quick-player button{flex:1;min-height:46px;padding:6px 3px;font-size:18px}
 @media(max-width:600px){.quick-player{flex-wrap:wrap}.quick-player strong{width:100%}}
+
+/* School initials and uploaded logos retain their own backgrounds. */
+.app-header{background:#07192b}
+.app-header .brand{font-style:italic;font-weight:900;letter-spacing:-.6px}
+.app-header .brand b{color:#33f2d0}
+.app-header .brand small{font-style:normal;letter-spacing:normal}
+.app-header .brand-mark:has(svg){background:none}
+.app-header .brand-mark svg{width:100%;height:auto}
+@media(max-width:600px){.app-header .brand{font-size:16px;gap:6px}}

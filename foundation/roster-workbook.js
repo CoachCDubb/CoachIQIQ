@@ -14,7 +14,7 @@ function xml(bytes){
 }
 export async function readRoster(file,detect=false){
  if(!file||!file.name.toLowerCase().endsWith('.xlsx')||file.size>2097152)
-  throw Error('Choose a CoachIQ .xlsx file under 2 MB.');
+  throw Error('Choose a CoachSense .xlsx file under 2 MB.');
  let files,budget=5*1024*1024;
  try{
   files=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>{
@@ -74,7 +74,7 @@ export async function downloadRoster(players){
  }));
  files[sheet]=strToU8(new XMLSerializer().serializeToString(doc));
  const link=document.createElement('a');
- link.download='CoachIQ-Players.xlsx';
+ link.download='CoachSense-Players.xlsx';
  link.href=URL.createObjectURL(new Blob([zipSync(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }

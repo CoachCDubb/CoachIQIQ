@@ -6,7 +6,7 @@ export function replay(play,unit,initial,roster=new Map()){
  let frame,last,time=0,speed=1,loop=false,focus=initial,running=false,paths=true,both=true;
  panel.className='pb-studio pb-replay';
  panel.setAttribute('aria-label','Play walkthrough');
- panel.innerHTML=`<div class="pb-bar"><div><small>COACHIQ / WALKTHROUGH</small><strong>${esc(play.name||'Untitled play')}</strong></div><button data-r="close">Back to play</button></div>
+ panel.innerHTML=`<div class="pb-bar"><div><small>COACHSENSE / WALKTHROUGH</small><strong>${esc(play.name||'Untitled play')}</strong></div><button data-r="close">Back to play</button></div>
  <div class="pb-paper"><div class="pr-tools">
  <button data-r="run" class="pb-on">Play</button><button data-r="start">Reset</button>
  ${clock.snap?'<button data-r="snap">At snap</button>':''}

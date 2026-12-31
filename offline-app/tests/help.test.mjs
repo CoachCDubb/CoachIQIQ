@@ -13,6 +13,6 @@ test('coaches can ask about stats and choose the right way to save a game',()=>{
  assert.match(backup,/Standalone GameDay/);
  const final=ARTICLES.find(x=>x.id==='finish');
  assert.match(final.answer,/Finish on this iPad/);
- assert.match(final.answer,/Send final to CoachIQ/);
+ assert.match(final.answer,/Send final to CoachSense/);
  assert.match(final.answer,/Export final result & lock/);
 });

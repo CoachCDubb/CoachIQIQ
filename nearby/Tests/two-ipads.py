@@ -130,7 +130,7 @@ with sync_playwright() as pw:
     a.get_by_label('Emberbay points').fill('15')
     a.get_by_label('Flintvale points').fill('13')
     expect(a.get_by_text('Start period 2',exact=True)).to_be_disabled()
-    expect(a.locator('.paper')).to_contain_text('Book 13 / CoachIQ 15')
+    expect(a.locator('.paper')).to_contain_text('Book 13 / CoachSense 15')
     shot(a,'Paper')
     a.get_by_label('Flintvale points').fill('15')
     tap(a,'Start period 2');deliver()

@@ -192,7 +192,7 @@ function join(){
 }
 function setup(){
  const d=sheet('Host game');
- const file=field(d,'Optional · Load a saved CoachIQ matchup');
+ const file=field(d,'Optional · Load a saved CoachSense matchup');
  file.type='file';file.accept='.json,application/json';
  const date=add(d,'small');
  let details;
@@ -554,7 +554,7 @@ async function startSample(g){
  await sync();render();window.scrollTo(0,0);
 }
 function guide(head,g){
- head.firstChild.textContent='CoachIQ  /  Practice only';
+ head.firstChild.textContent='CoachSense  /  Practice only';
  add(head,'span','No school records change');
  button(head,'Restart',()=>decision('Restart practice?','This clears only your sample plays.','Start over',()=>startSample()));
  const step=training.update(g,view);
@@ -578,7 +578,7 @@ function guide(head,g){
 }
 function render(){
  main.replaceChildren();
- const head=add(main,'header');add(head,'strong','CoachIQ  /  Game Day');
+ const head=add(main,'header');add(head,'strong','CoachSense  /  Game Day');
  if(message)add(main,'div',message,'notice');
  if(!station){
   const home=row(main,'home');

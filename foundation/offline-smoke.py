@@ -10,6 +10,8 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
 
 def register(page,email):
+    expect(page).to_have_title("CoachSense · GameDay")
+    expect(page.locator("header .cs-wordmark")).to_have_text("CoachSense")
     auth='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:'
     body={'email':email,'password':'demo-secret-123'}
     def post(action,data):
@@ -811,7 +813,7 @@ with sync_playwright() as pw:
     expect(frame.locator('#finalControl')).to_contain_text('Queued')
     replacement.set_offline(False)
     try:
-        expect(frame.locator('#finalControl')).to_contain_text('Saved to CoachIQ',timeout=35000)
+        expect(frame.locator('#finalControl')).to_contain_text('Saved to CoachSense',timeout=35000)
     except AssertionError:
         print('Browser error: final delivery',frame.locator('#deliveryNotice').text_content(timeout=1500))
         raise
@@ -1287,7 +1289,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 30G')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 31A')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1307,7 +1309,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 30G\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 31A\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))

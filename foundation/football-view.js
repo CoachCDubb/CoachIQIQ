@@ -58,7 +58,7 @@ export function renderRoster(root,team,players,editable,btn,safe,state,owner=fal
  const groups=[...new Set(players.flatMap(positions))].sort();
  const options=(items,val)=>items.map(x=>'<option '+(x===val?'selected':'')+'>'+safe(x)+'</option>').join('');
  root.innerHTML='<p>'+safe(team)+' · '+players.length+' of 300 players</p>'+
-  (editable?'<div class="fb-actions">'+btn('Add player','fb-add','','primary')+btn('Import roster','fb-import')+'<a href="CoachIQ-Football.xlsx" download>Download template</a></div>':'')+
+  (editable?'<div class="fb-actions">'+btn('Add player','fb-add','','primary')+btn('Import roster','fb-import')+'<a href="CoachIQ-Football.xlsx" download="CoachSense-Football.xlsx">Download template</a></div>':'')+
   (shared.length?'<p class="fb-warning">Shared jersey numbers · '+shared.map(n=>'#'+n).join(', ')+'. Check players before game day.</p>':'')+
   '<div class="fb-search"><input type="search" aria-label="Find player" placeholder="Name, number or position"><select aria-label="Unit">'+options(['All units','Offense','Defense','Special teams','Two-way'],state.unit)+'</select><select aria-label="Position">'+options(['All positions',...groups],state.position)+'</select><select aria-label="Availability">'+options(['All statuses',...availability],state.status)+'</select></div><div class="fb-results"></div>';
  const [query,unit,position,status]=root.querySelectorAll('input,select');

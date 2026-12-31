@@ -66,7 +66,7 @@ export function openPilot(auth,db,id,p,games,refresh){
  const download=button(row,'Download check summary',()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([diagnosticReport(checks,marks,release)],{type:'text/plain'}));
-  a.download='CoachIQ-checks.txt';a.click();
+  a.download='CoachSense-checks.txt';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  });
  add(panel,'p','The download contains check results and a completion count. It excludes names, scores and account details.','p-muted');
@@ -124,7 +124,7 @@ export function openPilot(auth,db,id,p,games,refresh){
   const tests=[
    ['Server access',async()=>{const snap=await getDocFromServer(doc(db,'programs',id));return snap.exists()&&snap.data().members.includes(uid);},'Reconnect and verify your membership.'],
    ['Local saving',storageTest,'Allow site storage and retry before tracking.'],
-   ['Offline files',shell,'Open online, close all CoachIQ tabs and reopen.'],
+   ['Offline files',shell,'Open online, close all CoachSense tabs and reopen.'],
    ['Storage headroom',async()=>{
     const result=capacity(await navigator.storage?.estimate?.());
     if(!result)return null;
@@ -141,7 +141,7 @@ export function openPilot(auth,db,id,p,games,refresh){
     const detail=checkArea.querySelector('.release-status');
     if(detail)detail.textContent='This screen · '+result.installed+'   /   Hosting · '+result.remote;
     return result.current;
-   },'Sync every device, close all CoachIQ tabs and reopen online. Keep site data until every play is verified.']
+   },'Sync every device, close all CoachSense tabs and reopen online. Keep site data until every play is verified.']
   ];
   checks=await Promise.all(tests.map(async([name,test,help])=>{
    const box=add(checkArea,'article');

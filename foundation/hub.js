@@ -15,7 +15,7 @@ export function openHub(db,user){
  const uid=user.uid,root=collection(db,'sportHubs');
  const dlg=document.createElement('dialog');
  dlg.className='dev-hub';dlg.setAttribute('aria-label','Development Hub');
- dlg.innerHTML=`<div class="hub-top"><div><small>COACHIQ &nbsp; / &nbsp; PRIVATE</small><h2>Development Hub</h2></div>${button('Close','close')}</div><div class="hub-note" role="status"></div><div class="hub-content">Connecting…</div>`;
+ dlg.innerHTML=`<div class="hub-top"><div><small>COACHSENSE &nbsp; / &nbsp; PRIVATE</small><h2>Development Hub</h2></div>${button('Close','close')}</div><div class="hub-note" role="status"></div><div class="hub-content">Connecting…</div>`;
  document.body.append(dlg);dlg.showModal();
  const get=s=>dlg.querySelector(s),body=get('.hub-content');
  let target=hubLink(location.hash),rooms=[],room,ideas=[],requests=[],opened,tab='Ideas',panel='',loading=true;

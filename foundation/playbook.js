@@ -130,7 +130,7 @@ export function designer({team,row,edit,owner,save,roster=new Map(),options=[],t
  const leave=()=>{if(!busy&&(!dirty()||confirm('Discard the unsaved changes to this play?')))close();};
  window.addEventListener('beforeunload',warn);
  panel.oncancel=e=>{e.preventDefault();leave();};
- panel.innerHTML=`<div class="pb-bar"><div><small>COACHIQ / ${esc(team)}</small><strong>${building?'Offensive formation':'Play designer'}</strong></div>
+ panel.innerHTML=`<div class="pb-bar"><div><small>COACHSENSE / ${esc(team)}</small><strong>${building?'Offensive formation':'Play designer'}</strong></div>
  ${building?'':button('watch','▶ Watch')}${edit?button('save',building?'Save formation':row?'Save changes':'Save play',true):'View only'}${button('close','Close')}</div>
  <div class="pb-paper">
  <div class="pb-title"><input maxlength="72" aria-label="Play name" placeholder="Name this play" ${edit?'':'readonly'}>

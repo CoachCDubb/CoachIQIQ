@@ -3262,3 +3262,36 @@ dialog.ga-panel .sc-nav{grid-template-columns:1fr 1fr}
 .rebound-panel>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .rebound-panel>div button{flex:auto;min-height:46px;margin:0;padding:7px 9px;border-radius:10px;background:#ebf4ff;color:#112d4a;font-weight:750;font-size:15px;white-space:normal}
 .rebound-panel>div button:first-child{background:#a6f5d3;color:#102c32}
+
+/* CoachSense identity stays independent of team colors. */
+body:not(.school-theme)>header{background:#07192b;border-bottom:1px solid #21435a}
+body>header .cs-wordmark{font-weight:900;letter-spacing:-1.3px;line-height:1.15;font-style:italic;color:white;white-space:nowrap}
+body:not(.school-theme)>header .cs-wordmark span,.welcome .playbook h2 span{color:#33f2d0}
+body>header .cs-wordmark svg{flex:none;width:1.62em;height:1.62em;margin-right:.3em}
+body.school-theme>header .cs-wordmark svg path:first-child{fill:var(--club-light)}
+body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
+.welcome .playbook{background:radial-gradient(ellipse at 6% 96%,#105159,transparent 66%),linear-gradient(145deg,#07192b,#102d48);color:white;overflow:hidden}
+.welcome .playbook small{color:#8af5e4;font-weight:800;font-size:12px;letter-spacing:1.6px}
+.welcome .playbook h2{font-size:clamp(36px,4.6vw,54px);letter-spacing:-.05em;font-weight:900;font-style:italic;color:white}
+.welcome .playbook p{line-height:1.48;color:#d1e6f2}
+.welcome .playbook svg{height:auto;max-height:186px}
+.welcome .sign-card :is(button,input),#view .welcome #reveal{min-height:44px}
+#view .welcome #credentials button{background:#33f2d0;color:#07192b;border:1px solid #11c7a8;font-weight:800;min-height:50px}
+#view .welcome #credentials button:hover{background:#79ffe5}
+#view .welcome #tryScoring{color:var(--link);border-color:var(--line);background:var(--secondary);font-size:14px}
+#view .welcome #pairBench{background:#07192b;color:#fff}
+.welcome :focus-visible,body>header :focus-visible{outline:3px solid #2185dc;outline-offset:3px}
+@media(max-width:760px){
+ .welcome{display:flex;flex-direction:column}
+ .welcome .playbook{position:relative;padding:18px 22px}
+ .welcome .playbook h2{font-size:26px;line-height:1.07;margin:6px 0 0}
+ .welcome .playbook p{display:none}
+ .welcome .playbook svg{position:absolute;right:-8%;bottom:6%;width:56%;opacity:.68}
+ .welcome .playbook small{font-size:10px}
+ .welcome .sign-card,.welcome .pair-entry{padding:18px 22px}
+}
+@media(max-width:500px){
+ body>header .cs-wordmark{font-size:21px}
+ body>header{flex-wrap:wrap}
+ .welcome .playbook svg{right:-15%}
+}

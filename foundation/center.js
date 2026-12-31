@@ -86,7 +86,7 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
     link(row,'Import roster','upload');
     link(row,'Schedule game','game');
     const template=add(setup,'a','Download editable roster template ↓');
-    template.href='/CoachIQ-Roster.xlsx';template.download='CoachIQ-Roster.xlsx';
+    template.href='/CoachIQ-Roster.xlsx';template.download='CoachSense-Roster.xlsx';
    }
    const review=audit(p).filter(a=>a.review).length;
    link(card('Staff access',count(p.members.length,'member')+' · '+review+' flagged for review'),'Manage staff','nav','Staff');

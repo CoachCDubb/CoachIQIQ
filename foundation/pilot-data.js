@@ -57,7 +57,7 @@ export function summary(checks,marks){
 }
 // Export only check names and statuses. Avoid identifiers, free text and device details.
 export function diagnosticReport(checks,marks,version){
- return ['CoachIQ '+version+' · '+summary(checks,marks),new Date().toISOString(),
+ return ['CoachSense '+version+' · '+summary(checks,marks),new Date().toISOString(),
   ...checks.map(c=>c.name+' · '+c.state),
   'Manual checks · '+marks.filter(Boolean).length+' of '+marks.length].join('\n');
 }

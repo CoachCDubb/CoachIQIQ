@@ -18,7 +18,7 @@ const ready='serviceWorker' in navigator?
    if(!reg.waiting||!navigator.serviceWorker.controller||document.querySelector('.release-notice'))return;
    const banner=document.createElement('aside');
    banner.className='release-notice';banner.setAttribute('role','status');
-   banner.textContent='Update ready · Sync every device, then close all CoachIQ tabs and reopen online. Your game stays open until you close it.';
+   banner.textContent='Update ready · Sync every device, then close all CoachSense tabs and reopen online. Your game stays open until you close it.';
    document.querySelector('header')?.after(banner);
   };
   function watch(){
@@ -52,7 +52,7 @@ export function openCourt(auth,db,match,players=[],program,{direct=true,loadRost
  panel.dataset.game=match.id;
  panel.innerHTML='<div><button>Back to program</button><small role="status"></small></div>';
  const frame=document.createElement('iframe');
- frame.title='CoachIQ GameDay';
+ frame.title='CoachSense GameDay';
  const label=panel.querySelector('small');
  function status(){
   const saved=savedCourt(uid);

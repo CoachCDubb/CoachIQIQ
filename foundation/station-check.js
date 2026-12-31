@@ -57,7 +57,7 @@ export function openStationCheck(panel,add,tap,program,game,read,verify,duties,c
    status:status.textContent,local,online:navigator.onLine,tags,checkedAt:proof?.checkedAt});
   const a=add(stats,'a');
   const url=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
-  a.href=url;a.download='CoachIQ-station-'+tags.browser.slice(0,6)+'.txt';a.click();a.remove();
+  a.href=url;a.download='CoachSense-station-'+tags.browser.slice(0,6)+'.txt';a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  });
  add(stats,'p','Includes sync, storage and game-specific comparison codes. Excludes names, game IDs, scores and play details.');

@@ -51,7 +51,7 @@ export const training={
 export const emergency='If Wi-Fi drops, keep the game open. Use paper if saving fails. Review pending plays, reconnect and compare revisions before correcting anything. Never clear site data with unsent plays.';
 
 export function handout(rows,crew){
- return ['CoachIQ · Courtside briefing',crew?'Shared entry · Check assignments on each device.':'Single tracker · One scorer records the game.',
+ return ['CoachSense · Courtside briefing',crew?'Shared entry · Check assignments on each device.':'Single tracker · One scorer records the game.',
   ...Object.values(training).flatMap(([name,text])=>['',name,text]),
   ...rows.flatMap(r=>['',r.lead?'Lead scorer':r.manager?'Manager':'Staff',r.duties.join(' · '),...stationTips(crew,r.user)]),
   '',emergency,'After the game, verify History and backups. Sign out on borrowed devices after syncing.'].join('\n');

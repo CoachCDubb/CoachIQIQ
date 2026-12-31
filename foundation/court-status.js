@@ -37,7 +37,7 @@ export function probeQueue(storage,key){
 
 // Intentionally omit matchup, scores, roster, game identifiers and operator details.
 export function stationReport({release,plan,revision,pending,status,local,online,tags,checkedAt}){
- return ['CoachIQ · Device check',new Date(checkedAt??Date.now()).toISOString(),release,
+ return ['CoachSense · Device check',new Date(checkedAt??Date.now()).toISOString(),release,
   'Plan '+plan+' · Revision '+(revision??'unknown'),'Pending entries · '+pending,
   'Network · '+(online?'Online':'Offline'),'Local saving · '+(local?'Passed':'Check storage'),
   'Server · '+status,...(tags?['Board · '+tags.board,'Browser · '+tags.browser,'Display · '+tags.display]:[]),

@@ -1,5 +1,5 @@
 // A schedule handoff is not an invitation, login, Firestore reference or a
-// score update. Only the matchup and active jersey numbers leave CoachIQ.
+// score update. Only the matchup and active jersey numbers leave CoachSense.
 export function matchup(input){
  const {team,opponent,day,time='',roster}=input;
  if(input.format!=='CoachIQ matchup 1'||![team,opponent].every(n=>typeof n==='string'&&n.trim()&&n.length<=80)||

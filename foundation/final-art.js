@@ -11,7 +11,7 @@ export async function finalArt(game,p){
  const marks=clubMarks(g.team,g.opponent);
  const dialog=document.createElement('dialog');
  dialog.className='score-art';dialog.setAttribute('aria-label','Final score graphic');
- dialog.innerHTML='<div><b>Final score graphic</b><button>Close</button></div><canvas width="1080" height="1080"></canvas><p role="status">Preparing team marks…</p><a hidden download="CoachIQ-final.png">Download PNG</a>';
+ dialog.innerHTML='<div><b>Final score graphic</b><button>Close</button></div><canvas width="1080" height="1080"></canvas><p role="status">Preparing team marks…</p><a hidden download="CoachSense-final.png">Download PNG</a>';
  document.body.append(dialog);
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d');
  const link=dialog.querySelector('a'),note=dialog.querySelector('p');

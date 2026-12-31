@@ -33,7 +33,7 @@ export async function extract(file){
    if(error)reject(Error(error));else resolve(value);
   }
   worker.onmessage=({data})=>{if(data?.result||data?.error)finish(data.result,data.error);};
-  worker.onerror=()=>finish(null,'CoachIQ couldn’t open the file. Reconnect to the internet and try again.');
+  worker.onerror=()=>finish(null,'CoachSense couldn’t open the file. Reconnect to the internet and try again.');
   worker.postMessage({bytes,ext},[bytes]);
  });
  return result.xml!==undefined?wordRows(result.xml):result;
@@ -60,7 +60,7 @@ export async function readDocument(file,kind,p,fallback,host){
  }
  const sheets=await extract(file);
  if(!host.open)throw Error('Import closed.');
- if(!sheets.length||sheets.every(s=>!s.rows.some(row=>row.some(Boolean))))throw Error('CoachIQ couldn’t read the text. For a scan or photo on iPad, press and hold the text, copy it and paste it here.');
+ if(!sheets.length||sheets.every(s=>!s.rows.some(row=>row.some(Boolean))))throw Error('CoachSense couldn’t read the text. For a scan or photo on iPad, press and hold the text, copy it and paste it here.');
  return new Promise((resolve,reject)=>{
   const dlg=add(host,'dialog',null,'watch practice center onboarding doc-review');
   dlg.setAttribute('aria-label','Check document');
