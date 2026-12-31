@@ -21,7 +21,7 @@ This checks scoring skills. Test the connection separately with the installed ap
 
 ## Before you travel
 
-1. Confirm **LIVE 25C** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
+1. Confirm **LIVE 26A** on the school sign-in screen. Install the same signed CoachIQ build on both iPads. A Safari shortcut cannot use the direct connection.
 2. Sign in on the lead iPad with the head coach’s CoachIQ email and password. The embedded sign-in screen does not support Google popups. Keep the manager signed out.
 3. On the lead, open **Program → Game Day** and choose an unstarted basketball game. Use **One iPad** for the regular solo tracker. For two devices tap **Two iPads → Set up two iPads**. The schedule and jerseys load from school. An existing solo backup, live game or device plan must use its original workflow.
 4. Check the stats for the manager. The lead handles everything else. Tap **Show join code**. Wait for **Saved to school** before traveling. This reserves the game for this lead. Do not start another tracker or delete the game.

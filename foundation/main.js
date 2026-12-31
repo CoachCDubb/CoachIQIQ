@@ -1,3 +1,4 @@
+import {openFootball} from './grid-store.js';
 import {openHub} from './hub.js';
 import {hubLink} from './hub-data.js';
 import {footballRoles,rulesets} from './football.js';
@@ -406,8 +407,9 @@ function workspace(user){
    covers.set(key,off);
   }
  }
+ let closeGrid;
  function clear(){
-  football.reset();
+  closeGrid?.();football.reset();
   document.querySelector('dialog.coach-help[open]')?.close();
   for(const el of document.querySelectorAll('.iq-preview[open],.iq-office[open],.score-art[open],.identity-panel[open]'))el.close();
   dailyPlans(false);club={};setClub(null);
@@ -432,8 +434,9 @@ function workspace(user){
  }
  function choose(next){
   if(active?.id!==next?.id)clear();
+  if(next?.data().sport==='football'&&JSON.stringify(next.data().staff)!==JSON.stringify(active?.data().staff))closeGrid?.();
   if(next?.data().sport==='football'&&JSON.stringify(next.data().staff?.[uid])!==JSON.stringify(active?.data().staff?.[uid])){
-   football.reset();dialog.close();
+   closeGrid?.();football.reset();dialog.close();
   }
   active=next;
   // Membership rules read the committed parent. Listening during a local
@@ -797,6 +800,11 @@ function workspace(user){
    if(act==='hub')return launchHub();
    const isFootball=p?.sport==='football';
    if(isFootball){
+    if(act==='fb-live'){
+     const game=games.find(g=>g.id===id);
+     if(game){closeGrid?.();closeGrid=openFootball({db,uid,ref,game,p});}
+     return;
+    }
     if(act==='fb-default'){
      if(preferred()===active.id)localStorage.removeItem(prefKey);else localStorage.setItem(prefKey,active.id);
      draw();return;

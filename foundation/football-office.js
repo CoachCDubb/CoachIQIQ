@@ -73,12 +73,13 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
   async function change(callback){
    await runTransaction(db,async tx=>{
     const target=doc(ref,'games',id),snap=await tx.get(target);
+    if(act!=='fb-remove'&&(await tx.get(doc(ref,'footballLive',id))).exists())throw Error('This game has play tracking. Open GameDay to review or finish it.');
     current();
     if(!snap.exists()||!snap.data().at?.isEqual(g.at))throw Error('This game changed. Reopen the schedule.');
     callback(tx,target);
    });
   }
-  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes its final score and coordinator plan.</p>',()=>change((tx,r)=>{tx.delete(doc(ref,'footballWeeks',id));tx.delete(r);}),'Remove game');
+  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes the entire play log, final score and coordinator plan.</p>',()=>change((tx,r)=>{tx.delete(doc(ref,'footballWeeks',id));tx.delete(doc(ref,'footballLive',id));tx.delete(r);}),'Remove game');
   if(g&&act==='fb-score'&&can('results'))return edit('Final score',field(g.team,'us',g.us??'',3,'number')+field(g.opponent,'them',g.them??'',3,'number'),async data=>{
    if(![data.us,data.them].every(n=>/^\d{1,3}$/.test(n)))throw Error('Use whole scores from 0 to 999.');
    await change((tx,r)=>tx.update(r,{us:+data.us,them:+data.them,...stamp()}));
