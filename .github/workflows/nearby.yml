@@ -17,9 +17,7 @@ jobs:
       - run: node nearby/build.cjs && npm --prefix nearby test
       - name: Check protected save recovery
         run: swiftc nearby/App/StationStore.swift nearby/Tests/StationStoreCheck.swift -o "$RUNNER_TEMP/store" && "$RUNNER_TEMP/store"
-      - run: brew install xcodegen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - run: bash nearby/Release/xcodegen.sh
       - name: Rehearse unsigned TestFlight archive
         working-directory: nearby
         env:

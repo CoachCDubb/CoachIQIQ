@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --prefix ../foundation && node build.cjs && npm test
-      - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+      - run: bash Release/xcodegen.sh
       - name: Rehearse the Release archive without signing
         env:
           BUNDLE_ID: com.coachiq.basketball.nearby
@@ -60,7 +60,7 @@ jobs:
         run: |
           npm ci --ignore-scripts --prefix ../foundation
           node build.cjs
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          bash Release/xcodegen.sh
           echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Sign and verify private iPad package
         env:
