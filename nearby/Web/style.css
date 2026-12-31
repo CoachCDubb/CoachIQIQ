@@ -107,3 +107,21 @@ header button{color:#102640}
 .rebound-panel>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .rebound-panel>div button{flex:auto;min-height:46px;margin:0;padding:7px 9px;border-radius:10px;background:#ebf4ff;color:#112d4a;font-weight:750;font-size:15px;white-space:normal}
 .rebound-panel>div button:first-child{background:#a6f5d3;color:#102c32}
+
+/* Offline court and connection controls */
+header{background:linear-gradient(115deg,#07192b,#103653);border-bottom:3px solid #2fe2c5}
+header strong{letter-spacing:-.035em}
+header span{padding:6px 10px;border-radius:15px;background:#123e44;color:#a1ffe3}
+header span.warn{background:#52391b;color:#ffdfac}
+header button{border-color:#527089;background:#17384f;color:white}
+header button:active{background:#215571}
+.home{margin:3vh auto;display:block;max-width:760px}
+.home section{box-shadow:0 12px 38px #09284112;padding:clamp(16px,3vw,32px)}
+.home section>small{color:#14675e;font-weight:800;letter-spacing:.12em}
+.home h1{letter-spacing:-.045em;font-size:clamp(27px,4vw,39px)}
+.home h2{border-top:1px solid #d4dfeb;margin-top:18px;padding-top:16px;letter-spacing:-.025em}
+.home button{width:100%}
+.home button.primary{background:#087061;border-color:#087061}
+.home p{color:#425771}
+header button:focus-visible,.home button:focus-visible,dialog button:focus-visible{outline:3px solid #1bc8bd;outline-offset:2px}
+@media(max-height:820px){.home{margin:0 auto}.home h2{margin:10px 0;padding-top:10px}.home section{padding:16px}}

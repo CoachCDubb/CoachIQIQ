@@ -7,7 +7,7 @@ import {editPlay,editable} from '../../foundation/correction.js';
 import {describe as statName,counters} from '../../foundation/shared-data.js';
 import {repair} from './game.js';
 import {matchup} from './transfer.js';
-import {board,create,request,eventFor,apply,undo,receiveBoard,canFinish,ownerChange,duties,validate} from './game.js';
+import {board,create,request,eventFor,apply,undo,receiveBoard,canFinish,ownerChange,duties,readStation} from './game.js';
 import {bestFivePanel,sharedFives} from '../../offline-app/src/best-five.js';
 
 const main=document.querySelector('main');
@@ -15,14 +15,21 @@ const native=(op,value='')=>COURT_REHEARSAL?Promise.resolve():window.webkit.mess
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 let station=null,online=false,ack=null,code='',message='',side=0,player='',view='Entry',approval='',compare='',problem='',started=false;
 let schoolNote="",wake,logFilter='All plays';
-let inFlight=null,received=false;
+let inFlight=null,received=false,lastContact=0,lastAttempt=0;
+let blocked=false,backup=null,booted=false,singleCopy=false;
+const matchedNow=()=>COURT_REHEARSAL||online&&station?.game&&Date.now()-lastContact<18000&&
+ (host()?ack?.rev===station.game.rev&&ack.pending===0:received&&!station.pending.length);
+
 let chain=Promise.resolve(),ui={open:true},activeSheet;
 function job(fn){
  chain=chain.then(fn).catch(error=>{message=error.message||'Check storage and reconnect.';render();});
 }
 const host=()=>station?.role==='lead';
 async function save(next){
- await native('save',next?JSON.stringify(next):'');
+ let result;
+ try{result=await native('save',next?JSON.stringify(next):'');}
+ catch{throw Error('Could not save this change. Check iPad storage and the play log before trying again.');}
+ singleCopy=result==='single';
  station=next;
  if(next?.binding&&next.published!==next.game.rev){
   clearTimeout(wake);
@@ -35,7 +42,7 @@ function offline(){
 async function send(packet){
  if(!online)return;
  try{await native('send',JSON.stringify(packet));}
- catch{offline();message='Connection lost. Keep both games open and pair again.';}
+ catch{offline();started=false;code='';message='Connection lost. Keep both games open and pair again.';}
 }
 async function sync(){
  const g=station?.game;
@@ -46,13 +53,13 @@ async function sync(){
   await send({type:'ack',game:g.id,rev:g.rev,pending:station.pending.length,ready:station.ready===g.rev});
   const first=station.pending[0];
   if(online&&first&&!problem&&inFlight!==first.id){
-   inFlight=first.id;
+   inFlight=first.id;lastAttempt=Date.now();
    await send({type:'play',request:first});
   }
  }
 }
 async function pair(role,pin=''){
- offline();message='';problem='';
+ offline();message='';problem='';started=false;code='';
  await native('stop');
  code=await native(role==='lead'?'host':'join',pin);
  started=true;
@@ -60,10 +67,15 @@ async function pair(role,pin=''){
 async function handle(packet){
  const g=station.game;
  if(host()){
-  if(packet.type==='ack'&&packet.game===g.id&&packet.rev===g.rev){ack=packet;return;}
+  if(packet.type==='refresh'){await sync();return false;}
+  if(packet.type==='ack'&&packet.game===g.id&&packet.rev===g.rev&&Number.isSafeInteger(packet.pending)&&packet.pending>=0){
+   const same=ack?.rev===g.rev&&ack.pending===packet.pending&&ack.ready===packet.ready;
+   lastContact=Date.now();ack=packet;
+   return !same;
+  }
   // Keep the manager locked until the lead advances the revision. This
   // prevents a final racing a new play when the manager taps resume.
-  if(packet.type==='resume'&&canFinish(g,online,ack)&&packet.game===g.id&&packet.rev===g.rev){
+  if(packet.type==='resume'&&canFinish(g,matchedNow(),ack)&&packet.game===g.id&&packet.rev===g.rev){
    await save({...station,game:{...g,rev:g.rev+1}});
    await sync();return;
   }
@@ -73,6 +85,10 @@ async function handle(packet){
   catch(e){await send({type:'review',id:packet.request?.id,text:e.message});return;}
   if(next!==g)await save({...station,game:next});
   await sync();
+ }else if(packet.type==='pulse'){
+  if(received&&g&&packet.game===g.id&&packet.rev===g.rev){lastContact=Date.now();await sync();}
+  else await send({type:'refresh'});
+  return false;
  }else if(packet.type==='board'){
   const next=receiveBoard(station,packet.game);
   if(next.pending[0]?.id!==station.pending[0]?.id)problem='';
@@ -83,13 +99,15 @@ async function handle(packet){
     player='';activeSheet?.close();
    }
   }
-  received=true;
+  received=true;lastContact=Date.now();
   await sync();
  }else if(packet.type==='review'&&packet.id===station.pending[0]?.id){
   problem=String(packet.text);
  }
 }
 if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
+ if(blocked||!booted)return;
+ if(type==='wake'){await checkLink(true);return;}
  if(type==='schedule'){
   if(station){
    if(host()&&station.binding&&station.game.final&&station.published===station.game.rev){
@@ -127,16 +145,45 @@ if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
  }
  if(!station)return;
  if(type==='connected'){
-  offline();online=true;message='';problem='';
+  offline();online=true;lastContact=Date.now();lastAttempt=0;message='';problem='';
   if(host())await sync();
   else if(station.ready!=null)await save({...station,ready:null});
  }else if(type==='lost'||type==='failed'){
+  if(type==='failed'){started=false;code='';}
   offline();message=value||'Disconnected. Keep both apps open. Retrying nearby…';
  }else if(type==='approve')approval=value;
  else if(type==='compare')compare=value;
- else if(type==='data')await handle(JSON.parse(value));
+ else if(type==='data'){
+  if(!online)return;
+  try{if(await handle(JSON.parse(value))===false)return;}
+  catch(e){offline();started=false;code='';await native('stop');throw e;}
+ }
  render();
 });
+// A lost board or receipt must not require another stat tap. Only retry
+// the saved request ID. Never loop over a play that needs human review.
+async function checkLink(wake=false){
+ if(!booted||blocked||!station)return;
+ if(wake&&station.binding&&station.published!==station.game.rev)await native('sync');
+ if(!online)return;
+ const now=Date.now(),g=station.game;
+ if(now-lastContact>=18000){
+  offline();started=false;code='';
+  await native('stop');
+  message='No reply from the other iPad. Keep scoring on this game. Pair again to send saved plays.';
+  render();return;
+ }
+ if(host()){
+  if(ack?.rev!==g.rev)await sync();
+  else if(wake||now-lastContact>=4500)await send({type:'pulse',game:g.id,rev:g.rev});
+ }else if(!received)await send({type:'refresh'});
+ else if(!problem&&station.pending.length&&(wake||now-lastAttempt>=4500)){
+  inFlight=null;await sync();
+ }else if(wake)await sync();
+ if(!online)render();
+}
+if(!COURT_REHEARSAL)setInterval(()=>job(()=>checkLink()),5000);
+
 function add(root,tag,text,cls){
  const node=document.createElement(tag);
  if(text!=null)node.textContent=text;
@@ -244,7 +291,7 @@ function manage(){
   const g=station.game,selected=chooseDuties(d,g.manager);
   button(row(d),'Apply duties',async()=>{
    d.close();
-   if(!online||ack?.rev!==station.game.rev||ack.pending!==0||station.game.final)throw Error('Wait for both iPads to sync before changing duties.');
+   if(!matchedNow()||station.game.final)throw Error('Wait for both iPads to sync before changing duties.');
    await save({...station,game:ownerChange(station.game,selected())});
    await sync();render();
   });
@@ -467,7 +514,7 @@ function endPeriod(g,state){
  button(bar,'Cancel',()=>d.close());
  const start=button(bar,'Start period '+(g.period+1),async()=>{
   d.close();
-  if(ack?.rev!==station.game.rev||ack.pending!==0||!online||station.game.rev!==g.rev)throw Error('Score or sync changed. Check both iPads again.');
+  if(!matchedNow()||station.game.rev!==g.rev)throw Error('Score or sync changed. Check both iPads again.');
   await record({kind:'period'},g);
  },'primary');
  checkPaper(d,g,values,start);
@@ -481,7 +528,7 @@ function finalReview(g,state){
  button(bar,'Back',()=>d.close());
  const finish=button(bar,'Save final',async()=>{
   d.close();
-  if(!canFinish(station.game,online,ack)||station.game.rev!==g.rev)throw Error('Check both iPads again.');
+  if(!canFinish(station.game,matchedNow(),ack)||station.game.rev!==g.rev)throw Error('Check both iPads again.');
   await save({...station,game:{...g,rev:g.rev+1,final:true}});await sync();render();
  },'primary');
  finish.disabled=!!audit.issues.length;
@@ -522,7 +569,8 @@ function status(root){
  else if(!online&&!host()&&started)add(root,'p','Looking for the lead nearby. Check the code and Local Network access.');
  if(station.pending.length){
   add(root,'strong',station.pending.length+' waiting · Not yet in the score','notice');
-  for(const p of station.pending)add(root,'p',describe(p.play));
+  for(const p of station.pending.slice(0,2))add(root,'p',describe(p.play));
+  if(station.pending.length>2)button(row(root),'See all waiting plays',syncDetails);
   if(!problem&&online&&received)button(row(root),'Retry waiting plays',async()=>{
    inFlight=null;await sync();render();
   });
@@ -580,23 +628,29 @@ function render(){
  main.replaceChildren();
  const head=add(main,'header');add(head,'strong','CoachSense  /  Game Day');
  if(message)add(main,'div',message,'notice');
+ if(blocked)return recoveryView();
+ if(singleCopy)add(main,'div','Saved on this iPad. Backup copy unavailable. Free up storage before the next play.','notice');
  if(!station){
   const home=row(main,'home');
   const panel=add(home,'section');
   add(panel,'small','BASKETBALL   /   TWO IPADS');
-  add(panel,'h1','Join your coach.');
+  add(panel,'h1','Which iPad is this?');
   add(panel,'p','Turn on Wi-Fi and Bluetooth. No router or internet needed. Allow Local Network access on both iPads.');
+  add(panel,'h2','Manager · Track assigned stats');
+  add(panel,'p','Use the nine-digit code from the lead iPad.');
   button(row(panel),'Join game',join,'primary');
-  add(panel,'p','Lead coach? Open Program, choose your scheduled game and tap Two iPads.');
+  add(panel,'h2','Lead coach · Run the game');
+  add(panel,'p','For school stats, open Program, choose your scheduled game and tap Two iPads.');
   button(row(panel),'Host local game',setup);
   add(panel,'p','Local games stay on this iPad. Only scheduled games started from Program sync to school.');return;
  }
- head.firstChild.textContent+=' · '+(host()?'Lead':'Manager');
+ head.firstChild.textContent=host()?'Lead iPad':'Manager iPad';
  const g=station.game;
- const matched=online&&g&&(host()?ack?.rev===g.rev&&ack.pending===0:received&&!station.pending.length);
+ const matched=COURT_REHEARSAL||matchedNow();
  if(COURT_REHEARSAL)guide(head,g);
  else {
   add(head,'span',matched?'Synced · Both iPads':online?'Syncing iPads…':'iPads disconnected',matched?'':'warn');
+  button(head,'Sync details',syncDetails);
   button(head,'Game options',manage);
  }
  const state=g&&board(g);
@@ -614,7 +668,7 @@ function render(){
  if(!g.final&&host()){
   const bar=row(strip);
   button(bar,'Next period',()=>endPeriod(g,state)).disabled=!matched||g.period>=30;
-  const ok=canFinish(g,online,ack);
+  const ok=canFinish(g,matchedNow(),ack);
   if(ok)button(bar,'Finish game',()=>finalReview(g,state),'primary');
   else button(bar,'How to finish',()=>{const d=sheet('Finish together');
    add(d,'p','1. Check that both iPads show Synced and compare the scorebook.');
@@ -649,13 +703,61 @@ function render(){
  else log(panel,g);
  if(!COURT_REHEARSAL&&g.final)button(row(panel),'Save game file',exportGame,'primary');
 }
+function syncDetails(){
+ const d=sheet('Sync details');
+ const update=()=>{
+  const g=station.game;
+  content.replaceChildren();
+  if(g){
+   add(content,'strong',g.team+' vs '+g.opponent+' · Period '+g.period);
+   add(content,'p','This iPad · '+g.events.filter(e=>!e.void).length+' active entries saved'+(singleCopy?' · Backup unavailable':''));
+  }
+  add(content,'p',matchedNow()?'Both iPads have the same score and play log.':online?'Checking both play logs. Keep both apps open.':'No connection. Keep Wi-Fi and Bluetooth on, then check Local Network in Settings.');
+  const count=host()?(online&&ack?.rev===g.rev?ack.pending:null):station.pending.length;
+  if(count!=null)add(content,'p',count?count+' waiting on the manager iPad. Do not enter these again.':'No manager plays waiting.');
+  for(const p of station.pending)add(content,'p','Period '+p.period+' · '+describe(p.play));
+  add(content,'p',station.binding?(station.published===g.rev?'School has the latest save.':'School update waiting. Connect to the internet and open your program.'):'School uploads run only on the lead iPad for games opened from Program.');
+ };
+ const content=add(d,'div');update();
+ const timer=setInterval(()=>{if(d.open&&station)update();},1500);
+ d.addEventListener('close',()=>clearInterval(timer),{once:true});
+ const bar=row(d);
+ button(bar,'Back to game',()=>d.close(),'primary');
+ button(bar,'Check again',async()=>{await checkLink(true);update();});
+ button(bar,'Pair again',()=>{d.close();return resume();});
+}
+function recoveryView(){
+ const panel=add(main,'section');
+ add(panel,'h1','Check the saved game');
+ add(panel,'p','Scoring is paused to protect this iPad’s plays. Unlock the iPad and retry. Do not delete the app.');
+ button(row(panel),'Retry saved game',loadStation,'primary');
+ if(!backup?.game)return;
+ const g=backup.game,[a,b]=board(g).teams;
+ add(panel,'h2','Recovery copy · '+(backup.role==='lead'?'Lead':'Manager'));
+ add(panel,'strong',g.team+' '+a.total.pts+' – '+b.total.pts+' '+g.opponent);
+ add(panel,'p',[g.day,'Period '+g.period,g.events.length+' log entries',backup.pending.length+' waiting'].filter(Boolean).join(' · '));
+ add(panel,'p','Compare this copy with the scorebook and the other iPad. Recent plays may be missing.');
+ button(row(panel),'Use recovery copy',()=>decision('Restore this copy?','This replaces the unreadable game on this iPad. Confirm the score first.','Restore game',async()=>{
+  await save(backup);await loadStation();
+ }));
+}
+async function loadStation(){
+ blocked=true;backup=null;message='';
+ try{
+  const file=await native('load');
+  try{station=file?readStation(file):null;}
+  catch{
+   try{backup=readStation(await native('recovery'));}catch{}
+   render();return;
+  }
+ }catch{render();return;}
+ blocked=false;booted=true;
+ render();
+ await native('ready');
+ if(host()&&!station.game.final){await pair('lead');render();}
+ if(station?.binding&&station.published!==station.game.rev)await native('sync');
+}
 job(async()=>{
  if(COURT_REHEARSAL)return startSample();
- const file=await native('load');
- if(file){
-  station=JSON.parse(file);
-  if(station.game)validate(station.game);
-  if(host()&&station.binding&&!station.game.final)await pair('lead');
- }
- render();
+ await loadStation();
 });

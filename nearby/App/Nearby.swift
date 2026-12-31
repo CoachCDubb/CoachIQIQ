@@ -15,6 +15,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     private var selected: MCPeerID?
     private var trusted: MCPeerID?
     private var challenge: String?
+    private var round = 0
     private var attempts = 0
     private var active = false
     private var connected = false
@@ -27,6 +28,12 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     func begin() {
         active = true
         session.delegate = self
+        discover()
+    }
+    func resumeDiscovery() {
+        guard active, selected == nil else { return }
+        advertiser?.stopAdvertisingPeer()
+        browser?.stopBrowsingForPeers()
         discover()
     }
     private func discover() {
@@ -66,7 +73,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer other: MCPeerID,
                     withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         DispatchQueue.main.async {
-            guard self.active, self.host, self.selected == nil, self.trusted == nil || self.trusted == other else {
+            guard advertiser === self.advertiser, self.active, self.host, self.selected == nil, self.trusted == nil || self.trusted == other else {
                 invitationHandler(false,nil); return
             }
             self.selected = other
@@ -76,7 +83,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     }
     func browser(_ browser: MCNearbyServiceBrowser, foundPeer other: MCPeerID, withDiscoveryInfo info: [String:String]?) {
         DispatchQueue.main.async {
-            guard self.active, self.selected == nil, info?["room"] == String(self.code.prefix(3)),
+            guard browser === self.browser, self.active, self.selected == nil, info?["room"] == String(self.code.prefix(3)),
                   self.trusted == nil || self.trusted == other else { return }
             self.selected = other
             browser.stopBrowsingForPeers()
@@ -93,10 +100,12 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
         DispatchQueue.main.async {
             guard self.active, self.selected == other else { return }
             if state == .notConnected {
+                self.round += 1
                 self.connected = false; self.selected = nil; self.challenge = nil
                 self.notify?("lost","")
-                DispatchQueue.main.asyncAfter(deadline:.now()+1) { self.discover() }
+                DispatchQueue.main.asyncAfter(deadline:.now()+1) { self.resumeDiscovery() }
             } else if state == .connected {
+                let round = self.round
                 if !self.host {
                     let number = String(Int.random(in:100000...999999))
                     self.challenge = number
@@ -105,7 +114,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
                     catch { self.disconnect() }
                 }
                 DispatchQueue.main.asyncAfter(deadline:.now()+60) {
-                    if self.selected == other && !self.connected { self.disconnect() }
+                    if self.active && self.round == round && self.selected == other && !self.connected { self.disconnect() }
                 }
             }
         }

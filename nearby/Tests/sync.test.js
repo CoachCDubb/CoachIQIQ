@@ -91,3 +91,24 @@ test('corrupt event identity, point values, authors and periods are rejected on 
   assert.throws(()=>receiveBoard({game,pending:[]},other));
  }
 });
+
+import {readStation} from '../Web/game.js';
+test('reload keeps original waiting IDs across stale assignments and rejects incomplete records',()=>{
+ const game=createGame(),item=request(game,'saved-1',{kind:'oreb',player:'00'});
+ const saved={game:ownerChange(game,[]),role:'manager',pending:[item],ready:null};
+ assert.deepEqual(readStation(JSON.stringify(saved)),saved);
+ for(const patch of [{pending:[item,item]},{pending:[{...item,game:'other'}]},{role:'lead'},{binding:{}},{ready:saved.game.rev},{pending:null},{pending:[{...item,play:{kind:'sub'}}]}]){
+  assert.throws(()=>readStation(JSON.stringify({...saved,...patch})));
+ }
+});
+test('a different score at the same revision cannot replace the local play log',()=>{
+ const g=createGame();
+ const shot=apply(g,request(g,'shot',{kind:'fg',value:3,made:true}));
+ const miss=apply(g,request(g,'shot',{kind:'fg',value:3,made:false}));
+ assert.throws(()=>receiveBoard({game:shot,pending:[]},miss),/different game logs/);
+});
+test('a restored lead cannot replace existing plays by reaching a higher revision',()=>{
+ const g=createGame(),prior=apply(g,request(g,'old',{kind:'ft',value:1}));
+ const newer=ownerChange(apply(g,request(g,'other',{kind:'ft',value:1})),['oreb']);
+ assert.throws(()=>receiveBoard({game:prior,pending:[]},newer),/history/);
+});
