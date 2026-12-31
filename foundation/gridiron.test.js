@@ -95,3 +95,58 @@ test('shared jerseys stay distinct, unattributed plays stay visible and opponent
  assert.throws(()=>game({...run(75),credit:{tackle:'9'}}));
  assert.throws(()=>game({...run(2),credit:{qb:'9'}}));
 });
+
+import {rowsFor,kicks,firstHalf,summarize,sample,redZone,matching} from './grid-intel.js';
+test('tendencies use the pre-snap situation and separate known passes from unclassified fumbles',()=>{
+ const log=[start,run(5),{type:'Penalty',spot:29,rule:'Replay down'},inc,{type:'Sack',yards:-5},{type:'Punt',spot:25},{type:'Fumble lost',spot:23}];
+ const s=replay(log),rows=rowsFor(log,s),a=sample(rows,0,'Game');
+ assert.equal(a.length,3);
+ assert.equal(a[1].need,6);
+ assert.equal(a[2].down,3);
+ assert.equal(summarize(a).passes,2);
+ assert.equal(summarize(a).wins,1);
+ assert.equal(summarize(sample(rows,1,'Game')).known,0);
+ assert.equal(matching(a,s).length,1);
+ assert.equal(summarize(rows).yards,0);
+});
+test('halftime snapshot excludes later scores, kick outcomes and drive results even without a reset',()=>{
+ const log=[start,run(60),{type:'Period'},run(4)];
+ const later=[...log,{type:'Period'},run(11),{type:'PAT good'},{type:'Kickoff',spot:40}];
+ const state=replay(later),half=firstHalf(later,state);
+ assert.equal(half.complete,true);
+ assert.deepEqual(half.score,[0,0]);
+ assert.deepEqual(half.teams,firstHalf(log,replay(log)).teams);
+ assert.deepEqual(half.teams[0].zone,{n:1,td:0,fg:0});
+ assert.deepEqual(redZone(state,0,'Game'),{n:1,td:1,fg:0});
+ assert.equal(kicks(later,state,1,'Game').average,'Own 40');
+ assert.equal(half.teams[1].special.starts.length,0);
+ assert.equal(firstHalf(log,replay(log)).complete,false);
+});
+test('pressure is observed once, missing tags stay unknown and credit edits recompute it',()=>{
+ const log=[start,{...inc,tags:{pocket:'Clean'}},inc,{...inc,credit:{hurry:'4'},tags:{pocket:'Pressure'}},{type:'Sack',yards:-4}];
+ const rows=()=>rowsFor(log,replay(log));
+ assert.equal(rows().filter(r=>r.pressure).length,2);
+ assert.equal(rows().filter(r=>r.clean).length,1);
+ log[2]={...inc,credit:{hurry:'5'}};
+ assert.equal(rows().filter(r=>r.pressure).length,3);
+ assert.equal(rows().filter(r=>r.clean).length,1);
+});
+test('pick six in the red zone is not an offensive touchdown, return touchdowns do not count as starts',()=>{
+ const log=[{...start,spot:80},{type:'Interception',td:true},{type:'PAT missed'},{type:'Kickoff',td:true}];
+ const s=replay(log);
+ assert.deepEqual(redZone(s,0,'Game'),{n:1,td:0,fg:0});
+ assert.equal(kicks(log,s,0,'Game').td,1);
+ assert.equal(kicks(log,s,0,'Game').starts.length,0);
+ assert.equal(kicks(log,s,1,'Game').patMiss,1);
+});
+
+import {repeatedPattern} from './grid-intel.js';
+test('pattern requires at least four classified snaps, ignores lost fumbles and keeps the evidence',()=>{
+ const log=[start,run(11),run(10),run(13),{type:'Fumble lost',spot:10}];
+ const ours=log=>sample(rowsFor(log,replay(log)),0,'Game');
+ assert.equal(repeatedPattern(ours(log)),undefined);
+ const four=ours([...log.slice(0,-1),inc]);
+ const trend=repeatedPattern(four);
+ assert.deepEqual([trend.count,trend.total,trend.kind,trend.rows.length],[3,4,'runs',4]);
+ assert.equal(repeatedPattern(ours([start,run(10),{type:'Complete',yards:10},run(12),inc])),undefined);
+});

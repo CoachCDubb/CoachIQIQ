@@ -201,8 +201,16 @@ service cloud.firestore {
             && (ids.size()<4 || ids[3].matches(pattern))
             && (ids.size()<5 || ids[4].matches(pattern));
         }
+        function validFootballTags(t) {
+          return t is map && t.keys().hasOnly(['formation','direction','rush','pocket'])
+            && t.get('formation','') in ['','Shotgun','Pistol','Under center','Wildcat','Other']
+            && t.get('direction','') in ['','Left','Middle','Right']
+            && t.get('rush','') in ['','Blitz','No blitz']
+            && t.get('pocket','') in ['','Clean','Pressure'];
+        }
         function validPlay(e) {
-          return e is map && e.keys().hasOnly(['type','side','kick','spot','reset','distance','down','scores','yards','td','onside','rule','note','clock','credit'])
+          return e is map && e.keys().hasOnly(['type','side','kick','spot','reset','distance','down','scores','yards','td','onside','rule','note','clock','credit','tags'])
+            && validFootballTags(e.get('tags',{}))
             && validCredits(e.get('credit',{}))
             && e.get('note','') is string && e.get('note','').size()<=100
             && e.get('clock','') is string && e.get('clock','').size()<=5

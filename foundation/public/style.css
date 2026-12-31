@@ -2719,3 +2719,57 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd .gd-table{overflow:visible}
  .gd .gd-hint,.gd .gd-missing{display:none}
 }
+
+/* Football coordinator views */
+.gd .gd-nav,.gd .gi-units{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.gd .gd-nav button,.gd .gi-units button{padding:7px 4px}
+.gd .gi-units{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gi-score{font:800 18px system-ui;text-align:center;overflow-wrap:anywhere}
+.gi-options,.gi-mix,.gi-card summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gi-options{margin:10px 0}
+.gi-options label{font:650 15px system-ui;flex:auto}
+.gi-options select{font:650 16px system-ui;padding:9px 11px;min-height:46px;border:1px solid #bfcedd;background:white;color:#123052;border-radius:12px;margin:0 0 0 8px;max-width:100%}
+.gi-hero{padding:20px;background:linear-gradient(120deg,#0a3e47,#102749 76%);color:#fff;border-radius:18px;margin:12px 0}
+.gi-hero small{color:#a7f2d9;letter-spacing:.05em;font-size:15px;font-weight:750}
+.gd .gi-hero p{color:#e2eff9;margin:9px 0 0}
+.gi-mix{font:800 clamp(19px,3vw,26px) system-ui;margin:10px 0}
+.gi-meter{background:#699efb;height:12px;border-radius:9px;overflow:hidden}
+.gi-meter>div{height:100%;background:#40c9a0}
+.gi-card,.gi-value{background:white;border:1px solid #d4e1eb;border-radius:16px;padding:16px;overflow-wrap:anywhere}
+.gi-card{margin:12px 0}
+.gd .gi-card h3{font-size:20px;line-height:1.2;margin:0 0 8px}
+.gd .gi-card p{font-size:16px;color:#385068;margin:8px 0 0}
+.gi-card details{border-top:1px solid #e2ebf3;margin-top:8px}
+.gd .gi-card summary{display:flex;min-height:50px;padding:10px 0;font-size:16px}
+.gi-card summary:before{content:'+';color:#136359;font-size:22px}
+.gi-card details[open]>summary:before{content:'−'}
+.gi-card summary b{flex:1 1 125px}
+.gi-card summary span{margin:0;font-weight:600}
+.gi-evidence{max-height:290px;padding:0 8px 8px;border-left:4px solid #189b85;overflow:auto}
+.gi-values{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.gi-value span{font-size:15px;font-weight:600;color:#47647a}
+.gi-value strong{display:block;font:800 28px system-ui;margin:3px 0}
+.gi-card label{display:inline-flex;gap:6px;align-items:center;min-height:46px;width:50%;font-weight:650}
+.gi-card input{width:22px;height:22px}
+.gd .gi-half table th:first-child{width:46%}
+@media(max-width:620px){
+ .gd .gd-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .gd .gi-units,.gi-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gi-card,.gi-value{padding:12px}
+ .gi-card label{width:100%}
+ .gi-options h3{width:100%;margin:4px 0}
+ .gi-card summary span:last-child{width:100%;padding-left:22px}
+}
+@media print{
+ dialog.gd:has(.gi-half) :is(.gi-score,.gd-bar,.gd-nav,.gi-units,[role=status]){display:none!important}
+ .gd .gi-half .gi-hero{background:white;color:black;padding:0}
+ .gd .gi-half small{color:black}
+ .gd .gi-half .gi-card{padding:8px;break-inside:avoid}
+ .gd .gi-half h3{font-size:15px;margin:0}
+ .gd .gi-half p{font-size:12px;margin:3px 0}
+ .gd .gi-half table th:first-child{width:46%}
+}
+.gd .gi-hero summary{min-height:44px;padding:14px 0 2px;font-weight:700;color:#d8fff0}
+.gi-options label{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 170px}
+.gi-options label select{width:auto;min-width:0;flex:1;margin:0}
+.gd .gi-card .gi-mix strong{color:#123d60}
