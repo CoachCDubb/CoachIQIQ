@@ -4,7 +4,7 @@ import {allowed,grants,audit} from './pilot-data.js';
 import {searchGames} from './launch.js';
 import {checkFile} from './recovery.js';
 
-export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOnly,pending,project,production}){
+export function center({available,connectAccount,mode,user,p,id,games,go,preferred,setDefault,reset,tabOnly,pending,project,production}){
  const titles={privacy:'Account & privacy',homebase:'My program',backups:'Backup & recovery'};
  const panel=add(document.body,'dialog',null,'watch practice center');
  panel.setAttribute('aria-label',titles[mode]);
@@ -41,13 +41,24 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
  if(mode==='privacy'){
   const providers=user.providerData.map(v=>v.providerId);
   const password=providers.includes('password');
-  const identity=card(user.email,['Verified email',password?'Password':'',providers.includes('google.com')?'Google':''].filter(Boolean).join(' · '));
+  const identity=card(user.email,['Verified email',password?'Password':'',providers.includes('google.com')?'Google':'',providers.includes('apple.com')?'Apple':''].filter(Boolean).join(' · '));
   if(password)task(identity,'Send password reset',async()=>{
    if(!confirm('Send a password reset link to '+user.email+'?'))return 'No email requested.';
    await reset();
    return 'Check your inbox and spam folder for the reset link.';
   });
   if(providers.includes('google.com'))add(identity,'p','Manage your Google password and two-step verification in your Google Account.');
+  available?.then(list=>{
+   if(!identity.isConnected)return;
+   for(const method of list){
+    if(providers.includes(method+'.com'))continue;
+    const control=task(identity,'Connect '+(method==='apple'?'Apple':'Google'),async()=>{
+     const result=await connectAccount(user,method);
+     if(user.providerData.some(v=>v.providerId===method+'.com'))control.hidden=true;
+     return result;
+    });
+   }
+  });
   const football=p.sport==='football';
   const labels=football?{schedule:'Schedule games',results:'Final scores',viewRoster:'View rosters',editRoster:'Edit rosters',editDepth:'Edit depth charts',viewPlan:'View plans',editPlan:'Edit plans'}:grants;
   const access=Object.keys(labels).filter(k=>allowed(p,uid,k)).map(k=>labels[k]);

@@ -12,7 +12,8 @@ if [[ $mode == signed ]]; then
 elif [[ $mode != rehearsal ]]; then
   exit 2
 fi
-xcodegen generate
+python3 Release/providers.py "$mode" "$work"
+xcodegen generate --spec project-release.yml
 xcodebuild -version
 xcodebuild -project CoachIQNearby.xcodeproj -scheme CoachIQNearby -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath DerivedData -archivePath "$work/CoachSense.xcarchive" \

@@ -5,6 +5,8 @@ import MultipeerConnectivity
 @main
 struct CoachIQ: App {
     @StateObject private var controller = Controller()
+    @StateObject private var security = DeviceLock()
+    @State private var confirmLock = false
     @State private var showSetup = false
     @Environment(\.scenePhase) private var phase
     @AppStorage("keepCourtAwake") private var awake = true
@@ -17,6 +19,18 @@ struct CoachIQ: App {
                         Text("CS").bold().italic()
                     }.foregroundColor(.mint)
                     Spacer(minLength: 0)
+                    Button { confirmLock = true } label: {
+                        Image(systemName: security.enabled ? "lock.fill" : "lock.open")
+                            .font(.title3).frame(width:44, height:44)
+                    }.foregroundColor(.white).accessibilityLabel("App lock")
+                    .confirmationDialog("App lock", isPresented:$confirmLock, titleVisibility:.visible) {
+                        if security.enabled {
+                            Button("Lock now") { security.secure() }
+                        }
+                        Button(security.enabled ? "Turn off app lock" : "Turn on app lock") { security.verify(change:true) }
+                    } message: {
+                        Text("Protect all tabs with \(security.method). Anyone with the iPad passcode can also unlock. This does not sign you into a school account.")
+                    }
                     Button { showSetup = true } label: {
                         Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
                     }.foregroundColor(.white).accessibilityLabel("Setup and build number")
@@ -53,7 +67,30 @@ struct CoachIQ: App {
                     Court(controller: controller).opacity(controller.onCourt ? 1 : 0)
                         .allowsHitTesting(controller.onCourt).accessibilityHidden(!controller.onCourt)
                 }
-            }.onAppear { UIApplication.shared.isIdleTimerDisabled = awake }
+            }
+            .disabled(security.locked)
+            .accessibilityHidden(security.locked)
+            .overlay {
+                if security.locked || (security.enabled && phase != .active) {
+                    ZStack {
+                        Color(red:0.035, green:0.1, blue:0.17).ignoresSafeArea()
+                        VStack(spacing:24) {
+                            Image(systemName:"lock.shield.fill").font(.system(size:60)).foregroundColor(.mint)
+                            Text("CoachSense").font(.largeTitle.bold()).foregroundColor(.white)
+                            Button("Unlock with " + security.method) { security.verify() }
+                                .buttonStyle(.borderedProminent).controlSize(.large).disabled(security.busy)
+                            Text("Your iPad passcode also works.").foregroundColor(.white)
+                        }
+                    }
+                }
+            }
+            .alert("Set an iPad passcode in Settings to use app lock.", isPresented:$security.failure) {
+                Button("OK", role:.cancel) {}
+            }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = awake; controller.security = security }
+             .onChange(of: security.locked) { locked in
+                 if !locked { controller.wake() }
+             }
              .onChange(of: awake) { UIApplication.shared.isIdleTimerDisabled = $0 }
              .onChange(of: controller.onCourt) { court in
                  if !court { controller.retrySchool() }
@@ -61,7 +98,15 @@ struct CoachIQ: App {
              }
              .onChange(of: phase) { state in
                  UIApplication.shared.isIdleTimerDisabled = state == .active && awake
-                 if state == .active { controller.wake() }
+                 if state == .background {
+                     confirmLock = false
+                     showSetup = false
+                     security.secure()
+                     if security.enabled {
+                         controller.web?.window?.rootViewController?.dismiss(animated:false)
+                     }
+                 }
+                 if state == .active && !security.locked { controller.wake() }
              }
              .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         }
@@ -106,6 +151,8 @@ struct Court: UIViewRepresentable {
 }
 
 final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    weak var security: DeviceLock?
+    private let login = ProviderLogin()
     @Published var onCourt = false
     @Published var failed = false
     weak var school: WKWebView?
@@ -188,6 +235,20 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 reply(nil,"School origin required"); return
             }
             switch command {
+            case "providers":
+                reply(login.options,nil); return
+            case "authenticate":
+                guard let provider = input["provider"], let window = school?.window,
+                      !onCourt, security?.locked == false, UIApplication.shared.applicationState == .active else {
+                    reply(["error":"unavailable"],nil); return
+                }
+                login.begin(provider, window:window) { [weak self] result in
+                    guard let self = self, self.trusted(self.school?.url), self.security?.locked == false else {
+                        reply(["error":"cancelled"],nil); return
+                    }
+                    reply(result,nil)
+                }
+                return
             case "start":
                 guard let value = input["value"], value.utf8.count < 32000 else { reply(nil,"Check the roster"); return }
                 selectWorkspace(1)

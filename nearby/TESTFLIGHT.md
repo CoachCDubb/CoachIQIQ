@@ -1,5 +1,7 @@
 # CoachSense on two iPads
-**Private two-sport test · Version 0.8 · Phase 33C + 33D**
+**Private two-sport test · Version 0.9 · Phase 34A
+
+[Configure native sign-in and app lock](SIGNIN.md) before the next upload.**
 
 A merge prepares the release tools. Apple still needs a signed upload. TestFlight is the installer. CoachSense is the app you will open. Neither a Firebase deployment nor Add to Home Screen installs the native build.
 
@@ -84,7 +86,7 @@ pbcopy < "$HOME/CoachSenseSigning/Upload.p8"
 
 1. In App Store Connect → Apps → your app → TestFlight, choose + next to Internal Testing. Create a private group such as CoachSense Bench. Add the processed build, enter what to test, then invite your own eligible App Store Connect user.
 2. Install [TestFlight](https://apps.apple.com/us/app/testflight/id899247664) from the App Store. Open the invitation on the iPad, tap View in TestFlight → Accept → Install. Open CoachSense. Tap the question mark in the top bar and note the version and build.
-3. Use your existing school program email and password in CoachSense. If you used Google sign-in only, establish password access to that same account before the gym test. Never create a second school program to fix sign-in.
+3. Use your existing school program email and password in CoachSense. If you used Google before, use Continue with Google on a configured build. Never create a second school program to fix sign-in.
 
 ### School iPad — manager
 

@@ -3392,3 +3392,17 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
  .gd .gd-board{padding:10px}
  .gd .gd-body{padding:8px}
 }
+
+/* Program sign-in */
+#view .coach-providers{display:grid;gap:10px}
+#view .coach-providers button{min-height:52px;margin:0;border-radius:13px;font-size:18px;font-weight:700}
+#view .coach-providers [hidden],#view .coach-providers:not(:has(button:not([hidden]))),#loginHint:empty{display:none}
+#view #apple{background:#000;color:white;border:1px solid #737373}
+#view .coach-remember{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px}
+#view .coach-remember #keepCoach{width:24px;height:24px;min-height:24px;flex:none;margin:0}
+#view .sign-card #loginHint{line-height:1.45;margin:12px 0}
+#loginFeedback:empty,section:has(.ipad-login) > #status{display:none}
+#loginFeedback{background:var(--secondary);color:var(--text);border-left:4px solid #088070;padding:12px;font-weight:650}
+#view .welcome:has(.ipad-login) #tryScoring{max-width:none;margin:8px 0 0;width:100%}
+#view .ipad-login #reveal,#view .ipad-login #switch{width:49%;padding-inline:4px;font-size:15px}
+#view .ipad-login #reset{min-height:46px;font-size:16px}

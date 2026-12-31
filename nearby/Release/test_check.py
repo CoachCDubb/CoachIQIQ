@@ -7,7 +7,20 @@ import subprocess
 import unittest
 
 from gate import gate
+from providers import configure
 from check import check_app, check_profile
+
+
+class ProviderTest(unittest.TestCase):
+    def test_legacy_and_configured(self):
+        base = Path('project.yml').read_text()
+        self.assertEqual(configure(base, '', False), base)
+        spec = configure(base, '123-coach.apps.googleusercontent.com', True)
+        self.assertIn('com.googleusercontent.apps.123-coach', spec)
+        self.assertIn('com.apple.developer.applesignin', spec)
+        self.assertNotIn('CoachApple', configure(base, '123-coach.apps.googleusercontent.com', False))
+        with self.assertRaises(ValueError):
+            configure(base, 'not-an-id', True)
 
 
 class ReleaseTests(unittest.TestCase):

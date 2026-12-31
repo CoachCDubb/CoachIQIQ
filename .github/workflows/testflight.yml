@@ -65,6 +65,7 @@ jobs:
       - name: Sign and verify private iPad package
         env:
           BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           DISTRIBUTION_KEY: ${{ secrets.DISTRIBUTION_KEY }}
           STORE_PROFILE: ${{ secrets.STORE_PROFILE }}
