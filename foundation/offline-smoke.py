@@ -618,6 +618,9 @@ with sync_playwright() as pw:
     page.tap('[data-act=find]')
     page.get_by_label('Search all teams').fill('roster')
     expect(page.locator('.finder-links')).to_contain_text('Players')
+    page.keyboard.press('Escape')
+    expect(page.locator('.game-finder')).not_to_be_visible()
+    page.tap('[data-act=find]')
     for query,target in [('How do I upload my roster?', 'Season setup'),('import schedule','Season setup'),('pair ipad','Settings'),('video','Film Room in History'),('help','Program walkthrough')]:
         page.get_by_label('Search all teams').fill(query)
         expect(page.locator('.finder-links')).to_contain_text(target)

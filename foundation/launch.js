@@ -101,7 +101,11 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
   }
  }
  input.oninput=()=>{limit=16;render();};
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)(list.querySelector('button')||shortcuts.querySelector('button'))?.click();};
+ input.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();modal.close();return;}
+  if(e.key==='Enter')(list.querySelector('button')||shortcuts.querySelector('button'))?.click();
+ };
  modal.onclose=()=>modal.remove();
  document.body.append(modal);
  modal.refresh=render;render();modal.showModal();input.focus();
