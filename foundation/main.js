@@ -558,8 +558,8 @@ function workspace(user){
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
    if(!options.basketball){
-    if(['Coordinator','Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
-    const picker=['Coordinator','Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
+    if(['Playbook','Coordinator','Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
+    const picker=['Playbook','Coordinator','Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
     html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
     html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
    }else{
@@ -1197,7 +1197,7 @@ function workspace(user){
     edit(request?'Review '+request.email:'Staff permissions',
      field('Display name','name',info.name,60)+(isFootball?select('Role','role',footballRoles,info.role||'Read only')+
      '<p>Everyone can see staff and schedules. Read only turns off all extra permissions. Editing a roster includes viewing it.</p>'+
-     [['schedule','Schedule games'],['results','Enter and edit final scores'],['viewRoster','View all team rosters'],['editRoster','Edit all team rosters'],['editDepth','Edit depth charts and packages (includes roster viewing)'],['viewPlan','View Coordinator game plans (includes rosters)'],['editPlan','Edit Coordinator game plans and game availability (includes viewing)']].map(([key,text])=>'<label><input type="checkbox" name="'+key+'" '+(info[key]?'checked':'')+'> '+text+'</label>').join(''):
+     [['schedule','Schedule games'],['results','Enter and edit final scores'],['viewRoster','View all team rosters'],['editRoster','Edit all team rosters'],['editDepth','Edit depth charts and packages (includes roster viewing)'],['viewPlan','View Playbook and Coordinator game plans (includes rosters)'],['editPlan','Edit Playbook, Coordinator game plans and game availability (includes viewing)']].map(([key,text])=>'<label><input type="checkbox" name="'+key+'" '+(info[key]?'checked':'')+'> '+text+'</label>').join(''):
      select('Role','role',roles,info.role)+
      select('Access preset','preset',['Custom',...presets.map(r=>r[0])],'Custom')+
      '<div class="access-summary" data-access-note role="status"></div>'+

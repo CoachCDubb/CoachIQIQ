@@ -241,6 +241,22 @@ service cloud.firestore {
           && request.resource.data.version==resource.data.version+1 && (head() || assignedPlay());
         allow delete: if staff() && head() && !existsAfter(scheduled());
       }
+      match /footballPlays/{play} {
+        function playReader() { return footballPermit('viewPlan') && footballPermit('viewRoster'); }
+        function playWriter() {
+          let d=request.resource.data;
+          return playReader() && footballPermit('editPlan')
+            && d.keys().hasOnly(['team','version','by','at','payload'])
+            && d.team is string && d.team in parent().teams
+            && d.payload is string && d.payload.size()>0 && d.payload.size()<=40000
+            && d.version is int && d.by==request.auth.uid && d.at==request.time;
+        }
+        allow read: if playReader();
+        allow create: if playWriter() && request.resource.data.version==1;
+        allow update: if playWriter() && request.resource.data.team==resource.data.team
+          && request.resource.data.version==resource.data.version+1;
+        allow delete: if playReader() && request.auth.uid==parent().owner;
+      }
       match /footballWeeks/{game} {
         function gamePath() { return /databases/$(database)/documents/programs/$(program)/games/$(game); }
         function planValid() {

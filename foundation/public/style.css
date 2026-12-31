@@ -2783,7 +2783,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .fb .stadium .fb-mark{box-shadow:0 0 0 5px #ffffff20,0 12px 26px #020d2166}
  .fb .stadium h1{letter-spacing:-.045em;line-height:1.02}
  .fb .fb-tabs,.gd .gd-nav{display:grid;gap:4px;border-radius:16px;padding:5px}
- .fb .fb-tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+ .fb .fb-tabs{grid-template-columns:repeat(8,minmax(0,1fr))}
  .fb .fb-tabs button,.gd .gd-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;font-size:15px;min-width:0;padding:10px 1px;letter-spacing:-.025em;overflow-wrap:anywhere}
  .fb .fb-icon,.gd .fb-icon{width:21px;height:21px;flex:none;pointer-events:none}
  .fb .fb-tabs .primary .fb-icon,.gd .gd-active .fb-icon{color:#95f4cf}
@@ -2892,6 +2892,89 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .dark .fb .fb-game,.dark .fb .wk-row{background:#10253a}
 }
 @media screen and (min-width:741px) and (max-width:950px){
- .fb .fb-tabs{grid-template-columns:.76fr .83fr 1.25fr 1.28fr 1fr .72fr .94fr}
+ .fb .fb-tabs{grid-template-columns:.76fr .83fr 1.25fr 1.1fr 1.28fr 1fr .72fr .94fr}
  .fb .fb-tabs button{font-size:14px}
+}
+
+/* Football playbook */
+.pb-intro,.pb-bar,.pb-title,.pb-end,.pb-key,.pb-history,.pb-units,.pb-draw{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap
+}
+.pb-intro,.pb-title,.pb-key{justify-content:space-between}
+.pb-intro,.pb-bar{padding:16px 20px;background:linear-gradient(115deg,#0b2238,#113b59);color:white}
+.pb-intro{border-radius:16px}
+.pb-intro h3,.pb-studio h3{margin:0;font-size:20px;letter-spacing:-.4px}
+.pb-cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.fb .pb-cards button{display:grid;text-align:left;gap:4px;padding:16px;border-left:4px solid #0a9976;overflow-wrap:anywhere;white-space:normal}
+.pb-cards strong{font-size:20px}
+.pb-cards div{font-size:14px;color:var(--muted);font-weight:450}
+body:has(.pb-studio[open]){overflow:hidden}
+dialog.pb-studio{background:var(--secondary);padding:0;width:min(1280px,98vw);max-width:none;max-height:97dvh;color:inherit;overscroll-behavior:contain;box-shadow:0 25px 80px #03132a66}
+.pb-studio .pb-bar{position:sticky;top:0;z-index:2;flex-wrap:nowrap}
+.pb-bar div{flex:1}
+.pb-bar strong{display:block;font-size:21px;line-height:1.18}
+.pb-bar small,.pb-intro small{color:#9dedd3}
+.pb-studio :is(button,input,select,textarea),.fb .pb-intro button{
+ font:650 16px/1.25 system-ui;min-width:0;margin:0;min-height:44px;padding:9px 12px;border-radius:10px;background:var(--surface);color:inherit;border:1px solid var(--line)
+}
+.pb-studio button,.fb .pb-intro button{width:auto;font-size:15px}
+.pb-studio label{font-size:14px;display:grid;gap:4px;min-width:0;font-weight:700;margin:0}
+.pb-studio :is(select,input,textarea){width:100%;font-weight:500}
+.pb-studio textarea{resize:vertical}
+.pb-studio button.pb-on,.fb .pb-intro button.pb-on{background:#11675b;color:white;border-color:#11675b}
+.pb-studio .pb-bar button{background:#1e415f;color:white;border-color:#48637b}
+.pb-studio .pb-bar .pb-on,.fb .pb-intro button.pb-on,.dark .pb-studio button.pb-on{background:#9df2cf;color:#092d30;border-color:transparent}
+.pb-paper,.pb-canvas,.pb-inspector{display:grid;align-content:start;gap:12px;min-width:0}
+.pb-paper{padding:16px}
+.pb-title input{flex:1 1 200px;font-size:19px;font-weight:750}
+.pb-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,24%);gap:16px}
+.pb-presets{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pb-pitch{border-radius:16px;background:#091e33;overflow:hidden;box-shadow:0 6px 15px #041b3117}
+.pb-key{padding:10px 14px;color:#e1f5ff;font-size:13px}
+.pb-key strong{margin-right:auto;letter-spacing:1px;font-size:12px}
+.pb-key b{margin-left:8px}
+.pb-pitch svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.pb-pitch [data-player],.pb-pitch [data-grip]{cursor:grab}
+.pb-pitch [data-player]:focus-visible{outline:4px solid white}
+.pb-strip{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;padding:8px}
+.pb-strip button{font-size:14px;background:#193650;color:white;padding:2px;border-color:#32516d;overflow:hidden}
+.pb-studio .pb-strip .pb-on{background:#ffdb84;color:#122839}
+.pb-hint{font-size:14px;color:var(--muted)}
+.pb-history button{flex:auto;font-size:14px;padding:8px}
+.pb-inspector{padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);gap:9px}
+.pb-inspector small,.pb-cards small{color:var(--link)}
+.pb-inspector :is(input,select,textarea){background:var(--secondary)}
+.pb-draw label{flex:1 1 100%}
+.pb-end:empty,.pb-studio [role=status]:empty{display:none}
+.pb-studio button[data-pb=delete]{margin-left:auto;background:#ffece8;color:#922d27}
+.pb-studio [role=status]{position:sticky;bottom:0;padding:7px 16px;font-size:14px;color:#733c08;background:#fff0cd;font-weight:700}
+@media(max-width:939px){
+ .pb-layout{grid-template-columns:minmax(0,1fr)}
+ .pb-inspector{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+ .pb-inspector h3{grid-column:2/-1;text-align:right}
+ .pb-draw,.pb-inspector label:has(textarea){grid-column:1/-1}
+ .pb-draw label{flex:1}
+ .pb-inspector label:has(input){grid-column:1/-1}
+ .pb-paper,.pb-canvas{gap:8px}
+ .pb-bar{padding:9px 12px}
+}
+@media(max-width:600px){
+ .pb-paper,.pb-inspector{padding:8px}
+ .pb-bar small{display:none}
+ .pb-bar strong{font-size:16px}
+ .pb-studio :is(button,select){padding:6px;font-size:14px}
+ .pb-studio .pb-title input{flex-basis:100%}
+ .pb-units,.pb-units button{flex:1}
+ .pb-key{font-size:12px;padding:8px;gap:4px}
+ .pb-strip{grid-template-columns:repeat(6,1fr)}
+ .pb-inspector{grid-template-columns:1fr 1fr}
+ .pb-inspector h3{font-size:16px}
+ .pb-layout{gap:8px}
+ .pb-studio :is(input,textarea,select){font-size:16px}
+}
+.pb-base{font-size:14px;font-weight:650;color:var(--muted)}
+.pb-presets:has([data-choose=line]){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){
+ .pb-presets:has([data-choose=line]){grid-template-columns:1fr 1fr}
+ .pb-presets label:has([data-choose=line]){grid-column:1/-1}
 }

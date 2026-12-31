@@ -1,3 +1,4 @@
+import {watchBook} from './play-store.js';
 import {footballFaces} from './faces.js';
 import {watchDepth} from './depth-store.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
@@ -14,15 +15,22 @@ function file({cells,upload}){
 const fields=(data,select,safe)=>columns.map((key,i)=>key==='status'?select('Availability',key,availability,data.status||'Unconfirmed'):
  '<label>'+headings[i]+(['offense','defense','special'].includes(key)?' position':'')+'<input name="'+key+'" maxlength="'+[80,3,30,30,30,30][i]+'" '+(key==='name'?'required':'')+' value="'+safe(data[key]||'')+'"></label>').join('');
 export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
- let faces,depth,stop,key,roster,state={},generation=0;
+ let book,faces,depth,stop,key,roster,state={},generation=0;
  function reset(){
-  faces?.close();faces=null;depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
+  book?.close();book=null;faces?.close();faces=null;depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
  }
  const path=(ref,team)=>doc(ref,'footballRosters','team-'+encodeURIComponent(team));
  function show(ref,team,editable,editDepth,school,owner,gameList,editPlan){
   const root=document.getElementById('football-list');
   if(!root){if(key)reset();return;}
   const target=path(ref,team),isWeek=root.hasAttribute('data-week'),isDepth=root.hasAttribute('data-depth')||isWeek;
+  if(root.hasAttribute('data-book')){
+   const id=JSON.stringify(['plays',target.path,editPlan,owner]);
+   if(key!==id){
+    reset();key=id;book=watchBook(db,uid,ref,team,editPlan,owner);
+   }
+   book.render(root);return;
+  }
   const context=isWeek?{games:gameList.map(({id,team,day,opponent,site,time,us})=>({id,team,day,opponent,site,time,us})),edit:editPlan}:null;
   const next=JSON.stringify([target.path,editable,editDepth,isDepth,school,context]);
   function render(){

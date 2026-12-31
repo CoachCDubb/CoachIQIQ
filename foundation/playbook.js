@@ -1,0 +1,236 @@
+import {escape as esc,field,legend} from './play-field.js';
+import {fresh,formations,fronts,lineup,offense,coverage,lineCalls,protection,concepts,schemes,tools,kinds,move,mirror,preset,assign,clamp} from './play-design.js';
+
+const button=(key,text,selected=false,off=false)=>`<button type="button" data-pb="${esc(key)}" ${selected?'class="pb-on"':''} ${off?'disabled':''}>${esc(text)}</button>`;
+const select=(key,title,list,value='')=>`<label>${title}<select data-choose="${key}">${value?'':'<option value="">Choose…</option>'}${list.map(n=>`<option ${n===value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+const clone=p=>JSON.parse(JSON.stringify(p));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+export function library(team,edit,owner,save){
+ const host=document.createElement('div');
+ host.className='pb-library';
+ let rows=[],message='Loading plays…',ready=false,editor,search='';
+ function cards(){
+  const list=host.querySelector('.pb-cards');
+  const found=rows.filter(({play:p})=>[p.name,p.formation,p.front,p.concept,p.scheme,p.notes].join(' ').toLowerCase().includes(search.toLowerCase()));
+  list.innerHTML=found.map(({id,play:p})=>`<button data-book="${esc(id)}"><small>${esc(p.formation)} · ${esc(p.front)}</small><strong>${esc(p.name)}</strong><div>${esc(p.concept)} · ${esc(p.scheme)}</div>${p.notes?'<div>'+esc(p.notes.slice(0,84))+'</div>':''}</button>`).join('')||
+   (ready?(search?'No matching plays.':edit?'Start with a sample, then change the formation or tap any player.':'Your coaches haven’t saved a play yet.'):'');
+ }
+ function render(root){
+  if(root)root.replaceChildren(host);
+  const focus=host.querySelector('input')===document.activeElement;
+  host.innerHTML=`<div class="pb-intro"><div><small>${esc(team)} · PLAYBOOK</small><h3>${rows.length} saved ${rows.length===1?'play':'plays'}</h3></div>
+  ${edit&&ready?button('new','+ Design play',true):''}</div>
+  <p role="status">${esc(message||(!edit?'View only · Ask the head coach for game plan editing access.':''))}</p>
+  ${rows.length||search?'<input type="search" aria-label="Search plays" placeholder="Search plays, formations or notes" value="'+esc(search)+'">':''}
+  <div class="pb-cards"></div>`;
+  cards();
+  if(focus)host.querySelector('input')?.focus();
+ }
+ host.oninput=e=>{search=e.target.value;cards();};
+ host.onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b||!ready)return;
+  const row=rows.find(r=>r.id===b.dataset.book);
+  if(row||edit)editor=designer({team,row,edit,owner,save});
+ };
+ return {render,update(items,msg='',online=false){
+  rows=items.sort((a,b)=>a.play.name.localeCompare(b.play.name));
+  message=msg;ready=online;render();
+ },close(){editor?.();host.remove();}};
+}
+
+export function designer({team,row,edit,owner,save}){
+ const panel=document.createElement('dialog');
+ panel.className='pb-studio';panel.setAttribute('aria-label','Football play designer');
+ let play=clone(row?.play||fresh()),original=clone(play),side=0,index=5,mode='Alignment',draw='',drag,busy=false;
+ const past=[],future=[];
+ const player=()=>play.units[side][index];
+ const dirty=()=>!same(play,original);
+ const find=s=>panel.querySelector(s);
+ const status=t=>{
+  find('[role=status]').textContent=t==='Unsaved changes'?'':t;
+  find('.pb-bar strong').textContent=dirty()?'Unsaved play':'Play designer';
+ };
+ const warn=e=>{if(dirty()||busy){e.preventDefault();e.returnValue=true;}};
+ const close=()=>{window.removeEventListener('beforeunload',warn);panel.close();panel.remove();};
+ const leave=()=>{if(!busy&&(!dirty()||confirm('Discard the unsaved changes to this play?')))close();};
+ window.addEventListener('beforeunload',warn);
+ panel.oncancel=e=>{e.preventDefault();leave();};
+ panel.innerHTML=`<div class="pb-bar"><div><small>COACHIQ / ${esc(team)}</small><strong>Play designer</strong></div>
+ ${edit?button('save',row?'Save changes':'Save play',true):'View only'}${button('close','Close')}</div>
+ <div class="pb-paper">
+ <div class="pb-title"><input maxlength="72" aria-label="Play name" placeholder="Name this play" ${edit?'':'readonly'}>
+ <div class="pb-units"></div></div>
+ <div class="pb-layout"><div class="pb-canvas">
+ <div class="pb-presets"></div><div class="pb-base"></div><div class="pb-pitch">
+ <div class="pb-key"></div><svg aria-label="Football field, offense moves up" viewBox="0 0 1000 620" role="group"></svg>
+ <div class="pb-strip"></div></div>
+ <div class="pb-hint"></div>
+ <div class="pb-history"></div></div>
+ <div class="pb-inspector"></div></div>
+ <label>Play notes<textarea maxlength="800" rows="2" placeholder="Keys, reads and adjustments" ${edit?'':'readonly'}></textarea></label>
+ <div class="pb-end">${edit&&row?button('copy','Save as new play'):''}${owner&&row?button('delete','Delete play'):''}</div></div>
+ <div role="status"></div>`;
+ document.body.append(panel);
+ const svg=find('svg'),title=find('.pb-title input'),notes=find('.pb-paper > label textarea');
+ function paint(){svg.innerHTML=field(play,side,index,mode,edit);}
+ function history(){
+  find('.pb-history').innerHTML=(edit?button('undo','Undo',false,!past.length)+button('redo','Redo',false,!future.length)+button('flip','Flip field'):'')+
+   ['Alignment','Both','Solo'].map((v,i)=>button('view'+i,['Matchup','Both plays','One side'][i],mode===v)).join('');
+ }
+ function controls(){
+  const p=player();
+  find('.pb-strip').innerHTML=play.units[side].map((v,i)=>button('player'+i,v.label,index===i)).join('');
+  find('.pb-key').innerHTML='<strong>↑ OFFENSE</strong>'+legend(side);
+  find('.pb-hint').textContent=!edit?'Tap a player to see their assignment.':draw?'Tap each turn or drag to draw. Tap Done when finished.':'Drag a player to move. Tap a player to change their job. Drag white dots to adjust.';
+  find('.pb-inspector').innerHTML=`<small>${side?'DEFENSE':'OFFENSE'} · ${esc(p.label)}</small><h3>${esc(p.kind?p.kind+' · '+p.job:'No assignment')}</h3>
+  ${edit?kinds(side).map(k=>select(k,k,tools[k])).join('')+
+  '<div class="pb-draw">'+(draw?button('done','Done',true)+button('back','Remove turn',false,!p.path.length):
+  '<label>Draw your own<select data-choose="draw"><option value="">Choose a tool…</option>'+kinds(side).map(k=>'<option>'+k+'</option>').join('')+'</select></label>')+
+  button('clear','Clear job',false,!p.path.length)+'</div><label>Position label<input data-text="label" maxlength="4" value="'+esc(p.label)+'"></label>':''}
+  <label>Player instructions<textarea rows="2" data-text="note" maxlength="160" placeholder="Add a coaching point" ${edit?'':'readonly'}>${esc(p.note)}</textarea></label>`;
+  paint();history();
+ }
+ function render(){
+  title.value=play.name;notes.value=play.notes;
+  find('.pb-units').innerHTML=button('offense','Offense',!side)+button('defense','Defense',!!side);
+  find('.pb-base').textContent='Starting point · '+play.concept+' vs '+play.scheme;
+  find('.pb-presets').innerHTML=edit?(side?select('front','Front',Object.keys(fronts),play.front)+select('scheme','Apply coverage',schemes):
+   select('formation','Formation',Object.keys(formations),play.formation)+select('concept','Apply concept',concepts)+select('line','Line blocking',lineCalls)):
+   '<strong>'+esc(play.formation)+' vs '+esc(play.front)+'</strong>';
+  controls();
+ }
+ function remember(before){
+  if(same(before,play))return;
+  past.push(before);if(past.length>60)past.shift();future.length=0;
+  status('Unsaved changes');history();
+ }
+ function change(fn){
+  const before=clone(play);fn();remember(before);render();
+ }
+ function choose(i){index=i;draw='';controls();}
+ function point(e){
+  const r=svg.getBoundingClientRect();
+  return [clamp(Math.round((e.clientX-r.left)*1000/r.width),23,977),clamp(Math.round((e.clientY-r.top)*620/r.height),23,597)];
+ }
+ function setPath(path){assign(player(),path.length?draw:'',path.length?'Custom':'',path);}
+ function updateDrag(e,last){
+  const [x,y]=point(e),p=player(),[a,b]=drag.start;
+  if(Math.hypot(x-a,y-b)>5)drag.moved=true;
+  if(drag.grip!=null){if(drag.moved)p.path[drag.grip]=[x,y];}
+  else if(drag.player!=null){
+   if(drag.moved){
+    const old=drag.before.units[side][index];
+    p.path=clone(old.path);p.x=old.x;p.y=old.y;
+    move(p,old.x+x-a,old.y+y-b);
+   }
+  }else{
+   const path=drag.points,prev=path.at(-1)||[p.x,p.y];
+   if(path.length<32&&(last||Math.hypot(x-prev[0],y-prev[1])>39)&&Math.hypot(x-prev[0],y-prev[1])>3)path.push([x,y]);
+   if(path.length)setPath(path);
+  }
+  paint();
+ }
+ svg.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||busy||drag)return;
+  const grip=e.target.closest('[data-grip]')?.dataset.grip;
+  const i=e.target.closest('[data-player]')?.dataset.player;
+  if(grip==null&&i==null&&!draw)return;
+  e.preventDefault();
+  if(i!=null&&(!draw||grip!=null))choose(+i);
+  if(!edit)return;
+  drag={id:e.pointerId,grip,player:draw?null:i,before:clone(play),start:point(e),points:player().job==='Custom'&&player().kind===draw?clone(player().path):[]};
+  svg.setPointerCapture(e.pointerId);
+ };
+ svg.onpointermove=e=>{if(drag?.id===e.pointerId)updateDrag(e,false);};
+ svg.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  updateDrag(e,true);const before=drag.before;drag=null;remember(before);controls();
+  if(draw&&player().path.length===32)status('32 turns reached. Drag dots to adjust.');
+ };
+ svg.onlostpointercapture=svg.onpointercancel=e=>{
+  if(drag?.id===e.pointerId){play=drag.before;drag=null;controls();}
+ };
+ svg.onkeydown=e=>{
+  const i=e.target.closest('[data-player]')?.dataset.player;
+  if(i==null||busy)return;
+  if(['Enter',' '].includes(e.key)){e.preventDefault();choose(+i);}
+  else if(edit&&e.key.startsWith('Arrow')){
+   e.preventDefault();choose(+i);
+   const p=player();
+   change(()=>move(p,p.x+(e.key==='ArrowRight'?5:e.key==='ArrowLeft'?-5:0),p.y+(e.key==='ArrowDown'?5:e.key==='ArrowUp'?-5:0)));
+  }else return;
+  find('[data-player="'+i+'"]').focus();
+ };
+ panel.oninput=e=>{
+  if(!edit||busy||!e.target.matches('input,textarea'))return;
+  const el=e.target,k=el.dataset.text,before=clone(play);
+  if(k)player()[k]=el.value;
+  else play[el===title?'name':'notes']=el.value;
+  remember(before);if(k==='label')paint();
+ };
+ panel.onchange=e=>{
+  const key=e.target.dataset.choose,v=e.target.value;
+  if(!edit||!key||!v||busy)return;
+  draw='';
+  if(key==='formation'||key==='front'){
+   if(!confirm('Reset this side’s positions, jobs and player instructions? You can undo this.'))return render();
+   return change(()=>{play[key]=v;play.units[side]=lineup(side,v);play[side?'scheme':'concept']='Blank';});
+  }
+  if(key==='draw'){
+   draw=v;controls();return;
+  }
+  change(()=>{
+   if(key==='concept')offense(play,v);
+   else if(key==='scheme')coverage(play,v);
+   else if(key==='line')protection(play,v);
+   else preset(player(),key,v);
+  });
+ };
+ async function commit(action){
+  const remove=action==='delete',copy=action==='copy';
+  if(remove&&(!owner||!confirm('Delete “'+row.play.name+'” from '+team+' for all staff?')))return;
+  if(!remove&&(!play.name.trim()||play.units.flat().some(p=>!p.label.trim()))){
+   status('Give the play and every position a name.');if(!play.name.trim())title.focus();return;
+  }
+  busy=true;panel.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=true);
+  status(remove?'Deleting…':'Saving…');
+  try{
+   await save(copy?null:row,remove?null:{...play,name:play.name.trim()});close();
+  }catch(err){
+   busy=false;panel.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=false);history();
+   status(err.message==='changed'?'Another coach changed this play. Save as new or close and reopen.':'Couldn’t save. Check your connection and staff access, then try again.');
+  }
+ }
+ panel.onclick=e=>{
+  if(busy||drag)return;
+  if(e.target===panel){
+   const r=panel.getBoundingClientRect();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)leave();
+  }
+  const key=e.target.closest('button')?.dataset.pb;
+  if(!key)return;
+  if(key==='close')return leave();
+  if(key.startsWith('player'))return choose(+key.slice(6));
+  if(key.startsWith('view')){mode=['Alignment','Both','Solo'][+key.slice(4)];paint();history();return;}
+  if(key==='offense'||key==='defense'){side=Number(key==='defense');index=side?8:5;draw='';render();return;}
+  if(!edit)return;
+  if(['save','copy','delete'].includes(key))return commit(key);
+  if(key==='back')return change(()=>{
+   const p=player(),path=p.path.slice(0,-1);
+   assign(p,path.length?p.kind:'',path.length?'Custom':'',path);
+  });
+  draw='';
+  if(key==='flip')return change(()=>{
+   play.units.forEach(mirror);
+   if(play.formation==='Trips right')play.formation='Trips left';
+   else if(play.formation==='Trips left')play.formation='Trips right';
+  });
+  if(key==='clear')return change(()=>assign(player(),'','',[]));
+  if(key==='undo'&&past.length){future.push(play);play=past.pop();}
+  if(key==='redo'&&future.length){past.push(play);play=future.pop();}
+  status(dirty()?'Unsaved changes':'');render();
+ };
+ render();panel.showModal();return close;
+}
