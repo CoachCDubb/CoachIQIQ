@@ -5,7 +5,7 @@ import {replay} from './gridiron.js';
 export function openFootball({db,uid,ref,game,p}){
  const target=doc(ref,'footballLive',game.id),match=doc(ref,'games',game.id);
  let closed=false,stop,latest,cached=true;
- const view=gridView({uid,game,p,save,onClose:close});
+ const view=gridView({uid,game,p,program:ref.id,save,onClose:close});
  const info=p.staff?.[uid];
  if(uid===p.owner||info?.viewRoster||info?.editRoster){
   const path=doc(ref,'footballRosters','team-'+encodeURIComponent(game.team));

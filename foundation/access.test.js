@@ -854,7 +854,7 @@ test('GameDay grants one scorer at a time, blocks stale saves and locks the fina
  await assertFails(setDoc(board(b),{...data,by:'coach26'}));
  await assertSucceeds(setDoc(board(a),data));
  await assertFails(getDoc(board(school('outsider26'))));
- const edit={...data,version:2,plays:[...data.plays,{type:'Run',credit:{runner:'00',tackle:'5'}}],turn:0,by:'coach26'};
+ const edit={...data,version:2,plays:[...data.plays,{type:'Run',credit:{runner:'00',tackle:'5'},tags:{direction:'Left',formation:'Pistol'}}],turn:0,by:'coach26'};
  await assertFails(setDoc(board(b),{...edit,plays:[{type:'Incomplete'},{type:'Run'}]}));
  await assertFails(setDoc(board(b),{...edit,crew:['coach26','coach26','coach26']}));
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Correction'}]}));
@@ -863,6 +863,8 @@ test('GameDay grants one scorer at a time, blocks stale saves and locks the fina
  await assertSucceeds(updateDoc(a,{'staff.coach26.role':'Position coach'}));
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',credit:{runner:'name'}}]}));
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',credit:{other:'10'}}]}));
+ await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',tags:{direction:'free text'}}]}));
+ await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',tags:{name:'Player'}}]}));
  await assertSucceeds(setDoc(board(b),edit));
  await assertFails(setDoc(board(b),edit));
  await assertFails(setDoc(board(b),{...edit,version:3,plays:[...edit.plays,{type:'Run'}]}));
