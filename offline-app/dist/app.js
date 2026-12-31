@@ -566,7 +566,7 @@ function renderHome(){
 function eventLabel(event){const names={...Object.fromEntries(M.TAGS),foulRetained:'Foul · keeps ball',foulFreeThrows:'Foul → FTs',freeThrows:'Free throws',ftMade:'FT made',ftMiss:'FT missed',made1:'Scored 1',made2:'Made 2',made3:'Made 3',turnoverCommitted:'Lost ball',turnoverForced:'Forced turnover',andOne:'And-one',miss2:'Missed 2',miss3:'Missed 3'};return(event.type==='defenseBreakdown'?'Defense: '+event.label:event.type==='customTag'?event.label:names[event.type]||event.type)+(event.jersey?' '+C.playerLabel(current,event.playerSide||'us',event.jersey):'');}
 function draftDescription(d){return(d.playEvents||[]).map(eventLabel).concat(d.transition?['Transition']:[],d.rightHandDrive?['Right-hand drive']:[]).join(' → ')||'No tags yet · half court';}
 function possessionBar(g){const d=g.draft,hasEvents=d.playEvents.length||d.situations?.length||d.transition||d.rightHandDrive,last=M.activeLog(g).at(-1),showLast=!hasEvents&&last,item=showLast?last:d,ft=M.freeThrowSummary(item),side=item.teamSide==='offense'?'Offense':'Defense',chips=(item.playEvents||[]).map(e=>`<span class="possession-chip ${e.type==='ftMade'?'made':e.type==='ftMiss'?'missed':''}">${esc(eventLabel(e))}</span>`).concat(item.transition?['<span class="possession-chip">Transition</span>']:[],item.rightHandDrive?['<span class="possession-chip">Right-hand drive</span>']:[]);return `<section id="currentPossessionBar" class="possession-bar" role="status" aria-live="polite"><div><strong>${showLast?esc(possessionOutcome(item)):'Current possession · '+side}</strong><b>${showLast?item.points+' point'+(item.points===1?'':'s'):M.hasFreeThrows(d)?ft.points+' point'+(ft.points===1?'':'s')+' pending':'In progress'}</b></div><div class="possession-chips">${chips.concat((item.situations||[]).map(t=>'<span class="possession-chip">'+esc(t)+'</span>')).join('')||'<small>No tags yet. Tap what mattered, then the outcome.</small>'}</div><small>${showLast?'Now tracking '+(d.teamSide==='offense'?'our offense':'our defense')+'.':ft.attempted?ft.made+'/'+ft.attempted+' free throws made. Finish only when the possession is over.':'Each tap stays with this possession. Undo tag removes the last selection.'}</small></section>`;}
-function freeThrowControls(g){const d=g.draft,ft=M.freeThrowSummary(d),repeat=M.previousFTShooter(g),attrs=repeat?'data-repeat="'+esc(repeat)+'"':'',bonusPending=!ft.attempted&&d.playEvents.some(e=>e.type==='andOne');if(!M.hasFreeThrows(d))return `<div class="free-throw-entry">${[2,3].map(n=>button('AND 1 · Made '+n,'and-one','mint','data-points="'+n+'"')).join('')}${button('Foul → keeps ball','foul-retained')}${button('Foul → FTs','foul-fts')}${button('Free throws','ft-start')}${button('Technical foul','technical')}</div>`;return `<section class="free-throw-panel"><div class="section-heading"><h3>Free throws · ${ft.made}/${ft.attempted}</h3><strong>${ft.points} points pending</strong></div>${bonusPending?'<p class="bonus-step">And-one · Basket recorded. Tap FT made or FT missed, then end the possession.</p>':''}<div class="free-throw-buttons">${button((repeat?'#'+esc(repeat)+' · ':'')+'FT made','ft-made','mint',attrs)}${button((repeat?'#'+esc(repeat)+' · ':'')+'FT missed','ft-missed','',attrs)}${repeat?button('Different shooter','ft-change'):''}</div>${ftBoard(g)?'<p class="field-note">Another shot? Tap FT made or FT missed above. Last shot? Choose who got the ball.</p>'+boardBar(g,true):''}<div class="actions">${button('Foul → keeps ball','foul-retained')}${button('Another foul → FTs','foul-fts')}${button('Technical foul','technical')}</div><details ${d.playEvents.at(-1)?.type==='offensiveRebound'||d.playEvents.at(-1)?.rebound==='dead'?'open':''} ${bonusPending?'hidden':''}><summary>Basket / putback or missed shot</summary><div class="actions">${button('Missed shot','ft-miss')}${button('+ Made 2','ft-basket','', 'data-points="2"')}${button('+ Made 3','ft-basket','', 'data-points="3"')}</div><small>Add the basket for an and-one, or a putback after a missed FT. Use Undo tag for an accidental tap.</small></details><div class="outcomes ft-outcomes">${button((ftBoard(g)?'End without rebound · ':'End possession · ')+ft.points+' point'+(ft.points===1?'':'s'),'ft-finish','primary',!ft.attempted?'disabled':'')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger',ft.points?'disabled':'')}</div></section>`;}
+function freeThrowControls(g){const d=g.draft,ft=M.freeThrowSummary(d),repeat=M.previousFTShooter(g),attrs=repeat?'data-repeat="'+esc(repeat)+'"':'',bonusPending=!ft.attempted&&d.playEvents.some(e=>e.type==='andOne');if(!M.hasFreeThrows(d))return `<div class="free-throw-entry">${d.teamSide==='defense'&&!liveBoard(g)?button('Steal + turnover','our-steal','mint'):''}${[2,3].map(n=>button('AND 1 · Made '+n,'and-one','mint','data-points="'+n+'"')).join('')}${button('Foul → keeps ball','foul-retained')}${button('Foul → FTs','foul-fts')}${button('Free throws','ft-start')}${button('Technical foul','technical')}</div>`;return `<section class="free-throw-panel"><div class="section-heading"><h3>Free throws · ${ft.made}/${ft.attempted}</h3><strong>${ft.points} points pending</strong></div>${bonusPending?'<p class="bonus-step">And-one · Basket recorded. Tap FT made or FT missed, then end the possession.</p>':''}<div class="free-throw-buttons">${button((repeat?'#'+esc(repeat)+' · ':'')+'FT made','ft-made','mint',attrs)}${button((repeat?'#'+esc(repeat)+' · ':'')+'FT missed','ft-missed','',attrs)}${repeat?button('Different shooter','ft-change'):''}</div>${ftBoard(g)?'<p class="field-note">Another shot? Tap FT made or FT missed above. Last shot? Choose who got the ball.</p>'+boardBar(g,true):''}<div class="actions">${button('Foul → keeps ball','foul-retained')}${button('Another foul → FTs','foul-fts')}${button('Technical foul','technical')}</div><details ${d.playEvents.at(-1)?.type==='offensiveRebound'||d.playEvents.at(-1)?.rebound==='dead'?'open':''} ${bonusPending?'hidden':''}><summary>Basket / putback or missed shot</summary><div class="actions">${button('Missed shot','ft-miss')}${button('+ Made 2','ft-basket','', 'data-points="2"')}${button('+ Made 3','ft-basket','', 'data-points="3"')}</div><small>Add the basket for an and-one, or a putback after a missed FT. Use Undo tag for an accidental tap.</small></details><div class="outcomes ft-outcomes">${button((ftBoard(g)?'End without rebound · ':'End possession · ')+ft.points+' point'+(ft.points===1?'':'s'),'ft-finish','primary',!ft.attempted?'disabled':'')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger',ft.points?'disabled':'')}</div></section>`;}
 
 function alertTone(h){
  return h.rank>=80?'Critical':h.rank>=70||h.rank===64?'Watch':h.rank>=55&&h.rank!==58&&h.rank!==59?'Opportunity':'Positive';
@@ -857,6 +857,7 @@ function arrowControls(g){
   ${arrow('opponent',g.opponent,'M39 12 24 0v7H1v10h23v7Z')}</div>`;
 }
 function teamRole(g){
+ if(liveBoard(g))return '<b>Waiting for rebound</b>';
  const attack=g.draft.teamSide==='offense';
  const icon=attack
   ? '<circle cx="20" cy="20" r="17"/><path d="M3 20h34M20 3v34M8 8q15 12 0 24M32 8q-15 12 0 24"/>'
@@ -881,18 +882,19 @@ function scoreboard(g,a,score,live){
 function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,score}=M.totals(g),review=g.status==='live'&&!g.transferLocked?null:M.gameReport(g,{context:false}).review,d=g.draft,live=g.status==='live'&&!g.transferLocked,roster=d.teamSide==='offense'?g.ourRoster:g.opponentRoster; $('main').innerHTML=`<div class="live-heading ${live?'courtside':''}"><div><span class="eyebrow">${g.status==='live'?'Live game':'Game complete'} · ${esc(g.gameDate)}</span><h1>${esc(g.team)} vs. ${esc(g.opponent)}</h1><span class="save-status"><i class="save-dot"></i>Saved on this device${g.transferLocked?' · result exported and locked':''}</span></div><div class="actions">${desk?.board&&!practice&&live?button(feed?.label||'Share live','share-feed','','id="feedLabel"'):''}${live?button('Coach','pulse','pulse-button')+(lastPeriod(g)?button('Finish game','finish-now','mint'):'')+button('Game settings','game-more'):button('Analytics','analytics','pulse-button')+button('Quick Stats','quick')+button('Game report','report','primary')}</div></div>${!ready&&!desk?'<aside class="note-box">Offline opening unverified · Go to Games → Prepare for offline before disconnecting.</aside>':''}
  ${scoreboard(g,a,score,live)}${live&&g.showPlayClock?clockBar(g):''}
  ${live?`<section class="surface tracker" data-ball="${d.teamSide}">
+ ${boardBar(g)}
  <div class="tracker-heading">
-  <div class="role-strip" data-role="${d.teamSide}">
+  <div class="role-strip" data-role="${liveBoard(g)?'pending':d.teamSide}">
    ${teamRole(g)}
-   ${button('Switch sides','side','','data-side="'+(d.teamSide==='offense'?'defense':'offense')+'"')}
+   ${liveBoard(g)?'':button('Switch sides','side','','data-side="'+(d.teamSide==='offense'?'defense':'offense')+'"')}
   </div>
   <div class="side-switch" role="group" aria-label="Tracker tools">
    ${button('Quick Entry'+(quickEntryId===g.id?' ON':''),'quick-entry',quickEntryId===g.id?'active':'','aria-pressed="'+(quickEntryId===g.id)+'"')}${button('Alerts'+(!liveBoard(g)&&alertState.unread?' · '+alertState.unread:''),'alerts')}
    <button type="button" data-help-topic="tracking">Help</button>
   </div>
  </div>
- ${liveExtra(g)}
- ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${boardBar(g)}${freeThrowControls(g)}
+ ${reviewLink(g)}${liveExtra(g)}
+ ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${freeThrowControls(g)}
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
  <div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" data-tag-key="${esc(t.type+':'+t.label)}" data-tone="${t.color||''}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div>
@@ -1529,12 +1531,25 @@ function pickShot(kind,points,jersey=''){
  }
 }
 function showFoulPicker(kind,points=''){
+ const steal=kind==='our-steal';
  const ours=current.draft.teamSide==='defense';
  const roster=ours?current.ourRoster:current.opponentRoster;
- const attrs=`data-kind="${kind}" data-points="${esc(points)}"`;
- const choices=roster.map(p=>button('<strong>#'+esc(p.jersey)+'</strong><span>'+esc(p.name)+'</span>','save-foul','',attrs+' data-jersey="'+esc(p.jersey)+'"')).join('');
+ const attrs=`data-kind="${kind}" data-points="${esc(points)}" data-rev="${current.revision}"`;
+ const five=ours&&current.lineup?.length===5?current.lineup.map(String):[];
+ const counts=new Map(courtFouls(liveShotLog(),ours?'offense':'defense').rows);
+ const pick=j=>{
+  const name=roster.find(p=>String(p.jersey)===j)?.name||'';
+  const n=counts.get(j)||0;
+  return button('<strong>#'+esc(j)+'</strong><span>'+esc(name)+'</span>'+(steal?'':'<small>'+n+' prior '+(n===1?'foul':'fouls')+'</small>'),steal?'save-steal':'save-foul',!steal&&n>=3?'rb-warning':'',attrs+' data-jersey="'+esc(j)+'"');
+ };
+ const grid=list=>'<div class="credit-player-grid">'+list.map(pick).join('')+'</div>';
+ const other=roster.map(p=>String(p.jersey)).filter(j=>!five.includes(j));
+ const choices=five.length?'<strong>On court</strong>'+grid(five)+(other.length?'<details><summary>Other players</summary>'+grid(other)+'</details>':''):grid(other);
+ if(steal)return modal('Who stole the ball?',`<p>Choose a ${esc(current.team)} player. This also records one ${esc(current.opponent)} turnover and gives us the ball.</p>
+ ${choices}<label>Manual jersey #<input id="stealNumber" inputmode="numeric" maxlength="3"></label>
+ ${button('Use jersey #','save-steal','primary',attrs)}`);
  modal('Who committed the foul?',`<h3>${esc(ours?current.team:current.opponent)} · Defense</h3>
- <div class="credit-player-grid">${choices}</div>
+ ${choices}
  <label>Manual jersey #<input id="foulNumber" inputmode="numeric" maxlength="3"></label>
  <div class="form-footer">${button('Use jersey #','save-foul','primary',attrs)}
  ${button('Team foul only','save-foul','',attrs+' data-jersey=""')}</div>`);
@@ -1556,9 +1571,9 @@ function creditTitle(play){
  return esc(team)+' · '+B.creditNames[play.kind]+(play.actor?' · '+target+' #'+esc(play.actor):'');
 }
 function creditButtons(play,compact){
- const ours=play.side==='offense',p=current.possessions.find(x=>x.possessionId===play.pid);
+ const ours=play.side==='offense',p=current.draft.id===play.pid?{lineup:current.lineup}:current.possessions.find(x=>x.possessionId===play.pid);
  const roster=ours?current.ourRoster:current.opponentRoster;
- const numbers=ours&&p.lineup?.length===5?p.lineup:roster.map(x=>x.jersey);
+ const numbers=ours&&p?.lineup?.length===5?p.lineup:roster.map(x=>x.jersey);
  const attrs=`data-pid="${esc(play.pid)}" data-key="${play.key}" data-rev="${current.revision}"`;
  const pick=(label,j)=>button(label,'extra-pick','',attrs+' data-number="'+esc(j)+'"');
  const players=numbers.map(String).filter(j=>play.kind!=='assist'||j!==String(play.actor)).sort(jerseyOrder);
@@ -1569,11 +1584,16 @@ function creditButtons(play,compact){
  ${!compact&&play.value?pick('Clear',''):''}</div></div>`;
 }
 function liveExtra(g){
- if(liveBoard(g)||g.pendingCredit||g.pendingShotCredit||g.draft.playEvents.length||M.hasFreeThrows(g.draft))return '';
- const p=g.possessions.findLast(p=>!p.voided);
- if(!p||p.period!==g.period||g.draft.transition||g.draft.rightHandDrive||g.draft.situations?.length)return '';
- const play=B.creditPlays(p).reverse().find(x=>g.tracking?.[x.kind]&&!x.value);
- return play?'<aside class="extra-live" aria-label="Last play"><small>Last play · optional</small>'+creditButtons(play,true)+'</aside>':'';
+ if(liveBoard(g)||g.pendingCredit||g.pendingShotCredit||ftBoard(g))return '';
+ const draft=g.draft,during=draft.playEvents.length>0;
+ const p=during?{...draft,possessionId:draft.id,period:g.period}:g.possessions.findLast(p=>!p.voided);
+ if(!p||p.period!==g.period||!during&&(draft.transition||draft.rightHandDrive||draft.situations?.length))return '';
+ const plays=B.creditPlays(p).reverse().filter(x=>!x.value&&(!during||x.index>=p.playEvents.length-2));
+ const play=plays.find(x=>g.tracking?.[x.kind]);
+ if(play)return '<aside class="extra-live" aria-label="Last play"><small>Optional</small>'+creditButtons(play,true)+'</aside>';
+ const quick=plays[0];
+ if(!quick)return '';
+ return '<details class="rb-credit"><summary>+ '+B.creditNames[quick.kind]+' · '+esc(quick.side==='offense'?g.team:g.opponent)+'</summary>'+creditButtons(quick,false)+'</details>';
 }
 function extraReview(game,scope){
  if(current.transferLocked||liveBoard(current))return '';
@@ -1793,7 +1813,7 @@ function coachView(game,scope){
  const unknown=B.reboundMode(game)==='off'?0:breakdown(game).reduce((n,x)=>n+x.unknown,0);
  const cleanup=boards||shots||unknown?'<details class="coach-fold"><summary>Data cleanup</summary>'+
   (unknown?'<p>'+unknown+' missed shots have no rebound outcome. Review those possessions before relying on rebounding percentages.</p>':'')+
-  boards+(shots?button('Assign uncredited shots · '+shots,'missing-scorers'):'')+'</details>':'';
+  (scope==='all'?reviewLink(game):'')+boards+(shots?button('Assign uncredited shots · '+shots,'missing-scorers'):'')+'</details>':'';
  return '<section class="coach-view"><div class="coach-score"><div>'+esc(game.team)+'<strong>'+score.us+'</strong></div><b>'+lead+'</b><div>'+esc(game.opponent)+'<strong>'+score.opp+'</strong></div></div>'+
   (pending?'<p>Rebound pending. Finish the play to update trends.</p>':
    '<div class="coach-signals">'+panel('What’s working',good.length?good:['No clear advantage yet.'],'plus')+panel('Watch closely',watch.length?watch:['No clear concern yet.'],'minus')+'</div>')+
@@ -2317,8 +2337,9 @@ if(desk?.board&&!practice){
 }
 if(action==='device-health')return await deviceHealth();
 if(action==='recover-save')return await recovery();
+if(action==='board-review')return reviewMisses();
 if(action==='ft-board'){
- if(busy||!ftBoard(current))return;
+ if(busy||!ftBoard(current)||Number(b.dataset.revision)!==current.revision)return;
  const saved=await mutate(g=>M.resolveFreeThrowBoard(g,b.dataset.kind,b.dataset.j,Number(b.dataset.revision)));
  if(saved?.pendingCredit)showCredit();
  else if(saved)toast(({offensive:'Offensive rebound',defensive:'Defensive rebound',retain:'Dead ball',change:'Dead ball'})[b.dataset.kind]+' · '+(saved.draft.teamSide==='offense'?saved.team:saved.opponent)+' ball',1500);
@@ -2326,8 +2347,12 @@ if(action==='ft-board'){
 }
 if(action==='live-board'){
  const before=pendingBoard,kind=b.dataset.kind;
- if(!liveBoard(current)||busy)return;
- if(kind==='skip')return mutate(()=>{});
+ if(!liveBoard(current)||busy||Number(b.dataset.revision)!==current.revision)return;
+ if(kind==='skip'){
+  const saved=await mutate(g=>g.revision===before.revision+1);
+  if(saved)toast('Review later · '+(saved.draft.teamSide==='offense'?saved.team:saved.opponent)+' ball');
+  return;
+ }
  const saved=await mutate(g=>M.resolveBoard(g,before,kind,b.dataset.j));
  if(saved){
   const team=saved.draft.teamSide==='offense'?saved.team:saved.opponent;
@@ -2409,6 +2434,11 @@ if(action==='missed'){showMissed();return;}if(action==='add-recovered'){showReco
 if(['and-one','foul-retained','foul-fts'].includes(action)){
  await work;
  showFoulPicker(action,b.dataset.points);
+}
+else if(action==='our-steal')showFoulPicker(action);
+else if(action==='save-steal'){
+ const jersey=b.dataset.jersey??$('stealNumber').value.trim();
+ if(await mutate(g=>M.recordSteal(g,jersey,Number(b.dataset.rev)),false,'Steal + turnover'))close();
 }
 else if(action==='save-foul'){
  const jersey=b.dataset.jersey??$('foulNumber').value.trim();
@@ -2627,12 +2657,13 @@ function showTrackingSettings(){
  <p>Basic lets you tap the points scored. Tap 0 to end a possession without recording a shot. Standard adds player buttons and scoring from the shot chart. You can skip player questions and review them later in Quick Stats → Players.</p>
  <label>Rebound tracking<select id="boardMode">${Object.entries(B.reboundModes).map(([k,label])=>`<option value="${k}" ${B.reboundMode(current)===k?'selected':''}>${label}</option>`).join('')}</select></label>
  <div class="check-grid">${Object.entries(B.fields).filter(([k])=>k!=='askBoard'&&!B.creditNames[k]).map(([k,label])=>`<label><input type="checkbox" id="opt-${k}" ${options[k]?'checked':''}>${label}</label>`).join('')}</div>
- <h3>Optional player credits</h3><p class="field-note">One tap after a play. No popup. You can always keep tracking.</p>
+ <h3>Optional player credits</h3><button type="button" id="allCredits">Show all four after plays</button><p class="field-note">One tap after a play. No popup. You can always keep tracking.</p>
  <div class="check-grid">${Object.entries(B.creditNames).map(([k,label])=>`<label><input type="checkbox" id="opt-${k}" ${options[k]?'checked':''}>${label}</label>`).join('')}</div>
  <label>Apply to<select id="trackingScope"><option value="game">This game only</option><option value="team">This game + future ${esc(current.team)} games</option><option value="inherit">This game + return future team games to program settings</option><option value="program">This game + program default · ${esc(program)}</option></select></label>
  <p>Defaults include your tags, alerts, breakdown reasons and Quick Stats choices on this iPad. Team settings override program settings. Existing games stay as saved.</p>
  <button class="primary" id="applyTracking">Save settings</button>
  <div class="actions">${button('Back to game settings','game-more')}</div>`);
+ $('allCredits').onclick=()=>{for(const k in B.creditNames)$('opt-'+k).checked=true;};
  $('level').onchange=e=>{
   const preset=e.target.value?B.preset(e.target.value):options;
   for(const k in B.fields)if(k!=='askBoard'&&!B.creditNames[k])$('opt-'+k).checked=preset[k];
@@ -2723,17 +2754,46 @@ function ftBoard(g){
 function boardBar(g,ft=false){
  if(!ft&&!liveBoard(g))return '';
  const p=ft?g.draft:g.possessions.at(-1),unit=ft?g.lineup:p.lineup;
- const players=B.reboundMode(g)==='individual'?M.reboundPlayers(g,unit):[];
+ const players=['individual','prompt'].includes(B.reboundMode(g))?M.reboundPlayers(g,unit):[];
  const {us,them,ourBall,theirBall}=B.boardChoices(p.teamSide);
  const choice=(kind,label,description,j='')=>button(label,ft?'ft-board':'live-board','','data-revision="'+g.revision+'" data-kind="'+kind+'" data-j="'+esc(j)+'" aria-label="'+esc(description)+'"');
- const pair=(label,home,away)=>`<div class="board-pair"><strong>${label}</strong>
-  ${choice(home,'Us',label+' · '+g.team)}${choice(away,'Them',label+' · '+g.opponent)}</div>`;
+ const team=(name,result)=>choice(result,'<b>'+esc(name)+'</b><span>'+(result==='offensive'?'Offensive · keep ball':'Defensive · switch sides')+'</span>',name+' · '+result+' rebound');
+ const shot=p.playEvents.at(-1),miss=(p.teamSide==='offense'?g.team:g.opponent)+(shot.jersey?' #'+shot.jersey:'')+' missed '+(ft?'a free throw':'a '+shot.type.at(-1)+'-pointer');
  return `<section id="boardBar" aria-label="Rebound after a miss">
-  <div class="board-actions ${ft?'ft-board-actions':''}">${pair('Rebound',us,them)}${pair('Dead ball',ourBall,theirBall)}${ft?'':choice('skip','×','Skip rebound')}</div>
+  <div class="rb-heading"><strong>Who got the rebound?</strong><span>${esc(miss)}</span></div>
+  <div class="rb-teams">${team(g.team,us)}${team(g.opponent,them)}</div>
   ${players.length?`<div class="board-five ${players.length>5?'board-scroll':''}" role="group" aria-label="Our rebounder">${players.map(j=>{
    const name=g.ourRoster.find(p=>String(p.jersey)===j)?.name||'';
    return choice(us,portrait(j)+'<span><b>#'+esc(j)+'</b><small>'+esc(name)+'</small></span>','Rebound · '+C.playerLabel(g,'us',j),j);
-  }).join('')}</div>`:''}</section>`;
+  }).join('')}</div>`:''}
+  <div class="rb-dead"><span>No rebound</span>
+   ${choice(ourBall,'Our ball','Dead ball · '+g.team)}${choice(theirBall,'Their ball','Dead ball · '+g.opponent)}
+   ${ft?'':choice('skip','Skip for now','Skip rebound')}</div></section>`;
+}
+function reviewLink(g){
+ if(g.transferLocked||B.reboundMode(g)==='off'||liveBoard(g)||ftBoard(g))return '';
+ const n=M.boardQueue(g).length;
+ return n?button(n+(n===1?' rebound':' rebounds')+' to review','board-review','rb-review'):'';
+}
+function reviewMisses(){
+ const g=current,rows=M.boardQueue(g);
+ if(!rows.length){close();toast('Rebounds reviewed');return;}
+ modal('Review missed shots','<label>Missed shot<select id="rbPick">'+rows.map((p,i)=>{
+  const shot=p.playEvents.at(-1);
+  return '<option value="'+i+'">'+esc('Period '+p.period+' · Play '+p.sequence+' · '+(p.teamSide==='offense'?g.team:g.opponent)+(shot.jersey?' #'+shot.jersey:'')+' · '+(shot.type==='ftMiss'?'FT':shot.type.at(-1)+' pt'))+'</option>';
+ }).join('')+'</select></label><div id="rbDecision"></div>');
+ const draw=()=>{
+  const p=rows[+$('rbPick').value],ours=p.teamSide==='offense',a=esc(ours?g.team:g.opponent),b=esc(ours?g.opponent:g.team);
+  const mode=M.boardContinuation(g,p);
+  $('rbDecision').innerHTML='<p>Who got the rebound?</p><div class="actions"><button data-rb="offensive">'+a+' · Offensive</button><button data-rb="defensive">'+b+' · Defensive</button></div><p>Dead ball · No rebound</p><div class="actions"><button data-rb="retain">'+a+' kept the ball</button><button data-rb="change">'+b+' got the ball</button></div><p>'+
+   (mode==='join'?'Keeping the ball combines this miss with the next possession by the same team.':mode==='live'?'Keeping the ball resumes the missed possession.':'Only rebound totals change. Check any follow-up plays in the possession log.')+'</p>';
+  $('rbDecision').onclick=async e=>{
+   const result=e.target.dataset.rb;
+   if(!result||busy)return;
+   if(await mutate(next=>M.reviewBoard(next,p.possessionId,result,g.revision)))reviewMisses();
+  };
+ };
+ $('rbPick').onchange=draw;draw();
 }
 function boardCreditLink(game,scope='all'){
  const n=M.missingRebounds(game).length;

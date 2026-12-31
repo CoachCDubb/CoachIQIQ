@@ -30,6 +30,7 @@ import {court} from '../offline-app/dist/court.js';
 import {allowed} from './pilot-data.js';
 import {lineup,readDirectory} from './roster-data.js';
 
+import {reboundRequest,reboundPanel} from './rebound-prompt.js';
 function add(parent,tag,text,cls){
  const node=document.createElement(tag);
  if(text!=null)node.textContent=text;
@@ -327,6 +328,26 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   mode.setAttribute('aria-pressed','false');
  }
  const assigned=add(entry,'div');
+ const promptHost=add(entry,'div');
+ let dismissedMiss='',promptKey='';
+ function showRebound(){
+  const request=reboundRequest(state,can,dismissedMiss);
+  const key=request?JSON.stringify([request.shot,[...state.teams[0].five],request.choices]):'';
+  if(promptKey===key)return;
+  promptKey=key;promptHost.replaceChildren();promptHost.hidden=!request;
+  if(!request)return;
+  const shot=request.shot;
+  reboundPanel({root:promptHost,request,names,five:state.teams[0].five,button:tap,add,
+   skip(){dismissedMiss=shot.id;showRebound();},
+   record({kind,side:team},jersey){
+    const latest=reboundRequest(state,can,dismissedMiss);
+    if(latest?.shot.id!==shot.id||!latest.choices.some(c=>c.kind===kind&&c.side===team))return;
+    const previous=side;side=team;
+    if(!submit(kind,{player:jersey})){side=previous;return;}
+    render();
+   }});
+ }
+ promptHost.hidden=true;
  const controls=add(entry,'div',null,'credit-controls');
  const teamBar=add(controls,'div',null,'device-tools');
  const teams=names.map((n,i)=>tap(teamBar,n,()=>{side=i;player.value='';if(out)out.value='';render();}));
@@ -772,6 +793,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
    return;
   }
   panel.classList.toggle('court-focus',focusMode);
+  showRebound();
   teams.forEach((b,i)=>{b.className=i===side?'primary':'';b.setAttribute('aria-pressed',String(i===side));});
   const five=state.teams[side].five;
   if(swap)swap.hidden=five.size!==5;

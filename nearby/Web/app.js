@@ -304,9 +304,23 @@ function lineup(g,floor){
  draw();
 }
 let lastTap='',lastTime=0;
+import {reboundRequest,reboundPanel} from '../../foundation/rebound-prompt.js';
+let dismissedMiss='';
 function entry(root,g,state){
  const floor=[...state.teams[0].five];
  if(host())button(row(root),floor.length?'Change five · '+floor.map(n=>'#'+n).join('  '):'Set our starting five',()=>lineup(g,floor));
+ const pendingBoard=()=>station.pending?.some(r=>['fg','ft','oreb','dreb','to'].includes(r.play.kind));
+ const prompt=!pendingBoard()&&reboundRequest(state,k=>g.manager.includes(k)!==host(),dismissedMiss);
+ if(prompt)reboundPanel({root,request:prompt,names:[g.team,g.opponent],five:state.teams[0].five,button,add,
+  skip(){dismissedMiss=prompt.shot.id;render();},
+  async record(c,n){
+   if(station.game.rev!==g.rev||pendingBoard()||dismissedMiss===prompt.shot.id)return;
+   await saveBoard(c,n);
+  }});
+ async function saveBoard(c,n){
+  await record({...c,player:n},g);
+  side=c.side;reselect='';render();
+ }
  const teams=row(root);
  [g.team,g.opponent].forEach((name,i)=>{
   button(teams,name,()=>{side=i;player='';render();}).setAttribute('aria-pressed',String(side===i));

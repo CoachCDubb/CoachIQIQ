@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.75';
+export const VERSION='2026.10.30.76';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -48,6 +48,7 @@ function appendBasket(d,points){
 export function addFreeThrowBasket(g,points){live(g);if(!hasFreeThrows(g.draft)||![2,3].includes(points))throw Error('Choose a made 2 or made 3 during the FT possession.');if(g.draft.playEvents.length>=97||freeThrowSummary(g.draft).points+points>20)throw Error('Check this possession before adding another basket.');rememberPlay(g);appendBasket(g.draft,points);}
 export function finishFreeThrows(g,draftId){return finishPossession(g,freeThrowSummary(g.draft).points,false,draftId);}
 export function finishPossession(g,points,turnover=false,draftId,spot,meta={}){if(draftId&&g.draft.id!==draftId)return false;live(g);const d=g.draft,payload={...d,points:Number(points),period:g.period,possessionId:id('LAP-'),trackedTags:focusForSide(g,d.teamSide).map(t=>t.type),playEvents:clone(d.playEvents)};if(hasFreeThrows(d)){const ft=freeThrowSummary(d);if(!ft.attempted)throw Error('Record an FT make/miss, or use Undo tag to cancel Free throws.');if(Number(points)!==ft.points)throw Error('Use the counted free-throw/basket total to finish.');}else if(points>0)payload.playEvents.push({...credited('made'+points,d.jersey,d.teamSide),quality:meta.quality,spot});if(turnover)payload[d.teamSide==='offense'?'turnover':'forcedTurnover']=true;const clean=cleanLiveAnalyticsPossession_(payload,g.period);g.possessions.push({...clean,
+ ...(d.extraCredits?{extraCredits:clone(d.extraCredits)}:{}),
  ...(g.tracking?.lineups&&g.lineup?.length===5?{lineup:[...g.lineup]}:{}),
  ...(d.situations?.length?{situations:[...d.situations]}:{}),
  ...(turnover&&meta.ball?{ball:meta.ball,cause:meta.cause}:{}),...(d.ftCreditAsked?.length?{ftCreditAsked:clone(d.ftCreditAsked)}:{}),sequence:g.possessions.length+1,timestamp:new Date().toISOString(),revision:0});g.pendingCredit=C.shouldPrompt(g,clean,d)?clean.possessionId:null;g.draft=blankDraft(g.autoSwitch?(d.teamSide==='offense'?'defense':'offense'):d.teamSide);g.draftHistory=[];return true;}
@@ -370,4 +371,81 @@ export function scoringLedger(g){
  }
  for(const a of g.scoreAdjustments)if(!technical.has(a.id))result[a.side].adjustment+=a.delta;
  return result;
+}
+
+// Only a terminal miss can be skipped. Earlier free throws are never rebounds.
+export function boardQueue(g){
+ return g.possessions.filter(p=>!p.voided&&!p.turnover&&!p.forcedTurnover&&
+  /^(miss[23]|ftMiss)$/.test(p.playEvents.at(-1)?.type)&&!p.playEvents.at(-1).rebound).reverse();
+}
+export function boardContinuation(g,p){
+ const next=g.possessions.slice(g.possessions.indexOf(p)+1).find(x=>!x.voided);
+ if(!next){
+  const changedFive=p.lineup&&JSON.stringify(p.lineup)!==JSON.stringify(g.lineup);
+  const gap=(g.trackingGaps||[]).some(x=>!x.resolved&&x.boundarySequence>=p.sequence);
+  return !changedFive&&!gap&&g.status==='live'&&p.period===g.period?'live':'closed';
+ }
+ if(next.period!==p.period||next.teamSide!==p.teamSide)return 'closed';
+ if(hasFreeThrows(p)||JSON.stringify(p.lineup||[])!==JSON.stringify(next.lineup||[])||
+  (g.trackingGaps||[]).some(x=>!x.resolved&&x.boundarySequence>=p.sequence&&x.boundarySequence<next.sequence))return 'closed';
+ return 'join';
+}
+export function reviewBoard(g,pid,result,revision){
+ editable(g);
+ const p=boardQueue(g).find(x=>x.possessionId===pid);
+ if(!p||g.revision!==revision||!['offensive','defensive','change','retain'].includes(result))throw Error('This miss changed. Reopen rebound review.');
+ const keep=result==='offensive'||result==='retain',continuation=boardContinuation(g,p);
+ const copy=clone(p);
+ copy.playEvents.at(-1).rebound=['retain','change'].includes(result)?'dead':result;
+ if(result==='offensive'){
+  copy.offensiveRebounds++;
+  copy.playEvents.push(credited('offensiveRebound','',p.teamSide));
+ }
+ const d=g.draft;
+ if(keep&&continuation!=='closed'){
+  const resume=continuation==='live';
+  const target=resume?d:g.possessions.slice(g.possessions.indexOf(p)+1).find(x=>!x.voided);
+  if(resume&&(d.playEvents.length||d.situations?.length||d.transition||d.rightHandDrive||d.paintTouch||d.jersey||hasFreeThrows(d)||g.pendingCredit||g.pendingShotCredit))
+   throw Error('Finish the current play first, then review this miss.');
+  const n=copy.playEvents.length;
+  const combined={...target,teamSide:p.teamSide,playEvents:[...copy.playEvents,...target.playEvents],
+   offensiveRebounds:copy.offensiveRebounds+target.offensiveRebounds,
+   transition:p.transition||target.transition,paintTouch:p.paintTouch||target.paintTouch,rightHandDrive:p.rightHandDrive||target.rightHandDrive,
+   situations:[...new Set([...(p.situations||[]),...(target.situations||[])])],
+   ftCreditAsked:[...(p.ftCreditAsked||[]),...(target.ftCreditAsked||[]).map(i=>i+n)],
+   extraCredits:{...p.extraCredits}};
+  for(const [key,v] of Object.entries(target.extraCredits||{})){
+   const [kind,i]=key.split('-');
+   combined.extraCredits[kind==='steal'?key:kind+'-'+(n+Number(i))]=v;
+  }
+  if(combined.playEvents.length>(resume?98:100)||combined.offensiveRebounds>10||combined.situations.length>20)throw Error('Too many events to combine these plays.');
+  if(resume){
+   g.draft=combined;g.draftHistory=[];
+  }else{
+   correctPossession(g,target.possessionId,combined,'Joined missed shot to continuation');
+   for(const key of ['extraCredits','ftCreditAsked','situations'])target[key]=combined[key];
+   g.corrections.at(-1).after=clone(target);
+  }
+  g.corrections.push({id:id('EDIT-'),possessionId:pid,kind:'void',reason:'Rebound review · continued possession',at:new Date().toISOString(),before:clone(p)});
+  p.voided=true;
+  return;
+ }
+ correctPossession(g,pid,copy,'Rebound review');
+ // A historical correction never changes which team has the ball now.
+ if(!keep&&continuation==='live'&&!d.playEvents.length&&!d.situations?.length&&!d.transition&&!d.rightHandDrive&&!d.paintTouch&&!d.jersey&&!hasFreeThrows(d))
+  d.teamSide=p.teamSide==='offense'?'defense':'offense';
+}
+
+export function recordSteal(g,jersey,revision){
+ live(g);
+ const d=g.draft;
+ if(g.revision!==revision||d.teamSide!=='defense'||hasFreeThrows(d)||g.pendingCredit||g.pendingShotCredit)
+  throw Error('Check which team has the ball before recording a steal.');
+ if(typeof jersey!=='string'||!/^\d{1,3}$/.test(jersey))throw Error('Enter a jersey number of 1–3 digits.');
+ finishPossession(g,0,true,d.id,null,{ball:'Live'});
+ const p=g.possessions.at(-1);
+ p.extraCredits={...p.extraCredits,'steal-0':jersey};
+ g.pendingCredit=null;
+ g.draft.teamSide='offense';
+ return true;
 }

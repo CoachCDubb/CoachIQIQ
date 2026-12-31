@@ -57,8 +57,10 @@ export function facts(source,view,pending=false,checkpoint){
     'Our points after their turnovers · '+(boundary<0?a.after:'—')]];
  }
  if(boardTracking(g)&&log.length){
+  const share=(label,won,lost)=>won+lost?[label+' · We got '+won+' of '+(won+lost)+' recorded rebounds ('+Math.round(100*won/(won+lost))+'%)']:[];
   data.boards=[pair(a.rebounds+b.defensive,b.rebounds+a.defensive),a.unknown+b.unknown?'No rebound recorded for '+units(a.unknown+b.unknown,'missed shot'):'Recorded rebounds',
-   ['Offensive · '+pair(a.rebounds,b.rebounds),'Defensive · '+pair(b.defensive,a.defensive)]];
+   ['Offensive · '+pair(a.rebounds,b.rebounds),'Defensive · '+pair(b.defensive,a.defensive),
+    ...share('After our misses',a.rebounds,a.defensive),...share('After their misses',b.defensive,b.rebounds)]];
   data.second=[pair(a.second,b.second),'Points after an offensive board',['Possessions with an offensive rebound · '+pair(a.secondTrips,b.secondTrips)]];
  }
  if(a.fg.total+b.fg.total)data.shots=[pair(pct(a.fg),pct(b.fg)),'Field goals made / attempted',['Twos · '+pair(pct(a.two),pct(b.two)),'Threes · '+pair(pct(a.three),pct(b.three))]];
