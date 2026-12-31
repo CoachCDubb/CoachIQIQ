@@ -1,5 +1,7 @@
 # CoachSense · One app for two iPads
 
+[Phase 34A · Native sign-in and app lock](SIGNIN.md)
+
 Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has three tabs. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
 
 ## Phase 33C + 33D · 0.8

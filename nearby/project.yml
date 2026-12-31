@@ -15,13 +15,14 @@ targets:
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CURRENT_PROJECT_VERSION: 8
-        MARKETING_VERSION: "0.8"
+        MARKETING_VERSION: "0.9"
     info:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: CoachSense
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSFaceIDUsageDescription: Unlock CoachSense on this iPad when you turn on app lock.
         NSCameraUsageDescription: Choose a photo for your school, team or player profile.
         NSPhotoLibraryUsageDescription: Choose a logo, team photo or player photo for your program.
         NSLocalNetworkUsageDescription: Pair two iPads and exchange basketball or football stats directly.

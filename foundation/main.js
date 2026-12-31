@@ -46,7 +46,8 @@ import {deviceFor,enable,recover,sportOf} from './recovery.js';
 import {watch} from './live.js';
 import {initializeApp} from 'firebase/app';
 import {openCourt,remember,savedCourt,forgetCourt} from './court.js';
-import {signInAnonymously,browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
+import {providers,credential,signInHelp,loginGate} from './coach-auth.js';
+import {OAuthProvider,linkWithCredential,signInWithCredential,signInAnonymously,browserLocalPersistence,setPersistence,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,onAuthStateChanged,signOut,connectAuthEmulator} from 'firebase/auth';
 import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,onSnapshot,addDoc,updateDoc,arrayUnion,arrayRemove} from 'firebase/firestore';
 
 const local=!IS_PRODUCTION&&location.hostname==='127.0.0.1';
@@ -68,7 +69,14 @@ restoreSize();
 const help=el('coachHelp');
 el('sizeToggle').onclick=()=>largeControls(!document.body.classList.contains('coach-large'));
 help.onclick=()=>coachHelp();
-const say=text=>el('status').textContent=text;
+const say=text=>{
+ el('status').textContent=text;
+ const inline=el('loginFeedback');
+ if(inline){
+  inline.textContent=text;
+  if(text&&text!=='Working…')inline.scrollIntoView({block:'nearest'});
+ }
+};
 let stop=()=>{};
 function action(button,task){
  return async event=>{
@@ -93,6 +101,21 @@ function action(button,task){
 }
 function click(id,task){el(id).onclick=action(el(id),task);}
 function submit(id,task){el(id).onsubmit=action(el(id).querySelector('button'),task);}
+const attempt=loginGate();
+const available=inApp()?providers(nativeProgram):Promise.resolve([]);
+const getCredential=method=>credential(method,nativeProgram,
+ token=>GoogleAuthProvider.credential(token),
+ data=>new OAuthProvider('apple.com').credential(data));
+async function connectAccount(user,method){
+ const name=method==='apple'?'Apple':'Google';
+ if(!confirm('Connect '+name+' to '+user.email+'? This allows access to your existing programs with that sign-in. Only link an account you own.'))return 'No changes made.';
+ try{
+  const cred=await getCredential(method);
+  if(auth.currentUser?.uid!==user.uid)return 'Account changed. Reopen settings.';
+  await linkWithCredential(user,cred);
+  return name+' connected. You can use it next time you sign in.';
+ }catch(e){return signInHelp(e.code,false,true);}
+}
 function login(create=false){
  help.hidden=!!inviteId();
  view.innerHTML=`<div class="welcome">
@@ -113,9 +136,14 @@ function login(create=false){
  ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
  <p class="coach-intro">${hubLink(location.hash)?'Development Hub invitation · Sign in or create a verified account to request access. No school program is needed.':'Use your team account. Invited staff and players should open their invitation first.'}</p>
  ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · Basketball · No sign-in</button>':''}
- <button id="google">Continue with Google</button>
- <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
- <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
+ <div class="coach-providers">
+ <button id="google" ${inApp()?'hidden':''}>Continue with Google</button>
+ <button hidden id="apple">Sign in with Apple</button>
+ </div>
+ <p id="loginHint" class="coach-intro"></p>
+ ${inApp()?'<label class="coach-remember"><input id="keepCoach" type="checkbox"> Stay signed in on my personal iPad</label>':''}
+ <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+ <label>CoachSense password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
  <button>${create?'Create account':'Sign in'}</button></form>
  <button type="button" id="reveal" aria-controls="password" aria-pressed="false">Show password</button>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
@@ -140,18 +168,50 @@ function login(create=false){
   try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
   catch{return 'This iPad could not connect. Check Wi-Fi and try Pair iPad again. If it still fails, ask your CoachSense administrator to check Anonymous sign-in.';}
  });
+ const google=el('google'),apple=el('apple'),card=google.closest('.sign-card');
+ const hint=el('loginHint'),keep=el('keepCoach');
+ const email=el('email'),password=el('password');
  if(inApp()){
-  el('google').hidden=true;
-  el('google').nextElementSibling.textContent='Use your CoachSense email and password';
+  card.classList.add('ipad-login');
+  if(el('tryScoring'))view.querySelector('.pair-entry').append(el('tryScoring'));
+  if(!inviteId()&&!staffRoute(location.hash)&&!hubLink(location.hash))card.querySelector('.coach-intro').hidden=true;
+  const feedback=document.createElement('p');
+  feedback.id='loginFeedback';feedback.setAttribute('role','status');
+  hint.after(feedback);
+  hint.textContent='Use your CoachSense password here. If you joined through Google, open CoachSense in Safari or request a password using the same email.';
   el('pairBench').textContent='Join game on this iPad';
   el('pairBench').previousElementSibling.querySelector('p').textContent='No sign-in needed. Enter the code from the lead iPad.';
+  available.then(list=>{
+   if(!card.isConnected)return;
+   google.hidden=!list.includes('google');
+   apple.hidden=!list.includes('apple');
+   if(list.length)hint.textContent='Already have a team? Use your original sign-in. Add another in Account & privacy.';
+   if(!list.length)card.querySelector('.divider').hidden=true;
+  });
  }
- click('google',()=>signInWithPopup(auth,new GoogleAuthProvider()));
- submit('credentials',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,el('email').value.trim(),el('password').value));
- if(!create)click('reset',async()=>{
-  if(!el('email').reportValidity())return 'Enter your email address.';
-  await sendPasswordResetEmail(auth,el('email').value.trim());
-  return 'If an account exists, check your email.';
+ const run=(kind,fn)=>attempt(kind,async()=>{
+  const controls=[...card.querySelectorAll('button,input')].filter(b=>!b.disabled);
+  controls.forEach(b=>b.disabled=true);
+  try{
+   if(kind!=='reset'&&inApp())await setPersistence(auth,keep.checked?browserLocalPersistence:browserSessionPersistence);
+   if(!card.isConnected)return;
+   return await fn();
+  }finally{controls.forEach(b=>b.disabled=false);}
+ }).catch(e=>signInHelp(e.code,!google.hidden,kind==='provider'));
+ for(const method of ['google','apple']){
+  click(method,()=>run('provider',async()=>{
+   if(!inApp())return signInWithPopup(auth,new GoogleAuthProvider());
+   const cred=await getCredential(method);
+   if(card.isConnected&&!auth.currentUser)return signInWithCredential(auth,cred);
+  }));
+ }
+ submit('credentials',()=>run('password',()=> (create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,email.value.trim(),password.value)));
+ if(!create)click('reset',()=>{
+  if(!email.reportValidity())return 'Enter your team email first.';
+  return run('reset',async()=>{
+   await sendPasswordResetEmail(auth,email.value.trim());
+   return 'If an account exists, check your email. Look in spam too. Use the newest link. This changes only your CoachSense password.';
+  });
  });
 }
 function show(user){
@@ -552,6 +612,7 @@ function workspace(user){
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
   if(requested&&!all.some(d=>d.id===join))html+='<p>Request sent. Your team will appear here when the head coach approves you.</p>';
   if(notice)html+='<div role="status" class="launch-note">'+safe(notice)+btn('Dismiss','dismiss')+'</div>';
+  if(welcome&&inApp())html+='<p class="staff-callout">Already have a team? Check that '+safe(user.email)+' is the account you used before. If your program is missing, sign out and use your original sign-in.</p>';
   if(welcome)html+=firstVisit(btn);
   else if(!p&&!menu&&status.programs&&!join&&!saved)html+='<p role="status">Checking for your programs…</p>';
   else if(p){
@@ -937,7 +998,7 @@ function workspace(user){
    }
    if(p&&(['privacy','homebase'].includes(act)||(act==='backups'&&allowed(p,uid,'results')&&sportOf(p)==='basketball'))){
     const counts=waiting();
-    settingsPanel=center({mode:act,user,p,id:active.id,games,go:perform,preferred:preferred(),
+    settingsPanel=center({available,connectAccount,mode:act,user,p,id:active.id,games,go:perform,preferred:preferred(),
      project:app.options.projectId,production:IS_PRODUCTION,
      pending:!counts?'Can’t check for unsent plays. Keep this browser open.':counts.size?counts.size+(counts.size===1?' game has':' games have')+' changes to check on this device.':'There are no shared plays waiting to send from this account and program on this device.',
      setDefault:value=>value?localStorage.setItem(prefKey,value):localStorage.removeItem(prefKey),
