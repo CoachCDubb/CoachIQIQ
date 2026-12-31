@@ -60,12 +60,12 @@ class ReleaseTests(unittest.TestCase):
     def test_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name in ['Court.html','PrivacyInfo.xcprivacy']:
+            for name in ['Court.html','Football.html','PrivacyInfo.xcprivacy']:
                 (root/name).write_bytes((Path('App')/name).read_bytes())
             (root/'Assets.car').touch()
-            info = dict(CFBundleIdentifier=self.bundle, CFBundleVersion='108', CFBundleShortVersionString='0.7',
+            info = dict(CFBundleIdentifier=self.bundle, CFBundleVersion='108', CFBundleShortVersionString='0.8',
                         CFBundleDisplayName='CoachSense', UIDeviceFamily=[2], DTSDKName='iphoneos26.1',
-                        NSLocalNetworkUsageDescription='To pair.', NSBonjourServices=['_ciq-court._tcp','_ciq-court._udp'])
+                        NSLocalNetworkUsageDescription='To pair.', NSBonjourServices=['_ciq-court._tcp','_ciq-court._udp','_ciq-field._tcp','_ciq-field._udp'])
             (root/'Info.plist').write_bytes(plistlib.dumps(info))
             check_app(root, self.bundle, '108', False)
             with self.assertRaises(ValueError):

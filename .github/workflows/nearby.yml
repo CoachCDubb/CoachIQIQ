@@ -36,3 +36,5 @@ jobs:
             nearby/Support/Info.plist
             nearby/CoachIQNearby.xcodeproj
             nearby/README.md
+            nearby/FRIDAY.md
+            nearby/TESTFLIGHT.md

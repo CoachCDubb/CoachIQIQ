@@ -21,10 +21,11 @@ struct CoachIQ: App {
                         Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
                     }.foregroundColor(.white).accessibilityLabel("Setup and build number")
                      .sheet(isPresented: $showSetup) { BenchGuide() }
-                    Picker("Workspace", selection: $controller.onCourt) {
-                        Text("Program").tag(false)
-                        Text("Game Day").tag(true)
-                    }.pickerStyle(.segmented).frame(maxWidth: 340).colorScheme(.dark)
+                    Picker("Workspace", selection: Binding(get: { controller.workspace }, set: { controller.selectWorkspace($0) })) {
+                        Text("Program").tag(0)
+                        Text("Basketball").tag(1)
+                        Text("Football").tag(2)
+                    }.pickerStyle(.segmented).frame(maxWidth: 420).colorScheme(.dark)
                     Button { awake.toggle() } label: {
                         ViewThatFits {
                             Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
@@ -39,10 +40,10 @@ struct CoachIQ: App {
                 if controller.failed && !controller.onCourt {
                     VStack(spacing: 12) {
                         Label("School connection unavailable", systemImage: "wifi.slash").font(.headline)
-                        Text("Game Day can still open a saved basketball game or pair two iPads nearby. Football needs a school connection.")
+                        Text("Choose Basketball or Football for local scoring. School games and uploads need a connection.")
                         HStack {
                             Button("Try again") { controller.retrySchool() }
-                            Button("Open Game Day") { controller.onCourt = true }.buttonStyle(.borderedProminent)
+                            Button("Open local scoring") { controller.onCourt = true }.buttonStyle(.borderedProminent)
                         }.buttonStyle(.bordered)
                     }.padding()
                 }
@@ -130,9 +131,21 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     }
     weak var web: WKWebView?
     var link: Nearby?
-    private let page = Bundle.main.url(forResource: "Court", withExtension: "html")!
+    @Published private var football = UserDefaults.standard.bool(forKey: "footballWorkspace")
+    var workspace: Int { onCourt ? (football ? 2 : 1) : 0 }
+    func selectWorkspace(_ value: Int) {
+        if value == 0 { onCourt = false; return }
+        onCourt = true
+        if football != (value == 2) {
+            stop()
+            football = value == 2
+            UserDefaults.standard.set(football, forKey: "footballWorkspace")
+            start()
+        }
+    }
+    private var page: URL { Bundle.main.url(forResource: football ? "Football" : "Court", withExtension: "html")! }
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    private var store: StationStore { StationStore(directory: directory) }
+    private var store: StationStore { StationStore(directory: football ? directory.appendingPathComponent("Football", isDirectory: true) : directory) }
     private var courtReady = false
     private var pendingStart: String?
     func wake() {
@@ -177,12 +190,12 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             switch command {
             case "start":
                 guard let value = input["value"], value.utf8.count < 32000 else { reply(nil,"Check the roster"); return }
-                onCourt = true
+                selectWorkspace(1)
                 if courtReady { event("schedule",value) }
                 else { pendingStart = value }
-            case "court": onCourt = true
+            case "court": selectWorkspace(1)
             case "pull":
-                if courtReady, let data = try? store.load(),
+                if !football, courtReady, let data = try? store.load(),
                    let station = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
                    station["role"] as? String == "lead",
                    let binding = station["binding"] as? [String:Any],
@@ -200,14 +213,14 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             }
             reply("",nil); return
         }
-        guard message.webView === web, message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+        guard message.webView === web, message.frameInfo.isMainFrame, message.frameInfo.request.url?.standardizedFileURL == page.standardizedFileURL,
               let body = message.body as? [String:String], let op = body["op"] else { reply(nil,"Invalid request"); return }
         let value = body["value"] ?? ""
         do {
             switch op {
             case "ready":
                 courtReady = true
-                if let value = pendingStart {
+                if !football, let value = pendingStart {
                     pendingStart = nil
                     event("schedule", value)
                 }
@@ -223,7 +236,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 school?.evaluateJavaScript("window.dispatchEvent(new Event('coachSync'))", completionHandler:nil)
             case "host","join":
                 stop()
-                let nearby = Nearby(host: op == "host", code: value)
+                let nearby = Nearby(host: op == "host", code: value, football: football)
                 link = nearby
                 nearby.notify = { [weak self, weak nearby] type, text in
                     guard let self = self, self.link === nearby else { return }
@@ -238,7 +251,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 guard let link = link else { reply(nil,"Disconnected"); return }
                 try link.send(value)
             case "export":
-                let file = FileManager.default.temporaryDirectory.appendingPathComponent("CoachIQ-Nearby.json")
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent(football ? "CoachSense-Football.json" : "CoachIQ-Nearby.json")
                 try Data(value.utf8).write(to: file, options: [.atomic,.completeFileProtection])
                 guard let view = web, let vc = view.window?.rootViewController else { reply(nil,"Unavailable"); return }
                 let share = UIActivityViewController(activityItems:[file], applicationActivities:nil)

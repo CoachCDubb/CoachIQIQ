@@ -5,7 +5,7 @@ import MultipeerConnectivity
 // supplies the remaining digits inside the encrypted session. The host must
 // check the manager's screen before releasing any game data.
 final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelegate, MCNearbyServiceBrowserDelegate {
-    static let service = "ciq-court"
+    private let service: String
     let host: Bool
     let code: String
     private let peer = MCPeerID(displayName: "Court-" + String(UUID().uuidString.prefix(8)))
@@ -20,7 +20,8 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     private var active = false
     private var connected = false
     var notify: ((String,String)->Void)?
-    init(host: Bool, code: String) {
+    init(host: Bool, code: String, football: Bool = false) {
+        service = football ? "ciq-field" : "ciq-court"
         self.host = host
         self.code = host ? String(Int.random(in:100000000...999999999)) : code
         super.init()
@@ -39,10 +40,10 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     private func discover() {
         guard active && selected == nil else { return }
         if host {
-            let a = MCNearbyServiceAdvertiser(peer:peer, discoveryInfo:["room":String(code.prefix(3))], serviceType:Self.service)
+            let a = MCNearbyServiceAdvertiser(peer:peer, discoveryInfo:["room":String(code.prefix(3))], serviceType:service)
             advertiser = a; a.delegate = self; a.startAdvertisingPeer()
         } else {
-            let b = MCNearbyServiceBrowser(peer:peer, serviceType:Self.service)
+            let b = MCNearbyServiceBrowser(peer:peer, serviceType:service)
             browser = b; b.delegate = self; b.startBrowsingForPeers()
         }
     }

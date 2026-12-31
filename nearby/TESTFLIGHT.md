@@ -1,5 +1,5 @@
 # CoachSense on two iPads
-**Private basketball test · Version 0.7 · Phase 32C + 32D**
+**Private two-sport test · Version 0.8 · Phase 33C + 33D**
 
 A merge prepares the release tools. Apple still needs a signed upload. TestFlight is the installer. CoachSense is the app you will open. Neither a Firebase deployment nor Add to Home Screen installs the native build.
 
@@ -8,7 +8,7 @@ A merge prepares the release tools. Apple still needs a signed upload. TestFligh
 - On each iPad check Settings → General → About. CoachSense targets iPadOS 16 or newer. Check that the current [Apple TestFlight app](https://apps.apple.com/us/app/testflight/id899247664) is compatible with both devices.
 - Ask school IT whether they allow TestFlight, private beta apps, an eligible ordinary Apple Account, Bluetooth, Wi-Fi and Local Network access. Get approval for school records separately. Managed Apple Accounts cannot be used for TestFlight testing. Do not remove device management or put personal credentials on school equipment against policy.
 - If the school permits neither an eligible account nor TestFlight, use a second approved personal device for this pilot. Ask IT about [Custom Apps through Apple School Manager](https://developer.apple.com/custom-apps/) for later managed distribution. That route involves separate Apple review.
-- While waiting, after merging [PR #358](https://github.com/CoachCDubb/CoachIQIQ/pull/358), open [CoachSense TestFlight in GitHub Actions](https://github.com/CoachCDubb/CoachIQIQ/actions/workflows/testflight.yml). Choose Run workflow → main → rehearsal → Run workflow. This checks the Release build without Apple credentials. It creates no invitation.
+- While waiting, after merging [PR #360](https://github.com/CoachCDubb/CoachIQIQ/pull/360), open [CoachSense TestFlight in GitHub Actions](https://github.com/CoachCDubb/CoachIQIQ/actions/workflows/testflight.yml). Choose Run workflow → main → rehearsal → Run workflow. This checks the Release build without Apple credentials. It creates no invitation.
 
 ## 2. Establish the Apple owner
 
@@ -96,16 +96,16 @@ pbcopy < "$HOME/CoachSenseSigning/Upload.p8"
 ## 8. Run the first game together
 
 - Before travel, sign in online on the lead. Open Program → Basketball → Game Day. Use a fictional scheduled game. Tap Two iPads → Set up two iPads. Assign rebounds and fouls to the manager. Tap Show join code. Wait for Saved to school.
-- On both iPads keep Wi-Fi and Bluetooth on, allow Local Network access and keep CoachSense open. On the manager choose the top Game Day tab → Join game. Enter the nine digits. Compare the second number on both screens before the lead taps Numbers match.
+- On both iPads keep Wi-Fi and Bluetooth on, allow Local Network access and keep CoachSense open. On the manager choose the top Basketball tab → Join game. Enter the nine digits. Compare the second number on both screens before the lead taps Numbers match.
 - Look for Synced on both. Set the starting five. Disconnect from internet while keeping the radios on. Record a made two on the lead, then an opponent miss and a defensive rebound on the manager. Check both logs for a 2–0 score and one rebound. Open Sync details. Check for zero waiting plays.
 - Manager taps Ready for final. Lead checks the book and saves the final. Export both copies to an approved place. Reconnect the lead to the internet and open the original program. Confirm Final saved to school and the result in History before clearing anything.
-- Without a school login use Game Day → Host local game on the lead instead. These games never upload. Direct offline scoring is basketball-only. Football needs internet.
+- Without a school login use Basketball → Host local game on the lead instead. These games never upload. For football, follow the [Friday night guide](FRIDAY.md). Local football does not upload to school.
 
 ## Beta notes and updates
 
 **What to Test** — Pair two iPads, assign rebounds and fouls, verify both scores, reconnect after an interruption, and confirm the box score after reopening. Report the version, build, iPadOS and steps using fictional team names only.
 
-**Review notes** — For an unsigned basketball test, tap Game Day → Host local game. Enter fictional teams and jersey numbers and create the game. A second iPad can use Join game. Allow Local Network on both. A school account is required for Program features.
+**Review notes** — For an unsigned basketball test, tap Basketball → Host local game. Enter fictional teams and jersey numbers and create the game. A second iPad can use Join game. Allow Local Network on both. A school account is required for Program features.
 
 TestFlight builds expire 90 days after upload. Check the expiration date and install updates on both devices between games. Back up games first. A new build normally needs only step 6.4 onward. Renew Apple membership and signing assets before expiration. If a key is exposed, revoke it at Apple, replace its dependent profile and update environment secrets.
 

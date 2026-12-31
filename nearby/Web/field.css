@@ -1,0 +1,14 @@
+body{background:#edf3f9;color:#102941}
+#field{max-width:840px;margin:auto;padding:20px}
+#field header{position:static;display:block;padding:28px;background:linear-gradient(125deg,#06182e,#124460);border-radius:22px;color:white;overflow-wrap:anywhere}
+#field header small{color:#8bffdc;font-weight:850;letter-spacing:.12em}
+#field header :is(h1,p){color:white;margin:10px 0}
+#field section{margin:14px 0;padding:22px;background:white;border-radius:18px;box-shadow:0 6px 18px #112f4910}
+#field :is(button,input){box-sizing:border-box;width:100%;font-size:19px;min-height:56px;border:1px solid #aac2db;border-radius:12px;background:#f6faff;color:#0e2640;padding:10px;margin:8px 0}
+#field button.go{background:#096052;color:white}
+#field label{display:block;font-size:17px;font-weight:700}
+#field output{display:block;text-align:center;font:bold clamp(25px,5vw,46px) system-ui;letter-spacing:.12em;color:#134478}
+#field [role=status]{color:#84420a}
+/* WKWebView has no browser print dialog. Export from Devices instead. */
+[data-g="print"],[data-ga="print"]{display:none!important}
+.gd .gd-bar button[data-g=close]{background:#a3f6d7;color:#062f2c}

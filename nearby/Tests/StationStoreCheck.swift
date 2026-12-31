@@ -13,6 +13,10 @@ struct StationStoreCheck {
         let mirrored = try store.write(game)
         let saved = try store.load()
         precondition(mirrored && saved == game)
+        let football = StationStore(directory: root.appendingPathComponent("Football", isDirectory: true))
+        try football.write(Data("Friday night".utf8))
+        let unchanged = try store.load()
+        precondition(unchanged == game)
         for damage in [Data(), Data("broken".utf8)] {
             try damage.write(to: store.primary)
             let loaded = try store.load()
@@ -31,6 +35,8 @@ struct StationStoreCheck {
         let backedUp = try store.write(game)
         let committed = try store.load()
         precondition(!backedUp && committed == game)
+        let independent = try football.load()
+        precondition(independent == Data("Friday night".utf8))
         print("PASS · save, damage, missing primary, clear and partial disk failure")
     }
 }

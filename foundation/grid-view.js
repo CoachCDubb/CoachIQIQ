@@ -17,7 +17,7 @@ const num=(key,label,value,min=0,max=99)=>'<label>'+label+'<input name="'+key+'"
 const yards=(v=25)=>row(select('half','Side of field',[['own','Own'],['opp','Opponent']],v>50?'opp':'own')+num('yard','Yard line',Math.min(v,100-v),1,50));
 const tabs=['Track','Coach','Drives','Stats','Players','Staff'];
 const summary=s=>s.phase==='Play'?series(s)+' · '+spot(s.ball):s.phase;
-export function gridView({uid,p,game,save,onClose,roster=[],program='preview',library=null,calls={}}){
+export function gridView({uid,p,game,save,onClose,roster=[],program='preview',local=null,library=null,calls={}}){
  const panel=document.createElement('dialog');panel.className='gd';
  const owner=p.owner===uid,names=[game.team,game.opponent],team=i=>esc(names[i]);
  let analysis;
@@ -30,7 +30,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
  const sides=(side,label='Possession')=>select('side',label,names.map((n,i)=>[i,n]),side);
  let box,selectedSide=0,focus=null;
  let record,state,offline,busy=false,tab='Track',sheet,notice='',closed=false;
- panel.innerHTML='<div class="gd-bar"><strong>CoachSense <span>GameDay</span></strong><small></small>'+button('close','Close')+'</div><div class="gd-body">Connecting to the game…</div>';
+ panel.innerHTML='<div class="gd-bar"><strong>CoachSense <span>GameDay</span></strong><small></small>'+button('close',local?'Devices':'Close')+'</div><div class="gd-body">Connecting to the game…</div>';
  document.body.append(panel);panel.showModal();
  const root=panel.querySelector('.gd-body'),status=panel.querySelector('small');
  root.onchange=e=>{
@@ -136,11 +136,11 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
  }
  function render(){
   if(closed||!record)return;
-  status.textContent=busy?'Saving…':offline?'Offline · entry paused':record.final?'Final':record.version?'Synced':'Connected';
+  status.textContent=busy?'Saving…':local?local.status():offline?'Offline · entry paused':record.final?'Final':record.version?'Synced':'Connected';
   const intro='<p>'+esc(game.day)+' · '+team(0)+' vs '+team(1)+'</p>';
-  const note='<div role="status">'+esc(offline?'Reconnect to enter plays. Showing the last confirmed game.':notice)+'</div>';
+  const note='<div role="status">'+esc(local?.note()||(offline?'Reconnect to enter plays. Showing the last confirmed game.':notice))+'</div>';
   if(!state){
-   root.innerHTML=intro+note+(game.us!=null?'<h2>Final · '+game.us+' – '+game.them+'</h2><p>Manual score. No plays tracked.</p>':owner&&!offline?'<h2>Who gets the ball?</h2><p>Start at kickoff or enter the first spot after the return. Keep this device online.</p>'+row(button('Start','Set up game','gd-main')):'<p>Waiting for the head coach to start GameDay.</p>');return;
+   root.innerHTML=intro+note+(game.us!=null?'<h2>Final · '+game.us+' – '+game.them+'</h2><p>Manual score. No plays tracked.</p>':owner&&!offline?'<h2>Who gets the ball?</h2><p>Start at kickoff or enter the first spot after the return. '+(local?'Saved on this iPad.':'Keep this device online.')+'</p>'+row(button('Start','Set up game','gd-main')):'<p>Waiting for the head coach to start GameDay.</p>');return;
   }
   if(record.final&&tab==='Track')tab='Stats';
   const nav=tabs.filter(t=>!record.final||t!=='Track').map(t=>button(t,t,t===tab?'gd-active':'').replace('>',()=> '>'+footballIcon(t))).join('');
@@ -148,8 +148,8 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   const top=tab==='Coach'?'<div class="gi-score">'+team(0)+' '+state.scores[0]+' · '+(record.final?'Final':period(state.q))+' · '+state.scores[1]+' '+team(1)+'</div>':board();
   root.innerHTML=top+'<div class="gd-row gd-nav">'+nav+'</div>'+note+
    (tab==='Coach'?button('analysis','Play effectiveness','gd-active')+coach.html(record.log,state,roster,record.final,calls):tab==='Track'?track():tab==='Stats'?report():tab==='Drives'?drives():tab==='Players'?players():
-    roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>')+
-   (tab==='Stats'||tab==='Drives'||tab==='Players'?button('print','Print or save PDF'):'');
+    roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+(local?'<p>The lead can always score. Only the paired assistant can enter assigned plays.</p>':'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>'))+
+   (tab==='Stats'||tab==='Drives'||tab==='Players'?(local?'':button('print','Print or save PDF')):'');
   root.querySelector('.gd-nav .gd-active')?.setAttribute('aria-current','page');
   for(const el of root.querySelectorAll('[data-fold]'))el.open=expanded.has(el.dataset.fold);
   const field=root.querySelector('[data-spot]');
@@ -246,7 +246,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   }
   if(t==='undo')return form('Undo last entry?',line(s.history.at(-1),false),()=>commit(log.slice(0,-1)),'Undo');
   if((t==='finish'||t==='Period')&&s.phase==='Try'){notice='Record the try first, or choose No try.';render();return;}
-  if(t==='finish')return form('Confirm final score','<div class="gd-final">'+team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'</div><div class="gd-splits">'+s.quarters.map(([a,b],i)=>'<span>'+period(i+1)+'<b>'+a+' – '+b+'</b></span>').join('')+'</div>'+(s.q<4?'<p><strong>Still in '+period(s.q)+'.</strong> If play continues, cancel and choose End period.</p>':'')+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
+  if(t==='finish')return form('Confirm final score','<div class="gd-final">'+team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'</div><div class="gd-splits">'+s.quarters.map(([a,b],i)=>'<span>'+period(i+1)+'<b>'+a+' – '+b+'</b></span>').join('')+'</div>'+(s.q<4?'<p><strong>Still in '+period(s.q)+'.</strong> If play continues, cancel and choose End period.</p>':'')+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+(local?'<p>This locks the local game. Check both iPads for waiting plays. Export from Devices after finishing.</p>':'<p>This locks the play log and updates your schedule. Review both scores first.</p>'),()=>commit(log,record.crew,true),'Lock final');
   const opt=callForm(t,s.side,library,calls,{},log)+'<div class="gd-credit"></div>'+tagsForm(t)+'<details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
   let credits=()=>({});
   let attachment=()=>({});
