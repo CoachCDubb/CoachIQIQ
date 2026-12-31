@@ -1,3 +1,4 @@
+import {watchDepth} from './depth-store.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {extract,readDocument,formats,help,pasted} from './document-import.js';
 import {checkSchedule,gameId} from './season-setup.js';
@@ -12,23 +13,25 @@ function file({cells,upload}){
 const fields=(data,select,safe)=>columns.map((key,i)=>key==='status'?select('Availability',key,availability,data.status||'Unconfirmed'):
  '<label>'+headings[i]+(['offense','defense','special'].includes(key)?' position':'')+'<input name="'+key+'" maxlength="'+[80,3,30,30,30,30][i]+'" '+(key==='name'?'required':'')+' value="'+safe(data[key]||'')+'"></label>').join('');
 export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
- let stop,key,roster,state={},generation=0;
+ let depth,stop,key,roster,state={},generation=0;
  function reset(){
-  stop?.();stop=null;key=null;roster=null;state={};generation++;
+  depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
  }
  const path=(ref,team)=>doc(ref,'footballRosters','team-'+encodeURIComponent(team));
- function show(ref,team,editable){
+ function show(ref,team,editable,editDepth,school){
   const root=document.getElementById('football-list');
   if(!root){if(key)reset();return;}
-  const target=path(ref,team),next=target.path+editable;
+  const target=path(ref,team),isDepth=root.hasAttribute('data-depth'),next=JSON.stringify([target.path,editable,editDepth,isDepth,school]);
   function render(){
    const list=document.getElementById('football-list');
    if(!list||key!==next)return;
+   if(depth)return depth.render(list,roster);
    if(roster?.error)list.textContent=roster.error;
    else if(roster)renderRoster(list,team,roster.players,editable,btn,safe,state);
   }
   if(next===key)return render();
   reset();key=next;
+  if(isDepth)depth=watchDepth(db,uid,ref,team,school,editDepth,target);
   const failed=()=>{if(key===next){roster={error:'Roster unavailable. Check your connection and staff access, then reopen Roster.'};render();}};
   stop=onSnapshot(target,{includeMetadataChanges:true},snap=>{
    if(key!==next||snap.metadata.hasPendingWrites)return;

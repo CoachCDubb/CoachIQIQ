@@ -1,6 +1,6 @@
 import {rulesets,duplicates,availability,positions} from './football.js';
 
-export const tabs=['Home','Roster','Schedule','Staff','Settings'];
+export const tabs=['Home','Roster','Depth chart','Schedule','Staff','Settings'];
 export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,badge,shown,date,btn,safe,error,preferred}){
  const tab=(name,text=name)=>btn(text,'fb-tab',name,name===page?'primary':'');
  const team=filter||p.teams[0];
@@ -15,12 +15,12 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  <div class="fb-banner ${page==='Home'?'stadium':''}">${cover?'<img class="fb-photo" src="'+cover+'" alt="">':''}
  <div class="fb-mark">${badge}</div><div><small>FOOTBALL &nbsp; / &nbsp; ${safe(p.season)}</small><h1>${safe(p.name)}</h1>${safe(role)} · ${safe(p.ruleset)}</div></div>
  <div class="fb-tabs" role="navigation" aria-label="Football">${tabs.map(t=>tab(t)).join('')}</div>
- <div class="fb-body"><div class="fb-switch"><h2>${page==='Home'?'Team overview':page}</h2>${team&&['Home','Schedule','Roster'].includes(page)?teamFilter:''}</div>
+ <div class="fb-body"><div class="fb-switch"><h2>${page==='Home'?'Team overview':page}</h2>${team&&['Home','Schedule','Roster','Depth chart'].includes(page)?teamFilter:''}</div>
  ${error?'<p role="status">'+safe(error)+'</p>':''}`;
- if(!team&&['Home','Roster','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
+ if(!team&&['Home','Roster','Depth chart','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
  if(page==='Home'){
   html+='<div class="fb-grid"><div class="fb-card"><small>NEXT GAME</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2>'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
-  html+='<h3>Quick actions</h3><div class="fb-actions">'+(can('viewRoster')?tab('Roster','Open roster'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
+  html+='<h3>Quick actions</h3><div class="fb-actions">'+(can('viewRoster')?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
  }
  if(page==='Schedule'){
   if(can('schedule'))html+='<div class="fb-actions">'+btn('Add game','fb-game','','primary')+btn('Import schedule','fb-schedule')+'</div>';
@@ -28,6 +28,9 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
   for(const [label,items] of [['Upcoming',future],['Awaiting final',shown.filter(g=>g.us==null&&g.day<date)],['Finals',finals.reverse()]]){
    if(items.length)html+='<h3>'+label+'</h3>'+items.map(game).join('');
   }
+ }
+ if(page==='Depth chart'){
+  html+=can('viewRoster')?'<div id="football-list" data-depth>Loading depth chart…</div>':'<p>Ask the head coach for roster viewing access to see lineups.</p>';
  }
  if(page==='Roster'){
   html+=can('viewRoster')?'<div id="football-list" aria-live="polite">Loading roster…</div>':'<p>Ask your head coach for roster access under Staff.</p>';
