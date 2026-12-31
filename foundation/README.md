@@ -609,3 +609,14 @@ Choose **Help** before sign-in or in the basketball workspace. Managers can stil
 **Start here** uses the current program and role to offer setup shortcuts. **Larger controls** is a browser preference shared by users of that browser. Change it in Help or Settings → This device. Browser storage restrictions may prevent it from surviving a reload.
 
 **Videos** searches 54 written lessons. The nine narrated chapters in public/coach-*.mp4 are fictional public examples, loaded one chapter at a time on selection. Keep student records and school-specific footage out of this directory. Only the text and rehearsal ship in the offline shell. The videos need connectivity. Release verification checks all 17 hosted files, including the MP4s. No Firestore changes or imports are required.
+
+## Football · Depth chart
+
+Select Football → Depth chart and choose the team level. Use **Roster** to set positions and availability first. Chart changes require a connection. A head coach can allow roster viewing and separately grant **Edit depth charts and packages** in Staff. Chart editors can view rosters without editing player records. Hub partners have no school access from Hub membership.
+
+- Start on the field or open Depth list. Tap a spot, choose Starter, First backup or Second backup, then search by name, number or position. Each tap on an eligible player saves the selection. Use Make starter to swap ranks. Selecting a starter at another position opens a review before moving or swapping.
+- **Suggest players** previews available position matches for vacant spots. It preserves existing choices. Suggestions use roster codes and available slots, without performance rankings. Check lineup flags missing players, starter availability, jersey conflicts and thin coverage. A reserve covering multiple positions is flagged.
+- **Next up** proposes replacing out or missing starters with available reserves in depth order. It skips starters already on the field and uses each reserve once. Review before applying. Limited and unconfirmed starters require a coaching decision.
+- **+ Package** starts from a layout or a copy. Matching labels may carry over when changing templates. Copies are independent. Give each spot a unique label. Each team supports 36 packages across offense, defense and special teams. Keep one per unit.
+- Compare packages within a unit to see substitutions. **Player roles** shows assignments across all packages at the selected level. **Print chart** shows the selected package for printing or saving as a PDF. Keep printed rosters private.
+- **Undo last change** is local to the open chart. Leaving the chart, switching team or receiving another coach’s update clears undo. If a save conflicts, review the new chart and retry. A removed roster player leaves a flagged spot until reassigned. Changing the player’s name or jersey keeps their existing assignments.

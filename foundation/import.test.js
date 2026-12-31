@@ -328,3 +328,15 @@ test('package comparison handles empty spots, moved starters and substitutions',
  b.slots[2].ids[0]='stay';b.slots[3].ids[0]='move';b.slots[8].ids[0]='in';
  assert.deepEqual(differences(a,b),{enter:['in'],leave:['out'],move:[{id:'move',from:'RG',to:'C'}]});
 });
+import {assignments as depthRoles,trade as tradeSpots} from './depth-data.js';
+test('player lookup spans packages and swaps remove self-backup without disturbing other ranks',()=>{
+ const p=depthDefaults();
+ p[0].slots[0].ids=['a','b','c'];
+ p[0].slots[1].ids=['b','d',''];
+ p[1].slots[0].ids=['a','',''];
+ assert.deepEqual(depthRoles(p).get('a').map(item=>item.unit),['Offense','Defense']);
+ const swapped=tradeSpots(p[0],0,1);
+ assert.deepEqual(swapped.slots[0].ids,['b','c','']);
+ assert.deepEqual(swapped.slots[1].ids,['a','d','']);
+ assert.equal(p[0].slots[0].ids[0],'a');
+});

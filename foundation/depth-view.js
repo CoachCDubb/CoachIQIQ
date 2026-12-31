@@ -1,4 +1,4 @@
-import {units,formations,ranks,validate,makePackage,matchScore,suggestions,check,changes,assign} from './depth-data.js';
+import {units,formations,ranks,validate,makePackage,matchScore,suggestions,check,changes,assign,trade,assignments} from './depth-data.js';
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(text,action,id='',cls='')=>`<button type="button" data-d="${action}" data-key="${esc(id)}" class="${cls}">${esc(text)}</button>`;
@@ -44,12 +44,12 @@ export function depthBoard({team,school,editable,save}){
   root.innerHTML=`<div class="dp-controls">${units.map(u=>btn(u,'unit',u,u===unit?'primary':'')).join('')}</div>
    <div class="dp-tools"><select aria-label="Personnel package" data-package>${list().map(t=>option(t.id,t.name,t.id===selected)).join('')}</select>
     ${editable?btn('+ Package','new')+btn('Edit package','edit'):''}</div>
-   <div class="dp-summary"><b>${count} of 11 starters available</b> · ${audit.filter(a=>a.next).length} positions with a backup off the field</div>
+   <div class="dp-summary"><b>${count} of 11 starters available</b> · ${audit.filter(a=>a.next).length} positions with an available reserve</div>
    <div class="dp-controls">${['Field','Depth list','Check lineup'].map(m=>btn(m+(m==='Check lineup'?' ('+issues.length+')':''),'mode',m,m===mode?'primary':'')).join('')}</div>
    <div class="dp-status" role="status">${esc(pending?'Saving…':notice||(!editable?'View only · Ask the head coach for editing access.':version?'Changes save automatically.':'Tap a position to start. Changes save automatically.'))}</div>
    ${!players.length?'<p>Add players to '+esc(team)+' before assigning positions.</p><button data-act="fb-tab" data-id="Roster">Open roster</button>':''}
    ${mode==='Field'?'<div class="dp-field">'+lines+'</div>':mode==='Depth list'?'<div class="dp-list"><div class="dp-lineup"><b>Pos.</b><b>Starter</b><b>1st backup</b><b>2nd backup</b></div>'+rows+'</div>':checks||'<p>All starters are available and each position has a backup.</p>'}
-   <div class="dp-tools">${editable&&players.length?btn('Suggest players','suggest')+btn('Next up','next'):''}${list().length>1?btn('Compare packages','compare'):''}${editable&&undo?btn('Undo last change','undo'):''}${btn('Print chart','print')}</div>`;
+   <div class="dp-tools">${editable&&players.length?btn('Suggest players','suggest')+btn('Next up','next'):''}${list().length>1?btn('Compare packages','compare'):''}${editable&&undo?btn('Undo last change','undo'):''}${btn('Player roles','jobs')}${btn('Print chart','print')}</div>`;
   root.querySelector('[data-package]').onchange=e=>{selected=e.target.value;notice='';draw();};
   root.onclick=events;
   root.querySelectorAll('[data-d],select').forEach(b=>b.disabled=pending);
@@ -94,7 +94,7 @@ export function depthBoard({team,school,editable,save}){
  function spot(i,r){
   const p=current(),s=p.slots[i],rank=r??Math.max(0,s.ids.indexOf(''));
   const d=popup(s.label+' · '+p.name,'<div class="dp-roles">'+s.ids.map((id,n)=>btn(ranks[n]+' · '+who(id),'spot',i+':'+n,n===rank?'primary':'')).join('')+
-   (editable?'<div class="dp-tools">'+(s.ids[rank]?btn('Clear '+ranks[rank].toLowerCase(),'clear',i+':'+rank):'')+(rank&&s.ids[rank]?btn('Make starter','pick',i+':0:'+players.findIndex(x=>x.id===s.ids[rank])):'')+'</div>'+
+   (editable?'<div class="dp-tools">'+(s.ids[rank]?btn('Clear '+ranks[rank].toLowerCase(),'clear',i+':'+rank):'')+(rank&&map.has(s.ids[rank])&&map.get(s.ids[rank]).status!=='Out'?btn('Make starter','pick',i+':0:'+players.findIndex(x=>x.id===s.ids[rank])):'')+'</div>'+
    '<label>Choose '+ranks[rank].toLowerCase()+'<input type="search" placeholder="Name, number or position"></label><div class="dp-candidates"></div>':'<p>View only</p>'));
   if(!editable)return;
   const input=d.querySelector('input');
@@ -105,6 +105,9 @@ export function depthBoard({team,school,editable,save}){
     const other=p.slots.find(row=>row!==s&&row.ids[0]===x.id);
     const duplicate=other&&rank===0;
     const here=s.ids.indexOf(x.id);
+    if(duplicate&&x.status!=='Out'&&map.get(s.ids[0])?.status!=='Out'&&(!s.ids[0]||map.has(s.ids[0]))){
+     return btn(withStatus(x)+' · '+(s.ids[0]?'Swap with starter at ':'Move from ')+other.label,'trade',i+':'+p.slots.indexOf(other));
+    }
     const extra=[here===rank?'Selected':here>=0?'Swap with '+ranks[here].toLowerCase():'',other?'Starts at '+other.label:'',score?'Position match':'',x.offense,x.defense,x.special].filter(Boolean).join(' · ');
     return `<button type="button" data-d="pick" data-key="${i}:${rank}:${n}" ${duplicate||x.status==='Out'||here===rank?'disabled':''}><b>${esc(withStatus(x))}</b><br>${esc(extra)}</button>`;
    }).join('')||'<p>No matching players.</p>';
@@ -156,6 +159,32 @@ export function depthBoard({team,school,editable,save}){
   }
   picker.onchange=diff;diff();
  }
+ function jobs(){
+  const work=assignments(packages);
+  const d=popup('Player roles · '+team,'<label>Find a player<input type="search" placeholder="Name, number or position"></label><label>Show<select><option>Full roster</option><option>Two-way starters</option><option>Special teams</option><option>No assignments</option></select></label><div class="dp-candidates"></div>');
+  const input=d.querySelector('input'),select=d.querySelector('select'),results=d.querySelector('.dp-candidates');
+  function filter(){
+   const q=input.value.trim().toLowerCase().replace(/^#/,'');
+   results.innerHTML=players.map((p,n)=>{
+    const roles=work.get(p.id)||[],starts=new Set(roles.filter(x=>!x.rank).map(x=>x.unit));
+    if(![true,starts.has('Offense')&&starts.has('Defense'),roles.some(x=>x.unit==='Special teams'),!roles.length][select.selectedIndex])return '';
+    if(![p.name,p.number,p.offense,p.defense,p.special].join(' ').toLowerCase().includes(q))return '';
+    return btn(withStatus(p)+' · '+roles.length+(roles.length===1?' assignment':' assignments'),'player',n);
+   }).join('')||'<p>No matching players.</p>';
+  }
+  input.oninput=select.onchange=filter;filter();
+ }
+ function playerCard(player){
+  const roles=assignments(packages).get(player.id)||[];
+  popup(withStatus(player),btn('← Player roles','jobs')+'<p>Tap a role to open the position in its package.</p><div class="dp-candidates">'+
+   (roles.map(job=>btn(job.unit+' · '+job.name+' · '+job.label+' · '+ranks[job.rank],'role',job.packageId+':'+job.spot+':'+job.rank)).join('')||'No assignments in saved packages.')+'</div>');
+ }
+ function swap(a,b){
+  const p=current(),next=trade(p,a,b);
+  const rows=[a,b].map(n=>'<p><b>'+esc(p.slots[n].label)+'</b><br>'+esc(who(p.slots[n].ids[0]))+' → '+esc(who(next.slots[n].ids[0]))+'</p>').join('');
+  const d=popup('Review starter change',rows+'<p>Backups stay at their positions. A player moved up to starter leaves that position’s backup list.</p>');
+  const apply=document.createElement('button');apply.className='primary';apply.textContent='Confirm change';apply.onclick=()=>replace(next);d.append(apply);
+ }
  function print(){
   const p=current(),rows=selectable(p,map);
   const d=popup('Print preview','<div class="dp-paper"><small>'+esc(school)+' · '+esc(team)+' · '+esc(unit)+'</small><h2>'+esc(p.name)+'</h2><table><thead><tr><th>Position</th>'+ranks.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map((names,i)=>'<tr><th>'+esc(p.slots[i].label)+'</th>'+names.map(n=>'<td>'+esc(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+btn('Print or save PDF','send-print','','primary'));
@@ -169,10 +198,17 @@ export function depthBoard({team,school,editable,save}){
   if(d==='mode'){mode=key;return draw();}
   if(d==='switch'){selected=key;notice='';dismiss();return draw();}
   if(d==='spot')return spot(i,r);
+  if(d==='jobs')return jobs();
+  if(d==='player')return playerCard(players[i]);
+  if(d==='role'){
+   const [id,slot,rank]=key.split(':');
+   selected=id;unit=current().unit;notice='';draw();return spot(+slot,+rank);
+  }
   if(d==='compare')return compare();
   if(d==='print')return print();
   if(d==='send-print')return window.print();
   if(!editable)return;
+  if(d==='trade')return swap(i,r);
   if(d==='new'||d==='edit')return editPackage(d==='new');
   if(d==='delete'&&confirm('Delete '+current().name+' and its assignments?')){
    return commit(packages.filter(x=>x!==current()),list().find(x=>x!==current()).id);

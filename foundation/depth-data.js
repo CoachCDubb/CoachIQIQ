@@ -120,3 +120,27 @@ export function changes(before,after){
   move:after.slots.filter(s=>s.ids[0]&&a.includes(s.ids[0])&&before.slots.find(x=>x.ids[0]===s.ids[0]).label!==s.label)
    .map(s=>({id:s.ids[0],from:before.slots.find(x=>x.ids[0]===s.ids[0]).label,to:s.label}))};
 }
+
+export function assignments(packages){
+ const jobs=new Map();
+ for(const p of packages)for(const [spot,s] of p.slots.entries()){
+  s.ids.forEach((id,rank)=>{
+   if(!id)return;
+   if(!jobs.has(id))jobs.set(id,[]);
+   jobs.get(id).push({unit:p.unit,packageId:p.id,name:p.name,spot,label:s.label,rank});
+  });
+ }
+ return jobs;
+}
+
+// Swapping an existing starter must never leave them backing up themselves.
+export function trade(pkg,a,b){
+ const next=structuredClone(pkg);
+ const left=next.slots[a].ids,right=next.slots[b].ids;
+ [left[0],right[0]]=[right[0],left[0]];
+ for(const ids of [left,right])if(ids[0]){
+  const depth=ids.slice(1).filter(id=>id&&id!==ids[0]);
+  ids[1]=depth[0]||'';ids[2]=depth[1]||'';
+ }
+ return next;
+}

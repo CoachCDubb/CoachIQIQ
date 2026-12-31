@@ -104,7 +104,7 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
    });
   };
   const record=players.find(x=>x.id===id);
-  if(act==='fb-drop'&&record)return edit('Remove '+record.name+'?',safe(team)+' · This removes the player from this roster.',()=>save(players.filter(x=>x!==record)),'Remove player');
+  if(act==='fb-drop'&&record)return edit('Remove '+record.name+'?',safe(team)+' · Their depth chart spots will show as removed. Adding the player again will not restore those assignments.',()=>save(players.filter(x=>x!==record)),'Remove player');
   if(act==='fb-add'||act==='fb-player'&&record){
    edit((record?'Edit player':'Add player')+' · '+team,fields(record||{},select,safe)+'<p class="fb-jersey" role="status"></p>',async data=>{
     const item={...player(data),id:record?.id||crypto.randomUUID()};
