@@ -3099,7 +3099,7 @@ dialog.ga-panel .ga-mast{position:sticky;top:0;z-index:2}
 .ga-kpis>div:first-child{background:linear-gradient(125deg,#0c524b,#12725e);color:white}
 .ga-kpis>div:first-child strong{color:#aaffd9}
 .ga-kpis strong{font-size:clamp(25px,3vw,36px);line-height:1.18;letter-spacing:-1px}
-.ga-kpis small{font-size:14px;letter-spacing:0}
+.ga-kpis small{color:inherit;font-size:14px;letter-spacing:0}
 .ga-strip b{font-size:14px;font-weight:600;padding-right:8px;border-right:1px solid var(--line)}
 .ga-caption,.ga-count{font-weight:600;color:var(--muted);font-size:15px}
 .ga-heading{font-size:14px;color:var(--link);font-weight:750}
