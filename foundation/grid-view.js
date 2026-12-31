@@ -1,3 +1,4 @@
+import {footballIcon} from './football-art.js';
 import {coachBoard} from './grid-coach.js';
 import {tagsForm,readTags} from './grid-intel.js';
 import {slots,boxScore} from './grid-players.js';
@@ -65,11 +66,11 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview'}){
  function board(){
   const s=state;
   const caption=s.phase==='Play'?team(0)+' · '+(s.side?'DEFENSE':'OFFENSE'):team(s.side)+' · '+(s.phase==='Kickoff'?'Receiving':s.phase==='Try'?'Conversion':'OT possession');
-  const score=i=>'<div class="'+(s.side===i?'gd-ball':'')+'"><strong>'+s.scores[i]+'</strong><b>'+team(i)+'</b></div>';
+  const score=i=>'<div class="'+(!record.final&&s.side===i?'gd-ball':'')+'"><strong>'+s.scores[i]+'</strong><b>'+team(i)+'</b></div>';
   const pos=v=>s.side?100-v:v;
   const field=s.phase==='Play'?'<div class="gd-field" '+(canTrack()?'data-spot role="button" tabindex="0" aria-label="Choose end spot"':'')+'><div class="gd-gain" style="left:'+pos(s.line)+'%"></div><div class="gd-scrim" style="left:'+pos(s.ball)+'%"></div>'+[10,20,30,40,50,40,30,20,10].map((v,i)=>'<span style="left:'+(10+i*10)+'%">'+v+'</span>').join('')+'</div>':'';
   return '<div class="gd-board"><small class="gd-game">'+esc([p.name,game.team,game.day].filter(Boolean).join(' · '))+'</small><div class="gd-score">'+score(0)+'<div><small>'+(record.final?'FINAL':period(s.q)+(s.clock?' · Last clock '+esc(s.clock):''))+'</small><h2>'+(record.final?'Game report':esc(summary(s)))+'</h2></div>'+score(1)+'</div>'+
-   (record.final?'':'<div class="gd-banner '+(s.side&&s.phase==='Play'?'gd-defense':'')+'" >'+(s.side?'← ':'')+caption+(s.side?'':' →')+'</div>'+field+(field&&canTrack()?'<small class="gd-hint">Tap the new yard line or choose a play below</small>':''))+'</div>';
+   (record.final?'':'<div class="gd-banner '+(s.phase!=='Play'?'gd-special':s.side?'gd-defense':'')+'">'+(s.side?'← ':'')+caption+(s.side?'':' →')+'</div>'+field+(field&&canTrack()?'<small class="gd-hint">Tap the new yard line or choose a play below</small>':''))+'</div>';
  }
  function line(h,edit=true){
   const i=state.history.indexOf(h),e=record.log[i];
@@ -121,7 +122,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview'}){
    root.innerHTML=intro+note+(game.us!=null?'<h2>Final · '+game.us+' – '+game.them+'</h2><p>Manual score. No plays tracked.</p>':owner&&!offline?'<h2>Who gets the ball?</h2><p>Start at kickoff or enter the first spot after the return. Keep this device online.</p>'+row(button('Start','Set up game','gd-main')):'<p>Waiting for the head coach to start GameDay.</p>');return;
   }
   if(record.final&&tab==='Track')tab='Stats';
-  const nav=tabs.filter(t=>!record.final||t!=='Track').map(t=>button(t,t,t===tab?'gd-active':'')).join('');
+  const nav=tabs.filter(t=>!record.final||t!=='Track').map(t=>button(t,t,t===tab?'gd-active':'').replace('>',()=> '>'+footballIcon(t))).join('');
   const expanded=new Set([...root.querySelectorAll('[data-fold][open]')].map(el=>el.dataset.fold));
   const top=tab==='Coach'?'<div class="gi-score">'+team(0)+' '+state.scores[0]+' · '+(record.final?'Final':period(state.q))+' · '+state.scores[1]+' '+team(1)+'</div>':board();
   root.innerHTML=top+'<div class="gd-row gd-nav">'+nav+'</div>'+note+
