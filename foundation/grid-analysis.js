@@ -106,3 +106,15 @@ export function trackedFinal(game,board,calls){
   throw Error('Check the final score');
  return ledger(game,board.plays,calls,state);
 }
+
+// Match the same game, situation and other filters. Never include unknown
+// calls in the comparison pool or compare a defender to their teammate.
+export function comparison(base,filters,roster){
+ const pivot=filters.find(f=>f.key==='call')||filters.at(-1);
+ if(!pivot||!['call','set','personnel','combo','concept','folder'].includes(pivot.key))return null;
+ const peers=subset(base,filters.filter(f=>f!==pivot),roster).filter(r=>{
+  const pairs=values(r,pivot.key,roster);
+  return pairs.length&&!pairs.some(([id])=>id===pivot.id);
+ });
+ return peers.length?{key:pivot.key,m:metrics(peers)}:null;
+}

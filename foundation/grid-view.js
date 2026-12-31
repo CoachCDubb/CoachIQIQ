@@ -219,7 +219,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   if(t==='undo')return form('Undo last entry?',line(s.history.at(-1),false),()=>commit(log.slice(0,-1)),'Undo');
   if(t==='finish'&&s.phase==='Try'){notice='Record the try first, or choose No try.';render();return;}
   if(t==='finish')return form('Confirm final score',team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
-  const opt=callForm(t,s.side,library,calls)+'<div class="gd-credit"></div>'+tagsForm(t)+'<details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
+  const opt=callForm(t,s.side,library,calls,{},log)+'<div class="gd-credit"></div>'+tagsForm(t)+'<details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
   let credits=()=>({});
   let attachment=()=>({});
   function withPlayers(d){attachment=bindCall(d,s.side,library,calls);credits=bindPlayers(d,t,s.side,roster,names,log,s);}

@@ -2668,7 +2668,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd-board{padding:14px 7px}
 }
 @media print{
- body:has(dialog.gd[open])>*:not(.gd),.gd button,.gd-field,.gd-banner{display:none!important}
+ body:has(dialog.gd[open])>*:not(.gd):not(.ga-printing),.gd button,.gd-field,.gd-banner{display:none!important}
  body:has(dialog.gd[open]),dialog.gd[open]{display:block!important;max-height:none!important;height:auto!important;position:static!important;width:100%!important;overflow:visible!important;background:white!important}
  .gd::backdrop{background:white}
  .gd :is(.gd-bar,.gd-board,.gd-board *,.gd-bar *){background:white;color:black!important;position:static}
@@ -3135,4 +3135,19 @@ dialog.ga-panel .ga-mast{position:sticky;top:0;z-index:2}
  .ga-printing .ga-inner{display:block}
  .ga-printing .ga-inner>*{margin-bottom:6px!important}
  .ga-printing :is(.ga-bar,.ga-evidence,.ga-kpis){break-inside:avoid}
+}
+.ga-peer{padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-left:5px solid #14a382;border-radius:12px;font-size:15px;line-height:1.65}
+@media print{
+ body:has(.ga-printing) dialog.gd[open]{display:none!important}
+ .ga-printing{color-scheme:light;--surface:white;--secondary:#edf3f7;--link:#125948;--line:#b5c7d4;--muted:#234361;font-size:10pt!important}
+ .ga-printing::backdrop{background:white}
+ .ga-printing .ga-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .ga-printing .ga-kpis>div,.ga-printing .ga-inner{padding:6px!important}
+ .ga-printing .ga-kpis strong{font-size:18pt}
+ .ga-printing .ga-kpis small,.ga-printing .ga-strip b,.ga-printing .ga-selects :is(label,select){font-size:9pt!important}
+ .ga-printing .ga-switch button:not(.ga-active),.ga-printing details:not([open]):not([data-ga-open=pass]),.ga-printing [data-ga=more],.ga-printing [data-ga=older]{display:none!important}
+ .ga-printing .ga-mast{padding:10px!important}
+ .ga-printing button,.ga-printing select{font-size:10pt!important;min-height:0!important;padding:6px!important}
+ .ga-printing .ga-bar strong{font-size:11pt}
+ .ga-printing .ga-heading{break-after:avoid}
 }

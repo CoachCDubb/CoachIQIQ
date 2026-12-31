@@ -195,3 +195,25 @@ test('score-only games are skipped, mismatched finals rejected and player credit
  assert.deepEqual([qb.n,qb.att,qb.passYards,qb.yards],[2,1,10,8]);
  assert.equal(breakdown(rows,'target').covered,1);
 });
+
+import {comparison} from './grid-analysis.js';
+test('matched comparisons exclude the selected call, absent tags and off-package snaps',()=>{
+ const p={...starter(),name:'Screen',personnel:'11'};
+ const a=snapshot('a',1,p),b={...a,id:'b',name:'Mesh'},c={...b,personnel:'12'};
+ const rows=ledger(matchup,[start,{...run(3),call:'a'},{...run(6),call:'b'},{...run(2),call:'c'},run(4)],{a,b,c});
+ const other=comparison(rows,[{key:'call',id:'a'},{key:'personnel',id:'11 personnel'}],new Map());
+ assert.equal(other.m.n,1);assert.equal(other.m.yards,6);
+ assert.equal(comparison(rows,[{key:'defender',id:'55'}],new Map()),null);
+});
+
+import {callForm} from './grid-call.js';
+test('call picker shows recent calls on the active side, hides restricted content and leaves kicks alone',()=>{
+ const book=Array.from({length:10},(_,i)=>snapshot('p'+i,1,{...starter(),name:'Call '+i}));
+ const defense=snapshot('d',1,{...starter(),unit:'Defense',name:'Private pressure'});
+ book.push(defense);
+ const html=callForm('Run',0,book,{a:book[7],d:defense},{},[{call:'a'},{call:'d'}]);
+ assert.match(html,/Recent calls/);assert.ok(html.indexOf('Call 7')<html.indexOf('Call 0'));
+ assert.doesNotMatch(html,/Private pressure/);
+ assert.equal(callForm('Punt',0,book,{}),'');
+ assert.equal(callForm('Run',0,null,{}),'');
+});
