@@ -53,6 +53,8 @@ export function boxScore(log,state){
   const main={Run:['runner'],Complete:['qb','target'],Incomplete:['qb'],Sack:['qb','sack'],Interception:['qb','pick'],'Fumble lost':['lost','recovery']}[t]||[];
   if(main.some(k=>!c[k]))missing.push({index,roles:main.filter(k=>!c[k])});
   const y=e.yards||0,td=s.ball+y===100;
+  const moved=(t==='Run'||t==='Complete')&&s.ball+y>=s.line;
+  const conversion=(s.down===3||s.down===4)&&moved;
   function add(role,values,group){
    const key=c[role];if(!key)return;
    const table=teams[byTeam[0].includes(role)?0:1],id=identity(key);
@@ -64,11 +66,11 @@ export function boxScore(log,state){
     else a[k]=(a[k]||0)+Number(n);
    }
   }
-  if(t==='Run')add('runner',{carries:1,rush:y,rushTD:td,rushLong:y},'rushing');
+  if(t==='Run')add('runner',{carries:1,rush:y,rushTD:td,rushLong:y,rushFirst:moved&&!td,rushConversions:conversion},'rushing');
   if(['Complete','Incomplete','Interception'].includes(t)){
    const hit=t==='Complete',gain=hit?y:0;
-   add('qb',{att:1,cmp:hit,passing:gain,passTD:hit&&td,int:t==='Interception',...(hit?{passLong:y}:{})},'passer');
-   add('target',{targets:1,rec:hit,receiving:gain,recTD:hit&&td,...(hit?{recLong:y}:{})});
+   add('qb',{att:1,cmp:hit,passing:gain,passFirst:moved&&!td,passConversions:conversion,passTD:hit&&td,int:t==='Interception',...(hit?{passLong:y}:{})},'passer');
+   add('target',{targets:1,rec:hit,receiving:gain,recFirst:moved&&!td,recConversions:conversion,recTD:hit&&td,...(hit?{recLong:y}:{})});
    add('hurry',{hurries:1},'defense');
   }
   if(t==='Sack'){

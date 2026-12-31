@@ -37,10 +37,15 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
   if(record&&record.version>data.version)return;
   const changed=record&&record.version!==data.version;
   if(changed||disconnected){dismiss();notice=busy?'':'Updated · check the latest play.';}
+  const previousPlayer=box?.teams[selectedSide][focus];
   record=data;offline=disconnected;
   state=data.log.length?replay(data.log):null;
   box=state?boxScore(data.log,state):null;
-  if(changed)focus=null;
+  if(changed&&focus!==null){
+   const key=previousPlayer?.key;
+   focus=box?.teams[selectedSide].findIndex(a=>a.key===key)??-1;
+   if(focus<0)focus=null;
+  }
   render();
  }
  const locked=()=>offline||record.final||game.us!=null;
@@ -97,7 +102,7 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
  }
  function players(){
   const player=box.teams[selectedSide][focus];
-  return player?playerDetail(player,roster,state.history,line,button):boxView(box,selectedSide,names,roster,line,state.history,button,owner&&!locked());
+  return player?playerDetail(player,roster,state.history,line,button,names[selectedSide]):boxView(box,selectedSide,names,roster,line,state.history,button,owner&&!locked());
  }
  function render(){
   if(closed||!record)return;
@@ -118,7 +123,8 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
    field.onclick=e=>{
     if(busy)return;
     const r=field.getBoundingClientRect(),end=fromField((e.clientX-r.left)/r.width,state.side);
-    const d=form('End spot · '+spot(end),row(['Complete','Sack'].map(t=>button(t)).join('')),()=>action('Run',end),'Run');
+    const options=['Run','Complete',...(end<=state.ball?['Sack']:[])];
+    const d=form('End spot · '+spot(end),row(options.map(t=>button(t,t,'gd-main')).join('')),null);
     for(const b of d.querySelectorAll('[data-g]:not([data-g=cancel])'))b.onclick=()=>action(b.dataset.g,end);
    };
    field.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();action('Run');}};
@@ -126,14 +132,14 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
  }
  function form(title,html,submit,label='Save play'){
   dismiss();const d=sheet=document.createElement('dialog');d.className='gd-sheet';
-  d.innerHTML='<h2>'+esc(title)+'</h2><form>'+html+'<p role="alert"></p>'+row('<button class="gd-main">'+label+'</button>'+button('cancel','Cancel'))+'</form>';
+  d.innerHTML='<h2>'+esc(title)+'</h2><form>'+html+'<p role="alert"></p>'+row((submit?'<button class="gd-main">'+label+'</button>':'')+button('cancel','Cancel'))+'</form>';
   d.oncancel=e=>{e.preventDefault();if(!busy)dismiss();};
   d.onclick=e=>{
    const r=d.getBoundingClientRect();
    if(!busy&&(e.target.closest('[data-g=cancel]')||e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)))dismiss();
   };
   d.querySelector('form').onsubmit=e=>{
-   e.preventDefault();if(busy||locked())return;
+   e.preventDefault();if(!submit||busy||locked())return;
    const data=Object.fromEntries(new FormData(e.target));
    try{submit(data);}catch(err){d.querySelector('[role=alert]').textContent=err.message;}
   };
@@ -156,8 +162,8 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
   if(t==='close')return onClose();
   if(!record)return;
   if(t==='team0'||t==='team1'){selectedSide=Number(t.at(-1));focus=null;render();return;}
-  if(t.startsWith('focus')){focus=Number(t.slice(5));render();return;}
-  if(tabs.includes(t)){tab=t;focus=null;notice='';render();return;}
+  if(t.startsWith('focus')){focus=Number(t.slice(5));render();panel.scrollTop=0;return;}
+  if(tabs.includes(t)){tab=t;focus=null;notice='';render();panel.scrollTop=0;return;}
   if(t==='print'){window.print();return;}
   if(locked())return;
   const s=state,log=record.log,crew=d=>roles.map((_,i)=>d['crew'+i]);
@@ -179,7 +185,7 @@ export function gridView({uid,p,game,save,onClose,roster=[]}){
   }
   if(t==='undo')return form('Undo last entry?',line(s.history.at(-1),false),()=>commit(log.slice(0,-1)),'Undo');
   if(t==='finish'&&s.phase==='Try'){notice='Record the try first, or choose No try.';render();return;}
-  if(t==='finish')return form('Confirm final score',team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
+  if(t==='finish')return form('Confirm final score',team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
   const opt='<div class="gd-credit"></div><details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
   let credits=()=>({});
   function withPlayers(d){credits=bindPlayers(d,t,s.side,roster,names,log,s);}

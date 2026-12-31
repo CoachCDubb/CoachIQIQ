@@ -295,6 +295,7 @@ with sync_playwright() as pw:
     grid.locator('form button.gd-main').tap()
     partner.tap('[data-g=Complete]')
     partner.tap('.gd-sheet [data-move=TD]')
+    partner.tap('.gd-sheet .gd-credit summary')
     partner.fill('.gd-sheet [name=qb]','12')
     partner.fill('.gd-sheet [name=target]','88')
     partner.tap('.gd-sheet form button.gd-main')
