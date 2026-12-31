@@ -19,7 +19,7 @@ export function tagsForm(t,tags={}){
  if(!counted.includes(t))return '';
  const pass=!['Run','Fumble lost'].includes(t);
  return '<details class="gi-tags"><summary>Formation, direction &amp; pressure</summary>'+
- Object.entries(tagOptions).filter(([k])=>k!=='pocket'||(pass&&t!=='Sack')).map(([k,opts],i)=>
+ Object.entries(tagOptions).filter(([k])=>k!=='pocket'||(pass&&t!=='Sack')).map(([k,opts])=>
  '<label>'+({formation:'Backfield',direction:'Play direction',rush:'Defensive call',pocket:'Pass protection'})[k]+
  '<select name="'+k+'"><option value="">Not tracked</option>'+opts.map(v=>'<option'+(tags?.[k]===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'</details>';
 }
@@ -98,9 +98,35 @@ export function firstHalf(log,state){
    return {all:summarize(a),run:summarize(a.filter(r=>r.run)),pass:summarize(a.filter(r=>r.pass)),
     third:summarize(a.filter(r=>r.down===3)),fourth:summarize(a.filter(r=>r.down===4)),
     zone:redZone(state,side,'First half'),special:kicks(log,state,side,'First half'),
-    pressure:summarize(a.filter(r=>r.pressure)),big:a.filter(r=>r.explosive)};
+    pressure:summarize(a.filter(r=>r.pressure)),big:a.filter(r=>r.explosive),pattern:repeatedPattern(a)};
   })};
 }
 export function playLabel(r){
  return [period(r.q),series(r.h.before),spot(r.ball),r.h.type,r.h.detail,...Object.values(r.tags)].filter(Boolean).join(' · ');
+}
+
+// Rank repeated observations by supporting snaps. Never infer play calls
+// from lost fumbles or fill in missing tags and player assignments.
+export function repeatedPattern(rows){
+ const candidates=[];
+ function examine(label,plays){
+  const known=plays.filter(r=>r.pass||r.run);
+  if(known.length<4)return;
+  const runs=known.filter(r=>r.run).length;
+  const count=Math.max(runs,known.length-runs);
+  if(count*4<known.length*3)return;
+  const run=runs===count;
+  const outcomes=known.filter(r=>r.run===run);
+  const stat=summarize(outcomes);
+  candidates.push({label,count,total:known.length,kind:run?'runs':'dropbacks',
+   avg:stat.avg,rows:known,converted:stat.converted});
+ }
+ for(const d of [1,2,3,4]){
+  const plays=rows.filter(r=>r.down===d);
+  examine(downs[d]+' down',plays);
+  for(const group of ['1–3','4–6','7+'])examine(downs[d]+' & '+group,plays.filter(r=>r.band===group));
+ }
+ for(const tag of tagOptions.formation)examine(tag,rows.filter(r=>r.tags.formation===tag));
+ examine('Red zone',rows.filter(r=>r.ball>=80));
+ return candidates.sort((a,b)=>b.count-a.count||a.total-b.total)[0];
 }

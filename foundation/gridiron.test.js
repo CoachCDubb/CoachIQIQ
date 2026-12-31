@@ -139,3 +139,14 @@ test('pick six in the red zone is not an offensive touchdown, return touchdowns 
  assert.equal(kicks(log,s,0,'Game').starts.length,0);
  assert.equal(kicks(log,s,1,'Game').patMiss,1);
 });
+
+import {repeatedPattern} from './grid-intel.js';
+test('pattern requires at least four classified snaps, ignores lost fumbles and keeps the evidence',()=>{
+ const log=[start,run(11),run(10),run(13),{type:'Fumble lost',spot:10}];
+ const ours=log=>sample(rowsFor(log,replay(log)),0,'Game');
+ assert.equal(repeatedPattern(ours(log)),undefined);
+ const four=ours([...log.slice(0,-1),inc]);
+ const trend=repeatedPattern(four);
+ assert.deepEqual([trend.count,trend.total,trend.kind,trend.rows.length],[3,4,'runs',4]);
+ assert.equal(repeatedPattern(ours([start,run(10),{type:'Complete',yards:10},run(12),inc])),undefined);
+});

@@ -1,4 +1,4 @@
-import {rowsFor,summarize,matching,redZone,kicks,sample,firstHalf,playLabel,downs,distance,windows} from './grid-intel.js';
+import {rowsFor,summarize,matching,redZone,kicks,sample,firstHalf,playLabel,downs,distance,windows,repeatedPattern} from './grid-intel.js';
 import {series,period} from './gridiron.js';
 import {identity,jersey} from './grid-players.js';
 
@@ -7,7 +7,7 @@ const pct=(n,d)=>d?Math.round(n*100/d)+'%':'—';
 const fraction=(n,d)=>d?n+' of '+d:'—';
 const ratio=(n,d)=>d?n+'/'+d:'—';
 const unitNames=['Offense','Defense','Special teams','Halftime'];
-const modules=['Down & distance','Run vs. pass','Big plays','Red zone','Pressure','Play tags','Key players','Recent plays'];
+const modules=['Down & distance','Run vs. pass','Big plays','Red zone','Pressure','Play tags','Key players','Recent plays','Repeated pattern'];
 const small=n=>n>0&&n<5?' · Small sample':'';
 const strip=(title,body)=>'<section class="gi-card"><h3>'+title+'</h3>'+body+'</section>';
 const metric=(title,value,detail='')=>'<div class="gi-value"><span>'+title+'</span><strong>'+value+'</strong><span>'+detail+'</span></div>';
@@ -32,9 +32,13 @@ function group(rows,fn,order){
  }
  return order?order.filter(k=>groups.has(k)).map(k=>[k,groups.get(k)]):[...groups];
 }
+function patternLabel(p){
+ return esc(p.label)+' · '+p.count+' of '+p.total+' were '+p.kind+' · '+p.avg+' yd per '+(p.kind==='runs'?'run':'dropback');
+}
 function tendency(rows){
  const a=summarize(rows);
- if(!a.known)return '<b>No run or pass recorded yet</b>';
+ if(!a.known)return '<p>No run or pass recorded yet</p>';
+ if(a.known<5)return '<div class="gi-mix"><strong>'+a.runs+(a.runs===1?' run':' runs')+'</strong><strong>'+a.passes+(a.passes===1?' dropback':' dropbacks')+'</strong></div><p>Small sample · '+a.known+' classified snaps</p>';
  return '<div class="gi-mix"><strong>Run '+pct(a.runs,a.known)+'</strong><strong>Pass '+pct(a.passes,a.known)+'</strong></div>'+
   '<div class="gi-meter"><div style="width:'+pct(a.runs,a.known)+'"></div></div>'+
   '<p>'+a.runs+' runs · '+a.passes+' dropbacks'+(a.n>a.known?' · '+(a.n-a.known)+' unclassified':'')+small(a.known)+'</p>';
@@ -44,7 +48,7 @@ function spotlight(rows,s,side,range,final){
  const recent=same?matching(rows,s):rows.slice(-5);
  const title=same?series(s)+' now · '+downs[s.down]+' down, '+distance(s.line-s.ball)+' yards to go':'Last '+recent.length+' snaps in this view';
  return '<section class="gi-hero"><small>'+title+'</small>'+tendency(recent)+
-  (same&&!recent.length?'<p>No earlier snaps at this down and distance.</p>':'')+'</section>';
+  (recent.length?'<details data-fold="spotlight"><summary>Review these snaps</summary>'+evidence(recent)+'</details>':'')+'</section>';
 }
 function dashboard(rows,state,side,range,hidden,roster,final,down,band){
  const a=summarize(rows),third=summarize(rows.filter(r=>r.down===3)),fourth=summarize(rows.filter(r=>r.down===4));
@@ -52,6 +56,8 @@ function dashboard(rows,state,side,range,hidden,roster,final,down,band){
  '<div class="gi-values">'+metric('Yards per play',a.avg,a.yards+' yd · '+a.n+' plays')+metric('Successful',pct(a.wins,a.n),fraction(a.wins,a.n))+
  metric('3rd down',ratio(third.converted,third.n),'Converted')+metric('4th down',ratio(fourth.converted,fourth.n),'Converted')+'</div>';
  const add=(i,body)=>{if(!hidden.includes(i))html+=strip(modules[i],body);};
+ const pattern=repeatedPattern(rows);
+ if(pattern)add(8,'<details data-fold="pattern"><summary><b>'+patternLabel(pattern)+'</b></summary><p>At least 4 classified snaps with 75% or more of one type.</p>'+evidence(pattern.rows)+'</details>');
  const subset=rows.filter(r=>(down==='All downs'||downs[r.down]===down)&&(band==='All distances'||distance(r.need)===band));
  add(0,'<div class="gi-options">'+options('down',['All downs',...downs.slice(1)],down,'Down')+options('band',['All distances','1–3','4–6','7+'],band,'Yards to go')+'</div>'+
   (subset.length?group(subset,r=>r.down,[1,2,3,4]).map(([n,list])=>{
@@ -70,8 +76,10 @@ function dashboard(rows,state,side,range,hidden,roster,final,down,band){
  }
  const pressure=rows.filter(r=>r.pressure),clean=rows.filter(r=>r.clean);
  const against=summarize(pressure);
+ const protectedThrows=summarize(clean);
  add(4,'<p>'+pressure.length+' pressured dropbacks · '+against.sacks+' sacks · '+against.completions+' completions · '+against.turnovers+' interceptions</p>'+
-  detail('Pressured',pressure,'pressure')+detail('Clean pocket',clean,'clean')+
+  detail('Pressured · '+fraction(against.converted,against.n)+' moved the chains or scored',pressure,'pressure')+
+  detail('Clean pocket · '+fraction(protectedThrows.converted,protectedThrows.n)+' moved the chains or scored',clean,'clean')+
   '<p>'+ (a.passes-pressure.length-clean.length)+' dropbacks unclassified. Sacks and credited hurries count as pressure.</p>');
  const patterns=['formation','direction','rush'].map(k=>group(rows,r=>r.tags[k]).map(([v,list])=>detail(v,list,k+v)).join('')).join('');
  add(5,patterns||'<p>Use Formation, direction &amp; pressure during play entry to see tagged situations here.</p>');
@@ -108,9 +116,10 @@ function halftime(log,state,names,school,game){
   '<table><thead><tr><th>First half</th>'+names.map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr></thead><tbody>'+
   lines.map(([title,f])=>'<tr><th>'+title+'</th>'+half.teams.map(a=>'<td>'+f(a)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
   half.teams.map((a,i)=>strip(esc(names[i])+' · '+a.run.n+' runs, '+a.pass.n+' dropbacks',
-   '<p>'+a.all.negative+' plays lost yards. '+a.all.wins+' of '+a.all.n+' plays met the success target.</p>'+
+   '<p>'+a.all.negative+(a.all.negative===1?' play':' plays')+' lost yards. '+a.all.wins+' of '+a.all.n+' plays met the success target.</p>'+
+   (a.pattern?'<p>'+patternLabel(a.pattern)+'</p>':'')+
    (a.big.length?'<p>Longest explosive play · '+esc(playLabel(a.big.slice().sort((x,y)=>y.gain-x.gain)[0]))+'</p>':''))).join('')+
-  '<p>Pressure includes sacks, credited hurries and tagged pressure. Explosive plays gain 10+ on runs or 20+ on passes. Q1 and Q2 only.</p></article>';
+  '<p>Pressure includes sacks, credited hurries and tagged pressure. Explosive plays gain 10+ on runs or 20+ on passes. Success requires 50% of yards needed on first down, 70% on second and a conversion on later downs. Q1 and Q2 only.</p></article>';
 }
 export function coachBoard({uid,program,role,names,game,school,button}){
  const pref='football.coach.v1.'+JSON.stringify([uid,program]);

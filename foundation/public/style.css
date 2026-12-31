@@ -2769,3 +2769,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd .gi-half p{font-size:12px;margin:3px 0}
  .gd .gi-half table th:first-child{width:46%}
 }
+.gd .gi-hero summary{min-height:44px;padding:14px 0 2px;font-weight:700;color:#d8fff0}
+.gi-options label{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 170px}
+.gi-options label select{width:auto;min-width:0;flex:1;margin:0}
+.gd .gi-card .gi-mix strong{color:#123d60}
