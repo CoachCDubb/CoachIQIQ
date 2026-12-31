@@ -217,3 +217,70 @@ test('call picker shows recent calls on the active side, hides restricted conten
  assert.equal(callForm('Punt',0,book,{}),'');
  assert.equal(callForm('Run',0,null,{}),'');
 });
+
+import {weekly,summary,display,changeText,scoutSignals,opponentSignals,liveSample} from './grid-scout.js';
+import {reportView} from './grid-reports.js';
+const fixtures=(id,d,...plays)=>ledger({...matchup,id,day:'2027-09-0'+d},[start,...plays]);
+test('staff report uses up to three prior dates without future or same-day leakage',()=>{
+ const rows=[...fixtures('later',6,inc),...fixtures('old',1,inc),...fixtures('current',5,run(10)),...fixtures('other',5,inc),
+  ...fixtures('b',3,inc),...fixtures('c',4,run(10),run(10)),...fixtures('a',2,inc)];
+ const {selected,previous,earlier}=weekly(rows,'current');
+ assert.deepEqual(earlier.map(v=>v.game.id),['a','b','c']);
+ assert.equal(changeText('efficiency',summary(selected.rows),summary(previous)),'+50 percentage points');
+ assert.equal(weekly(rows).selected.game.id,'later');
+ assert.equal(weekly(rows,'old').previous.length,0);
+ assert.equal(weekly([]),null);
+});
+test('pressure excludes unknown protection and only rates confirmed dropbacks',()=>{
+ const rows=ledger(matchup,[start,inc,{...inc,tags:{pocket:'Clean'}},{type:'Sack',yards:-3}]);
+ assert.equal(display('pressure',summary(rows)),'50%');
+ assert.equal(display('pressure',summary(rows.slice(0,1))),'—');
+ assert.equal(display('third',summary(rows)),'0%');
+ assert.equal(display('yards',summary(rows)),'-1.0 yd');
+});
+test('self-scout requires classified snaps, de-duplicates identical samples and includes the 75% boundary',()=>{
+ const rows=Array.from({length:9},(_,i)=>fixtures(String(i),1,i<6?run(4):i===8?{type:'Fumble lost',spot:50}:inc)[0]);
+ assert.equal(scoutSignals(rows.slice(0,4),0,false).length,0);
+ const patterns=scoutSignals(rows,0,false);
+ assert.equal(patterns.length,1);
+ assert.equal(patterns[0].count,6);
+ assert.equal(patterns[0].n,8);
+ assert.equal(patterns[0].total,9);
+ assert.equal(scoutSignals(rows,0,false,12).length,0);
+ assert.equal(scoutSignals([...rows,...fixtures('extra',1,inc)],0,false).length,0);
+});
+test('our defensive stops, opponent run tendencies and blitz tags stay separate',()=>{
+ const rows=Array.from({length:6},(_,i)=>ledger({...matchup,id:String(i)},[{...start,side:1},run(i?2:9)])[0]);
+ assert.equal(display('efficiency',summary(rows)),'83%');
+ assert.equal(opponentSignals(rows)[0].m.runs,6);
+ assert.equal(scoutSignals(rows,1,false).length,0);
+ for(const r of rows.slice(1))r.tags.rush='Blitz';
+ const p=scoutSignals(rows,1,false)[0];
+ assert.equal(p.n,5);assert.equal(p.choice,'Blitz');assert.equal(p.m.won,5);
+});
+test('next snap evidence only during live scrimmage in the selected unit and full game',()=>{
+ const log=[start,run(10),run(4),run(6)],state=replay(log),rows=ledger(matchup,log);
+ assert.equal(liveSample(rows,state,0,'Game',false).similar.length,2);
+ for(const args of [[state,1,'Game',false],[state,0,'Game',true],[state,0,'Q1',false],[{...state,phase:'Try'},0,'Game',false]])
+  assert.equal(liveSample(rows,...args).current,false);
+});
+test('weekly notes and opponent text are escaped and invalid date ranges explain how to recover',()=>{
+ const all=ledger({...matchup,opponent:'<img>'},[start,run(5)]);
+ const opts={all,ui:{page:'week',from:'',until:''},notes:new Map([['one-off','</textarea><img>']]),choice:()=>'',btn:()=>''};
+ const html=reportView(opts);
+ assert.ok(!html.includes('<img>')&&html.includes('&lt;img&gt;'));
+ opts.ui.from='2027-12-01';opts.ui.until='2027-09-01';
+ assert.match(reportView(opts),/Choose an end date/);
+});
+
+import {halfFocus} from './grid-sideline.js';
+test('a clean pocket differs from missing protection data at halftime',()=>{
+ const report=plays=>halfFocus(ledger(matchup,[start,...plays]),['pressure','pressure']);
+ assert.match(report([inc]),/No pressure data · 1 unknown/);
+ assert.match(report([{...inc,tags:{pocket:'Clean'}},inc]),/0 of 1 pressured · 0 sacks · 1 unknown/);
+ assert.match(report([{type:'Sack',yards:-5},inc]),/1 of 1 pressured · 1 sack · 1 unknown/);
+});
+test('self-scout game count includes games in which the less common choice was used',()=>{
+ const rows=[...fixtures('first',1,run(10),run(10),run(10),run(10)),...fixtures('second',2,inc)];
+ assert.equal(scoutSignals(rows,0,false)[0].games,2);
+});

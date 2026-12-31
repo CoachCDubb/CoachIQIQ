@@ -24,7 +24,7 @@ export function openFootball({db,uid,ref,game,p}){
   },()=>view.setLibrary(null)));
   watches.push(onSnapshot(privateCalls,{includeMetadataChanges:true},s=>{
    if(!closed&&!s.metadata.hasPendingWrites&&!s.metadata.fromCache)view.setCalls(s.data()?.entries||{});
-  },()=>view.setCalls({})));
+  },()=>view.setLibrary(null)));
  }
  const info=p.staff?.[uid];
  if(uid===p.owner||info?.viewRoster||info?.editRoster){
@@ -35,14 +35,32 @@ export function openFootball({db,uid,ref,game,p}){
  }
  function close(){
   if(closed)return;
-  closed=true;stop?.();watches.forEach(fn=>fn());window.removeEventListener('offline',draw);view.close();
+  closed=true;stop?.();watches.forEach(fn=>fn());window.removeEventListener('offline',pause);window.removeEventListener('online',listen);view.close();
  }
  function draw(){if(!closed&&latest)view.refresh(latest,cached||!navigator.onLine);}
- window.addEventListener('offline',draw);
- stop=onSnapshot(target,{includeMetadataChanges:true},s=>{
+ function pause(){
+  cached=true;
+  if(latest)draw();
+  else view.fail('Connect to the internet to load GameDay.');
+ }
+ window.addEventListener('offline',pause);
+ window.addEventListener('online',listen);
+ listen();
+ function listen(){
+  if(closed)return;
+  stop?.();
+  stop=onSnapshot(target,{includeMetadataChanges:true},receive,()=>{
+   latest=null;view.fail('Game unavailable. Close and check your program access.');
+  });
+ }
+ function receive(s){
   if(closed||s.metadata.hasPendingWrites)return;
-  cached=s.metadata.fromCache;
-  if(cached&&!latest){if(!navigator.onLine)view.fail('Connect to the internet to load GameDay.');return;}
+  // Keep the last confirmed board even when the local cache is empty or stale.
+  if(s.metadata.fromCache){
+   if(latest||!navigator.onLine)pause();
+   return;
+  }
+  cached=false;
   try{
    const d=s.data();
    latest=d?{...d,log:d.plays}:{version:0,log:[],crew:[p.owner,p.owner,p.owner]};
@@ -52,7 +70,7 @@ export function openFootball({db,uid,ref,game,p}){
    }
    draw();
   }catch{latest=null;view.fail('Play log needs review. Close GameDay and contact the head coach.');}
- },()=>{latest=null;view.fail('Game unavailable. Close and check your program access.');});
+ }
  async function save({log,crew,version,final,link,value}){
   const state=replay(log),plays=log;
   if(plays.length>1200)throw Error('Play log full. Review and finish the game.');

@@ -1,5 +1,7 @@
-import {rowsFor,summarize,matching,redZone,kicks,sample,firstHalf,playLabel,downs,distance,windows,repeatedPattern} from './grid-intel.js';
-import {series,period} from './gridiron.js';
+import {ledger} from './grid-analysis.js';
+import {sideline,coordinator,halfFocus} from './grid-sideline.js';
+import {summarize,redZone,kicks,sample,firstHalf,playLabel,downs,distance,windows,repeatedPattern} from './grid-intel.js';
+import {period} from './gridiron.js';
 import {identity,jersey} from './grid-players.js';
 
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -7,7 +9,7 @@ const pct=(n,d)=>d?Math.round(n*100/d)+'%':'—';
 const fraction=(n,d)=>d?n+' of '+d:'—';
 const ratio=(n,d)=>d?n+'/'+d:'—';
 const unitNames=['Offense','Defense','Special teams','Halftime'];
-const modules=['Down & distance','Run vs. pass','Big plays','Red zone','Pressure','Play tags','Key players','Recent plays','Repeated pattern'];
+const modules=['Down & distance','Run vs. pass','Big plays','Red zone','Pressure','Play tags','Key players','Recent plays','Repeated pattern','Coordinator insights'];
 const small=n=>n>0&&n<5?' · Small sample':'';
 const strip=(title,body)=>'<section class="gi-card"><h3>'+title+'</h3>'+body+'</section>';
 const metric=(title,value,detail='')=>'<div class="gi-value"><span>'+title+'</span><strong>'+value+'</strong><span>'+detail+'</span></div>';
@@ -21,7 +23,7 @@ function detail(label,rows,key){
  if(!rows.length)return '';
  const a=summarize(rows);
  return '<details data-fold="'+esc(key)+'"><summary><b>'+esc(label)+'</b><span>'+a.runs+' run · '+a.passes+' pass'+(a.n>a.known?' · '+(a.n-a.known)+' unknown':'')+'</span><span>'+a.avg+' yd/play</span></summary>'+
-  '<p>'+fraction(a.wins,a.n)+' successful · '+a.big+' explosive'+small(a.n)+'</p>'+evidence(rows)+'</details>';
+  '<p>'+fraction(a.wins,a.n)+' successful for the offense · '+a.big+' explosive'+small(a.n)+'</p>'+evidence(rows)+'</details>';
 }
 function group(rows,fn,order){
  const groups=new Map();
@@ -43,19 +45,13 @@ function tendency(rows){
   '<div class="gi-meter"><div style="width:'+pct(a.runs,a.known)+'"></div></div>'+
   '<p>'+a.runs+' runs · '+a.passes+' dropbacks'+(a.n>a.known?' · '+(a.n-a.known)+' unclassified':'')+small(a.known)+'</p>';
 }
-function spotlight(rows,s,side,range,final){
- const same=!final&&range==='Game'&&s.phase==='Play'&&s.side===side;
- const recent=same?matching(rows,s):rows.slice(-5);
- const title=same?series(s)+' now · '+downs[s.down]+' down, '+distance(s.line-s.ball)+' yards to go':'Last '+recent.length+' snaps in this view';
- return '<section class="gi-hero"><small>'+title+'</small>'+tendency(recent)+
-  (recent.length?'<details data-fold="spotlight"><summary>Review these snaps</summary>'+evidence(recent)+'</details>':'')+'</section>';
-}
 function dashboard(rows,state,side,range,hidden,roster,final,down,band){
  const a=summarize(rows),third=summarize(rows.filter(r=>r.down===3)),fourth=summarize(rows.filter(r=>r.down===4));
- let html=spotlight(rows,state,side,range,final)+
- '<div class="gi-values">'+metric('Yards per play',a.avg,a.yards+' yd · '+a.n+' plays')+metric('Successful',pct(a.wins,a.n),fraction(a.wins,a.n))+
- metric('3rd down',ratio(third.converted,third.n),'Converted')+metric('4th down',ratio(fourth.converted,fourth.n),'Converted')+'</div>';
- const add=(i,body)=>{if(!hidden.includes(i))html+=strip(modules[i],body);};
+ let html=sideline(rows,state,side,range,final)+
+ '<div class="gi-values">'+metric(side?'Yards allowed / play':'Yards per play',a.avg,a.yards+' yd · '+a.n+' plays')+metric(side?'Stop rate':'Success rate',pct(side?a.n-a.wins:a.wins,a.n),fraction(side?a.n-a.wins:a.wins,a.n))+
+ metric('3rd down',ratio(side?third.n-third.converted:third.converted,third.n),side?'Stopped':'Converted')+metric('4th down',ratio(side?fourth.n-fourth.converted:fourth.converted,fourth.n),side?'Stopped':'Converted')+'</div>';
+ if(!hidden.includes(9))html+=coordinator(rows,state,side,range,final);
+ const add=(i,body)=>{if(!hidden.includes(i))html+='<details class="gi-card sc-module" data-fold="module'+side+'-'+i+'"><summary>'+modules[i]+'</summary>'+body+'</details>';};
  const pattern=repeatedPattern(rows);
  if(pattern)add(8,'<details data-fold="pattern"><summary><b>'+patternLabel(pattern)+'</b></summary><p>At least 4 classified snaps with 75% or more of one type.</p>'+evidence(pattern.rows)+'</details>');
  const subset=rows.filter(r=>(down==='All downs'||downs[r.down]===down)&&(band==='All distances'||distance(r.need)===band));
@@ -103,7 +99,7 @@ function special(log,state,names,range){
    (k.kicks.length?'<details data-fold="kicks'+i+'"><summary>Kick log</summary>'+k.kicks.map(h=>'<p>'+period(h.before.q)+' · '+esc(h.type)+' '+esc(h.detail)+'</p>').join('')+'</details>':''));
  }).join('');
 }
-function halftime(log,state,names,school,game){
+function halftime(log,state,names,school,game,rows,focus){
  const half=firstHalf(log,state);
  const lines=[['Plays',a=>a.all.n],['Net yards',a=>a.all.yards],['Yards per play',a=>a.all.avg],
   ['Runs · yards',a=>a.run.n+' · '+a.run.yards],['Dropbacks · net yards',a=>a.pass.n+' · '+a.pass.yards],
@@ -112,7 +108,7 @@ function halftime(log,state,names,school,game){
   ['Giveaways',a=>a.all.turnovers],['Pressures faced · sacks',a=>a.pressure.n+' · '+a.all.sacks],
   ['FG made / tried',a=>ratio(a.special.fg,a.special.fg+a.special.fgMiss)],['Avg. start after kicks',a=>a.special.average]];
  return '<article class="gi-half"><section class="gi-hero"><small>'+esc(school)+' · '+esc(game.day)+'</small><h2>'+(half.complete?'Halftime report':'First half so far')+'</h2>'+
-  '<div class="gi-mix">'+names.map((n,i)=>'<strong>'+esc(n)+' '+half.score[i]+'</strong>').join('')+'</div></section>'+
+  '<div class="gi-mix">'+names.map((n,i)=>'<strong>'+esc(n)+' '+half.score[i]+'</strong>').join('')+'</div></section>'+halfFocus(rows.filter(r=>r.q<=2),focus)+
   '<table><thead><tr><th>First half</th>'+names.map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr></thead><tbody>'+
   lines.map(([title,f])=>'<tr><th>'+title+'</th>'+half.teams.map(a=>'<td>'+f(a)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
   half.teams.map((a,i)=>strip(esc(names[i])+' · '+a.run.n+' runs, '+a.pass.n+' dropbacks',
@@ -122,6 +118,7 @@ function halftime(log,state,names,school,game){
   '<p>Pressure includes sacks, credited hurries and tagged pressure. Explosive plays gain 10+ on runs or 20+ on passes. Success requires 50% of yards needed on first down, 70% on second and a conversion on later downs. Q1 and Q2 only.</p></article>';
 }
 export function coachBoard({uid,program,role,names,game,school,button}){
+ const focus=['third','big'];
  const pref='football.coach.v1.'+JSON.stringify([uid,program]);
  let unit=Math.max(0,['Offensive coordinator','Defensive coordinator','Special teams coordinator'].indexOf(role));
  let range='Game',down='All downs',band='All distances',hidden=[],settings=false,warning='';
@@ -136,6 +133,7 @@ export function coachBoard({uid,program,role,names,game,school,button}){
  }
  function change(k,v){
   if(k==='unit'){unit=+v;range='Game';down='All downs';band='All distances';settings=false;if(unit!==3)save();}
+  if(k==='priority0'||k==='priority1')focus[+k.at(-1)]=v;
   if(k==='range')range=v;
   if(k==='down')down=v;
   if(k==='band')band=v;
@@ -143,11 +141,12 @@ export function coachBoard({uid,program,role,names,game,school,button}){
   if(k==='reset'){hidden=[];save();}
   if(k==='toggle'){hidden=hidden.includes(+v)?hidden.filter(i=>i!==+v):[...hidden,+v];save();}
  }
- function html(log,state,roster,final){
+ function html(log,state,roster,final,calls){
+  const snaps=ledger(game,log,calls,state);
   const nav='<div class="gd-row gi-units">'+unitNames.map((n,i)=>button('gi:unit:'+i,n,i===unit?'gd-active':'')).join('')+'</div>';
-  if(unit===3)return nav+halftime(log,state,names,school,game)+button('print','Print halftime report');
-  const rows=sample(rowsFor(log,state),unit,range);
-  const subject=unit===2?'Kicking & returns':esc(names[unit])+' on offense';
+  if(unit===3)return nav+halftime(log,state,names,school,game,snaps,focus)+button('print','Print halftime report');
+  const rows=sample(snaps,unit,range);
+  const subject=unit===2?'Kicking & returns':unit===1?'Our defense vs '+esc(names[1]):esc(names[0])+' offense';
   const customize=unit<2?button('gi:settings:',settings?'Done':'Customize'):'';
   return nav+'<div class="gi-options"><h3>'+subject+'</h3>'+options('range',unit===2?windows.slice(0,3):windows,range,'Show')+customize+'</div>'+
    (settings?strip('Show on this device',modules.map((m,i)=>'<label><input type="checkbox" data-gi="toggle" value="'+i+'" '+(hidden.includes(i)?'':'checked')+'> '+m+'</label>').join('')+button('gi:reset:','Show all')):'')+warning+
