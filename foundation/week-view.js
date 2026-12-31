@@ -63,11 +63,15 @@ export function weekView({school,team,games,editable,openGame,save}){
  const picker=(id,title='Personnel package')=>'<label>'+title+'<select name="pkg">'+info.library.map(p=>opt(p.id,p.name,id)).join('')+'</select></label>';
  function readiness(){
   const {ready,covered,selected,audit,library,missing}=info;
-  return '<div class="wk-hero"><small>'+esc(units[unit])+' · '+esc(selected.name)+'</small><h2>'+ready+' of 11 starters available</h2><p>'+covered+' positions with an available reserve</p><p>'+esc(active().focus||'Choose your first package and add a coaching point for this game.')+'</p>'+
+  const warnings=active().subs.filter(row=>rotationWarning(row,library,players)).length;
+  const duplicates=audit.some(a=>a.flags.includes('Shared starter number'));
+  return '<div class="wk-hero"><small>'+esc(units[unit])+' · '+esc(selected.name)+'</small><h2>'+ready+' of 11 starters available</h2><p>'+covered+' positions with an available reserve</p><p>'+esc(active().focus||(canEdit()?'Choose your first package and add a coaching point for this game.':'No coaching point added.'))+'</p>'+
    (canEdit()?btn('Set game plan','focus'):'')+'</div>'+
+   (duplicates?'<p class="fb-warning">Two starters share a jersey number. Check the lineup before kickoff.</p>':'')+
+   (warnings?btn('Review substitutions · '+warnings+' need attention','tab',2):'')+
    (missing?'<p class="fb-warning">Your saved package was removed. Showing the first package. Choose a new one.</p>':'')+
    '<div class="dp-tools">'+btn('Game availability','availability')+btn('Depth chart','depth')+'</div>'+
-   '<details class="wk-library"><summary>Personnel library · '+library.length+' packages</summary>'+library.map(p=>{
+   '<details class="wk-library"><summary>Personnel library · '+library.length+(library.length===1?' package':' packages')+'</summary>'+library.map(p=>{
     const delta=changes(selected,p);
     return '<div><b>'+esc(p.name)+'</b><p>'+check(p,players).filter(x=>x.starter?.status==='Available').length+' available starters</p>'+
       (p!==selected?'<p>In · '+esc(delta.enter.map(name).join(', ')||'None')+'</p><p>Out · '+esc(delta.leave.map(name).join(', ')||'None')+'</p>':'First package')+'</div>';
@@ -109,7 +113,7 @@ export function weekView({school,team,games,editable,openGame,save}){
    query=input.value;group=select.value;
    root.querySelector('.wk-players').innerHTML=jobs.filter(({p,roles,starts,twoWay,codes})=>person(p).toLowerCase().includes(query.trim().toLowerCase())&&
     (!group||group==='two'&&twoWay||group==='multi'&&starts.length>1||group==='review'&&p.status!=='Available'||group==='none'&&!roles.length||group.startsWith('pos:')&&codes.includes(group.slice(4))))
-    .map(({p,roles,twoWay,starts})=>'<div class="wk-row">'+face(p.id)+'<div><b>'+esc(person(p))+'</b><p>'+esc(p.status)+' · '+roles.length+' roles'+(twoWay?' · Two-way starter':'')+'</p>'+
+    .map(({p,roles,twoWay,starts})=>'<div class="wk-row">'+face(p.id)+'<div><b>'+esc(person(p))+'</b><p>'+esc(p.status)+' · '+roles.length+(roles.length===1?' role':' roles')+(twoWay?' · Two-way starter':'')+'</p>'+
      (starts.length?'<p>Starts · '+esc(starts.join(', '))+'</p>':'')+
      (roles.length?'<details><summary>See assignments</summary>'+roles.map(a=>'<p>'+esc([a.unit,a.name,a.label,ranks[a.rank]].join(' · '))+'</p>').join('')+'</details>':'')+'</div>'+
      (canEdit()?btn('Availability','status',p.id):'')+'</div>').join('')||'<p>No matching players.</p>';

@@ -165,6 +165,7 @@ with sync_playwright() as pw:
     face=football.locator('dialog.dp-dialog')
     expect(face.locator('input[type=file]')).to_be_enabled()
     face.locator('input[type=file]').set_input_files({'name':'sample.png','mimeType':'image/png','buffer':football.screenshot()})
+    expect(face.locator('input[aria-label=Zoom]')).to_have_value('125')
     face.get_by_text('Save headshot',exact=True).tap()
     expect(face).to_have_count(0)
     expect(football.locator('.fb-results .fb-face').first).to_be_visible()
@@ -208,6 +209,11 @@ with sync_playwright() as pw:
     picker.locator('[name=call]').fill('Quick slant')
     picker.locator('form button').tap()
     expect(football.locator('.wk-entry')).to_contain_text('Quick slant')
+    football.tap('[data-w=tab][data-key="3"]')
+    football.locator('[data-w=status]').first.tap()
+    picker.locator('[name=status]').select_option('Out')
+    picker.locator('form button').tap()
+    expect(football.locator('.wk-players')).to_contain_text('Out')
     football.tap('[data-w=print]')
     expect(picker).to_contain_text('Quick slant')
     picker.locator('[data-w=close]').tap()
@@ -349,6 +355,13 @@ with sync_playwright() as pw:
             media.locator('input[list]').fill('East')
         media.locator('input[type=file]').set_input_files({
             'name':'sample.png','mimeType':'image/png','buffer':base64.b64decode(picture)})
+        if kind=='photo':
+            expect(media.locator('.photo-frame canvas')).to_be_visible()
+            zoom=media.locator('input[aria-label=Zoom]')
+            zoom.press('ArrowRight')
+            expect(zoom).to_have_value('101')
+            media.get_by_text('Fit whole team',exact=True).tap()
+            expect(zoom).to_have_value('100')
         media.get_by_text('Save image',exact=True).tap()
         expect(media.get_by_role('status')).to_have_text('Image saved.',timeout=12000)
     # No public network in CI. Exercise the real selection, conversion and Firestore save.

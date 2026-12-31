@@ -2612,3 +2612,12 @@ dialog.dp-dialog{width:min(94vw,650px);max-height:90dvh;overscroll-behavior:cont
 [data-week] .dp-tools :is(select,input){flex:1 1 150px;min-width:0}
 .dp-dialog textarea{max-width:100%;font:inherit;min-height:100px}
 @media print{.dp-print .wk-entry{padding:8px;gap:2px}.dp-print .wk-entry :is(h3,p){margin:0}.dp-print .wk-entry small{color:black}}
+@media print{
+ .dp-print:has(.wk-entry) .dp-paper{font:10pt/1.2 system-ui;color:#101820}
+ .dp-print:has(.wk-entry) .dp-paper :is(th,td){padding:3px 5px;font-size:10pt}
+ .dp-print:has(.wk-entry) .dp-paper :is(h2,h3){font-size:13pt;break-after:avoid;margin:7px 0 3px}
+ .dp-print:has(.wk-entry) .dp-paper p{margin:3px 0;font-size:10pt}
+ .dp-print .dp-paper .wk-entry{display:block;padding:5px 8px;border-radius:0}
+ .dp-print .dp-paper .wk-entry h3{display:inline;margin-left:10px;font-size:11pt}
+ .dp-print .dp-paper .wk-entry small{letter-spacing:normal;font-size:10pt}
+}
