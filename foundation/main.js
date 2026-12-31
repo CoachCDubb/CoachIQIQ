@@ -394,6 +394,7 @@ function workspace(user){
   for(const key of desired)if(!covers.has(key)){
    const off=onSnapshot(doc(program.ref,'teamMedia',key),snap=>{
     if(closed||active?.id!==program.id||covers.get(key)!==off)return;
+    if(!snap.exists()&&!media.has(key))return;
     if(snap.exists())media.set(key,snap.data());else media.delete(key);
     if(page==='Home')draw();
    },()=>{if(covers.get(key)===off){media.delete(key);draw();}});
@@ -471,6 +472,7 @@ function workspace(user){
       }
       const rows=s.docs.map(d=>({...d.data(),id:d.id}));
       if(key==='games'){
+       if(next.data().sport==='football'&&!rows.length&&!games.length){refreshConnection();return;}
        games=rows;
        resolveLink();
        practicePanel?.updateGames?.(games);
