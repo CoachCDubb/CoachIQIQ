@@ -391,7 +391,8 @@ export function creditPlays(p){
  return rows;
 }
 export function setExtra(g,pid,key,value,revision){
- const p=g.possessions.find(x=>x.possessionId===pid&&!x.voided);
+ const draft=g.status==='live'&&pid===g.draft?.id;
+ const p=draft?g.draft:g.possessions.find(x=>x.possessionId===pid&&!x.voided);
  const play=creditPlays(p).find(x=>x.key===key);
  if(!play||g.transferLocked||revision!==g.revision)throw Error('This play changed. Reopen player stats.');
  if(typeof value!=='string'||!/^([0-9]{1,3}|none)?$/.test(value))throw Error('Enter a jersey number.');

@@ -770,3 +770,33 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
 .best-five .five-row strong{font-size:21px;white-space:pre-wrap;color:#0e2850}
 .best-five .five-row small{color:#1554a7;font-weight:800;font-size:14px;letter-spacing:.3px}
 .best-five .five-row b{font-size:17px;color:#075846}
+
+/* Keep both teams in the same place regardless of the shooting side. */
+.tracker #boardBar{margin:0 0 10px;background:linear-gradient(118deg,#0c3547,#10233c);color:white;border:2px solid #f4bb4c;padding:12px;border-radius:16px;box-shadow:0 5px 16px #062a4722}
+.rb-heading,.rb-dead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rb-heading{justify-content:space-between;font-size:15px;overflow-wrap:anywhere}
+.rb-heading strong{color:#ffda8a;font-size:21px;line-height:1.2}
+.rb-teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.tracker #boardBar .rb-teams button{display:grid;gap:2px;background:#a3f3cf;color:#10332a;border:0;padding:10px;min-height:65px;font-size:15px;overflow-wrap:anywhere}
+.tracker #boardBar .rb-teams button+button{background:#d7e8ff;color:#122b48}
+.rb-teams b{font-size:20px}
+.tracker #boardBar .board-five button{background:#204e76;color:white;border:1px solid #6594bc;min-height:54px}
+.tracker #boardBar .board-five b{font-size:19px}
+.rb-dead{margin-top:8px;font-size:14px}
+.tracker #boardBar .rb-dead button{background:#ffffff0c;color:#fff;border:1px solid #7491a8;font-size:15px;flex:1;padding:6px}
+.tracker #boardBar .rb-dead [data-kind=skip]{background:#ffda8a;color:#332810;border:0}
+.tracker .rb-review,.rb-review,.credit-player-grid .rb-warning{background:#ffedc6;color:#563609;border:1px solid #cf9331;font-weight:750;margin-bottom:6px}
+.tracker .rb-credit{margin:0 0 6px;background:var(--surface,#eaf3fc);color:#153555;padding:0 12px;border-radius:10px}
+.rb-credit summary{min-height:44px;padding:11px 0;font-weight:750;color:inherit}
+.rb-credit .extra-row>div{flex-wrap:wrap}
+.rb-credit .extra-row button{min-width:64px}
+.credit-player-grid button small{display:block}
+.tracker .role-strip[data-role=pending]{background:#ffdf9f;color:#422b09}
+@media(max-width:570px){
+ .rb-heading{gap:3px}
+ .rb-heading strong{font-size:18px}
+ .rb-dead span{width:100%}
+ .tracker #boardBar .rb-teams button{font-size:13px;padding:6px}
+ .tracker #boardBar .board-five button{min-height:46px}
+ .rb-teams b{font-size:17px}
+}

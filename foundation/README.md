@@ -14,7 +14,7 @@ Open **Settings → Two-iPad gym check** on a phone, or print it. Use a separate
 
 **Remove a game** · The program owner can tap **Remove game** on Home, Game Day or History. Check the teams, date, tip time and score. Choose **Keep game** to cancel. Removal is permanent for the program. It does not erase copies saved on other devices. Stop all tracking and sync every iPad first.
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the Football Playbook. Then reopen online and check **LIVE 30E** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the Football Playbook. Then reopen online and check **LIVE 30F** on every device. No data migration is required.
 
 **Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
 
@@ -117,7 +117,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 30E**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 30F**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -145,7 +145,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 30E** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 30F** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -300,7 +300,7 @@ Use **Game Day → Assign stats**. A new game starts with one iPad. Add a manage
 
 ## Phase 9D quick start
 
-Standalone build 2026.10.30.75 includes the season tools offline.
+Standalone build 2026.10.30.76 includes the season tools offline.
 
 1. Filter Home to one team. Select all posted results, the last five or the last ten. Posted scores include all seasons and score-only finals. The chart shows up to ten games, oldest first. The streak is limited to the chosen window. Close games have a final margin of five or fewer.
 2. Today's matchup appears before the chart. For a rematch, **Scout matchup** limits the backup search to the same team and opponent through the scheduled date. Confirm the date range, then choose **Load finals**. This uses the existing results permission.
@@ -566,7 +566,7 @@ Times and review notes are optional display hints. Team, date, opponent, site an
 
 ### Phase 18C · CoachIQ 1.0 competition rehearsal
 
-After deploying, confirm LIVE 30E on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
+After deploying, confirm LIVE 30F on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
 
 The optional file comparison requires two fresh checks from the same origin, program and game. Files contain a game-specific browser marker, board and display comparison codes, plan, revision, timestamps and sync and storage indicators. Keep the files private. They omit raw IDs, operator details, names, scores and play data. A random seed stays in local browser storage. The codes support consistency checks only. Different browser profiles can run on one physical device, files can be edited, and a saved report cannot detect later changes or pending plays elsewhere. Compare every live screen in person before posting. Manual checks never unlock posting.
 
@@ -688,3 +688,11 @@ Deploy Firestore rules and Hosting together. Existing plays need no migration. P
 Open Football → Playbook → + Formation. Drag the 11 players, tap a label to edit it, and use the arrow buttons for small adjustments. Move to line of scrimmage puts the selected player at the starting line. Save a unique name for this team. For a variation, create a new formation and choose the original under Start from.
 
 Open Offensive formations → Design play or select a formation inside a play. Changing the alignment resets the offense, including jobs, motion and assigned players. Undo reverses that change. Save this alignment as a formation copies positions and labels from a play without saving the play itself. Playbook permissions apply. The head coach can delete templates. Saved plays and GameDay call records keep their own copy.
+
+### Basketball · scoring on one iPad
+
+- Use Standard tracking or Quick Entry. Record a missed 2 or 3. **Who got the rebound?** keeps your team on the left. Tap one of your five to credit the player and the team together, or tap a team if you missed the number. An offensive rebound continues the possession. A defensive rebound gives the other team the ball. The alternating possession arrow stays separate.
+- On a dead ball, choose **Our ball** or **Their ball**. Neither adds a rebound. For free throws, keep entering attempts until the last live miss. A generic **No score** does not identify a missed shot.
+- If play moves on, tap **Skip for now**, then use **rebounds to review** at the next whistle. Corrections across periods, different lineups or tracking gaps can update totals without rewriting later possessions. Check the possession log after a late correction.
+- Tap **Steal + turnover** on defense and choose the player. That records both stats. Do not add another turnover. If you already recorded the turnover, use the optional Steal credit instead. Use Assist after a basket, Block after a miss and Foul drawn after a foul. The foul picker shows prior personal fouls.
+- With shared assignments, the rebound prompt offers only the duties assigned to this device. A new play replaces the prompt. The single-tracker review list is separate. If devices are disconnected, agree who records each rebound and check the log on reconnect.

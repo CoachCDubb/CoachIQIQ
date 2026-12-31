@@ -102,3 +102,8 @@ header button{color:#102640}
  .repair-sheet>label :is(input,select){min-width:0;width:100%;margin:2px 0}
  .repair-sheet p{margin:6px 0}
 }
+.rebound-panel{background:linear-gradient(110deg,#0a324b,#11243c);color:#fff;border:2px solid #f6ba4d;padding:10px 12px;border-radius:15px;margin:6px 0;overflow-wrap:anywhere}
+.rebound-panel strong{font-size:19px;color:#ffda8a;margin-right:12px}
+.rebound-panel>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.rebound-panel>div button{flex:auto;min-height:46px;margin:0;padding:7px 9px;border-radius:10px;background:#ebf4ff;color:#112d4a;font-weight:750;font-size:15px;white-space:normal}
+.rebound-panel>div button:first-child{background:#a6f5d3;color:#102c32}

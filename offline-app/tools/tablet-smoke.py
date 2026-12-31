@@ -26,6 +26,42 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
+def check_rebound_flow(browser, url):
+    p=open_player_game(browser, url)
+    def tap(k):p.tap('[data-action="'+k+'"]')
+    def q(k):p.tap('[data-result="'+k+'"]')
+    def board(k):p.tap('#boardBar [data-kind="'+k+'"][data-j=""]')
+    tap('quick-entry');q('miss2')
+    expect(p.locator('#boardBar')).to_contain_text('Who got the rebound')
+    p.tap('#boardBar [data-j="3"]')
+    expect(p.locator('.ball-role')).to_have_text('Offense')
+    q('made2')
+    p.tap('.extra-live [data-number="12"]')
+    q('miss3')
+    p.tap('#boardBar [data-j="0"]')
+    expect(p.locator('.ball-role')).to_have_text('Offense')
+    p.tap('.rb-credit summary')
+    p.tap('.rb-credit [data-number="44"]')
+    q('turnover')
+    p.tap('.rb-credit summary')
+    p.tap('.rb-credit [data-number="22"]')
+    tap('foul-retained')
+    p.tap('[data-action=save-foul][data-jersey="3"]')
+    q('miss2');board('skip')
+    tap('board-review')
+    p.tap('[data-rb=defensive]')
+    expect(p.locator('#modal')).not_to_be_visible()
+    expect(p.locator('.ball-role')).to_have_text('Offense')
+    q('miss3');board('retain')
+    expect(p.locator('.ball-role')).to_have_text('Offense')
+    q('miss2');board('change')
+    expect(p.locator('.ball-role')).to_have_text('Defense')
+    tap('our-steal')
+    p.tap('[data-action=save-steal][data-jersey="0"]')
+    expect(p.locator('.ball-role')).to_have_text('Offense')
+    p.close()
+
+
 def check_courtside(browser, url):
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
     page.set_default_timeout(8000)
@@ -991,6 +1027,7 @@ if __name__ == "__main__":
         engine = getattr(pw, os.environ.get("BROWSER", "chromium"))
         browser = engine.launch(executable_path=os.environ.get("BROWSER_PATH"))
         try:
+            check_rebound_flow(browser, f"http://127.0.0.1:{server.server_port}/")
             check_courtside(browser, f"http://127.0.0.1:{server.server_port}/")
             exercise(browser, f"http://127.0.0.1:{server.server_port}/")
         except Exception as exc:
