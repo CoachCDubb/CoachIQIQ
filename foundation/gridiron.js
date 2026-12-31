@@ -1,3 +1,4 @@
+import {validateCredits} from './grid-players.js';
 // Yard coordinates always run 0 → 100 from the offense's own goal.
 export const spot=n=>n===50?'Midfield':n<50?'Own '+n:'Opp '+(100-n);
 export const series=s=>['','1st','2nd','3rd','4th'][s.down]+' & '+(s.line===100?'goal':s.line-s.ball);
@@ -32,6 +33,7 @@ export function replay(log){
   if(e.clock){check(/^[0-9]{1,2}:[0-5][0-9]$/.test(e.clock),'Enter the clock as minutes:seconds.');clock=e.clock;}
   check(!e.note||typeof e.note==='string'&&e.note.length<=100);
   const before=state(),a=stats[side],other=1-side;
+  validateCredits(e,before);
   let detail='',driveNo=phase==='Play'?drive.index:null;
   quarters[q-1]??=[0,0];
   function snap(gain,kind){

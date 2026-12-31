@@ -2687,3 +2687,35 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd .gd-line small{font-size:11px}
  .gd h3{break-after:avoid}
 }
+
+/* Football · end spot and individual credits */
+.gd-field[data-spot],.gd-map{cursor:crosshair;touch-action:manipulation}
+.gd-field[data-spot]:focus-visible,.gd-map:focus-visible{outline:4px solid #ffb931}
+.gd-board .gd-hint{display:block;color:#d9fff1;margin-top:6px;letter-spacing:normal}
+.gd-sheet:has(.gd-place){width:min(640px,97vw)}
+.gd-place .gd-row{align-items:end;gap:6px;margin:8px 0}
+.gd-place .gd-row label{margin:0;font-size:14px}
+.gd-place button[aria-pressed=true]{background:#124a67;color:white}
+.gd-sheet .gd-place button{flex-basis:25%;padding:8px;min-width:0}
+.gd-place .gd-map{color:white;margin-inline:8px;height:84px;user-select:none}
+.gd-ends{font-size:14px;text-align:center;color:#43576d}
+.gd-place .gd-outcome{background:#cff7e7;color:#054b40;text-align:center;font-weight:800;border-radius:10px;padding:12px;margin-bottom:12px}
+.gd-credit-line{display:grid;grid-template-columns:minmax(108px,30%) minmax(0,1fr);align-items:end;gap:10px;margin:8px 0}
+.gd-credit-line label{margin:0;font-size:15px}
+.gd-credit-line button,.gd-credit-line select{width:100%;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gd-credit-line select+button{margin-top:4px}
+.gd .gd-line span{flex:1 0 100%;font-size:15px;color:#264968}
+.gd .gd-table{overflow:auto}
+.gd .gd-table table{width:100%;table-layout:auto}
+.gd .gd-table th,.gd .gd-table td{width:auto;white-space:nowrap;padding:8px;min-width:44px}
+.gd .gd-table th:first-child{position:sticky;left:0;min-width:96px;background:#f8fcff;max-width:180px}
+.gd .gd-table th button{background:#e4edfc;color:#0b469d;text-align:left;width:100%;padding:7px;white-space:normal}
+.gd .gd-table th span{display:none}
+.gd .gd-missing{background:#fff4de;color:#75400b;border-radius:12px;padding:0 12px}
+.gd-sheet form>.gd-row:last-child{position:sticky;bottom:-22px;background:white;padding:8px 0;z-index:3}
+@media print{
+ .gd .gd-table th span{display:inline}
+ .gd .gd-table :is(th,td),.gd .gd-table th:first-child{position:static;min-width:auto;font-size:10px;white-space:normal;padding:4px}
+ .gd .gd-table{overflow:visible}
+ .gd .gd-hint,.gd .gd-missing{display:none}
+}
