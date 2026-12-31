@@ -1,1 +1,12 @@
 offline-app/node_modules/
+
+# Apple private signing material must stay outside the repository
+*.p8
+*.p12
+*.mobileprovision
+*.certSigningRequest
+*.key
+*.cer
+*.pem
+*.ipa
+*.xcarchive/

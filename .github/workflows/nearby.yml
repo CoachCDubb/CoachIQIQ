@@ -1,12 +1,12 @@
 name: CoachIQ iPad
 on:
   pull_request:
-    paths: ['nearby/**', 'foundation/**', 'offline-app/**', '.github/workflows/nearby.yml']
+    paths: ['nearby/**', 'foundation/**', 'offline-app/**', '.github/workflows/nearby.yml', '.github/workflows/testflight.yml']
 permissions:
   contents: read
 jobs:
   ipad:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -17,19 +17,16 @@ jobs:
       - run: node nearby/build.cjs && npm --prefix nearby test
       - name: Check protected save recovery
         run: swiftc nearby/App/StationStore.swift nearby/Tests/StationStoreCheck.swift -o "$RUNNER_TEMP/store" && "$RUNNER_TEMP/store"
-      - run: brew install xcodegen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-      - name: Compile unsigned iPad application
+      - run: bash nearby/Release/xcodegen.sh
+      - name: Rehearse unsigned TestFlight archive
         working-directory: nearby
+        env:
+          BUNDLE_ID: com.coachiq.basketball.nearby
+          BUILD_NUMBER: '108'
         run: |
-          xcodegen generate
-          set -o pipefail
-          xcodebuild -project CoachIQNearby.xcodeproj -scheme CoachIQNearby -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcode.log" || {
-            grep -E 'error:|fatal:' "$RUNNER_TEMP/xcode.log" | head -15 | while read -r line; do echo "::error::$line"; done
-            exit 1
-          }
-          test -s DerivedData/Build/Products/Debug-iphoneos/CoachIQNearby.app/Court.html
+          python3 Release/test_check.py
+          for script in Release/*.sh; do bash -n "$script"; done
+          bash Release/archive.sh rehearsal
       - name: Package ready-to-open Mac project
         uses: actions/upload-artifact@v4
         with:

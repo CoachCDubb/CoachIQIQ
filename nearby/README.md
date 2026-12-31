@@ -2,7 +2,9 @@
 
 Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has two views in one app. **Program** opens the school account. **Game Day** opens direct two-iPad scoring. Keep the app open on both iPads.
 
-## Phase 32A + 32B · 0.6 build 7
+## Phase 32C + 32D · 0.7
+
+[Start here for TestFlight](TESTFLIGHT.md). Tap the question mark in the iPad toolbar for the installed version and pairing guide.
 
 Install the same build on both iPads. The Program tab opens your school website. The Game Day tab runs the bundled basketball scorer. Football remains online. The sun button keeps the screen awake while the app is active. Tap it to allow normal auto-lock.
 
