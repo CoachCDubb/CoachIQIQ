@@ -106,6 +106,9 @@ async function handle(packet){
  }
 }
 if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
+ // Protected files can be unavailable until iPadOS unlocks. Retry the
+ // original only. Never auto-confirm a potentially older recovery copy.
+ if(type==='wake'&&blocked&&!backup&&!activeSheet?.open)return loadStation();
  if(blocked||!booted)return;
  if(type==='wake'){await checkLink(true);return;}
  if(type==='schedule'){
@@ -558,7 +561,7 @@ function status(root){
   const published=station.published===g.rev;
   add(root,'strong',published?(g.final?'Final saved to school':'Saved to school'):schoolNote||'Saved on this iPad · Waiting for school sync',published?'saved':'notice');
  }
- if(!started&&!(g?.final&&!station.pending.length&&!host()))button(row(root),host()?'Resume hosting':'Reconnect to lead',resume,'primary');
+ if(!online&&!started&&!(g?.final&&!station.pending.length&&!host()))button(row(root),host()?'Resume hosting':'Reconnect to lead',resume,'primary');
  if(approval){
   add(root,'b','Check the number on the manager’s screen');add(root,'div',approval,'code');
   const proof=approval,bar=row(root);

@@ -60,7 +60,7 @@ This checks scoring skills. Test the connection separately with the installed ap
 The website and the native app are released separately. Deploy the verified school build to coachiq-production-33346 first. The app is pinned to that school origin. TestFlight requires a signed distribution build and an Apple Developer team. No TestFlight invitation has been issued by this build.
 
 1. Install Xcode with iOS support. Add your Apple account in Xcode settings. Use iPadOS 16 or later and check school device restrictions.
-2. Download the **CoachIQ-Mac-project** artifact from the successful **CoachIQ iPad** GitHub Actions run. Extract it and open **CoachIQNearby.xcodeproj**. The project retains its internal name for compatibility. The Home Screen label is **CoachIQ**.
+2. Download the **CoachIQ-Mac-project** artifact from the successful **CoachIQ iPad** GitHub Actions run. Extract it and open **CoachIQNearby.xcodeproj**. The project retains its internal name for compatibility. The Home Screen label is **CoachSense**.
 3. Select the CoachIQNearby app target and **Signing & Capabilities**. Choose automatic signing and your team. Set a unique bundle identifier for your team if required. Connect an iPad, trust the Mac, enable Developer Mode if prompted, select the device and press Run. Repeat for the other iPad. Development builds can expire.
 4. If building from source instead of the artifact, install XcodeGen with Homebrew. From the repository root run `npm ci --prefix foundation && node nearby/build.cjs`, then `cd nearby && xcodegen generate && open CoachIQNearby.xcodeproj`. The source kit already includes the bundled App/Court.html and starts in the nearby folder.
 

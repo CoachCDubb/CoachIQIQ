@@ -21,8 +21,11 @@ struct CoachIQ: App {
                         Text("Game Day").tag(true)
                     }.pickerStyle(.segmented).frame(maxWidth: 340).colorScheme(.dark)
                     Button { awake.toggle() } label: {
-                        Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
-                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                        ViewThatFits {
+                            Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
+                                .fixedSize()
+                            Image(systemName: awake ? "sun.max.fill" : "moon.fill")
+                        }.frame(minWidth: 44, minHeight: 44)
                     }.foregroundColor(awake ? .mint : .white)
                      .accessibilityLabel("Keep screen awake")
                      .accessibilityValue(awake ? "On" : "Off")

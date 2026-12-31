@@ -13,6 +13,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(4000)
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value})=>{
+          if(op==='load'&&localStorage.locked)throw Error('protected');
           if(op==='load')return localStorage.station||'';
           if(op==='recovery')return localStorage.mirror||'';
           if(op==='save'){
@@ -224,6 +225,13 @@ with sync_playwright() as pw:
     receipt(g['id'],g['rev'])
     expect(a.get_by_text('Final saved to school')).to_be_visible()
     a.reload()
+    expect(a.get_by_text('Final saved to school')).to_be_visible()
+    a.evaluate("localStorage.locked='true'")
+    a.reload()
+    expect(a.get_by_text('Retry saved game')).to_be_visible()
+    expect(a.get_by_text('Use recovery copy')).to_have_count(0)
+    a.evaluate("localStorage.removeItem('locked')")
+    event(a,'wake')
     expect(a.get_by_text('Final saved to school')).to_be_visible()
     # Missing both copies must not offer an empty game over a damaged file.
     b.evaluate("localStorage.station='bad';localStorage.mirror='bad'")
