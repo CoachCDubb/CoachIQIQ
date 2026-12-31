@@ -1,9 +1,11 @@
+import {footballRoles} from './football.js';
 export const roles=['Assistant coach','Associate head coach','Manager','Statistician','Read only'];
 export const grants={schedule:'Schedule',results:'Results and backups',practice:'Practice and rosters',development:'Development',scout:'Scouting'};
 export function allowed(p,uid,key){
  if(!p?.members?.includes(uid))return false;
  if(uid===p.owner)return true;
  const info=p.staff?.[uid];
+ if(p.sport==='football')return footballRoles.includes(info?.role)&&info.role!=='Read only'&&(info[key]===true||key==='viewRoster'&&info.editRoster===true);
  return roles.includes(info?.role)&&info.role!=='Read only'&&info[key]===true&&
   (key!=='development'||info.practice===true);
 }

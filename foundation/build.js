@@ -18,12 +18,12 @@ const tracker=Buffer.from(await trackerBundle(),'base64').toString('utf8');
 if(!tracker.includes('coachDesk'))throw Error('Missing GameDay bundle');
 const root=production?mkdtempSync('release-'+project+'-'):'.';
 const out=root+'/public';
-const assets=[...clips.map(([file])=>file),'index.html','style.css','court-lines.svg','CoachIQ-Roster.xlsx','ipad-check.html'];
+const assets=[...clips.map(([file])=>file),'index.html','style.css','court-lines.svg','CoachIQ-Football.xlsx','CoachIQ-Roster.xlsx','ipad-check.html'];
 if(production){
  mkdirSync(out);
  for(const asset of assets){
   if(asset.endsWith('.html')){
-   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 23H','LIVE 23H')
+   const html=readFileSync('public/'+asset,'utf8').replaceAll('PILOT 25A','LIVE 25A')
     .replaceAll(pilot.projectId,project)
     .replace('Test programs only. Use fictional players and notes during the pilot.','Authorized staff only. Follow your school’s privacy and retention policy.');
    writeFileSync(out+'/'+asset,html);

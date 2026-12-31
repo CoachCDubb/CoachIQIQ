@@ -103,7 +103,7 @@ export function brandEditor(form,p,encode){
   const theme=brand(next);
   crest(preview.firstChild,theme);
   preview.querySelector('strong').textContent=theme.name;
-  preview.querySelector('small').textContent='BASKETBALL  /  '+(next.season||'Season');
+  preview.querySelector('small').textContent=((next.sport||p.sport)==='football'?'FOOTBALL':'BASKETBALL')+'  /  '+(next.season||'Season');
   note.textContent=theme.logo?'Your logo takes priority over the monogram.':'Text colors adjust for contrast.';
  }
  preset.onchange=()=>{

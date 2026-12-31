@@ -48,10 +48,12 @@ export function center({mode,user,p,id,games,go,preferred,setDefault,reset,tabOn
    return 'Check your inbox and spam folder for the reset link.';
   });
   if(providers.includes('google.com'))add(identity,'p','Manage your Google password and two-step verification in your Google Account.');
-  const access=Object.keys(grants).filter(k=>allowed(p,uid,k)).map(k=>grants[k]);
+  const football=p.sport==='football';
+  const labels=football?{schedule:'Schedule games',results:'Final scores',viewRoster:'View rosters',editRoster:'Edit rosters'}:grants;
+  const access=Object.keys(labels).filter(k=>allowed(p,uid,k)).map(k=>labels[k]);
   const permissions=card('Your access',access.join(' · ')||'Program and schedule viewing');
-  add(permissions,'p','Pair managers from Game Day. Share only their assigned game. Never lend them your staff sign-in.');
-  if(owner)link(permissions,'Review staff','nav','Staff');
+  add(permissions,'p',football?'Each staff member needs a separate sign-in. Review roster access under Staff.':'Pair managers from Game Day. Share only their assigned game. Never lend them your staff sign-in.');
+  if(owner)link(permissions,'Review staff',football?'fb-tab':'nav','Staff');
   const device=card('On this device',pending+' Signing out does not remove saved games, access keys or downloads from this device.');
   task(device,'Use tab-only sign-in',async()=>{
    if(!confirm('Finish syncing first. Remove the offline shortcut and limit sign-in to this tab? Local games stay here.'))return 'No changes made.';

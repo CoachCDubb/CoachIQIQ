@@ -6,7 +6,7 @@ const aliases={
  first:['first','firstname','givenname'],last:['last','lastname','surname'],
  team:['team','level','squad','division'],position:['pos','position'],year:['gradyear','graduationyear','classof'],
  day:['date','gamedate','matchdate'],opponent:['opponent','opponents','opposingteam','vs','opponentname'],
- site:['site','location','venue','homeaway','ha','gym','han'],time:['time','start','starttime','tip','tipoff','gametime']
+ site:['site','location','venue','homeaway','ha','gym','han'],time:['time','start','starttime','tip','tipoff','gametime','kickoff','kickofftime']
 };
 export const columns={
  roster:{jersey:'Jersey',name:'Player name',first:'First name',last:'Last name',team:'Team',position:'Position',year:'Grad year'},

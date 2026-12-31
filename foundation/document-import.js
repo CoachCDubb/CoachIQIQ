@@ -20,7 +20,7 @@ function wordRows(xml){
  return [{name:'Word',rows}];
 }
 
-async function extract(file){
+export async function extract(file){
  const ext=file.name.toLowerCase().split('.').pop();
  if(!formats.split(',').includes('.'+ext))throw Error('Choose a supported document or paste the cells.');
  if(!file.size||file.size>10000000)throw Error('Choose a nonempty document under 10 MB.');
@@ -89,7 +89,7 @@ export async function readDocument(file,kind,p,fallback,host){
    const names=rows[config.index]||rows[0];
    const options=[['-1','Skip'],...Array.from({length:width},(_,i)=>[String(i),String(i+1)+' · '+(names[i]||'').slice(0,32)])];
    for(const [k,label] of Object.entries(columns[kind])){
-    const input=field(grid,label,'col-'+k,String(config.map[k]??-1),options);
+    const input=field(grid,k==='time'&&p.sport==='football'?'Kickoff':label,'col-'+k,String(config.map[k]??-1),options);
     input.onchange=()=>{config.map[k]=Number(input.value);render();};
    }
    if(config.pairs?.length){
@@ -136,7 +136,7 @@ export async function readDocument(file,kind,p,fallback,host){
      const inputs=group(card,'doc-grid');
      const values=fields.map(k=>{
       const type=k==='team'?[['','Choose team'],...p.teams]:k==='site'?['','Home','Away','Neutral']:k==='day'?'date':k==='time'?'time':'text';
-      return field(inputs,columns[kind][k],k,row[k],type);
+      return field(inputs,k==='time'&&p.sport==='football'?'Kickoff':columns[kind][k],k,row[k],type);
      });
      return {use,values};
     });
