@@ -52,7 +52,7 @@ export function printBook(team,plays,roster=new Map()){
  const panel=document.createElement('dialog');
  panel.className='pb-studio pb-print';panel.setAttribute('aria-label','Print playbook');
  const positions=[...new Set(plays.flatMap(p=>p.units.flatMap((unit,s)=>unit.map(v=>s+'|'+positionName(unit,v)))))];
- panel.innerHTML=`<div class="pb-bar"><div><small>COACHIQ / ${esc(team)}</small><strong>Print preview</strong></div><button data-print class="pb-on">Print / PDF</button><button data-exit>Close</button></div>
+ panel.innerHTML=`<div class="pb-bar"><div><small>COACHSENSE / ${esc(team)}</small><strong>Print preview</strong></div><button data-print class="pb-on">Print / PDF</button><button data-exit>Close</button></div>
  <div class="pp-options">
  <label>Format<select name="format"><option>Call sheet</option><option>Install diagrams</option><option>Position card</option>${assigned.length?'<option>Player card</option>':''}</select></label>
  <label>Order<select name="order"><option>Situation</option><option>Call number</option><option>Play name</option></select></label>
@@ -67,7 +67,7 @@ export function printBook(team,plays,roster=new Map()){
   athlete.parentElement.hidden=format!=='Player card';
   pos.parentElement.hidden=format!=='Position card';
   const sorted=orderPlays(plays,order);
-  const title=join(['CoachIQ',team,format,format==='Player card'&&athlete.selectedOptions[0]?.textContent,format==='Position card'&&pos.selectedOptions[0].textContent]);
+  const title=join(['CoachSense',team,format,format==='Player card'&&athlete.selectedOptions[0]?.textContent,format==='Position card'&&pos.selectedOptions[0].textContent]);
   find('.pp-page').innerHTML='<div class="pp-head"><strong>'+title+'</strong>'+esc(find('input').value)+'</div>'+paper(sorted,format,order==='Situation',format==='Player card'?athlete.value:pos.value);
  };
  const close=()=>{panel.close();panel.remove();};

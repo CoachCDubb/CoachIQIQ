@@ -30,7 +30,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
  const sides=(side,label='Possession')=>select('side',label,names.map((n,i)=>[i,n]),side);
  let box,selectedSide=0,focus=null;
  let record,state,offline,busy=false,tab='Track',sheet,notice='',closed=false;
- panel.innerHTML='<div class="gd-bar"><strong>CoachIQ <span>GameDay</span></strong><small></small>'+button('close','Close')+'</div><div class="gd-body">Connecting to the game…</div>';
+ panel.innerHTML='<div class="gd-bar"><strong>CoachSense <span>GameDay</span></strong><small></small>'+button('close','Close')+'</div><div class="gd-body">Connecting to the game…</div>';
  document.body.append(panel);panel.showModal();
  const root=panel.querySelector('.gd-body'),status=panel.querySelector('small');
  root.onchange=e=>{

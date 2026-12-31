@@ -50,7 +50,7 @@ import {writeBatch,getFirestore,connectFirestoreEmulator,collection,query,where,
 
 const local=!IS_PRODUCTION&&location.hostname==='127.0.0.1';
 if(IS_PRODUCTION&&![FIREBASE_WEB.projectId+'.web.app',FIREBASE_WEB.authDomain].includes(location.hostname)){
- document.getElementById('view').textContent='Site mismatch. Open the approved CoachIQ site before signing in.';
+ document.getElementById('view').textContent='Site mismatch. Open the approved CoachSense site before signing in.';
  throw Error('Unexpected production host');
 }
 const app=initializeApp(local?{...FIREBASE_WEB,projectId:'demo-coachiq'}:FIREBASE_WEB);
@@ -96,24 +96,21 @@ function login(create=false){
  help.hidden=!!inviteId();
  view.innerHTML=`<div class="welcome">
  <div class="playbook">
- <small>COACHIQ &nbsp; / &nbsp; BASKETBALL + FOOTBALL</small>
- <h2>One staff.<br>One CoachIQ.</h2>
- <p>Manage your football roster and schedule or open basketball GameDay.</p>
-
- <svg viewBox="0 0 400 310"  fill="none" aria-hidden="true">
- <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
- <path d="M6 304V6h388v298M40 6v100a163 163 0 0 0 320 0V6M148 6v144h104V6"/>
- <circle cx="200" cy="150" r="52"/><path d="M173 31h54M168 40a32 32 0 0 0 64 0M141 75h7m-7 25h7m104-25h7m-7 25h7"/><circle cx="200" cy="42" r="8"/>
- </g>
- <g stroke="#9dffda" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
- <path d="M76 201Q123 133 174 71m-18 5 18-5-2 18M317 161Q277 107 255 80m1 16-1-16 16 3"/>
- <path d="M217 277 310 196" stroke-dasharray="6 8"/><path d="m296 196 14 0-2 14"/>
- <circle cx="64" cy="219" r="13"/><circle cx="332" cy="176" r="13"/><circle cx="195" cy="289" r="13" fill="#9dffda"/>
- <path d="m119 179 16 16m0-16-16 16m158-38 16 16m0-16-16 16m-101-35 16 16m0-16-16 16" stroke="#ffaf78"/>
+ <small>BASKETBALL &nbsp; / &nbsp; FOOTBALL</small>
+ <h2>See more.<br>Know more.<br><span>Coach better.</span></h2>
+ <p>Plan practice, track the game and review your season with your staff.</p>
+ <svg viewBox="0 0 400 192" aria-hidden="true" fill="none">
+ <g stroke="#97bfdb" opacity=".33"><path d="M4 188V6H396V188M112 6V57a88 88 0 0 0 176 0V6M176 6v62h48V6"/><circle cx="200" cy="68" r="24"/></g>
+ <g stroke="#33f2d0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M46 142Q99 117 128 44m-14 8 14-8 4 15M352 108Q318 48 268 37m9 14-9-14 15-6"/>
+ <circle cx="32" cy="148" r="9"/><circle cx="359" cy="122" r="9"/>
+ <path d="m203 164 91-71" stroke-dasharray="5 8"/><path d="m278 94 16-1-5 15"/>
+ <circle cx="190" cy="174" r="8" fill="#33f2d0"/>
+ <path d="M70 75l15 15M85 75 70 90m172 8 15 15m0-15-15 15m69 37 15 15m0-15-15 15" stroke="white"/>
  </g></svg></div>
- <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
+ <div class="sign-card"><h1>${create?'Create a coach account':'Sign in'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
- <p class="coach-intro">${hubLink(location.hash)?'Development Hub invitation · Sign in or create a verified account to request access. No school program is needed.':'Coaches, sign in with your team account. Invited staff and players, open your private link first.'}</p>
+ <p class="coach-intro">${hubLink(location.hash)?'Development Hub invitation · Sign in or create a verified account to request access. No school program is needed.':'Use your team account. Invited staff and players should open their invitation first.'}</p>
  ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · Basketball · No sign-in</button>':''}
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
@@ -122,7 +119,7 @@ function login(create=false){
  <button type="button" id="reveal" aria-controls="password" aria-pressed="false">Show password</button>
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
- <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Stay signed out, tap Pair iPad and show your coach the code.</p></div>
+ <div class="pair-entry"><div><small>BASKETBALL MANAGER</small><b>Joining a game?</b><p>No account needed. Stay signed out, tap Pair iPad and show your coach the code.</p></div>
  <button id="pairBench">Pair iPad · Basketball manager</button></div></div>`;
  if(inviteId()){
   view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
@@ -140,11 +137,11 @@ function login(create=false){
  click('pairBench',async()=>{
   if(inApp())return nativeProgram('court');
   try{await setPersistence(auth,browserSessionPersistence);await signInAnonymously(auth);}
-  catch{return 'This iPad could not connect. Check Wi-Fi and try Pair iPad again. If it still fails, ask your CoachIQ administrator to check Anonymous sign-in.';}
+  catch{return 'This iPad could not connect. Check Wi-Fi and try Pair iPad again. If it still fails, ask your CoachSense administrator to check Anonymous sign-in.';}
  });
  if(inApp()){
   el('google').hidden=true;
-  el('google').nextElementSibling.textContent='Use your CoachIQ email and password';
+  el('google').nextElementSibling.textContent='Use your CoachSense email and password';
   el('pairBench').textContent='Join game on this iPad';
   el('pairBench').previousElementSibling.querySelector('p').textContent='No sign-in needed. Enter the code from the lead iPad.';
  }
@@ -173,7 +170,7 @@ function show(user){
   stop=pairingScreen(db,user,el('content'));return;
  }
  if(!user.emailVerified){
-  el('content').innerHTML='<p>Confirm your email first. Send the link, open it in your email, then return to CoachIQ.</p><button class="primary" id="verify">Send verification email</button><button id="check">I verified my email</button>';
+  el('content').innerHTML='<p>Confirm your email first. Send the link, open it in your email, then return to CoachSense.</p><button class="primary" id="verify">Send verification email</button><button id="check">I verified my email</button>';
   click('verify',async()=>{await sendEmailVerification(user);return 'Check your inbox and spam folder.';});
   click('check',async()=>{
    await user.reload();
@@ -592,7 +589,7 @@ function workspace(user){
      html+='<div class="bench-next">'+fixture(selected,options,true)+pregame(p,selected,uid,btn,safe)+'</div>';
     }
     html+=
-    inApp()?'<details class="bench-guide"><summary>How to connect two iPads</summary><p>Use the installed CoachIQ app on both iPads. Turn on Wi-Fi and Bluetooth. Allow Local Network access.</p><ol><li>Program owner · Open an unused scheduled game while online. Tap Two iPads, choose the manager’s stats and tap Show join code.</li><li>Manager · Stay signed out. Open Game Day → Join game. Enter the lead’s code.</li><li>Lead coach · Compare both screens. Tap Numbers match only if the numbers agree. Wait for Synced.</li></ol></details>':
+    inApp()?'<details class="bench-guide"><summary>How to connect two iPads</summary><p>Use the installed CoachSense app on both iPads. Turn on Wi-Fi and Bluetooth. Allow Local Network access.</p><ol><li>Program owner · Open an unused scheduled game while online. Tap Two iPads, choose the manager’s stats and tap Show join code.</li><li>Manager · Stay signed out. Open Game Day → Join game. Enter the lead’s code.</li><li>Lead coach · Compare both screens. Tap Numbers match only if the numbers agree. Wait for Synced.</li></ol></details>':
     '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and tap Find game or tool. Your coach can also send you a game link from More. You still need staff access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
    }
    if(page==='History'||page==='Game Day')html+=shortcuts;
@@ -978,7 +975,7 @@ function workspace(user){
     if(g.crew)return;
     edit('Two iPads · '+g.team+' vs '+g.opponent,
      '<p>Use this iPad as the lead. On the other iPad, tap Join game. Both devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>'+
-     '<p>CoachIQ will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async()=>{
+     '<p>CoachSense will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async()=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
       const records=await Promise.all(['live','recovery','devicePlans','statBoards'].map(key=>getDocFromServer(doc(ref,key,id))));
@@ -1020,9 +1017,9 @@ function workspace(user){
    if(act==='nearby-file'&&allowed(p,uid,'results')&&sportOf(p)==='basketball'){
     const g=games.find(x=>x.id===id&&!x.crew&&x.us==null);
     if(!g)return;
-    const filename='CoachIQ-'+g.day+'-'+(g.time||'game').replace(':','')+'.json';
+    const filename='CoachSense-'+g.day+'-'+(g.time||'game').replace(':','')+'.json';
     edit('Save for nearby iPads','<p>'+safe(g.team+' vs '+g.opponent+' · '+matchupTime(g))+'</p>'+
-     '<p>Requires the CoachIQ Nearby iPad app. Save this file to Files and open it on the lead iPad. It contains team names, date, tip time and jersey numbers only.</p>'+
+     '<p>Requires the installed CoachSense iPad app. Save this file to Files and open it on the lead iPad. It contains team names, date, tip time and jersey numbers only.</p>'+
      '<p>Use one tracking method. Nearby games stay separate from the school record. Enter the final manually after the game.</p>',async()=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Reopen the scheduled game and try again.');

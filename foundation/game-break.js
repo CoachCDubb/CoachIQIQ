@@ -51,7 +51,7 @@ export function paperCheck(values,expected,names){
  const errors=[];
  values.forEach((text,i)=>{
   if(!/^\d{1,3}$/.test(text))errors.push('Enter '+names[i]+' points.');
-  else if(Number(text)!==expected[i])errors.push(names[i]+' · Book '+text+' / CoachIQ '+expected[i]+'.');
+  else if(Number(text)!==expected[i])errors.push(names[i]+' · Book '+text+' / CoachSense '+expected[i]+'.');
  });
  return {ok:!errors.length,text:errors.join(' ')||'Both scores match.'};
 }

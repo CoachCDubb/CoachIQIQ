@@ -114,7 +114,7 @@ export function seasonSetup(p,initial,store,go,live){
   add(roster,'h3','01   Roster');
   add(roster,'p','Upload a file or paste a table. Players missing from the file stay on your roster.');
   const link=add(roster,'a','Download roster template ↓');
-  link.href='/CoachIQ-Roster.xlsx';link.download='CoachIQ-Roster.xlsx';
+  link.href='/CoachIQ-Roster.xlsx';link.download='CoachSense-Roster.xlsx';
   const file=field(roster,'Roster file','setup-roster','','file');
   file.accept=formats;
   const rosterPaste=pasteBox(roster,file);
@@ -123,7 +123,7 @@ export function seasonSetup(p,initial,store,go,live){
   add(schedule,'h3','02   Schedule');
   const scheduleFile=field(schedule,'Schedule file','setup-schedule','','file');
   scheduleFile.accept=formats;
-  add(schedule,'p','Upload the schedule or paste the date, opponent and location for each game. Use Home, Away or Neutral. For a CoachIQ JSON file, open Competition setup.');
+  add(schedule,'p','Upload the schedule or paste the date, opponent and location for each game. Use Home, Away or Neutral. For a CoachSense JSON file, open Competition setup.');
   const text=field(schedule,'Date, opponent, site','setup-rows','','textarea',20000);
   text.placeholder='11/12/2027, East, Home\n11/15/2027, Central, Away';
   text.rows=4;

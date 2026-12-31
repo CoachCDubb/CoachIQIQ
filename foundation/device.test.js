@@ -943,5 +943,5 @@ test('optional paper checks never accept one missing score or a reversed result'
  assert.ok(compare(['','']).ok);
  assert.ok(compare(['0','101']).ok);
  for(const pair of [['','101'],['0',''],['101','0'],['0','100'],['0','1e2'],['0','-1']])assert.equal(compare(pair).ok,false);
- assert.match(compare(['0','100']).text,/Owls · Book 100 \/ CoachIQ 101/);
+ assert.match(compare(['0','100']).text,/Owls · Book 100 \/ CoachSense 101/);
 });

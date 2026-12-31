@@ -24,4 +24,17 @@ for(const file of ['prepare.js','sw.js']){
  const paths=JSON.parse(assets.replaceAll("'",'"'));
  assert.deepEqual(paths.sort(),['./',...files.filter(f=>f!=='sw.js').map(f=>'./'+f)].sort(),file+' offline manifest incomplete');
 }
-console.log('GameDay '+version+' release files, versions and both offline lists verified');
+
+// A rename must still launch the existing installation and its saved games.
+const installation=JSON.parse(read('manifest.webmanifest'));
+assert.equal(installation.short_name,'CoachSense');
+assert.equal(installation.id,'./');
+assert.equal(installation.start_url,'./');
+assert.ok(read('index.html').includes('<title>'+installation.name+'</title>'));
+assert.ok(read('db.js').includes("'coachiq-gameday-v1'"));
+for(const icon of installation.icons){
+ const png=fs.readFileSync(path.join(dist,icon.src));
+ assert.equal(png.toString('ascii',1,4),'PNG');
+ assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes);
+}
+console.log('GameDay '+version+' release files, installation, versions and both offline lists verified');

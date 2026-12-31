@@ -10,7 +10,7 @@ const label=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\x00-\x1f]/.te
 export function readPack(text){
  const data=JSON.parse(text);
  if(data?.format!=='CoachIQ schedule 1'||!label(data.program,80)||!label(data.season,30)||
-    !Array.isArray(data.games)||!data.games.length||data.games.length>120)throw Error('Choose a CoachIQ schedule with 1–120 games.');
+    !Array.isArray(data.games)||!data.games.length||data.games.length>120)throw Error('Choose a CoachSense schedule with 1–120 games.');
  const teams=new Map(),seen=new Set();
  const games=data.games.map(({team,day,opponent,site,review='',time='',...extra},i)=>{
   if(Object.keys(extra).length||!label(team,50)||!label(day,10)||!label(opponent,80)||!label(site,7)||
@@ -108,7 +108,7 @@ export function programLaunch(p,store,go,today,waiting){
  function upload(existing){
   body.replaceChildren();note.textContent='';
   button(body,'Back to teams',load);
-  const file=field(body,'Schedule document or CoachIQ JSON','schedule-file','','file');
+  const file=field(body,'Schedule document or CoachSense JSON','schedule-file','','file');
   file.accept=formats+',.json,application/json';
   add(body,'p',help);
   const paste=pasteBox(body,file);

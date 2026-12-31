@@ -9,7 +9,7 @@ struct CoachIQ: App {
         WindowGroup {
             VStack(spacing: 0) {
                 HStack {
-                    Text("CoachIQ").bold()
+                    Text("CoachSense").bold().italic().lineLimit(1).minimumScaleFactor(0.75)
                     Spacer()
                     Button("Program") { controller.onCourt = false; controller.retrySchool() }
                         .disabled(!controller.onCourt)
@@ -211,7 +211,7 @@ extension Controller: WKUIDelegate {
         guard !onCourt, let root = view.window?.rootViewController, root.presentedViewController == nil else {
             answer(false); return
         }
-        let dialog = UIAlertController(title:"CoachIQ",message:message,preferredStyle:.alert)
+        let dialog = UIAlertController(title:"CoachSense",message:message,preferredStyle:.alert)
         if confirm { dialog.addAction(UIAlertAction(title:"Cancel",style:.cancel) { _ in answer(false) }) }
         dialog.addAction(UIAlertAction(title:"OK",style:.default) { _ in answer(true) })
         root.present(dialog,animated:true)

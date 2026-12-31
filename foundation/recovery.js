@@ -185,7 +185,7 @@ export async function recover(db,m,uid,open){
    download.onclick=()=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([copy.payload],{type:'application/json'}));
-    a.download='CoachIQ-'+m.id+'-'+copy.revision+'.json';a.click();
+    a.download='CoachSense-'+m.id+'-'+copy.revision+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    };
    target.append(download);

@@ -124,7 +124,7 @@ export function autoPublish(db,uid,current){
    await publishCourt(db,uid,program,station,()=>!closed&&current()===program);
    await nativeProgram('receipt',{id:station.game.id,rev:String(station.game.rev)});
   }catch(e){
-   if(station&&!closed)await nativeProgram('notice',{id:station.game.id,value:e.message?.startsWith('Review')||e.code==='permission-denied'?'Check the school game and your access. This iPad kept your plays.':'School update waiting. Keep CoachIQ open.'}).catch(()=>{});
+   if(station&&!closed)await nativeProgram('notice',{id:station.game.id,value:e.message?.startsWith('Review')||e.code==='permission-denied'?'Check the school game and your access. This iPad kept your plays.':'School update waiting. Keep CoachSense open.'}).catch(()=>{});
   }finally{busy=false;}
  }
  const timer=setInterval(tick,6000);

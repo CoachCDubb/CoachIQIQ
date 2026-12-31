@@ -145,7 +145,7 @@ export function walkthrough({program,p,games,uid,today,filter,perform,connected,
   button(staff,'Save staff briefing',()=>{
    const a=add(staff,'a');
    const url=URL.createObjectURL(new Blob([handout(rows,crew)],{type:'text/plain'}));
-   a.href=url;a.download='CoachIQ-staff.txt';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   a.href=url;a.download='CoachSense-staff.txt';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   });
   add(staff,'small','No names, sign-in links or pairing codes.');
  }

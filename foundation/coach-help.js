@@ -173,7 +173,7 @@ export function coachHelp(context={},open,initial=0){
  const dialog=add(document.body,'dialog',null,'coach-help');
  dialog.setAttribute('aria-label','Coach help');
  const top=add(dialog,'div',null,'lesson-top');
- const brand=add(top,'div');add(brand,'small','COACHIQ   /   BASKETBALL');add(brand,'h2','Coach help');
+ const brand=add(top,'div');add(brand,'small','COACHSENSE   /   BASKETBALL');add(brand,'h2','Coach help');
  button(top,'Close',()=>dialog.close());
  const tabs=add(dialog,'div',null,'lesson-tabs');
  const body=add(dialog,'div',null,'lesson-body');
@@ -251,7 +251,7 @@ export function coachHelp(context={},open,initial=0){
   dialog.onBackdrop=()=>back.click();
   const back=button(body,'← All lessons',()=>{select(1);body.querySelector('input').focus();});
   const strip=add(body,'div',null,'lesson-chapter');
-  add(strip,'small','CoachIQ Basketball · '+(i+1)+' of '+clips.length);
+  add(strip,'small','CoachSense Basketball · '+(i+1)+' of '+clips.length);
   add(strip,'strong',clips[i][1]);
   const chapterTitle=add(body,'h3',title);
   const video=playing=add(body,'video');video.controls=true;video.playsInline=true;
@@ -292,7 +292,7 @@ export function coachHelp(context={},open,initial=0){
   const next=button(controls,'',()=>watch(next.row),'primary');
   const end=add(body,'div',null,'lesson-chapter');
   end.hidden=true;
-  add(end,'small','CoachIQ Basketball');
+  add(end,'small','CoachSense Basketball');
   add(end,'strong',i+1===clips.length?'Coach walkthrough complete':'Chapter complete · '+clips[i][1]);
   button(end,'Replay chapter',()=>watch(chapter[0]));
   button(end,'All lessons',()=>back.click());
