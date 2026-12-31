@@ -729,7 +729,7 @@ function lastPlayerRow(g){
  if(liveBoard(g))return '';
  const slot=M.quickPlayerSlot(g);
  if(!slot)return '';
- const picks=slot.five.map(j=>button('#'+esc(j),'quick-player','',
+ const picks=[...slot.five].sort(jerseyOrder).map(j=>button('#'+esc(j),'quick-player','',
   'data-pid="'+esc(slot.id)+'" data-rev="'+g.revision+'" data-j="'+esc(j)+'"')).join('');
  return '<div class="quick-player"><strong>'+slot.label+' · Who?</strong>'+picks+'</div>';
 }
@@ -1586,7 +1586,7 @@ function creditButtons(play,compact){
  const attrs=`data-pid="${esc(play.pid)}" data-key="${play.key}" data-rev="${current.revision}"`;
  const pick=(label,j)=>button(label,'extra-pick','',attrs+' data-number="'+esc(j)+'"');
  const players=numbers.map(String).filter(j=>play.kind!=='assist'||j!==String(play.actor));
- if(!(ours&&p?.lineup?.length===5))players.sort(jerseyOrder);
+ players.sort(jerseyOrder);
  return `<div class="extra-row"><strong>${creditTitle(play)}</strong><div>
  ${players.map(j=>pick((compact&&ours?portrait(j):'')+'<span>'+esc(C.playerLabel(current,ours?'us':'opponent',j))+'</span>',j)).join('')}
  ${pick(play.kind==='assist'?'Unassisted':'None','none')}
