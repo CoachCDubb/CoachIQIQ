@@ -36,7 +36,7 @@ Only after release approval, from foundation set RELEASE to the printed folder n
 )
 ```
 
-Verify LIVE 30F and the project ID in Settings. Use fictional accounts first. Test password reset, email verification, denied access, manager pairing, offline queue replay, staff revocation and the full two-iPad scrimmage against a paper book. Check a cold restart after all tabs close. On a regression, pause entry and preserve unsynced devices. Roll Hosting back to a known compatible release and review rules compatibility separately. Never relax access to recover availability.
+Verify LIVE 30G and the project ID in Settings. Use fictional accounts first. Test password reset, email verification, denied access, manager pairing, offline queue replay, staff revocation and the full two-iPad scrimmage against a paper book. Check a cold restart after all tabs close. On a regression, pause entry and preserve unsynced devices. Roll Hosting back to a known compatible release and review rules compatibility separately. Never relax access to recover availability.
 
 ## Your program
 

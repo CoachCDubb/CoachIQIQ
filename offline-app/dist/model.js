@@ -3,7 +3,7 @@ import * as O from './objectives.js';
 import {cleanLiveAnalyticsPlayEvents_,buildLiveAnalyticsPlayerTotals_,cleanOfflineTrackingGaps_,offlineGapLog_,offlineTrackingQuality_,cleanOfflineTechnicalFreeThrows_,addOfflineTechnicalTotals_,cleanLiveAnalyticsPossession_,buildLiveAnalyticsSummary_,buildLiveReviewInsights_,buildLiveNextAdjustment_,buildGameScoutingComparison_} from './engine.js';
 import {buildReportContext,reportFingerprint,buildHuddleBrief} from './insights.js';
 import {clean as cleanProgram} from './program.js';
-export const VERSION='2026.10.30.76';
+export const VERSION='2026.10.30.77';
 export const TAGS=[['paintTouch','Paint touch'],['offensiveRebound','OREB'],['transition','Transition'],['cut','Cut'],['driveKick','Drive & kick'],['setPlay','Set play'],['ato','ATO'],['deflection','Deflection'],['putback','Putback'],['pickRoll','Pick & roll'],['postUp','Post-up'],['isolation','Isolation'],['rightHandDrive','Right-hand drive']];
 export const clone=value=>structuredClone(value);
 export const id=prefix=>prefix+crypto.randomUUID();
@@ -448,4 +448,42 @@ export function recordSteal(g,jersey,revision){
  g.pendingCredit=null;
  g.draft.teamSide='offense';
  return true;
+}
+
+// A jersey tap can only fill the latest open slot. Rebounds take priority.
+export function quickPlayerSlot(g){
+ if(g.status!=='live'||g.pendingCredit||g.pendingShotCredit||g.transferLocked)return;
+ const d=g.draft,during=d.playEvents.length>0;
+ const p=during?d:g.possessions.at(-1);
+ if(!p||p.voided||p.teamSide!=='offense'||(!during&&p.period!==g.period))return;
+ const five=during?g.lineup:p.lineup;
+ if(five?.length!==5)return;
+ const id=during?d.id:p.possessionId;
+ if(!during&&p.turnover){
+  if(!p.playEvents.some(e=>e.type==='turnoverCommitted'&&e.jersey))return {id,five,label:'Our turnover',turnover:true};
+  return;
+ }
+ const index=p.playEvents.length-(p.playEvents.at(-1)?.type==='offensiveRebound'?2:1);
+ const shot=p.playEvents[index];
+ if(!shot||shot.jersey||!/^(made|miss)[23]$/.test(shot.type))return;
+ const assist=p.extraCredits?.['assist-'+index];
+ return {id,index,during,five:five.filter(j=>j!==assist),label:(shot.type.startsWith('made')?'Made ':'Missed ')+shot.type.at(-1)};
+}
+
+export function creditQuickPlayer(g,id,revision,jersey){
+ live(g);
+ const slot=quickPlayerSlot(g);
+ if(!slot||slot.id!==id||g.revision!==revision||!slot.five.includes(jersey))
+  throw Error('Check the last play and choose a player on the floor.');
+ if(slot.turnover){
+  g.pendingCredit=id;
+  C.apply(g,id,jersey);
+ }else if(slot.during){
+  const shot=g.draft.playEvents[slot.index];
+  shot.jersey=jersey;
+  for(const prior of g.draftHistory){
+   const e=prior.playEvents[slot.index];
+   if(prior.id===id&&e?.type===shot.type)e.jersey=jersey;
+  }
+ }else assignMissingScorer(g,{kind:'possession',id,index:slot.index},jersey);
 }

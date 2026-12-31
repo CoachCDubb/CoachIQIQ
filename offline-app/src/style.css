@@ -800,3 +800,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px soli
  .tracker #boardBar .board-five button{min-height:46px}
  .rb-teams b{font-size:17px}
 }
+.quick-player{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#e2f2ff;color:#103451;border-radius:12px;margin:6px 0}
+.quick-player strong{padding:0 6px;font-size:15px}
+.quick-player button{flex:1;min-height:46px;padding:6px 3px;font-size:18px}
+@media(max-width:600px){.quick-player{flex-wrap:wrap}.quick-player strong{width:100%}}
