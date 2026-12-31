@@ -7,6 +7,78 @@ service cloud.firestore {
     function coach() {
       return verified() && !exists(/databases/$(database)/documents/playerAccounts/$(request.auth.uid));
     }
+    // Independent product collaboration. Never read school membership for hub access.
+    match /sportHubs/{room} {
+      function board() { return get(/databases/$(database)/documents/sportHubs/$(room)).data; }
+      function inside() { return coach() && request.auth.uid in board().members; }
+      function lead() { return coach() && request.auth.uid == board().owner; }
+      function text(s,n) { return s is string && s.size() > 0 && s.size() <= n; }
+      function validRoom(d) {
+        return d.keys().hasOnly(['sport','owner','members','names'])
+          && text(d.sport,40) && d.members is list && d.members.size() <= 40
+          && d.owner in d.members && d.members.toSet().size() == d.members.size()
+          && d.names is map && d.names.keys().toSet() == d.members.toSet()
+          && text(d.names[d.owner],48);
+      }
+      allow read: if coach() && request.auth.uid in resource.data.members;
+      allow create: if coach() && validRoom(request.resource.data)
+        && request.resource.data.owner == request.auth.uid && request.resource.data.members == [request.auth.uid];
+      allow update: if coach() && resource.data.owner == request.auth.uid && validRoom(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','names']);
+      match /requests/{person} {
+        allow create: if coach() && person == request.auth.uid && !(person in board().members)
+          && request.resource.data.keys().hasOnly(['email','name','at'])
+          && request.resource.data.email == request.auth.token.email
+          && text(request.resource.data.name,48) && request.resource.data.at == request.time;
+        allow read, delete: if lead() || (coach() && person == request.auth.uid);
+      }
+      match /ideas/{idea} {
+        function valid(d) {
+          return d.keys().hasOnly(['author','title','description','kind','stage','priority','assigned','note','votes','at','revision','image'])
+            && text(d.title,100) && text(d.description,2500)
+            && d.kind in ['Feature','Problem','Question']
+            && d.stage in ['New','Planned','Building','Ready to test','Complete','On hold']
+            && d.priority in ['Normal','High','Low']
+            && d.note is string && d.note.size() <= 1000 && d.image is bool
+            && d.votes is list && d.revision is int;
+        }
+        function decision(d) {
+          return lead() && d.diff(resource.data).affectedKeys().hasOnly(['stage','priority','assigned','note','revision'])
+            && d.revision == resource.data.revision + 1
+            && (d.assigned == '' || d.assigned in board().members);
+        }
+        function vote(d) {
+          let old = resource.data.votes;
+          let me = request.auth.uid;
+          return d.diff(resource.data).affectedKeys().hasOnly(['votes'])
+            && ((!(me in old) && d.votes == old.concat([me])) || (me in old && d.votes == old.removeAll([me])));
+        }
+        allow read: if inside();
+        allow create: if inside() && valid(request.resource.data)
+          && request.resource.data.author == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.stage == 'New' && request.resource.data.priority == 'Normal'
+          && request.resource.data.assigned == '' && request.resource.data.note == ''
+          && request.resource.data.revision == 1 && request.resource.data.votes == [];
+        allow update: if inside() && valid(request.resource.data) && (decision(request.resource.data) || vote(request.resource.data));
+        match /comments/{id} {
+          allow read: if inside();
+          allow create: if inside() && exists(/databases/$(database)/documents/sportHubs/$(room)/ideas/$(idea))
+            && request.resource.data.keys().hasOnly(['author','body','at'])
+            && request.resource.data.author == request.auth.uid
+            && text(request.resource.data.body,1500) && request.resource.data.at == request.time;
+          allow delete: if lead() || (inside() && resource.data.author == request.auth.uid);
+        }
+        match /attachments/{id} {
+          function parentIdea() { return getAfter(/databases/$(database)/documents/sportHubs/$(room)/ideas/$(idea)).data; }
+          allow get: if inside();
+          allow create: if inside() && id == 'screen' && parentIdea().author == request.auth.uid && parentIdea().image
+            && !exists(/databases/$(database)/documents/sportHubs/$(room)/ideas/$(idea))
+            && request.resource.data.keys().hasOnly(['jpeg'])
+            && text(request.resource.data.jpeg,550000) && request.resource.data.jpeg.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+          allow delete: if lead() || (inside() && get(/databases/$(database)/documents/sportHubs/$(room)/ideas/$(idea)).data.author == request.auth.uid);
+        }
+      }
+    }
     match /playerInvites/{token} {
       function owns(pid) {
         return coach() && get(/databases/$(database)/documents/programs/$(pid)).data.owner == request.auth.uid;

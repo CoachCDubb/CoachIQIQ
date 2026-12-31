@@ -1,3 +1,5 @@
+import {openHub} from './hub.js';
+import {hubLink} from './hub-data.js';
 import {footballRoles,rulesets} from './football.js';
 import {footballView,tabs as footballTabs} from './football-view.js';
 import {footballOffice} from './football-office.js';
@@ -110,7 +112,7 @@ function login(create=false){
  </g></svg></div>
  <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
- <p class="coach-intro">Coaches, sign in with your team account. Invited staff and players, open your private link first.</p>
+ <p class="coach-intro">${hubLink(location.hash)?'Development Hub invitation · Sign in or create a verified account to request access. No school program is needed.':'Coaches, sign in with your team account. Invited staff and players, open your private link first.'}</p>
  ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · Basketball · No sign-in</button>':''}
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
@@ -258,6 +260,9 @@ function workspace(user){
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const football=footballOffice({db,uid,dialog,edit,select,field,btn,safe});
  const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid&&sportOf(active.data())==='basketball'?active.id:null);
+ let hub;
+ function launchHub(){hub?.close();hub=openHub(db,user);}
+ if(hubLink(location.hash))launchHub();
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
  const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
  function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
@@ -661,6 +666,7 @@ function workspace(user){
     html+=setting('Settings','Account & privacy','Review permissions, email, password and sign-in. Protect records on shared devices.',btn('Account & privacy','privacy'));
     if(options.basketball&&can('results'))html+=setting('Game Day','Backup & recovery','Review cloud saves, check a downloaded game or reopen a shared board.',btn('Backup & recovery','backups'));
     html+=setting('Teams','Program','Switch programs from the program name. A new season starts with Season rollover in Players.',btn('My program','homebase','','primary')+btn('+ Program','new'));
+    html+=setting('Settings','Development Hub','Private sport rooms for product partners. Keep school information out.',btn('Development Hub','hub'));
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
@@ -681,7 +687,7 @@ function workspace(user){
   const openMatch=view.querySelector('[data-match-id]:has(.match-more[open])')?.dataset.matchId;
   const navLeft=view.querySelector('nav')?.scrollLeft||0;
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
-  view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
+  view.innerHTML=html+`<div class="bar account">${safe(user.email)}${page==='Settings'&&p?'':btn('Development Hub','hub')}${btn('Sign out','out')}</div>`;
   view.querySelector('.fb-tabs .primary')?.setAttribute('aria-current','page');
   if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'));
   const setupGame=el('setup-game');
@@ -788,6 +794,7 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   if(act==='hub')return launchHub();
    const isFootball=p?.sport==='football';
    if(isFootball){
     if(act==='fb-default'){
@@ -1249,7 +1256,7 @@ function workspace(user){
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
   help.hidden=true;help.onclick=()=>coachHelp();
-  closed=true;stopPublishing();unsubscribe();clear();view.onclick=null;
+  hub?.close();closed=true;stopPublishing();unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
 }
@@ -1281,6 +1288,7 @@ if(athleteMode(location.hash)){
 }else onAuthStateChanged(auth,show);
 
 window.addEventListener('hashchange',event=>{
+ if(hubLink(location.hash)&&!document.querySelector('dialog[open]'))return show(auth.currentUser);
  if(inviteId()||new URL(event.oldURL).hash.startsWith('#player=')||athleteMode(location.hash)||athleteMode(new URL(event.oldURL).hash))return location.reload();
  if(staffRoute(location.hash)&&!document.querySelector('dialog[open]'))show(auth.currentUser);
  else if(managerRoute(location.hash)||managerRoute(new URL(event.oldURL).hash))show(auth.currentUser);
