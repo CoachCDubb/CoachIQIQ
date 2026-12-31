@@ -235,3 +235,22 @@ test('plain lines, unknown destinations and unrecognized venues stay reviewable'
  assert.throws(()=>checkSchedule([game,game],[]));
  assert.equal(checkSchedule([game],[{...game,us:20}]).games.length,0);
 });
+
+import {rosterPreview,duplicates,player as footballPlayer} from './football.js';
+test('football import preserves two-way players, detects shared numbers and skips repeats',()=>{
+ const rows=[['Team list'],['First name','Last name','Jersey #','Offense','Defense','ST','Status'],['A','B','00','WR','CB','KR','limited'],['C','D','0','QB']];
+ const {added}=rosterPreview(rows,[]);
+ assert.deepEqual(duplicates(added),[0]);
+ assert.equal(added[0].status,'Limited');
+ assert.equal(added[0].special,'KR');
+ assert.equal(added[0].defense,'CB');
+ assert.equal(added[1].status,'Unconfirmed');
+ assert.equal(rosterPreview(rows,added).skipped.length,2);
+ assert.throws(()=>rosterPreview([['Name','Number'],['A B','2']],added),/different number/);
+ assert.throws(()=>footballPlayer({name:'Test',number:'1x'}),/jersey/);
+});
+test('football handles a full 300-player team without truncation',()=>{
+ const rows=[['Name','Number'],...Array.from({length:300},(_,i)=>['Test '+i,i%100])];
+ assert.equal(rosterPreview(rows,[]).added.length,300);
+ assert.throws(()=>rosterPreview(rows,[{name:'Prior'}]),/300/);
+});

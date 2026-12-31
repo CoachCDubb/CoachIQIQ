@@ -2415,3 +2415,47 @@ dialog.court[open]>div:first-child small{font-size:14px;color:#e5effc;text-align
  dialog.court[open]>div:first-child small{order:1;flex:1 1 100%;font-size:13px}
  dialog.court[open]>div:first-child button{flex:1 1 0;min-width:0;overflow-wrap:anywhere;padding:6px}
 }
+
+/* Football program pages */
+.fb {--ink:#09213c; display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.fb :is(button,input,select,a){min-height:48px;margin:0}
+.fb :is(button,a){width:auto;padding:12px 16px}
+.fb a{color:var(--link);font-weight:700}
+.fb :is(h1,h2,h3,p){margin:0;letter-spacing:-.035em}
+.fb :is(.fb-switch,.fb-game,.fb-actions,.fb-tabs,.fb-search){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.fb-switch,.fb-game{justify-content:space-between}
+.fb .fb-switch select{max-width:100%;width:auto;min-width:0}
+.fb .fb-switch:first-child select{flex:1;font-weight:700}
+.fb-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:clamp(14px,3vw,32px);background:linear-gradient(110deg,#071932 10%,#112e51 54%,var(--club-primary,#165a99));color:white;border-radius:22px;padding:22px}
+.fb-banner.stadium{min-height:225px;padding:clamp(20px,4vw,44px)}
+.fb-banner:before{content:'';position:absolute;inset:-25% -10% -30% 46%;transform:rotate(-14deg) skew(9deg);background:repeating-linear-gradient(90deg,#ffffff38 0 2px,transparent 2px 74px),linear-gradient(0deg,transparent 36%,#ffffff33 36% 36.6%,transparent 36.6% 60%,#ffffff33 60% 60.6%,transparent 60.6%);mask-image:linear-gradient(90deg,transparent,#000);z-index:-2}
+.fb-photo,.fb-banner:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.fb-banner:has(img.fb-photo):after{content:'';background:linear-gradient(90deg,#031528fa,#031528c7 54%,#03152820);z-index:-1}
+.fb-banner h1{color:#fff;font-size:clamp(25px,4vw,46px);font-weight:850;line-height:1.1;margin:5px 0 10px;text-shadow:0 1px 12px #031528}
+.fb-banner small{color:#97ffda;letter-spacing:2px}
+.fb-mark{width:64px;aspect-ratio:1;flex:none;display:grid;place-items:center;background:white;border-radius:24%;overflow:hidden;color:var(--ink);font-size:21px;letter-spacing:-1px}
+.stadium .fb-mark{width:clamp(78px,14vw,142px);font-size:clamp(22px,4vw,44px)}
+.fb-mark img{width:100%;height:100%;object-fit:contain}
+.fb-tabs{padding:6px;background:var(--secondary);border-radius:16px}
+.fb .fb-tabs button{flex:1;min-width:fit-content;border:0;background:transparent;color:inherit}
+.fb .fb-tabs button.primary{color:white;background:var(--ink);box-shadow:0 3px 10px #051c3822}
+.fb-body,.fb-card,#football-list{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
+.fb-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:15px}
+.fb-card{padding:22px;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 22px #08192f09}
+.fb-card:nth-child(2){background:var(--secondary)}
+.fb-card h2{font-size:36px;font-variant-numeric:tabular-nums}
+.fb-game{border-bottom:1px solid var(--line);padding:14px 0}
+.fb-card .fb-game{padding-top:0}
+.fb-game>div:first-child,.fb-results strong{flex:1 1 180px}
+.fb-search>*{flex:1 1 135px;min-width:0}
+.fb-warning{background:#fff3cd;color:#6b3500;border-radius:12px;padding:12px}
+#editor [hidden]{display:none}
+@media(max-width:670px){
+ .fb-grid{grid-template-columns:1fr}
+ .fb-tabs{gap:4px}
+ .fb .fb-tabs button{padding:10px 7px}
+ .fb-banner.stadium{min-height:172px}
+ .fb .fb-switch:first-child select{width:100%;flex:auto}
+ .fb .fb-switch:first-child button{flex:1}
+ .fb .fb-game>div{flex-basis:100%}
+}

@@ -1,3 +1,6 @@
+import {footballRoles,rulesets} from './football.js';
+import {footballView,tabs as footballTabs} from './football-view.js';
+import {footballOffice} from './football-office.js';
 import {autoPublish,inApp,nativeProgram} from './ipad-sync.js';
 import {gameRoster} from './rotation.js';
 import {matchup} from '../nearby/Web/transfer.js';
@@ -90,9 +93,9 @@ function login(create=false){
  help.hidden=!!inviteId();
  view.innerHTML=`<div class="welcome">
  <div class="playbook">
- <small>COACHIQ &nbsp; / &nbsp; BASKETBALL</small>
- <h2>From practice<br>to tipoff.</h2>
- <p>Plan practice, prepare for opponents and track games with your staff.</p>
+ <small>COACHIQ &nbsp; / &nbsp; BASKETBALL + FOOTBALL</small>
+ <h2>One staff.<br>One CoachIQ.</h2>
+ <p>Manage your football roster and schedule or open basketball GameDay.</p>
 
  <svg viewBox="0 0 400 310"  fill="none" aria-hidden="true">
  <g stroke="#7ad2c9" stroke-width="1.5" opacity=".65">
@@ -108,7 +111,7 @@ function login(create=false){
  <div class="sign-card"><h1>${create?'Create a coach account':'CoachIQ & PlayerIQ'}</h1>
  ${staffRoute(location.hash)?'<p class="staff-callout">Sign in with the email your coach approved. This game link alone does not give you access.</p>':''}
  <p class="coach-intro">Coaches, sign in with your team account. Invited staff and players, open your private link first.</p>
- ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · No sign-in</button>':''}
+ ${!inviteId()&&!create?'<button id="tryScoring" type="button">Try iPad scoring · Basketball · No sign-in</button>':''}
  <button id="google">Continue with Google</button>
  <div class="divider">or use email</div><form id="credentials"><label>Email<input type="email" id="email" autocomplete="email" required></label>
  <label>Password<input id="password" type="password" autocomplete="${create?'new':'current'}-password" ${create?'minlength="10" placeholder="At least 10 characters"':''} required></label>
@@ -117,7 +120,7 @@ function login(create=false){
  <button id="switch">${create?'Back to sign-in':'Create an account'}</button>
  ${create?'':'<button id="reset">Send password reset email</button>'}</div>
  <div class="pair-entry"><div><small>GAME MANAGER</small><b>Keeping stats?</b><p>No account needed. Stay signed out, tap Pair iPad and show your coach the code.</p></div>
- <button id="pairBench">Pair iPad · Game manager</button></div></div>`;
+ <button id="pairBench">Pair iPad · Basketball manager</button></div></div>`;
  if(inviteId()){
   view.querySelector('.sign-card h1').textContent=create?'Create player account':'PlayerIQ sign-in';
   view.querySelector('.coach-intro').textContent='Use your player email. Your coach will confirm your roster spot.';
@@ -243,6 +246,7 @@ function workspace(user){
  help.onclick=()=>openHelp();
  function openHelp(tab){
   const program=active?.data(),key=active?.id;
+  if(program?.sport==='football')return edit('Football essentials','<p>Choose your level above the roster. Add one player or download the template and import a team.</p><p>Under Schedule, add matchups and enter final scores. Staff is where the head coach approves access. Connect to the internet to make changes.</p>',()=>{},'Got it');
   const current=program&&sportOf(program)==='basketball'&&program.members.includes(uid);
   return coachHelp({member:!!current,owner:program?.owner===uid,teams:!!program?.teams?.length,games:!!games.length},action=>{
    if(closed||!current||active?.id!==key||!active.data().members.includes(uid))return;
@@ -252,7 +256,8 @@ function workspace(user){
  }
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
- const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid?active.id:null);
+ const football=footballOffice({db,uid,dialog,edit,select,field,btn,safe});
+ const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid&&sportOf(active.data())==='basketball'?active.id:null);
  const join=location.hash.match(/^#join=([a-zA-Z0-9]{20})$/)?.[1];
  const prefKey='coachiq-default:'+JSON.stringify([app.options.projectId,uid]);
  function preferred(){try{return localStorage.getItem(prefKey);}catch{return null;}}
@@ -279,6 +284,7 @@ function workspace(user){
   const id=link.game;dismissLink();showGame(id);
  }
  function find(){
+  if(active?.data().sport==='football'){view.querySelector('.fb-search input')?.focus();return;}
   if(!active||document.querySelector('dialog[open]'))return;
   const links=()=>destinations(active?.data(),uid,active&&sportOf(active.data())==='basketball');
   const programId=active.id;
@@ -306,7 +312,7 @@ function workspace(user){
   }
  }
  document.addEventListener('keydown',shortcut);
- const grants=()=>all.map(d=>({id:d.id,results:allowed(d.data(),uid,'results')}));
+ const grants=()=>all.filter(d=>sportOf(d.data())==='basketball').map(d=>({id:d.id,results:allowed(d.data(),uid,'results')}));
  const canResume=saved=>shortcutAllowed(saved,grants(),confirmed||navigator.onLine);
  function enforceAccess(){
   if(!confirmed)return;
@@ -394,6 +400,7 @@ function workspace(user){
   }
  }
  function clear(){
+  football.reset();
   document.querySelector('dialog.coach-help[open]')?.close();
   for(const el of document.querySelectorAll('.iq-preview[open],.iq-office[open],.score-art[open],.identity-panel[open]'))el.close();
   dailyPlans(false);club={};setClub(null);
@@ -418,15 +425,20 @@ function workspace(user){
  }
  function choose(next){
   if(active?.id!==next?.id)clear();
+  if(next?.data().sport==='football'&&JSON.stringify(next.data().staff?.[uid])!==JSON.stringify(active?.data().staff?.[uid])){
+   football.reset();dialog.close();
+  }
   active=next;
   // Membership rules read the committed parent. Listening during a local
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
+   if(sportOf(next.data())==='basketball'){
    subs.push(watchBoard(next.ref,uid));
    subs.push(onSnapshot(doc(next.ref,'identity','current'),snap=>{
     if(closed||next.id!==active?.id)return;
     club=snap.data()||{};draw();
    },()=>{if(!closed&&next.id===active?.id){club={};draw();}}));
+   }
    subs.push(onSnapshot(query(collection(next.ref,'teamMedia'),where('kind','in',['logo','opponent'])),snap=>{
     if(closed||next.id!==active?.id)return;
     for(const change of snap.docChanges()){
@@ -481,7 +493,7 @@ function workspace(user){
   const prefs=preferences(homeKey());
   const teams=(p?.teams||[]).filter(t=>typeof t==='string');
   const can=key=>allowed(p,uid,key);
-  dailyPlans(!!(p&&subs.length&&can('practice')));
+  dailyPlans(!!(p&&sportOf(p)==='basketball'&&subs.length&&can('practice')));
   document.querySelector('.objective-trends[open]')?.close();
   const board=document.querySelector('dialog.shared-board[open]');
   if(board)board.refreshMatch(p,games);
@@ -502,13 +514,13 @@ function workspace(user){
   if(report?.open&&(!can('results')||!games.some(g=>g.id===report.dataset.game&&g.us!=null)))report.close();
   const person=id=>id===p.owner?'Head coach':p.staff?.[id]?.name||'Assistant · '+id.slice(-5);
   const role=head?'Head coach':info.role||'Assistant coach';
-  const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)}</option>`).join('');
+  const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)} · ${d.data().sport==='football'?'Football':'Basketball'}</option>`).join('');
   let bindHistory;
   const date=today();
   view.classList.toggle('signed',!!p);
   let html=p?'':`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
   const saved=savedCourt(uid);
-  if(canResume(saved)){
+  if(p?.sport!=='football'&&canResume(saved)){
    html+=btn('Reopen on this device · '+saved.team+' vs '+saved.opponent,'resume','','primary');
   }
   if(join&&!joined&&!requested&&!all.some(d=>d.id===join))html+=`<article>Request staff access using ${safe(user.email)}. The head coach must approve you.${btn('Request access','join','','primary')}</article>`;
@@ -534,6 +546,12 @@ function workspace(user){
    const schedule=page==='Home'||page==='Game Day';
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
+   if(!options.basketball){
+    if(page==='Roster'&&!filter)filter=teams[0]||'';
+    const picker=page==='Roster'?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
+    html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,error:status.games});
+    html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
+   }else{
    html+=`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
    ${cover?'<img alt="" class="team-photo" src="'+cover+'"><button type="button" class="show-photo" aria-label="View full team photo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>':''}
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
@@ -643,10 +661,11 @@ function workspace(user){
     html+=setting('Staff','People & access','Manage your team directory and review staff access.',btn('Staff','nav','Staff')+btn('Teams','nav','Teams')+(can('results')?btn('Players','nav','Players'):'')+(head&&teams.length?btn('Import roster','upload'):''));
     html+='</div>';
    }
+   }
    if(page==='Staff'){
     if(head)html+=`<h2>Invite staff</h2><p>Send the invitation privately to each staff member. Approve only verified email addresses you recognize.</p>${btn('Copy invitation link','invite','','primary')}
     ${requests.map(r=>`<div class="row">${safe(r.email)}${btn('Review','review',r.id)}${btn('Decline','decline',r.id)}</div>`).join('')}`;
-    html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe((p.staff?.[id]?.role||'Assistant coach')+' · '+accessLine(p,id))}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
+    html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe((p.staff?.[id]?.role||'Assistant coach')+' · '+(options.basketball?accessLine(p,id):[['schedule','Schedule'],['results','Scores'],['editRoster','Edit roster'],['viewRoster','View roster']].filter(([key])=>allowed(p,id,key)).map(([,name])=>name).join(', ')||'Schedule view only'))}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
    }
   }
   if(p)html+='</div></div>';
@@ -660,6 +679,8 @@ function workspace(user){
   const navLeft=view.querySelector('nav')?.scrollLeft||0;
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${btn('Sign out','out')}</div>`;
+  view.querySelector('.fb-tabs .primary')?.setAttribute('aria-current','page');
+  if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'));
   const setupGame=el('setup-game');
   const wrongTeam=setupGame&&filter&&!games.some(g=>g.id===setupGame.value&&g.team===filter);
   if(setupGame&&(chosenGame!=null||wrongTeam)){
@@ -764,6 +785,12 @@ function workspace(user){
   const ref=active?.ref,p=active?.data();
   const invite=location.origin+location.pathname+'#join='+active?.id;
   try{
+   const isFootball=p?.sport==='football';
+   if(isFootball){
+    if(act==='fb-tab'&&footballTabs.includes(id)){page=id;draw();window.scrollTo(0,0);return;}
+    if(act.startsWith('fb-'))return await football.action({act,id,p,ref,team:filter||p.teams[0],games,can:key=>allowed(p,uid,key)});
+    if(!['team','new','settings','media','review','invite','remove','decline','out','privacy','join','dismiss','retry-list','coach-help','larger'].includes(act))return;
+   }
    if(act==='coach-help')return openHelp(0);
    if(act==='lessons')return openHelp(1);
    if(act==='rehearse')return openHelp(2);
@@ -1083,25 +1110,33 @@ function workspace(user){
     if(act==='settings'&&p.owner!==uid)return;
     edit(act==='new'?'Create program':'School branding',
     (act==='new'?'<p>Returning coach? Check your sign-in, program switcher and site before creating a duplicate.</p>':'')+
+    (act==='new'?'<label>Sport<select name="sport"><option value="basketball">Basketball</option><option value="football">Football</option></select></label><small>Sport cannot be changed after creation. Each program has separate teams and staff.</small>':'')+
+    (act==='new'||isFootball?select('Football rules','ruleset',Object.keys(rulesets),act==='new'?'High school':p.ruleset):'')+
     field('Program name','name',act==='new'?'':p.name)+
     (act==='new'?'<label>First team (optional)<input name="firstTeam" maxlength="50" placeholder="Varsity"></label>':'')+
     field('Season','season',act==='new'?'':p.season,30)+
     '<div class="brand-edit"></div>'+
     '<label>School logo (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>'+
     (act==='settings'?'<label><input type="checkbox" name="remove"> Remove logo</label>':''),
-    async({file,name,color,secondary,accent,monogram,season,remove,firstTeam})=>{
+    async({file,name,color,secondary,accent,monogram,season,remove,firstTeam,sport,ruleset})=>{
      if(!name||!season)throw Error('Enter a name and season.');
      const data={name,season,color,secondary,accent,monogram:monogram.toUpperCase().slice(0,4)};
+     if((act==='new'?sport:p.sport)==='football')data.ruleset=ruleset;
      if(file.size||remove)data.logo=remove?'':await logo(file);
      if(act==='new'){
-      const created=await addDoc(programs,{...data,sport:'basketball',owner:uid,members:[uid],teams:firstTeam?[firstTeam]:[]});
+      const created=await addDoc(programs,{...data,sport,owner:uid,members:[uid],teams:firstTeam?[firstTeam]:[]});
       if(!closed)choose(all.find(d=>d.id===created.id)||active);
      }else await updateDoc(ref,data);
     });
+    if(act==='new'){
+     const sport=dialog.querySelector('[name=sport]'),rules=dialog.querySelector('[name=ruleset]');
+     sport.onchange=()=>{rules.closest('label').hidden=rules.disabled=sport.value!=='football';};
+     sport.onchange();
+    }
     brandEditor(dialog.querySelector('form'),act==='new'?{}:p,logo);
     return;
    }
-   if(act==='team')edit('Add team',field('Team name, e.g. Varsity Boys','team','',50),async({team})=>{
+   if(act==='team')edit('Add team',field(isFootball?'Team name, e.g. Varsity':'Team name, e.g. Varsity Boys','team','',50),async({team})=>{
     if(!team||p.teams?.some(t=>t.toLowerCase()===team.toLowerCase()))throw Error('Enter a unique team name.');
     await updateDoc(ref,{teams:arrayUnion(team)});
    });
@@ -1138,7 +1173,10 @@ function workspace(user){
    if(act==='review'&&p.owner===uid){
     const request=requests.find(r=>r.id===id),info=p.staff?.[id]||{};
     edit(request?'Review '+request.email:'Staff permissions',
-     field('Display name','name',info.name,60)+select('Role','role',roles,info.role)+
+     field('Display name','name',info.name,60)+(isFootball?select('Role','role',footballRoles,info.role||'Read only')+
+     '<p>Everyone can see staff and schedules. Read only turns off all extra permissions. Editing a roster includes viewing it.</p>'+
+     [['schedule','Schedule games'],['results','Enter and edit final scores'],['viewRoster','View all team rosters'],['editRoster','Edit all team rosters']].map(([key,text])=>'<label><input type="checkbox" name="'+key+'" '+(info[key]?'checked':'')+'> '+text+'</label>').join(''):
+     select('Role','role',roles,info.role)+
      select('Access preset','preset',['Custom',...presets.map(r=>r[0])],'Custom')+
      '<div class="access-summary" data-access-note role="status"></div>'+
      '<p>All staff can see all teams. Read only disables all permissions. Practice grants roster access. Development also requires Practice.</p>'+
@@ -1146,8 +1184,8 @@ function workspace(user){
      <label><input type="checkbox" name="results" ${info.results?'checked':''}> Enter and edit final scores</label>
      <label><input type="checkbox" name="scout" ${info.scout?'checked':''}> View and edit scouting plans and staff notes</label>
      <label><input type="checkbox" name="practice" ${info.practice?'checked':''}> Plan practices, view rosters and take attendance</label>
-     <label><input type="checkbox" name="development" ${info.development?'checked':''}> View and record private goals and evaluations</label>`,
-     async({name,role,schedule,results,scout,practice,development})=>{
+     <label><input type="checkbox" name="development" ${info.development?'checked':''}> View and record private goals and evaluations</label>`),
+     async({name,role,schedule,results,scout,practice,development,viewRoster,editRoster})=>{
       if(!name)throw Error('Enter a staff name.');
       await runTransaction(db,async tx=>{
        const latest=(await tx.get(ref)).data(),r=doc(ref,'requests',id);
@@ -1156,11 +1194,15 @@ function workspace(user){
        if(request&&latest.members.includes(id))throw Error('Already approved. Reopen Staff.');
        if(request&&latest.members.length>=25)throw Error('All 25 staff spots are filled.');
        const enabled=role!=='Read only';
-       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results,scout:enabled&&!!scout,practice:enabled&&!!practice,development:enabled&&!!practice&&!!development}});
+       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results,...(isFootball?{viewRoster:enabled&&!!viewRoster,editRoster:enabled&&!!editRoster}:{scout:enabled&&!!scout,practice:enabled&&!!practice,development:enabled&&!!practice&&!!development})}});
        if(request)tx.delete(r);
       });
      },request?'Approve staff member':'Save permissions');
-    setupAccess(dialog.querySelector('form'));
+    if(isFootball){
+     const role=dialog.querySelector('[name=role]');
+     role.onchange=()=>dialog.querySelectorAll('input[type=checkbox]').forEach(x=>x.disabled=role.value==='Read only');
+     role.onchange();
+    }else setupAccess(dialog.querySelector('form'));
    }
   }catch(err){say(act==='join'?'Check your invite link. You may already have a pending request.':'Could not finish. Check connection and permissions.');}
  };

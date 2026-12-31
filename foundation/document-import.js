@@ -20,7 +20,7 @@ function wordRows(xml){
  return [{name:'Word',rows}];
 }
 
-async function extract(file){
+export async function extract(file){
  const ext=file.name.toLowerCase().split('.').pop();
  if(!formats.split(',').includes('.'+ext))throw Error('Choose a supported document or paste the cells.');
  if(!file.size||file.size>10000000)throw Error('Choose a nonempty document under 10 MB.');
