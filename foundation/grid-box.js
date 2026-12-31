@@ -76,8 +76,9 @@ export function boxView(box,side,names,roster,line,history,button,canEdit){
    active.map(a=>'<tr><th>'+button('focus'+rows.indexOf(a),playerName(a.key,roster))+'<span>'+esc(playerName(a.key,roster))+'</span></th>'+cols.map(([key])=>'<td>'+(a[key]??0)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  }).join('')||'<p>No player credits for this team yet.</p>';
  const missing=box.missing.filter(({roles,index})=>roles.some(role=>slots(history[index].type,history[index].before.side)[side].includes(role)));
- const review=missing.length?'<details class="gd-missing"><summary>'+missing.length+' plays missing primary credits · '+esc(names[side])+'</summary>'+missing.map(({index})=>line(history[index])).join('')+'</details>':'';
- const gaps=missing.length&&!canEdit?'<p>'+missing.length+' plays missing primary player credit for this team.</p>':'';
+ const missingLabel=missing.length+(missing.length===1?' play needs a player':' plays need a player');
+ const review=missing.length?'<details class="gd-missing"><summary>'+missingLabel+' · '+esc(names[side])+'</summary>'+missing.map(({index})=>line(history[index])).join('')+'</details>':'';
+ const gaps=missing.length&&!canEdit?'<p>'+missingLabel+' for this team.</p>':'';
  return controls+summary+(canEdit?review:gaps)+tables+'<p>TFL = tackles for loss. Two tacklers each get an assist and split any loss. Shared sacks count as half each. Sacks are separate from passing attempts.</p>';
 }
 export function playerDetail(a,roster,history,line,button,team){
