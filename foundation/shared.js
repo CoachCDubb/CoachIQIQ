@@ -1,3 +1,6 @@
+import {faceReader,sharedFaces} from './faces.js';
+import {doc as programDoc} from 'firebase/firestore';
+import {gameRoster} from './rotation.js';
 import {gameBreak} from './game-break.js';
 import {preferences} from '../offline-app/src/boards.js';
 import {boardDefaults} from './board-settings.js';
@@ -283,7 +286,10 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   brief.setAttribute('aria-haspopup','dialog');
  }
  const manual=[new Set(),new Set()];
- const drawCourt=courtside({manual,boardStore,add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
+ const headshots=reports?faceReader(programDoc(db,'programs',program),'portraits'):null;
+ let linked=[];
+ const showFace=(card,j)=>{if(headshots)sharedFaces(panel,headshots,linked,j,card);};
+ const drawCourt=courtside({showFace,manual,boardStore,add,tap,jersey,can,lead,gameSettings,playClock:!!crew.playClock,crew,names,submit,render,note,panel,nav});
  // Keep navigation accessible even far down the play log.
  panel.insertBefore(nav,receipt);
  const tools=add(entry,'div',null,'entry-tools');
@@ -387,8 +393,14 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   bookButton.classList.toggle('review-book',!!reminder);
   bookButton.textContent=reminder?'Review scorebook':draftBook.size&&[...draftBook.values()].some(pair=>pair.some(Boolean))?'Scorebook matches':'Check scorebook';
  }
- if(!crew.roster&&(allowed(p,uid,'results')||allowed(p,uid,'practice'))){
-  readDirectory(db,program,p.teams).then(data=>{roster=lineup(data.players,game.team);render();}).catch(()=>{});
+ if(reports||(!crew.roster&&allowed(p,uid,'practice'))){
+  readDirectory(db,program,p.teams).then(data=>{
+   if(!panel.open)return;
+   const ours=lineup(data.players,game.team);
+   if(!crew.roster)roster=ours;
+   linked=crew.roster?ours.filter(row=>crew.roster.some(p=>p.jersey===row.jersey&&p.name===gameRoster([row])[0].name)):ours;
+   render();
+  }).catch(()=>{});
  }
  if(!keys.some(k=>!tags[k]&&!["spot","playClock"].includes(k)))for(const el of [teamBar,fields,picks,actions])el.hidden=true;
  function label(n){
@@ -399,7 +411,7 @@ export function openShared(db,program,game,p,uid,assign,initialSide=0){
   const team=state.teams[side];
   if(team.five.size!==5)return note('Set the starting five in Rotation first.');
   const numbers=new Set([...(side?[]:roster.map(p=>p.jersey)),...team.players.keys(),...manual[side]]);
-  const dialog=quickSwap({panel,add,tap,jersey,name:names[side],five:team.five,numbers,label,apply(off,on){
+  const dialog=quickSwap({showFace:side?null:showFace,panel,add,tap,jersey,name:names[side],five:team.five,numbers,label,apply(off,on){
    const current=state.teams[side].five;
    if(!can('sub')||!swapAllowed(current,off,on)||[...team.five].some(j=>!current.has(j))){
     dialog.close();note('Lineup changed. Check the new five and retry.');return false;

@@ -1,3 +1,4 @@
+import {photoFrame} from './photo-frame.js';
 import {logoPicker} from './logo-search.js';
 // One asset per document. Empty level is the program-wide default.
 const clean=s=>s.trim().replace(/\s+/g,' ');
@@ -54,6 +55,8 @@ export function mediaEditor({teams,games,initial,media,load,save,school,lookup,r
  document.body.append(panel);
  const [kind,level]=panel.querySelectorAll('select'),[opponent,file]=panel.querySelectorAll('input');
  const [done,submit,remove]=panel.querySelectorAll('button'),preview=panel.querySelector('img');
+ const holder=document.createElement('div');preview.parentElement.after(holder);
+ const frame=photoFrame(holder,{change:()=>{if(!busy){src='framed';submit.disabled=false;}}});
  const status=panel.querySelector('[role=status]'),list=panel.querySelector('.mark-list');
  for(const t of teams)level.add(new Option(t,t));
  level.value=initial||'';
@@ -100,7 +103,7 @@ export function mediaEditor({teams,games,initial,media,load,save,school,lookup,r
   const seq=++token;
   resetSearch();
   opponent.parentElement.hidden=kind.value!=='opponent';
-  file.value='';src=current='';submit.disabled=true;remove.hidden=true;status.textContent='';
+  frame.reset();preview.parentElement.hidden=false;file.value='';src=current='';submit.disabled=true;remove.hidden=true;status.textContent='';
   show('');
   if(kind.value==='opponent'&&!name())return;
   try{
@@ -108,6 +111,7 @@ export function mediaEditor({teams,games,initial,media,load,save,school,lookup,r
    if(seq!==token)return;
    current=mediaUrl(item);
    show(current);remove.hidden=!current;
+   if(current&&kind.value==='photo'){await frame.load(current);if(token===seq)preview.parentElement.hidden=true;}
    if(!current&&level.value)status.textContent='No level override. The program default applies.';
   }catch{if(seq===token)status.textContent='Could not check this image. Reconnect and reopen.';}
  }
@@ -126,15 +130,22 @@ export function mediaEditor({teams,games,initial,media,load,save,school,lookup,r
   src='';submit.disabled=true;status.textContent='Preparing preview…';
   try{
    if(kind.value==='opponent'&&!name())throw Error('Enter an opponent first, then choose an image.');
-   const result=await prepareImage(file.files[0],kind.value==='photo');
+   const photo=kind.value==='photo';
+   if(photo)await frame.load(file.files[0]);
+   if(token!==seq)return;
+   const result=photo?frame.encode():await prepareImage(file.files[0],false);
+   preview.parentElement.hidden=photo;
    if(seq!==token)return;
    show(src=result);submit.disabled=false;
    status.textContent=current?'Saving replaces the current image.':'Ready to save.';
-  }catch(e){if(seq===token){show(current);status.textContent=e.message;file.value='';}}
+  }catch(e){if(seq===token){preview.parentElement.hidden=false;show(current);status.textContent=e.message;file.value='';}}
  };
  async function commit(deleting){
   if(busy||(!deleting&&!src))return;
   if(deleting&&!confirm('Remove this image for the selected level?'))return;
+  if(!deleting&&kind.value==='photo'){
+   try{src=frame.encode();}catch(e){status.textContent=e.message;return;}
+  }
   const item={kind:kind.value,team:level.value,opponent:name(),src};
   picker.clear();search.inert=true;busy=true;status.textContent='Saving…';
   for(const el of [done,kind,level,opponent,file,submit,remove])el.disabled=true;

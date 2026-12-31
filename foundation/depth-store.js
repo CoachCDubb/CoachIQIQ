@@ -1,11 +1,12 @@
+import {watchWeek} from './week-store.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {defaults,validate} from './depth-data.js';
 import {depthBoard} from './depth-view.js';
 
-export function watchDepth(db,uid,ref,team,school,editable,rosterRef){
+export function watchDepth(db,uid,ref,team,school,editable,rosterRef,context){
  const target=doc(ref,'footballDepth',rosterRef.id);
  let root,roster,plan,closed=false,error='';
- const board=depthBoard({team,school,editable,save});
+ const board=context?watchWeek(db,uid,ref,team,school,rosterRef,context):depthBoard({team,school,editable,save});
  async function save(packages,version,rosterVersion){
   const payload=JSON.stringify(packages);
   if(new TextEncoder().encode(payload).length>300000)throw Error('This team has reached the chart size limit.');

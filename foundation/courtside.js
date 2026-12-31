@@ -4,7 +4,7 @@ import {rotationClock,rotation,duration,signed,tags} from './rotation.js';
 const calls={call:['High ball screen','Horns','Transition','Post entry','Baseline out'],coverage:['Man','Switch','Drop','2–3 zone','Press']};
 const difference=(a,b)=>[...a].filter(j=>!b.has(j)).map(j=>'#'+j).join(', ')||'—';
 
-export function courtside({manual=[new Set(),new Set()],boardStore,add,tap,jersey,can,lead,gameSettings,playClock,crew,names,submit,render,note,panel,nav}){
+export function courtside({showFace,manual=[new Set(),new Set()],boardStore,add,tap,jersey,can,lead,gameSettings,playClock,crew,names,submit,render,note,panel,nav}){
  let side=0,base='',draft=null,state,timers=[],tick;
  const inputs=new Map();
  function field(parent,title,number=true){
@@ -83,6 +83,7 @@ export function courtside({manual=[new Set(),new Set()],boardStore,add,tap,jerse
     if(selected.has(j)!==on)continue;
     const pf=team.players.get(j)?.foul||0;
     const card=add(grid,editable?'button':'div',null,'athlete'+(on?' playing':'')+(pf>=3?' caution':''));
+    if(!side)showFace?.(card,j);
     add(card,'strong','#'+j+' '+(labels.get(j)||''));
     time(add(card,'small'),x=>{
      const p=x.teams[side].players.get(j);

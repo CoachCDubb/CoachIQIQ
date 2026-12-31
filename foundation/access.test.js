@@ -712,6 +712,22 @@ test('football membership, roster versions and schedule grants stay separate fro
  await assertFails(setDoc(roster(staff),next));
  const game=doc(staff,'games','one');
  await assertSucceeds(setDoc(game,{team:'Varsity',opponent:'Stars',day:'2027-09-18',us:null,them:null,site:'Home',by:'staff25',at:serverTimestamp()}));
+ const face=r=>doc(roster(r),'faces','11111111-2222-3333-4444-555555555555');
+ const image={src:'data:image/png;base64,YQ=='};
+ await assertSucceeds(setDoc(face(owner),image));
+ await assertSucceeds(getDoc(face(staff)));
+ await assertFails(setDoc(face(staff),image));
+ await assertFails(setDoc(face(owner),{src:'https://example.org'}));
+ const sheet=doc(staff,'footballWeeks','one');
+ const plan={team:'Varsity',payload:'{}',version:1,by:'staff25',at:serverTimestamp()};
+ await assertFails(getDoc(sheet));
+ await assertSucceeds(grant({viewRoster:true,viewPlan:true}));
+ await assertSucceeds(getDoc(sheet));
+ await assertFails(setDoc(sheet,plan));
+ await assertSucceeds(grant({viewRoster:true,viewPlan:true,editPlan:true}));
+ await assertFails(setDoc(sheet,{...plan,team:'JV'}));
+ await assertSucceeds(setDoc(sheet,plan));
+ await assertFails(setDoc(sheet,plan));
  const score={us:21,them:13,by:'staff25',at:serverTimestamp()};
  await assertFails(updateDoc(game,score));
  await assertSucceeds(grant({editRoster:true,results:true}));
@@ -720,9 +736,13 @@ test('football membership, roster versions and schedule grants stay separate fro
  await assertFails(setDoc(roster(staff),{...next,version:3,players:Array(301).fill({})}));
  await assertFails(updateDoc(game,{...score,opponent:'Changed'}));
  await assertSucceeds(updateDoc(game,score));
+ await assertSucceeds(grant({viewRoster:true,viewPlan:true,editPlan:true}));
+ await assertFails(setDoc(sheet,{...plan,version:2}));
  await assertFails(deleteDoc(game));
  await assertSucceeds(updateDoc(owner,{members:['owner25']}));
  await assertFails(getDoc(roster(staff)));
+ await assertFails(getDoc(sheet));
+ await assertFails(getDoc(face(staff)));
  await assertFails(getDoc(game));
 });
 
