@@ -5,6 +5,7 @@ import MultipeerConnectivity
 @main
 struct CoachIQ: App {
     @StateObject private var controller = Controller()
+    @State private var showSetup = false
     @Environment(\.scenePhase) private var phase
     @AppStorage("keepCourtAwake") private var awake = true
     var body: some Scene {
@@ -16,6 +17,10 @@ struct CoachIQ: App {
                         Text("CS").bold().italic()
                     }.foregroundColor(.mint)
                     Spacer(minLength: 0)
+                    Button { showSetup = true } label: {
+                        Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
+                    }.foregroundColor(.white).accessibilityLabel("Setup and build number")
+                     .sheet(isPresented: $showSetup) { BenchGuide() }
                     Picker("Workspace", selection: $controller.onCourt) {
                         Text("Program").tag(false)
                         Text("Game Day").tag(true)
