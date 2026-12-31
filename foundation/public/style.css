@@ -3295,3 +3295,61 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
  body>header{flex-wrap:wrap}
  .welcome .playbook svg{right:-15%}
 }
+
+/* Shared program controls. Keep the team banner clear of program switching. */
+#view .coach-switch{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin:12px 0}
+#view .coach-switch #program,#view .coach-switch button{position:static;opacity:1;margin:0;width:auto;min-width:0;max-width:100%;min-height:48px;height:auto;padding:11px 15px;border-radius:13px;font-size:16px;font-weight:700}
+#view .coach-switch #program{width:100%;padding-right:30px;text-overflow:ellipsis}
+#view .coach-switch .coach-find{display:flex;gap:9px;align-items:center;justify-content:center;background:#102941;color:#fff;border-color:#102941}
+#view .coach-find svg{color:#33f2d0}
+#view .coach-switch .coach-find:hover{background:#16455d}
+#view.signed .coach-switch+.program-bar{margin-top:0;margin-bottom:14px}
+#view .program-tools:empty{display:none}
+#view .program-tools:has(#filter):not(:has([data-act=media])){justify-content:flex-end}
+#view .program-tools #filter:first-child{margin-right:0}
+#view .coach-switch :focus-visible,#view .fb-tabs :focus-visible,#view nav :focus-visible{outline:3px solid #009b88;outline-offset:2px}
+#view .coach-start{max-width:900px;margin:4vh auto 20px;line-height:1.5}
+.coach-start h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.04em;margin:4px 0 20px;line-height:1.12}
+.coach-start small{font-size:12px;letter-spacing:.13em;font-weight:800;color:var(--link)}
+.start-paths{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+#view .start-paths article{margin:0;border-radius:22px;padding:clamp(18px,3vw,32px);box-shadow:0 8px 25px #0925420a}
+#view .start-paths article:first-child{color:white;background:radial-gradient(ellipse at 100% 120%,#12605f,transparent 68%),#0a2035;border-color:transparent}
+#view .start-paths article:first-child :is(h2,p){color:white}
+#view .start-paths article:first-child small{color:#50efd2}
+.start-paths h2{margin:7px 0;font-size:24px;letter-spacing:-.04em}
+#view .start-paths button.primary{background:#33f2d0;color:#07192b;border:none;width:100%;min-height:52px;margin:8px 0 0}
+.try-score{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:20px 4px}
+.program-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#editor .program-fields label{margin:0;min-width:0}
+#editor .program-fields :is(input,select){width:100%;min-width:0;font-size:16px;min-height:48px}
+.program-fields label:has([name=sport]):has(+label[hidden]),.program-fields label:has([name=name]),.program-fields small{grid-column:1/-1}
+.program-fields small{order:1}
+#editor .optional-brand{padding:12px 14px;background:var(--secondary);border-radius:14px;margin-top:16px}
+.optional-brand summary{cursor:pointer;font-weight:700;padding:6px 0}
+#editor .create-intro{margin:6px 0 16px;font-size:15px;line-height:1.45}
+#editor form:has(.optional-brand)>button{width:100%;background:#126554;color:white;min-height:52px}
+.coach-steps{margin:16px 0;padding:18px;border-radius:16px;background:var(--secondary)}
+.coach-steps h3{margin:0}
+#view .fb .fb-game.found-game{outline:3px solid #00a592;outline-offset:2px}
+#view .fb .fb-tabs,#view .workspace>nav{border-radius:17px;box-shadow:0 3px 16px #07192b0a}
+#view :is(.fb-tabs,nav) button{min-height:48px;touch-action:manipulation}
+#view .workspace>nav button[aria-current=page]{background:#102941;color:white}
+#view .workspace>nav button[aria-current=page] svg{color:#44ebcc}
+.dark #view .workspace>nav button[aria-current=page]{background:#98f2d2;color:#06243a}
+.dark #view .workspace>nav button[aria-current=page] svg{color:inherit}
+@media(min-width:621px) and (max-width:940px){
+ #view .workspace>nav:not(.expanded),#view .workspace>nav.expanded{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+ #view .workspace>nav:not(.expanded) button[data-act=nav]:nth-of-type(n+4){display:flex!important}
+ #view .workspace>nav button[data-act=nav]{min-width:0;justify-content:center;flex-direction:column;gap:3px;padding:7px 3px;overflow-wrap:anywhere}
+ #view .workspace>nav .nav-toggle{display:none}
+}
+@media(max-width:620px){
+ #view .coach-switch{grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0}
+ #view .coach-switch :is(button,#program){padding:10px;font-size:15px}
+ #view .coach-switch .coach-find{grid-column:1/-1}
+ #view .coach-start{margin-top:18px}
+ .start-paths,.program-fields{grid-template-columns:minmax(0,1fr)}
+ .try-score button{width:100%}
+ #view .workspace>nav button{flex-direction:column;overflow-wrap:anywhere}
+}
+.coach-large #view .coach-switch :is(button,#program),.coach-large #view .coach-start button{min-height:56px;font-size:18px}
