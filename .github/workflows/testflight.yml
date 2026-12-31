@@ -22,7 +22,7 @@ defaults:
 jobs:
   rehearsal:
     if: github.ref == 'refs/heads/main' && github.repository == 'CoachCDubb/CoachIQIQ' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -47,7 +47,7 @@ jobs:
     needs: rehearsal
     if: inputs.mode == 'sign-only' || inputs.mode == 'upload'
     environment: testflight
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
