@@ -15,10 +15,10 @@ export function openFootball({db,uid,ref,game,p}){
  stop=onSnapshot(target,{includeMetadataChanges:true},s=>{
   if(closed||s.metadata.hasPendingWrites)return;
   cached=s.metadata.fromCache;
-  if(cached&&!latest)return;
+  if(cached&&!latest){if(!navigator.onLine)view.fail('Connect to the internet to load GameDay.');return;}
   try{
    const d=s.data();
-   latest=d?{...d,log:d.plays.map(x=>JSON.parse(x))}:{version:0,log:[],crew:[p.owner,p.owner,p.owner]};
+   latest=d?{...d,log:d.plays}:{version:0,log:[],crew:[p.owner,p.owner,p.owner]};
    if(d){
     const state=replay(latest.log);
     if(state.turn!==d.turn||state.scores[0]!==d.us||state.scores[1]!==d.them)throw Error();
@@ -27,7 +27,7 @@ export function openFootball({db,uid,ref,game,p}){
   }catch{latest=null;view.fail('Play log needs review. Close GameDay and contact the head coach.');}
  },()=>{latest=null;view.fail('Game unavailable. Close and check your program access.');});
  async function save({log,crew,version,final}){
-  const state=replay(log),plays=log.map(e=>JSON.stringify(e));
+  const state=replay(log),plays=log;
   if(plays.length>1200)throw Error('Play log full. Review and finish the game.');
   const [us,them]=state.scores;
   const next=await runTransaction(db,async tx=>{

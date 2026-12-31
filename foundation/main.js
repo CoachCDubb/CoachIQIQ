@@ -434,6 +434,7 @@ function workspace(user){
  }
  function choose(next){
   if(active?.id!==next?.id)clear();
+  if(next?.data().sport==='football'&&JSON.stringify(next.data().staff)!==JSON.stringify(active?.data().staff))closeGrid?.();
   if(next?.data().sport==='football'&&JSON.stringify(next.data().staff?.[uid])!==JSON.stringify(active?.data().staff?.[uid])){
    closeGrid?.();football.reset();dialog.close();
   }

@@ -190,6 +190,13 @@ service cloud.firestore {
         function scheduled() { return /databases/$(database)/documents/programs/$(program)/games/$(game); }
         function staff() { return programMember() && parent().get('sport','basketball') == 'football'; }
         function head() { return request.auth.uid == parent().owner; }
+        function validPlay(e) {
+          return e is map && e.keys().hasOnly(['type','side','kick','spot','reset','distance','down','scores','yards','td','onside','rule','note','clock'])
+            && e.get('note','') is string && e.get('note','').size()<=100
+            && e.get('clock','') is string && e.get('clock','').size()<=5
+            && (head() || (e.type in ['Run','Complete','Incomplete','Sack','Interception','Fumble lost','Punt','Missed FG','Field goal','Safety','Penalty','Timeout','Kickoff','OT possession','PAT good','PAT missed','Two good','Two failed','Return for two','No try']
+              && !('scores' in e)));
+        }
         function validBoard() {
           let d=request.resource.data;
           let g=getAfter(scheduled()).data;
@@ -198,14 +205,14 @@ service cloud.firestore {
             && d.crew is list && d.crew.size()==3 && d.crew.toSet().hasOnly(parent().members)
             && d.turn is int && d.turn in [0,1,2]
             && d.plays is list && d.plays.size()>0 && d.plays.size()<=1200
-            && d.plays[d.plays.size()-1] is string && d.plays[d.plays.size()-1].size()<=600
+            && validPlay(d.plays[d.plays.size()-1])
             && d.us is int && d.them is int && d.us>=0 && d.them>=0 && d.us<=999 && d.them<=999
             && ((d.final==false && g.us==null) || (d.final==true && head() && d.us==g.us && d.them==g.them));
         }
         function assignedPlay() {
           let prev=resource.data;
           let d=request.resource.data;
-          return request.auth.uid == prev.crew[prev.turn] && d.crew==prev.crew
+          return parent().get('staff',{}).get(request.auth.uid,{}).get('role','Read only') != 'Read only' && request.auth.uid == prev.crew[prev.turn] && d.crew==prev.crew
             && d.plays.size()==prev.plays.size()+1 && d.plays==prev.plays.concat([d.plays[prev.plays.size()]]);
         }
         allow get: if staff();

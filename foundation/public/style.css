@@ -2674,3 +2674,16 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd :is(.gd-bar,.gd-board,.gd-board *,.gd-bar *){background:white;color:black!important;position:static}
  .gd-line,.gd tr{break-inside:avoid}
 }
+.gd-board .gd-game{color:#c8ddf0;display:block;letter-spacing:1px;margin-bottom:8px}
+.gd-board .gd-defense{color:#ffda95}
+@media print{.gd-board .gd-game{color:black}}
+@media print{
+ .gd .gd-bar{padding:0;font-size:14px}
+ .gd .gd-board,.gd .gd-body{padding:6px}
+ .gd .gd-score strong{font-size:24px}
+ .gd .gd-score h2{font-size:16px}
+ .gd :is(td,th){padding:5px;font-size:12px}
+ .gd .gd-line,.gd p{font-size:12px;padding:4px;margin:3px 0}
+ .gd .gd-line small{font-size:11px}
+ .gd h3{break-after:avoid}
+}
