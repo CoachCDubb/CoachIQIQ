@@ -2832,8 +2832,8 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd .gd-turn b{color:var(--gd-ink)}
  .gd .gd-turn b:before{content:'';display:inline-block;width:9px;height:9px;border-radius:100%;margin-right:9px;background:var(--gd-em)}
  .gd .gd-body>.gd-row:not(.gd-nav) button.gd-main{background:#1552ae;border:1px solid #0a459a;box-shadow:0 3px 0 #103d82}
- .gd .gd-body>.gd-row button[data-g=Incomplete]{background:#294766}
- .gd .gd-body>.gd-row button[data-g=Sack]{background:#693a28;border-color:#693a28;box-shadow:0 3px 0 #40281e}
+ .gd .gd-body>.gd-row button.gd-main[data-g=Incomplete]{background:#294766}
+ .gd .gd-body>.gd-row button.gd-main[data-g=Sack]{background:#693a28;border-color:#693a28;box-shadow:0 3px 0 #40281e}
  .gd .gi-score{background:#102941;color:white;padding:10px;border-radius:12px}
  .gd .gi-value{border-top:3px solid var(--gd-em);padding:13px}
  .gd .gi-value strong{font-size:clamp(24px,3.2vw,32px);letter-spacing:-.04em}
@@ -3353,3 +3353,42 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
  #view .workspace>nav button{flex-direction:column;overflow-wrap:anywhere}
 }
 .coach-large #view .coach-switch :is(button,#program),.coach-large #view .coach-start button{min-height:56px;font-size:18px}
+
+/* Football • sideline controls */
+@media screen {
+ .fb .fb-pending{background:var(--gd-panel,#fff);color:var(--gd-ink,#102841);padding:0 16px 12px;border-radius:16px;margin:14px 0}
+ .dark .fb .fb-pending{background:#11263e;color:#f4f8ff}
+ .fb .fb-pending summary{cursor:pointer;font-weight:750;padding:16px 0}
+ .fb .fb-next [data-act=fb-live]{min-height:56px;font-size:18px}
+ .gd .gd-key,.gd .gd-recent,.gd-sheet .gd-presets,.gd-sheet .gd-splits{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+ .gd .gd-key{font-size:14px;gap:6px 18px;margin-top:9px;color:#deebfa}
+ .gd .gd-key span{color:#deebfa}
+ .gd .gd-key span:before{content:"";display:inline-block;width:4px;height:1em;vertical-align:-2px;background:#53caff;border-radius:1px;margin-right:7px}
+ .gd .gd-key span+span:before{background:#ffdc3e}
+ .gd .gd-key b{margin-left:auto}
+ .gd .gd-board [data-spot]{cursor:crosshair;touch-action:manipulation}
+ .gd .gd-body>.gd-row:has([data-g=Run]),.gd .gd-body>.gd-row:has([data-g=Punt]),.gd .gd-body>.gd-row:has([data-g=Safety]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ .gd .gd-body>.gd-row:has([data-g=Run]) button{min-height:70px;font-size:clamp(16px,2.2vw,21px);padding:8px 4px}
+ .gd .gd-body>.gd-row button.gd-main[data-g=Run]{background:#086453;border-color:#075247;box-shadow:0 3px #043c35}
+ .gd .gd-recent{margin:14px 0 0;padding:10px;background:var(--gd-panel);border:1px solid var(--gd-line);border-radius:14px}
+ .gd .gd-recent b{color:var(--gd-sub);font-size:14px;margin-inline:6px}
+ .gd .gd-recent button{flex:1 1 auto;padding:6px;min-height:46px;font-size:15px}
+ .gd .gd-recent .gain{color:#054c3d;background:#dcf8ef;border-color:#a0dfce}
+ .gd .gd-recent .loss{color:#832e0b;background:#fff1df;border-color:#edc5a2}
+ .gd-sheet .gd-presets button{flex:1 1 auto;font-size:16px;min-height:48px;padding:6px}
+ .gd-sheet .gd-presets button[aria-pressed=true]{background:#123e71;color:white;border-color:#68c8ff}
+ .gd-sheet .gd-next,.gd-sheet .gd-final,.gd-sheet .gd-place .gd-outcome{background:#0b2642;color:#abffe2;border-radius:12px;font-weight:800;font-size:19px;padding:14px;text-align:center;overflow-wrap:anywhere}
+ .gd-sheet .gd-splits{margin-top:10px}
+ .gd-sheet .gd-splits span{flex:1 1 66px;text-align:center;padding:8px;background:var(--gd-panel);color:var(--gd-sub);border-radius:10px}
+ .gd-sheet .gd-splits b{display:block;color:var(--gd-ink);font-size:18px}
+ .gd .gd-nav:has(>:last-child:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media screen and (max-width:620px){
+ .gd .gd-body>.gd-row:has([data-g=Run]),.gd .gd-body>.gd-row:has([data-g=Punt]),.gd .gd-body>.gd-row:has([data-g=Safety]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gd .gd-nav:has(>:last-child:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .gd .gd-key{justify-content:center}
+ .gd .gd-key b{width:100%}
+ .gd .gd-recent b{width:100%}
+ .gd .gd-board{padding:10px}
+ .gd .gd-body{padding:8px}
+}

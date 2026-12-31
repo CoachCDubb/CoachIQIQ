@@ -355,6 +355,9 @@ with sync_playwright() as pw:
     grid.locator('[name=crew1]').select_option(label='Coach Gray')
     grid.locator('form button.gd-main').tap()
     football.tap('[data-g=Kickoff]')
+    grid.locator('[data-at="20"]').tap()
+    expect(grid.locator('.gd-next')).to_contain_text('Own 20')
+    grid.locator('[data-at="25"]').tap()
     grid.locator('[name=td]').check()
     grid.locator('[name=onside]').check()
     grid.locator('form button.gd-main').tap()
@@ -368,6 +371,8 @@ with sync_playwright() as pw:
     expect(grid.locator('[name=gaSet]')).to_have_value('Falcon Wing')
     grid.locator('.ga-call summary').tap()
     grid.locator('[name=gaGroup]').fill('11')
+    grid.locator('[data-end="35"]').tap()
+    expect(grid.locator('.gd-outcome')).to_contain_text('1st & 10')
     grid.locator('[name=yard]').fill('35')
     expect(grid.locator('.gd-outcome')).to_contain_text('+10 yd')
     grid.locator('[name=runner]').fill('4')
@@ -412,6 +417,7 @@ with sync_playwright() as pw:
     expect(football.locator('.ga-bar')).to_contain_text('11 personnel')
     football.tap('[data-ga=close]')
     football.tap('[data-g=Players]')
+    expect(football.locator('[data-spot]')).to_have_count(0)
     expect(football.locator('.gd-table')).to_contain_text('Test')
     football.tap('[data-g=team1]')
     expect(football.locator('.gd-table').first).to_contain_text('#12')
@@ -440,6 +446,7 @@ with sync_playwright() as pw:
     expect(partner.locator('.gi-score')).to_contain_text('10 Silver Bay')
     expect(partner.locator('.gi-half')).to_contain_text('Silver Bay 7')
     football.tap('[data-g=finish]')
+    expect(grid.locator('.gd-splits')).to_contain_text('Q3')
     grid.locator('form button.gd-main').tap()
     expect(partner.locator('.gi-score')).to_contain_text('Final')
     expect(partner.locator('.gi-half')).to_contain_text('Silver Bay 7')
@@ -1302,7 +1309,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 31C')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 33B')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1322,7 +1329,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 31C\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 33B\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))

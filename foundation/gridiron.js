@@ -12,7 +12,7 @@ function whole(n,min,max){check(Number.isInteger(n)&&n>=min&&n<=max,'Enter a who
 export function replay(log){
  check(Array.isArray(log)&&log.length>0&&log[0]?.type==='Start','Choose the first possession.');
  const scores=[0,0],drives=[],history=[],quarters=[];
- const stats=[0,1].map(()=>({yards:0,rush:0,pass:0,sacks:0,attempts:0,completions:0,plays:0,first:0,third:0,converted:0,lost:0}));
+ const stats=[0,1].map(()=>({yards:0,rush:0,pass:0,sacks:0,attempts:0,completions:0,plays:0,first:0,third:0,converted:0,fourth:0,fourthMade:0,sackYards:0,lost:0}));
  let side,ball,line,down,q=1,phase='Start',drive,clock='';
  const state=()=>({side,ball,line,down,q,phase,clock,turn:phase==='Play'?side:2});
  function first(){down=1;line=Math.min(100,ball+10);}
@@ -41,10 +41,11 @@ export function replay(log){
    const success=ball+gain>=line;
    drive.plays++;drive.yards+=gain;a.plays++;a.yards+=gain;
    if(kind==='Run')a.rush+=gain;
-   if(kind==='Sack')a.sacks++;
+   if(kind==='Sack'){a.sacks++;a.sackYards+=gain;}
    if(['Complete','Incomplete','Interception'].includes(kind))a.attempts++;
    if(kind==='Complete'){a.completions++;a.pass+=gain;}
    if(down===3){a.third++;if(success&&!flips.includes(kind))a.converted++;}
+   if(down===4){a.fourth++;if(success&&!flips.includes(kind))a.fourthMade++;}
    ball+=gain;
    detail=(gain>0?'+':'')+gain+' yd';
   }
@@ -104,7 +105,15 @@ export function replay(log){
    }
   }else if(t==='Timeout'){check(e.side===0||e.side===1);}
   else throw Error('This play does not match the current game situation.');
-  history.push({before,after:state(),scores:[...scores],type:t,detail,note:e.note,driveNo,team:t==='Timeout'?e.side:before.side??side});
+  history.push({index,before,after:state(),scores:[...scores],type:t,detail,note:e.note,driveNo,team:t==='Timeout'?e.side:['Kickoff','Correction','Period'].includes(t)?side:before.side??side});
  }
  return {...state(),scores,drives,history,quarters,stats};
+}
+
+// Count charges only. Rules for remaining timeouts vary by competition.
+export function timeoutsUsed(s){
+ const first=s.q>4?s.q:s.q>2?3:1;
+ const used=[0,0];
+ for(const h of s.history)if(h.type==='Timeout'&&h.before.q>=first)used[h.team]++;
+ return used;
 }

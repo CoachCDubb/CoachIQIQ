@@ -284,3 +284,43 @@ test('self-scout game count includes games in which the less common choice was u
  const rows=[...fixtures('first',1,run(10),run(10),run(10),run(10)),...fixtures('second',2,inc)];
  assert.equal(scoutSignals(rows,0,false)[0].games,2);
 });
+
+import {timeoutsUsed} from './gridiron.js';
+test('both directions agree on fourth down, sacks and takeaways',()=>{
+ for(const side of [0,1]){
+  const log=[{...start,side},inc,inc,inc,run(10),{type:'Sack',yards:-7},inc,inc,{type:'Interception',spot:40},inc,inc,inc,run(8)];
+  const s=replay(log),a=s.stats[side],b=s.stats[1-side];
+  assert.deepEqual([a.fourthMade,a.fourth,a.lost,a.sackYards],[1,2,1,-7]);
+  assert.equal(a.yards,a.rush+a.pass+a.sackYards);
+  assert.deepEqual([b.fourthMade,b.fourth,s.side,s.ball],[0,1,side,52]);
+  assert.equal(s.history.every((h,i)=>h.index===i),true);
+ }
+});
+test('charge timeouts to the requested team, reset at halftime and each overtime',()=>{
+ const a={type:'Timeout',side:0},b={...a,side:1},period={type:'Period'};
+ const first=[a,period,a,b],second=[...first,period,b,period,b];
+ assert.deepEqual(timeoutsUsed(game(...first)),[2,1]);
+ assert.deepEqual(timeoutsUsed(game(...second)),[0,2]);
+ assert.deepEqual(timeoutsUsed(game(...second,period,a)),[1,0]);
+ assert.deepEqual(timeoutsUsed(game(...second,period,a,period)),[0,0]);
+});
+test('overtime snaps and special teams stay out of second half filters',()=>{
+ const period={type:'Period'};
+ const log=[start,period,period,run(2),period,run(4),{...period,reset:true,side:0},{type:'OT possession',spot:75},run(25),{type:'PAT missed'}];
+ const s=replay(log),rows=rowsFor(log,s);
+ assert.deepEqual(sample(rows,0,'Second half').map(r=>r.gain),[2,4]);
+ assert.deepEqual(sample(rows,0,'Overtime').map(r=>r.gain),[25]);
+ assert.equal(kicks(log,s,0,'Second half').patMiss,0);
+ assert.equal(kicks(log,s,0,'Overtime').patMiss,1);
+});
+test('a recovered onside kick changes the drive owner without a return',()=>{
+ const log=[{...start,kick:true},{type:'Kickoff',onside:true,spot:46,credit:{kicker:'7'}}];
+ const s=replay(log);
+ assert.deepEqual([s.history[1].team,s.side,s.ball],[1,1,46]);
+ assert.equal(boxScore(log,s).teams[0].length,0);
+ assert.equal(kicks(log,s,0,'Game').starts.length,0);
+});
+test('a penalty without a snap does not manufacture a red zone opportunity',()=>{
+ const s=game(run(55),{type:'Penalty',rule:'Replay down',spot:70},inc);
+ assert.equal(redZone(s,0,'Game').n,0);
+});

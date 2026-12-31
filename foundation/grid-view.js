@@ -6,9 +6,9 @@ import {coachBoard} from './grid-coach.js';
 import {tagsForm,readTags} from './grid-intel.js';
 import {slots,boxScore} from './grid-players.js';
 import {bindPlayers,creditsText,boxView,playerDetail} from './grid-box.js';
-import {fromField,spotInput,bindSpot} from './grid-spot.js';
+import {spotPreview,fromField,spotInput,bindSpot} from './grid-spot.js';
 import {footballRoles} from './football.js';
-import {replay,spot,series,period,roles,snaps,tries,flips} from './gridiron.js';
+import {timeoutsUsed,replay,spot,series,period,roles,snaps,tries,flips} from './gridiron.js';
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const button=(key,label=key,cls='')=>'<button type="button" data-g="'+esc(key)+'" class="'+cls+'">'+esc(label)+'</button>';
 const row=html=>'<div class="gd-row">'+html+'</div>';
@@ -51,7 +51,10 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   if(closed)return;
   if(record&&record.version>data.version)return;
   const changed=record&&record.version!==data.version;
-  if(changed||disconnected){dismiss();notice=busy?'':'Updated · check the latest play.';}
+  if(disconnected||changed){
+   notice=sheet&&!busy?'Entry closed without saving. Check the last play before trying again.':'';
+   dismiss();
+  }
   const previousPlayer=box?.teams[selectedSide][focus];
   record=data;offline=disconnected;
   state=data.log.length?replay(data.log):null;
@@ -72,19 +75,28 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
  }
  function board(){
   const s=state;
-  const caption=s.phase==='Play'?team(0)+' · '+(s.side?'DEFENSE':'OFFENSE'):team(s.side)+' · '+(s.phase==='Kickoff'?'Receiving':s.phase==='Try'?'Conversion':'OT possession');
+  const caption=s.phase==='Play'?team(0)+(s.side?' on DEFENSE · '+team(1)+' ball':' on OFFENSE'):team(s.side)+' · '+(s.phase==='Kickoff'?'Receiving':s.phase==='Try'?'Conversion':'OT possession');
   const score=i=>'<div class="'+(!record.final&&s.side===i?'gd-ball':'')+'"><strong>'+s.scores[i]+'</strong><b>'+team(i)+'</b></div>';
   const pos=v=>s.side?100-v:v;
-  const field=s.phase==='Play'?'<div class="gd-field" '+(canTrack()?'data-spot role="button" tabindex="0" aria-label="Choose end spot"':'')+'><div class="gd-gain" style="left:'+pos(s.line)+'%"></div><div class="gd-scrim" style="left:'+pos(s.ball)+'%"></div>'+[10,20,30,40,50,40,30,20,10].map((v,i)=>'<span style="left:'+(10+i*10)+'%">'+v+'</span>').join('')+'</div>':'';
+  const field=!record.final&&tab==='Track'&&s.phase==='Play'?'<div class="gd-field" '+(canTrack()?'data-spot role="button" tabindex="0" aria-label="Choose end spot"':'')+'><div class="gd-gain" style="left:'+pos(s.line)+'%"></div><div class="gd-scrim" style="left:'+pos(s.ball)+'%"></div>'+[10,20,30,40,50,40,30,20,10].map((v,i)=>'<span style="left:'+(10+i*10)+'%">'+v+'</span>').join('')+'</div>':'';
   return '<div class="gd-board"><small class="gd-game">'+esc([p.name,game.team,game.day].filter(Boolean).join(' · '))+'</small><div class="gd-score">'+score(0)+'<div><small>'+(record.final?'FINAL':period(s.q)+(s.clock?' · Last clock '+esc(s.clock):''))+'</small><h2>'+(record.final?'Game report':esc(summary(s)))+'</h2></div>'+score(1)+'</div>'+
-   (record.final?'':'<div class="gd-banner '+(s.phase!=='Play'?'gd-special':s.side?'gd-defense':'')+'">'+(s.side?'← ':'')+caption+(s.side?'':' →')+'</div>'+field+(field&&canTrack()?'<small class="gd-hint">Tap the new yard line or choose a play below</small>':''))+'</div>';
+   (record.final||tab!=='Track'?'':'<div class="gd-banner '+(s.phase!=='Play'?'gd-special':s.side?'gd-defense':'')+'">'+(s.side?'← ':'')+caption+(s.side?'':' →')+'</div>'+field+(field?'<div class="gd-key"><span>Ball</span><span>'+(s.line===100?'Goal line':'First down · '+spot(s.line))+'</span>'+(canTrack()?'<b>Tap where the play ended</b>':'')+'</div>':''))+'</div>';
  }
  function line(h,edit=true){
-  const i=state.history.indexOf(h),e=record.log[i];
+  const i=h.index,e=record.log[i];
   const extra=[callName(resolveCall(e,h.before.side,calls)),creditsText(e,roster),...Object.values(readTags(e.tags||{}))].filter(Boolean).join(' · ');
   const change=edit&&owner&&!locked()&&slots(e.type,h.before.side).flat().length?button('credit'+i,extra?'Edit players & tags':'Add players & tags'):'';
 
   return '<div class="gd-line"><small>'+period(h.before.q)+' '+esc(h.before.clock)+' · '+team(h.team)+' · '+esc(h.before.phase==='Start'?'Start':summary(h.before))+'</small><b>'+esc(h.type)+' '+esc(h.detail)+'</b>'+esc(h.note||'')+(extra?'<span>'+esc(extra)+'</span>':'')+change+'</div>';
+ }
+ function driveStrip(d){
+  if(!d||d.result!=='In progress'||!d.plays)return '';
+  const recent=state.history.filter(h=>h.driveNo===d.index&&snaps.includes(h.type)).slice(-5);
+  return '<div class="gd-recent"><b>Last plays</b>'+recent.map(h=>{
+   const gain=record.log[h.index].yards||0;
+   return '<button type="button" data-g="review'+h.index+'" class="'+(gain<0?'loss':gain>0?'gain':'')+'">'+
+    (h.type==='Incomplete'?'Incomplete':h.type+' '+(gain>0?'+':'')+gain)+'</button>';
+  }).join('')+'</div>';
  }
  function track(){
   const s=state,last=s.history.at(-1),drive=s.drives.at(-1);
@@ -94,9 +106,9 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
    row(button(s.phase,s.phase==='Kickoff'?'Record kick return':'Start OT possession','gd-main'));
   const halftime=s.q===3&&last.type==='Period'?button('half','Open halftime report','gd-active'):'';
   return halftime+'<div class="gd-turn"><b>'+roles[s.turn]+' · '+esc(person(record.crew[s.turn]))+'</b>'+
-   (drive?'Drive '+drive.index+' · '+drive.plays+' plays · '+drive.yards+' yd':'Opening possession')+'</div>'+
+   (s.phase==='Play'?'Drive '+drive.index+' · '+drive.plays+(drive.plays===1?' play':' plays')+' · '+drive.yards+' yd':s.phase==='Try'?'Choose the conversion result':s.phase==='Kickoff'?'Enter the spot after the kick':'Choose the starting spot')+'</div>'+
    (offline?'':canTrack()?controls:'<p>Following live. '+esc(person(record.crew[s.turn]))+' enters this play.</p>')+
-   (last&&s.history.length>1?line(last):'')+
+   driveStrip(drive)+(last&&s.history.length>1?line(last):'')+
    (owner&&!locked()?row((record.log.length>1?button('undo','Undo last'):'')+button('Correction','Correct game')+button('Period','End period')+button('finish','Finish game')):'');
  }
  function report(){
@@ -108,12 +120,14 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
    return '<div class="gd-line"><b>'+period(h.before.q)+' · '+(h.type==='Correction'?'Correction':team(scorer)+' · '+esc(h.type))+'</b>'+esc(h.note)+'<strong>'+h.scores.join(' – ')+'</strong></div>';
   }).join('');
   const table=items=>'<table><thead><tr><th>Team totals</th><th>'+team(0)+'</th><th>'+team(1)+'</th></tr></thead><tbody>'+items.map(([key,a,b])=>'<tr><th>'+esc(key)+'</th><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table>';
-  const totals=[['Plays','plays'],['Net yards','yards'],['Run yards','rush'],['Pass yards','pass'],['Sacks taken','sacks'],['Completions / attempts',a=>a.completions+' / '+a.attempts],['First downs','first'],['Third downs',a=>a.converted+' / '+a.third],['Giveaways','lost']];
-  return button('analysis','Play effectiveness','gd-active')+table([...s.quarters.map((v,i)=>[period(i+1),...v]),['Score',...s.scores],...totals.map(([n,k])=>[n,...s.stats.map(a=>typeof k==='function'?k(a):a[k])])])+
+  const totals=[['Plays','plays'],['Net yards','yards'],['Run yards','rush'],['Pass yards','pass'],['Sacks taken','sacks'],['Sack yards (net)','sackYards'],['Completions / attempts',a=>a.completions+' / '+a.attempts],['First downs','first'],['Third downs',a=>a.converted+' / '+a.third],['Fourth downs',a=>a.fourthMade+' / '+a.fourth],['Giveaways','lost']];
+  return button('analysis','Play effectiveness','gd-active')+table([...s.quarters.map((v,i)=>[period(i+1),...v]),['Score',...s.scores],['Timeouts used · '+(s.q>4?period(s.q):'this half'),...timeoutsUsed(s)],...totals.map(([n,k])=>[n,...s.stats.map(a=>typeof k==='function'?k(a):a[k])])])+
    '<p>Tracking totals only. Net yards include sacks. Returns, penalty yards and yardage before lost fumbles are excluded. Score corrections apply to the current period.</p><h3>Scoring summary</h3>'+(scoring||'<p>No scores yet.</p>');
  }
  function drives(){
-  return state.drives.slice().reverse().map(d=>'<details><summary>'+d.index+' · '+team(d.side)+' · '+esc(d.result)+'<span>'+period(d.q)+' · '+spot(d.start)+' · '+d.plays+' plays · '+d.yards+' yd</span></summary>'+state.history.filter(h=>h.driveNo===d.index).map(h=>line(h)).join('')+'</details>').join('')+
+  const groups=new Map(state.drives.map(d=>[d.index,[]]));
+  for(const h of state.history)groups.get(h.driveNo)?.push(h);
+  return state.drives.slice().reverse().map(d=>'<details data-fold="drive'+d.index+'"><summary>'+d.index+' · '+team(d.side)+' · '+esc(record.final&&d.result==='In progress'?'End of game':d.result)+'<span>'+period(d.q)+' · '+spot(d.start)+' · '+d.plays+(d.plays===1?' play':' plays')+' · '+d.yards+' yd</span></summary>'+groups.get(d.index).map(h=>line(h)).join('')+'</details>').join('')+
    '<h3>Every entry · latest first</h3>'+state.history.slice().reverse().map(h=>line(h)).join('');
  }
  function players(){
@@ -122,7 +136,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
  }
  function render(){
   if(closed||!record)return;
-  status.textContent=busy?'Saving…':offline?'Offline · entry paused':record.final?'Final':record.version?'Synced · '+record.version:'Connected';
+  status.textContent=busy?'Saving…':offline?'Offline · entry paused':record.final?'Final':record.version?'Synced':'Connected';
   const intro='<p>'+esc(game.day)+' · '+team(0)+' vs '+team(1)+'</p>';
   const note='<div role="status">'+esc(offline?'Reconnect to enter plays. Showing the last confirmed game.':notice)+'</div>';
   if(!state){
@@ -136,17 +150,18 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
    (tab==='Coach'?button('analysis','Play effectiveness','gd-active')+coach.html(record.log,state,roster,record.final,calls):tab==='Track'?track():tab==='Stats'?report():tab==='Drives'?drives():tab==='Players'?players():
     roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>')+
    (tab==='Stats'||tab==='Drives'||tab==='Players'?button('print','Print or save PDF'):'');
+  root.querySelector('.gd-nav .gd-active')?.setAttribute('aria-current','page');
   for(const el of root.querySelectorAll('[data-fold]'))el.open=expanded.has(el.dataset.fold);
   const field=root.querySelector('[data-spot]');
   if(field){
    field.onclick=e=>{
     if(busy)return;
-    const r=field.getBoundingClientRect(),end=fromField((e.clientX-r.left)/r.width,state.side);
+    const r=field.getBoundingClientRect(),end=e.detail===0?state.ball:fromField((e.clientX-r.left)/r.width,state.side);
     const options=['Run','Complete',...(end<=state.ball?['Sack']:[])];
-    const d=form('End spot · '+spot(end),row(options.map(t=>button(t,t,'gd-main')).join('')),null);
+    const d=form('End spot · '+spot(end),'<p>'+team(state.side)+' · '+spotPreview(state,end)+'</p>'+row(options.map(t=>button(t,t,'gd-main')).join('')),null);
     for(const b of d.querySelectorAll('[data-g]:not([data-g=cancel])'))b.onclick=()=>action(b.dataset.g,end);
    };
-   field.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();action('Run');}};
+   field.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();field.click();}};
   }
  }
  function form(title,html,submit,label='Save play'){
@@ -158,7 +173,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
    if(!busy&&(e.target.closest('[data-g=cancel]')||e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)))dismiss();
   };
   d.querySelector('form').onsubmit=e=>{
-   e.preventDefault();if(!submit||busy||locked())return;
+   e.preventDefault();if(sheet!==d||!submit||busy||locked())return;
    const data=Object.fromEntries(new FormData(e.target));
    try{submit(data);}catch(err){d.querySelector('[role=alert]').textContent=err.message;}
   };
@@ -194,6 +209,14 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   if(t.startsWith('focus')){focus=Number(t.slice(5));render();panel.scrollTop=0;return;}
   if(tabs.includes(t)){tab=t;focus=null;notice='';render();panel.scrollTop=0;return;}
   if(t==='print'){window.print();return;}
+  if(t.startsWith('review')){
+   const h=state.history[+t.slice(6)];
+   const d=form('Play review',line(h)+'<p>Next · '+team(h.after.side)+' · '+esc(summary(h.after))+'</p>',null);
+   const edit=d.querySelector('[data-g^=credit]');
+   if(edit)edit.onclick=()=>action(edit.dataset.g);
+   d.querySelector('[data-g=cancel]').textContent='Close';
+   return;
+  }
   if(locked())return;
   const s=state,log=record.log,crew=d=>roles.map((_,i)=>d['crew'+i]);
   const yard=d=>d.half==='opp'?100-Number(d.yard):Number(d.yard);
@@ -223,7 +246,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
   }
   if(t==='undo')return form('Undo last entry?',line(s.history.at(-1),false),()=>commit(log.slice(0,-1)),'Undo');
   if((t==='finish'||t==='Period')&&s.phase==='Try'){notice='Record the try first, or choose No try.';render();return;}
-  if(t==='finish')return form('Confirm final score',team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
+  if(t==='finish')return form('Confirm final score','<div class="gd-final">'+team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'</div><div class="gd-splits">'+s.quarters.map(([a,b],i)=>'<span>'+period(i+1)+'<b>'+a+' – '+b+'</b></span>').join('')+'</div>'+(s.q<4?'<p><strong>Still in '+period(s.q)+'.</strong> If play continues, cancel and choose End period.</p>':'')+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+'<p>This locks the play log and updates your schedule. Review both scores first.</p>',()=>commit(log,record.crew,true),'Lock final');
   const opt=callForm(t,s.side,library,calls,{},log)+'<div class="gd-credit"></div>'+tagsForm(t)+'<details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
   let credits=()=>({});
   let attachment=()=>({});
@@ -233,13 +256,54 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',li
    const a=attachment();
    return commit([...log,{type:t,...e,...(a.link?{call:a.link}:{}),credit:credits(),tags:readTags(d),clock:d.clock||'',note:(d.note||'').trim()}],record.crew,false,a);
   }
-  if(t==='Period')return form('Start '+period(s.q+1),'<label><input name="reset" type="checkbox" '+(s.q===2||s.q>=4?'checked':'')+'> Start a new possession</label>'+sides(1-log[0].side,'Next receiver if changing possession')+'<p>Leave unchecked to carry the down and spot over.</p>',d=>add({reset:!!d.reset,side:+d.side}),'Next period');
-  if(t==='Correction')return form('Correct game',sides(s.side)+yards(s.phase==='Play'?s.ball:25)+row(num('down','Down',s.phase==='Play'?s.down:1,1,4)+num('distance','To go',s.phase==='Play'?s.line-s.ball:10,1,99))+row(num('us',team(0),s.scores[0],0,999)+num('them',team(1),s.scores[1],0,999))+'<p>Resumes scrimmage at this spot. Use Undo for play stats.</p>',d=>add({side:+d.side,spot:yard(d),down:+d.down,distance:+d.distance,scores:[+d.us,+d.them]}),'Apply correction');
-  if(t==='Penalty')return form('Official spot after penalty',yards(s.ball)+select('rule','Ruling',['Replay down','First down','Loss of down'].map(x=>[x,x]))+opt,d=>add({spot:yard(d),rule:d.rule},d));
-  if(t==='Timeout')return form(t,sides(s.side,'Timeout charged to')+opt,d=>add({side:+d.side},d));
+  if(t==='Period'){
+   const d=form('Start '+period(s.q+1),'<label><input name="reset" type="checkbox" '+(s.q===2||s.q>=4?'checked':'')+'> Start a new possession</label>'+sides(1-log[0].side,s.q>=4?'First possession in overtime':'Next receiver if changing possession')+'<p>Leave unchecked to carry the down and spot over.</p>',d=>add({reset:!!d.reset,side:+d.side}),'Next period');
+   const resetBox=d.querySelector('[name=reset]'),side=d.querySelector('[name=side]');
+   resetBox.onchange=()=>{side.parentElement.hidden=!resetBox.checked;};
+   resetBox.onchange();return;
+  }
+  if(t==='Correction')return form('Correct game',(s.phase==='Play'?'':'<p><strong>This skips the pending '+esc(s.phase)+' and starts a new drive.</strong></p>')+sides(s.side)+yards(s.phase==='Play'?s.ball:s.phase==='OT possession'?75:25)+row(num('down','Down',s.phase==='Play'?s.down:1,1,4)+num('distance','To go',s.phase==='Play'?s.line-s.ball:10,1,99))+row(num('us',team(0),s.scores[0],0,999)+num('them',team(1),s.scores[1],0,999))+'<p>Resumes scrimmage at this spot. Use Undo for play stats.</p>',d=>add({side:+d.side,spot:yard(d),down:+d.down,distance:+d.distance,scores:[+d.us,+d.them]}),'Apply correction');
+  if(t==='Penalty'){
+   const options=[-15,-10,-5,5,10,15].filter(n=>s.ball+n>0&&s.ball+n<100);
+   const quick=options.map(n=>'<button type="button" data-delta="'+n+'">'+(n>0?'+':'')+n+'</button>').join('');
+   const penalty=v=>({spot:yard(v),rule:v.rule});
+   const d=form('Official spot after penalty','<p>'+team(s.side)+' · '+summary(s)+'</p><div class="gd-presets">'+quick+'</div>'+yards(s.ball)+
+    select('rule','Ruling',['Replay down','First down','Loss of down'].map(x=>[x,x]))+'<div role="status" class="gd-next"></div>'+opt,v=>add(penalty(v),v));
+   const formNode=d.querySelector('form'),f=formNode.elements;
+   function preview(){
+    const msg=d.querySelector('.gd-next');
+    if(!f.yard.validity.valid){msg.textContent='Enter a yard line from 1 to 50';return;}
+    const v=Object.fromEntries(new FormData(formNode));
+    const next=replay([...log,{type:t,...penalty(v)}]);
+    msg.textContent=(s.side!==next.side?'Turnover on downs · ':'')+names[next.side]+' · '+summary(next);
+   }
+   for(const b of d.querySelectorAll('[data-delta]'))b.onclick=()=>{
+    const n=s.ball+Number(b.dataset.delta);
+    f.half.value=n>50?'opp':'own';f.yard.value=Math.min(n,100-n);preview();
+   };
+   for(const input of [f.yard,f.half,f.rule])input.oninput=preview;
+   preview();return;
+  }
+  if(t==='Timeout')return form(t,'<p>Used '+(s.q>4?'in '+period(s.q):'this half')+' · '+timeoutsUsed(s).map((n,i)=>team(i)+' '+n).join(' · ')+'</p>'+sides(s.side,'Timeout charged to')+opt,d=>add({side:+d.side},d));
   if(flips.includes(t)||['Kickoff','OT possession'].includes(t)){
    const receiving=flips.includes(t)?1-s.side:s.side;
-   return withPlayers(form(t,'<p>Next spot from '+team(receiving)+'’s own goal after the return.</p>'+yards(25)+(t!=='OT possession'?'<label><input type="checkbox" name="td"> Return touchdown</label>':'')+(t==='Kickoff'?'<label><input type="checkbox" name="onside"> Kicking team recovered (use their spot)</label>':'')+opt,d=>add({spot:yard(d),td:!!d.td,onside:!!d.onside},d)));
+   const ot=t==='OT possession';
+   const d=form(t,'<div class="gd-next" role="status"></div><div class="gd-landing">'+yards(ot?75:25)+
+    '<div class="gd-presets">'+(ot?[90,75,50]:[20,25,35,50]).map(n=>'<button type="button" data-at="'+n+'">'+spot(n)+'</button>').join('')+'</div></div>'+
+    (!ot?'<label><input type="checkbox" name="td"> Return touchdown</label>':'')+(t==='Kickoff'?'<label><input type="checkbox" name="onside"> Kicking team recovered (use their spot)</label>':'')+opt,
+    v=>add({spot:v.td?1:yard(v),td:!!v.td,onside:!!v.onside},v));
+   const f=d.querySelector('form').elements;
+   function preview(){
+    const side=f.onside?.checked?1-receiving:receiving;
+    const td=!!f.td?.checked;
+    d.querySelector('.gd-landing').hidden=td;f.yard.disabled=td;
+    const ball=yard({half:f.half.value,yard:f.yard.value});
+    d.querySelector('.gd-next').textContent=td&&f.onside?.checked?'Choose only one result':names[side]+' · '+(td?'Return touchdown':!f.yard.validity.valid?'Enter a yard line from 1 to 50':spot(ball)+' · '+(ball>=90?'1st & goal':'1st & 10'));
+   }
+   for(const b of d.querySelectorAll('[data-at]'))b.onclick=()=>{
+    const n=Number(b.dataset.at);f.half.value=n>50?'opp':'own';f.yard.value=Math.min(n,100-n);preview();
+   };
+   d.addEventListener('input',preview);preview();withPlayers(d);return;
   }
   if(snaps.includes(t)&&t!=='Incomplete'){
    const d=form(t+' · '+summary(s),spotInput+opt,v=>add({yards:read()-s.ball},v));

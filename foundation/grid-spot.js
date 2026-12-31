@@ -18,7 +18,7 @@ export const spotInput='<div class="gd-place"><div class="gd-row"><button type="
  '<div class="gd-field gd-map" role="slider" tabindex="0" aria-label="End of play" aria-valuemin="0" aria-valuemax="100">'+
  [10,20,30,40,50,40,30,20,10].map((n,i)=>'<span style="left:'+(i*10+10)+'%">'+n+'</span>').join('')+
  '<div class="gd-gain"></div><div class="gd-scrim"></div></div><div class="gd-ends"></div>'+
- '<div class="gd-row"><button type="button" data-move="-1">−1</button><button type="button" data-move="1">+1</button><button type="button" data-move="TD">TD</button></div>'+
+ '<div class="gd-presets"></div><div class="gd-row"><button type="button" data-move="-1">−1</button><button type="button" data-move="1">+1</button><button type="button" data-move="TD">TD</button></div>'+
  '<div class="gd-outcome" role="status"></div></div>';
 export function bindSpot(d,s,type,preset){
  const field=d.querySelector('.gd-map'),number=d.querySelector('[name=yard]'),msg=d.querySelector('.gd-outcome');
@@ -40,7 +40,8 @@ export function bindSpot(d,s,type,preset){
    const end=read();marker.hidden=false;marker.style.left=left(end);
    field.setAttribute('aria-valuenow',end);field.setAttribute('aria-valuetext',spot(end));
    msg.textContent=spot(end)+' · '+spotPreview(s,end);
-  }catch(e){msg.textContent=e.message;marker.hidden=true;}
+   for(const b of quick.children)b.setAttribute('aria-pressed',+b.dataset.end===end);
+  }catch(e){for(const b of quick.children)b.setAttribute('aria-pressed','false');msg.textContent=e.message;marker.hidden=true;}
  }
  function set(end){
   half=end>50?'opp':'own';number.value=Math.min(end,100-end);draw();
@@ -57,6 +58,19 @@ export function bindSpot(d,s,type,preset){
   if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
   e.preventDefault();try{move((e.key==='ArrowRight'?1:-1)*(s.side?-1:1));}catch{set(s.ball);}
  };
+ const quick=d.querySelector('.gd-presets');
+ const options=type==='Sack'?[-10,-7,-5,-3,0]:[-5,0,3,5,10];
+ for(const gain of options){
+  const end=s.ball+gain;
+  if(end<=0||end>=100||end===s.line)continue;
+  choice(end,gain===0?'No gain':(gain>0?'+':'')+gain);
+ }
+ if(type!=='Sack'&&s.line<100)choice(s.line,'1st down');
+ function choice(end,label){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=label;b.dataset.end=end;
+  b.onclick=()=>set(end);quick.append(b);
+ }
  set(preset??s.ball);
  return read;
 }

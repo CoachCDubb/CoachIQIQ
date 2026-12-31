@@ -3,7 +3,7 @@ import {snaps,period,spot,series} from './gridiron.js';
 const counted=[...snaps,'Interception','Fumble lost'];
 export const distance=n=>n<=3?'1–3':n<=6?'4–6':'7+';
 export const downs=['','1st','2nd','3rd','4th'];
-export const windows=['Game','First half','Second half','Last 10'];
+export const windows=['Game','First half','Second half','Overtime','Last 10'];
 export const tagOptions={
  formation:['Shotgun','Pistol','Under center','Wildcat','Other'],
  direction:['Left','Middle','Right'],
@@ -47,7 +47,7 @@ export function summarize(rows){
   turnovers:count(r=>r.turnover),sacks:count(r=>r.h.type==='Sack'),
   completions:count(r=>r.h.type==='Complete'),negative:count(r=>r.gain<0)};
 }
-export function inWindow(q,range){return range==='First half'?q<=2:range==='Second half'?q>=3:true;}
+export function inWindow(q,range){return range==='First half'?q<=2:range==='Second half'?q>=3&&q<=4:range==='Overtime'?q>4:true;}
 export function sample(rows,side,range){
  const selected=rows.filter(r=>r.side===side&&inWindow(r.q,range));
  return range==='Last 10'?selected.slice(-10):selected;
@@ -62,7 +62,7 @@ export function redZone(state,side,range){
  for(const h of state.history){
   const s=h.before;
   if(!inWindow(s.q,range)||s.phase!=='Play'||s.side!==side||!h.driveNo)continue;
-  if(![...counted,'Field goal','Missed FG','Punt','Safety','Penalty'].includes(h.type))continue;
+  if(![...counted,'Field goal','Missed FG','Punt','Safety'].includes(h.type))continue;
   if(!trips.has(h.driveNo)&&s.ball<80)continue;
   const trip=trips.get(h.driveNo)||{id:h.driveNo,td:false,fg:false};
   if(h.after.phase==='Try'&&h.after.side===side)trip.td=true;
