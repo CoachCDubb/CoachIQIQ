@@ -1,3 +1,4 @@
+import {programBar} from './coach-shell.js';
 import {footballIcon,ballArt} from './football-art.js';
 import {rulesets,duplicates,availability,positions} from './football.js';
 
@@ -9,10 +10,10 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  const upcoming=future[0],finals=shown.filter(g=>g.us!=null);
  const record=[finals.filter(g=>g.us>g.them).length,finals.filter(g=>g.us<g.them).length,finals.filter(g=>g.us===g.them).length];
  const dateText=g=>new Date(g.day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
- const game=g=>`<div class="fb-game"><div><small>${safe(g.team)} · ${safe(g.site)}</small><h3>${safe(g.opponent)}</h3>${safe(dateText(g))} · ${g.time?safe(new Date(g.day+'T'+g.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'Kickoff TBD'}</div>
+ const game=g=>`<div class="fb-game" data-match-id="${safe(g.id)}"><div><small>${safe(g.team)} · ${safe(g.site)}</small><h3>${safe(g.opponent)}</h3>${safe(dateText(g))} · ${g.time?safe(new Date(g.day+'T'+g.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'Kickoff TBD'}</div>
  ${g.us!=null?'<strong>Final · '+(g.us===g.them?'Tie':g.us>g.them?'Won':'Lost')+' '+safe(g.us)+'–'+safe(g.them)+'</strong>':''}
  <div class="fb-actions">${btn(g.us==null?'GameDay':'Game report','fb-live',g.id,g.us==null?'primary':'')}${page==='Schedule'?(can('results')?btn(g.us==null?'Enter final':'Edit score','fb-score',g.id):'')+(can('schedule')&&g.us==null?btn('Edit game','fb-edit',g.id):'')+(head?btn('Remove','fb-remove',g.id):''):''}</div></div>`;
- let html=`<div class="fb"><div class="fb-switch"><select aria-label="Switch program" id="program">${menu}</select>${btn('+ Program','new')}</div>
+ let html=`<div class="fb">${programBar(menu,btn)}
  <div class="fb-banner ${page==='Home'?'stadium':''}">${cover?'<button type="button" class="show-photo team-frame" aria-label="View full team photo"><img class="fb-photo" src="'+cover+'" alt=""></button>':''}
  ${page==='Home'&&!cover?ballArt:''}<div class="fb-mark">${badge}</div><div><small>FOOTBALL &nbsp; / &nbsp; ${safe(p.season)}</small><h1>${safe(p.name)}</h1>${safe(role)} · ${safe(p.ruleset)}</div></div>
  <div class="fb-tabs" role="navigation" aria-label="Football">${tabs.map(t=>tab(t).replace('>',()=> '>'+footballIcon(t))).join('')}</div>
@@ -21,7 +22,8 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  if(!team&&['Home','Roster','Depth chart','Playbook','Analytics','Coordinator','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
  if(page==='Home'){
   html+='<div class="fb-grid"><div class="fb-card fb-next"><small>NEXT GAME</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2 class="fb-record">'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
-  html+='<h3>Quick actions</h3><div class="fb-actions">'+tab('Analytics','Play effectiveness')+(can('viewRoster')?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
+  if(head&&!error&&!shown.length)html+='<div class="coach-steps"><h3>Get ready for your first game</h3><p>Start with your players. Set starters and backups in Depth chart, then use Playbook to draw your first play.</p>'+tab('Roster','1 · Roster')+tab('Depth chart','2 · Depth chart')+tab('Playbook','3 · Playbook')+'</div>';
+  html+='<h3>Quick actions</h3><div class="fb-actions">'+tab('Analytics','Play effectiveness')+(can('viewRoster')&&!(head&&!error&&!shown.length)?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
  }
  if(page==='Schedule'){
   if(can('schedule'))html+='<div class="fb-actions">'+btn('Add game','fb-game','','primary')+btn('Import schedule','fb-schedule')+'</div>';

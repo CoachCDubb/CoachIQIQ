@@ -55,7 +55,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
  const modal=document.createElement('dialog');
  modal.className='game-finder';
  modal.setAttribute('aria-label','Find a game');
- modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Try a team, tomorrow, 3/14 or a task" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
+ modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game or tool</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Try a team, tomorrow, 3/14 or a task" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
  modal.querySelector('small').textContent=program+' · All teams';
  const input=modal.querySelector('input'),list=modal.querySelector('.finder-results');
  modal.querySelector('button').onclick=()=>modal.close();
@@ -67,7 +67,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
   shortcuts.replaceChildren();
   const tools=links().filter(([label,act,id,hints])=>input.value.trim()?
    words.length>0&&words.every(word=>(label+' '+hints).toLowerCase().includes(word)):
-   ['Players','Scouting','Practice','Settings','Device checks'].includes(label));
+   ['Players','Scouting','Practice','Settings','Device checks','Roster','Depth chart','Playbook','Schedule'].includes(label));
   for(const [label,act,id] of tools){
    const jump=document.createElement('button');jump.textContent=label;
    jump.onclick=()=>{modal.close();go(act,id);};shortcuts.append(jump);

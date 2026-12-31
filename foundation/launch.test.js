@@ -319,3 +319,24 @@ test('comparison markers distinguish programs, games, browser storage and observ
  await assert.rejects(tags({getItem(){return null},setItem(){}}));
  assert.equal(stationStatus({data:{revision:1},pending:[]},true,1,{plan:1,revision:1,final:true}),'Game already posted');
 });
+
+import {footballLinks,programBar,firstVisit} from './coach-shell.js';
+test('coach shortcuts respect sport, membership and current staff rights',()=>{
+ const p={sport:'football',owner:'a',teams:['Varsity'],members:['a','b'],staff:{b:{role:'Read only'}}};
+ const labels=uid=>footballLinks(p,uid).map(row=>row[0]);
+ assert.deepEqual(labels('stranger'),[]);
+ assert.ok(labels('a').includes('Playbook'));
+ assert.ok(labels('a').includes('Import schedule'));
+ assert.ok(labels('b').includes('Schedule'));
+ for(const label of ['Playbook','Depth chart','Roster','Import schedule','Branding & rules'])assert.ok(!labels('b').includes(label));
+ p.members.pop();
+ assert.deepEqual(labels('b'),[]);
+ assert.deepEqual(footballLinks({...p,sport:'basketball'},'a'),[]);
+});
+test('program entry gives staff a separate path and one create action',()=>{
+ const btn=(label,action)=>'['+action+']';
+ assert.equal(firstVisit(btn).split('[new]').length,2);
+ assert.match(firstVisit(btn),/invitation link/);
+ assert.match(programBar('',btn),/Switch program/);
+ assert.match(programBar('',btn),/Find game or tool/);
+});

@@ -28,7 +28,7 @@ const leadTip='The program owner opens an unused scheduled game online. Tap Two 
 export function setupSteps({member=false,owner=false,teams=false,games=false}={}){
  if(!member)return [
   ['Join a staff','Open the private link from your head coach. Sign in with the invited email and request access. Wait for approval.'],
-  ['Start a program','Head coach? Sign in and choose + Program. Enter the school, season and first team. Check for an existing program first.'],
+  ['Start a program','Head coach? Choose Create program on your first visit, or + Program above your team banner. Check for an existing program first. Choose a sport, enter the school and season, then add a level like Varsity.'],
   ['Keep stats for one game',direct()?joinTip:'Stay signed out. Choose Pair iPad and show the code to your coach.']];
  const steps=[];
  if(owner&&!teams)steps.push(['Add your first team','Start with one level, such as Varsity. You can add the others later.','team','Add a team']);
