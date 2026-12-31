@@ -27,14 +27,24 @@ export function duplicates(players){
  }
  return [...numbers];
 }
-export function rosterPreview(rows,saved){
- let headers,first,last,indexes;
+const positionUnits={
+ offense:['QB','RB','FB','HB','WR','TE','OL','LT','RT','OT','OG','C','LG','RG','G','T','H','ATH-O'],
+ defense:['DL','DE','DT','NT','LB','MLB','ILB','OLB','DB','CB','S','FS','SS','EDGE','SAF','ATH-D'],
+ special:['K','P','KR','PR','LS','PK','KOS','HOLDER']
+};
+export function positions(p){
+ return [...new Set([p.offense,p.defense,p.special].flatMap(x=>(x||'').split(/[,;\/|]+/).map(t=>clean(t).toUpperCase())).filter(Boolean))];
+}
+export function rosterPreview(rows,saved,team){
+ let headers,first,last,indexes,position,level;
  const start=rows.findIndex(row=>{
   headers=row.map(x=>key(x).replace(/[^a-z0-9#]/g,'').replace('jersey#','jersey'));
   first=headers.findIndex(x=>['first','firstname'].includes(x));
   last=headers.findIndex(x=>['last','lastname'].includes(x));
+  position=headers.findIndex(x=>['position','pos','positions'].includes(x));
+  level=headers.findIndex(x=>['team','level','squad'].includes(x));
   indexes=aliases.map(names=>headers.findIndex(h=>names.includes(h)));
-  return (indexes[0]>=0||first>=0&&last>=0)&&indexes.slice(1).some(i=>i>=0);
+  return (indexes[0]>=0||first>=0&&last>=0)&&(position>=0||indexes.slice(1).some(i=>i>=0));
  });
  if(start<0)throw Error('Include a Name column and another heading such as Number. Try the football template.');
  const added=[],skipped=[];
@@ -43,6 +53,14 @@ export function rosterPreview(rows,saved){
   if(!row.some(x=>clean(x)))return;
   try{
    const values=Object.fromEntries(columns.map((c,j)=>[c,row[indexes[j]]]));
+   if(team&&level>=0&&clean(row[level])&&key(row[level])!==key(team))throw Error('Use one team per sheet. Select '+team+' players only.');
+   if(position>=0&&clean(row[position])){
+    for(const code of positions({offense:clean(row[position])})){
+     const unit=Object.keys(positionUnits).find(k=>positionUnits[k].includes(code));
+     if(!unit)throw Error('Put '+code+' under Offense, Defense or Special teams in the template.');
+     values[unit]=[...new Set([clean(values[unit]),code].filter(Boolean))].join(' / ');
+    }
+   }
    if(indexes[0]<0)values.name=[row[first],row[last]].map(clean).join(' ');
    const p=player(values),prev=existing.get(key(p.name));
    if(prev){

@@ -359,6 +359,7 @@ function workspace(user){
   const state=connection(status,navigator.onLine);
   const note=el('network-note');
   if(!note)return;
+  if(active?.data().sport==='football'&&!navigator.onLine)state.note='Reconnect to load your roster and save changes.';
   note.hidden=!state.note;
   note.querySelector('strong').textContent=state.label;
   note.querySelector('span').textContent=state.note;
@@ -555,8 +556,8 @@ function workspace(user){
    html+=`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
    ${cover?'<img alt="" class="team-photo" src="'+cover+'"><button type="button" class="show-photo" aria-label="View full team photo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>':''}
    <div class="crest" style="--school:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#36be99'}">${badge}</div>
-   <div class="program-name"><small>${filter?safe(filter)+' · ':''}${safe(p.season||'Season not set')} · ${safe(role)}</small>
-   <h1>${safe(p.name)}</h1>${club.motto?'<div class="club-motto">'+safe(club.motto)+'</div>':''}<select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
+   <div class="program-name"><small>${all.length>1?'Basketball · ':''}${filter?safe(filter)+' · ':''}${safe(p.season||'Season not set')} · ${safe(role)}</small>
+   <h1>${safe(p.name)}</h1>${club.motto?'<div class="club-motto">'+safe(club.motto)+'</div>':''}${all.length>1?'<small>Switch program ▾</small>':''}<select aria-label="Switch program" id="program" ${all.length===1?'disabled':''}>${menu}</select></div>
    <div class="program-tools">${head&&page==='Home'?btn('Photos & logos','media'):''}${btn('Find game or tool','find')}${schedule&&teams.length?teamFilter+(can('schedule')?btn('+ Game','game','','primary'):''):''}</div></div>
    <div id="local-queue" class="launch-note" role="status" hidden></div>
    <div id="network-note" class="launch-note" role="status" hidden><div><strong></strong> <span></span></div>${btn('Retry','retry-list')}</div>
@@ -882,7 +883,7 @@ function workspace(user){
    if(act==='dismiss'){notice='';draw();return;}
    if(act==='retry-list'){
     if(!active)return;
-    subs.forEach(stop=>stop());subs=[];
+    football.reset();subs.forEach(stop=>stop());subs=[];
     choose(active);return;
    }
    if(act==='staff-game'){
@@ -1215,6 +1216,7 @@ function workspace(user){
   track('programs',s);
   const initialServer=!confirmed&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
   if(!initialServer&&!s.docChanges().length&&all.length&&subs.length){
+   all=s.docs;
    if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites)enforceAccess();
    return;
   }

@@ -111,11 +111,11 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
    const number=dialog.querySelector('[name=number]');
    number.oninput=()=>{dialog.querySelector('.fb-jersey').textContent=number.value&&players.some(x=>x!==record&&x.number&&+x.number===+number.value)?'Another player wears this number. Save only if shared.':'';};number.oninput();
   }
-  if(act==='fb-import')return edit('Import · '+team,source+'<p>Include Name and Number headings. Use separate Offense, Defense and Special teams columns. Existing players stay unchanged.</p>',async values=>{
+  if(act==='fb-import')return edit('Import · '+team,source+'<p>Use one team per sheet with Name and Number headings. Use separate Offense, Defense and Special teams columns. Existing players stay unchanged.</p>',async values=>{
    const sheets=(await extract(file(values))).filter(s=>s.rows.length);current();
    if(!sheets.length)throw Error('No readable rows. Paste a table with headings or use the template.');
    function preview(sheet){
-    const {added,skipped}=rosterPreview(sheet.rows,players);
+    const {added,skipped}=rosterPreview(sheet.rows,players,team);
     if(!added.length)throw Error('No new players. Use Edit to update existing players.');
     const rows=[...players,...added.map(x=>({...x,id:crypto.randomUUID()}))];
     const shared=duplicates(rows);

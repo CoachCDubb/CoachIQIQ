@@ -254,3 +254,9 @@ test('football handles a full 300-player team without truncation',()=>{
  assert.equal(rosterPreview(rows,[]).added.length,300);
  assert.throws(()=>rosterPreview(rows,[{name:'Prior'}]),/300/);
 });
+test('football separates combined positions and refuses mixed-team sheets',()=>{
+ const rows=[['Name','Pos','Level'],['Test','WR/CB/KR','Varsity']];
+ const {added:[p]}=rosterPreview(rows,[],'Varsity');
+ assert.deepEqual([p.offense,p.defense,p.special],['WR','CB','KR']);
+ assert.throws(()=>rosterPreview(rows,[],'JV'),/one team/);
+});

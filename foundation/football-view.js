@@ -1,4 +1,4 @@
-import {rulesets,duplicates,availability} from './football.js';
+import {rulesets,duplicates,availability,positions} from './football.js';
 
 export const tabs=['Home','Roster','Schedule','Staff','Settings'];
 export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,badge,shown,date,btn,safe,error}){
@@ -42,18 +42,19 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
 
 export function renderRoster(root,team,players,editable,btn,safe,state){
  const shared=duplicates(players);
+ const groups=[...new Set(players.flatMap(positions))].sort();
  const options=(items,val)=>items.map(x=>'<option '+(x===val?'selected':'')+'>'+safe(x)+'</option>').join('');
  root.innerHTML='<p>'+safe(team)+' · '+players.length+' of 300 players</p>'+
   (editable?'<div class="fb-actions">'+btn('Add player','fb-add','','primary')+btn('Import roster','fb-import')+'<a href="CoachIQ-Football.xlsx" download>Download template</a></div>':'')+
   (shared.length?'<p class="fb-warning">Shared jersey numbers · '+shared.map(n=>'#'+n).join(', ')+'. Check players before game day.</p>':'')+
-  '<div class="fb-search"><input type="search" aria-label="Find player" placeholder="Name, number or position"><select aria-label="Unit">'+options(['All units','Offense','Defense','Special teams','Two-way'],state.unit)+'</select><select aria-label="Availability">'+options(['All statuses',...availability],state.status)+'</select></div><div class="fb-results"></div>';
- const [query,unit,status]=root.querySelectorAll('input,select');
+  '<div class="fb-search"><input type="search" aria-label="Find player" placeholder="Name, number or position"><select aria-label="Unit">'+options(['All units','Offense','Defense','Special teams','Two-way'],state.unit)+'</select><select aria-label="Position">'+options(['All positions',...groups],state.position)+'</select><select aria-label="Availability">'+options(['All statuses',...availability],state.status)+'</select></div><div class="fb-results"></div>';
+ const [query,unit,position,status]=root.querySelectorAll('input,select');
  query.value=state.text||'';
  function list(){
-  Object.assign(state,{text:query.value,unit:unit.value,status:status.value});
+  Object.assign(state,{text:query.value,unit:unit.value,position:position.value,status:status.value});
   const rows=players.filter(p=>[true,p.offense,p.defense,p.special,p.offense&&p.defense][unit.selectedIndex]&&
-   (!status.selectedIndex||p.status===status.value)&&[p.name,p.number,p.offense,p.defense,p.special].join(' ').toLowerCase().includes(query.value.trim().toLowerCase().replace(/^#/,'')));
+   (!position.selectedIndex||positions(p).includes(position.value))&&(!status.selectedIndex||p.status===status.value)&&[p.name,p.number,p.offense,p.defense,p.special].join(' ').toLowerCase().includes(query.value.trim().toLowerCase().replace(/^#/,'')));
   root.querySelector('.fb-results').innerHTML=rows.map(p=>'<div class="fb-game"><strong>'+(p.number?'#'+safe(p.number)+' · ':'')+safe(p.name)+'</strong><div>'+[p.grade,p.offense&&'Offense · '+p.offense,p.defense&&'Defense · '+p.defense,p.special&&'ST · '+p.special,p.status].filter(Boolean).map(safe).join(' / ')+'</div>'+(editable?btn('Edit','fb-player',p.id)+btn('Remove','fb-drop',p.id):'')+'</div>').join('')||(players.length?'No matches. Try another filter.':'No players yet.');
  }
- query.oninput=unit.onchange=status.onchange=list;list();
+ query.oninput=unit.onchange=position.onchange=status.onchange=list;list();
 }

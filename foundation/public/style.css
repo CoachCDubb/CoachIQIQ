@@ -2459,3 +2459,6 @@ dialog.court[open]>div:first-child small{font-size:14px;color:#e5effc;text-align
  .fb .fb-switch:first-child button{flex:1}
  .fb .fb-game>div{flex-basis:100%}
 }
+.fb #program{position:static;opacity:1;height:auto;min-height:48px;max-width:100%;width:auto;padding:10px 14px}
+.fb #filter{flex:0 1 240px;min-width:0}
+@media(max-width:670px){.fb #program{width:100%}}
