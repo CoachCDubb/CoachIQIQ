@@ -723,7 +723,15 @@ function keyControl(g){
  const enabled=keysFor===g.id;
  const undo=quickUndo?.after===g?button('Undo '+esc(quickUndo.label),'undo-quick','mint'):'';
  return `<div class="key-control">${button(enabled?'Keys on':'Enable keys','enable-keys',enabled?'active':'','aria-pressed="'+enabled+'"')}
- <span>${enabled?'2 / 3 make · J / K miss 2 / 3 · T turnover':'Quick Entry skips shot location and player prompts.'}</span>${undo}</div>`;
+ <span>${enabled?'2 / 3 make · J / K miss 2 / 3 · T turnover':g.lineup?.length===5?'No shot chart · Tap a jersey after our shot or turnover.':'Tap Choose five to credit our players. Quick Entry skips the shot chart.'}</span>${undo}</div>`;
+}
+function lastPlayerRow(g){
+ if(liveBoard(g))return '';
+ const slot=M.quickPlayerSlot(g);
+ if(!slot)return '';
+ const picks=[...slot.five].sort(jerseyOrder).map(j=>button('#'+esc(j),'quick-player','',
+  'data-pid="'+esc(slot.id)+'" data-rev="'+g.revision+'" data-j="'+esc(j)+'"')).join('');
+ return '<div class="quick-player"><strong>'+slot.label+' · Who?</strong>'+picks+'</div>';
 }
 function quickButtons(g){
  const labels={made2:'Made 2',made3:'Made 3',miss2:'Miss 2',miss3:'Miss 3',turnover:g.draft.teamSide==='defense'?'Forced TO':'Turnover'};
@@ -893,8 +901,9 @@ function renderLive(){const g=current,alertState=A.snapshot(g),{analytics:a,scor
    <button type="button" data-help-topic="tracking">Help</button>
   </div>
  </div>
- ${reviewLink(g)}${liveExtra(g)}
- ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${freeThrowControls(g)}
+ ${quickEntryId===g.id?'':reviewLink(g)+liveExtra(g)}
+ ${!M.hasFreeThrows(d)?quickEntryId===g.id?quickButtons(g):`<div class="outcomes ${B.config(g).chart&&B.config(g).fast?'auto-value':''}">${B.config(g).chart&&B.config(g).fast?button('Make','make')+button('Miss','points','','data-points="0"')+button('1 pt','points','','data-points="1"'):[0,1,2,3].map(n=>button(n===1?'1 pt':n?String(n):simpleZero(g)?'No score':'0 / Miss','points','',`data-points="${n}"`)).join('')}${button(d.teamSide==='offense'?'Turnover':'Forced turnover','turnover','danger')}</div>`: ''}${quickEntryId===g.id?(!M.hasFreeThrows(d)?lastPlayerRow(g):'')+liveExtra(g)+reviewLink(g):''}
+ ${freeThrowControls(g)}
  ${quickEntryId===g.id?keyControl(g):''}
  ${unitBar(g)}
  <div class="tracking-tags">${liveTags(g).map((t,i)=>{if(t.type==='rightHandDrive'&&d.teamSide!=='defense')return '';const count=t.type==='paintTouch'?d.playEvents.filter(e=>e.type==='paintTouch').length:t.type==='offensiveRebound'?d.offensiveRebounds:0,active=count>0||d[t.type]===true||d.playEvents.some(e=>e.type===t.type&&(t.type!=='customTag'||e.label===t.label));return button(esc(t.label)+(count?' ×'+count:active?' ✓':''),'tag',active?'active':'',`data-index="${i}" data-tag-key="${esc(t.type+':'+t.label)}" data-tone="${t.color||''}" aria-pressed="${active}"`);}).join('')||'<p class="muted">Points-only tracking. Choose an outcome below.</p>'}</div>
@@ -1576,7 +1585,8 @@ function creditButtons(play,compact){
  const numbers=ours&&p?.lineup?.length===5?p.lineup:roster.map(x=>x.jersey);
  const attrs=`data-pid="${esc(play.pid)}" data-key="${play.key}" data-rev="${current.revision}"`;
  const pick=(label,j)=>button(label,'extra-pick','',attrs+' data-number="'+esc(j)+'"');
- const players=numbers.map(String).filter(j=>play.kind!=='assist'||j!==String(play.actor)).sort(jerseyOrder);
+ const players=numbers.map(String).filter(j=>play.kind!=='assist'||j!==String(play.actor));
+ players.sort(jerseyOrder);
  return `<div class="extra-row"><strong>${creditTitle(play)}</strong><div>
  ${players.map(j=>pick((compact&&ours?portrait(j):'')+'<span>'+esc(C.playerLabel(current,ours?'us':'opponent',j))+'</span>',j)).join('')}
  ${pick(play.kind==='assist'?'Unassisted':'None','none')}
@@ -2254,7 +2264,7 @@ if(action==='extra-pick'||action==='extra-number'){
  const {pid,key,rev,number}=b.dataset;
  const scope=b.closest('.extra-review')?.dataset.scope;
  const assign=async value=>{
-  if(!await mutate(g=>B.setExtra(g,pid,key,value,Number(rev))))return;
+  if(!await mutate(g=>B.setExtra(g,pid,key,value,Number(rev)),false,'',false,!scope))return;
   if(scope){
    showQuick('Players',scope);
    const review=document.querySelector('.extra-review');
@@ -2391,7 +2401,7 @@ if(action==='quick-entry'){
  keysFor=null;
  quickEntryId=quickEntryId===current.id?null:current.id;
  render();
- toast(quickEntryId?'Quick Entry · skips chart and player prompts for shots and turnovers':'Regular entry restored');
+ toast(quickEntryId?'Quick Entry · No chart. Choose five for one-tap player credit.':'Regular entry restored');
  return;
 }
 if(action==='undo-quick'){
@@ -2402,6 +2412,12 @@ if(action==='undo-quick'){
   for(const k of Object.keys(g))delete g[k];
   Object.assign(g,M.clone(undo.before));
  });
+ return;
+}
+if(action==='quick-player'){
+ const {pid,rev,j}=b.dataset;
+ if(quickEntryId===current.id&&await mutate(g=>M.creditQuickPlayer(g,pid,Number(rev),j),false,'',false,true))
+  toast('Credited #'+j,850);
  return;
 }
 if(action==='quick-outcome'){

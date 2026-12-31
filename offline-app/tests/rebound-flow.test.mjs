@@ -117,3 +117,39 @@ test('review preserves the floor after a substitution or a gap in tracking',()=>
   assert.equal(M.activeLog(g)[0].offensiveRebounds,1);
  }
 });
+
+test('quick credits keep the shooter, rebounder and putback scorer separate',()=>{
+ const g=game();
+ const before=miss(g);
+ M.resolveBoard(g,before,'offensive','00');
+ const {id}=M.quickPlayerSlot(g);
+ M.creditQuickPlayer(g,id,g.revision,'0');
+ assert.equal(M.quickPlayerSlot(g),undefined);
+ M.quickOutcome(g,'made2',g.draft.id);
+ const shot=M.quickPlayerSlot(g);
+ B.setExtra(g,shot.id,'assist-2','3',g.revision);
+ assert.throws(()=>M.creditQuickPlayer(g,id,g.revision,'8'));
+ assert.throws(()=>M.creditQuickPlayer(g,shot.id,g.revision,'3'));
+ assert.throws(()=>M.creditQuickPlayer(g,shot.id,g.revision+1,'8'));
+ M.creditQuickPlayer(g,shot.id,g.revision,'8');
+ assert.throws(()=>M.creditQuickPlayer(g,shot.id,g.revision,'10'));
+ const log=M.activeLog(M.validateImportedGame(M.clone(g)));
+ assert.deepEqual(log[0].playEvents.map(e=>e.jersey),['0','00','8']);
+ assert.equal(log[0].extraCredits['assist-2'],'3');
+ assert.equal(B.study(log,'offense').second,2);
+ assert.equal(M.missingScorers(g).length,0);
+});
+test('quick turnover credit uses the original five and leaves the ball on defense',()=>{
+ const g=game();
+ M.quickOutcome(g,'turnover',g.draft.id);
+ B.saveUnit(g,['0','00','3','8','9']);
+ const slot=M.quickPlayerSlot(g);
+ assert.throws(()=>M.creditQuickPlayer(g,slot.id,g.revision,'9'));
+ M.creditQuickPlayer(g,slot.id,g.revision,'10');
+ assert.equal(M.quickPlayerSlot(g),undefined);
+ assert.equal(g.draft.teamSide,'defense');
+ assert.equal(g.possessions.length,1);
+ assert.equal(g.possessions[0].playEvents.at(-1).jersey,'10');
+ M.quickOutcome(g,'made3',g.draft.id);
+ assert.equal(M.quickPlayerSlot(g),undefined);
+});
