@@ -17,6 +17,7 @@ export function openFootball({db,uid,ref,game,p}){
    if(closed||s.metadata.hasPendingWrites||s.metadata.fromCache)return;
    const options=[];
    for(const item of s.docs){
+    if(item.id.startsWith('formation-'))continue;
     try{const {payload,version}=item.data();options.push(snapshot(item.id,version,decode(payload)));}
     catch{/* Unreadable diagrams stay out of the picker. */}
    }

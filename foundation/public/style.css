@@ -3233,3 +3233,27 @@ dialog.ga-panel .sc-nav{grid-template-columns:1fr 1fr}
  .ga-printing .sc-thirds strong{font-size:16pt}
  .ga-printing .sc-banner{padding:6px 10px}
 }
+
+/* Football playbook · team alignments */
+.fb .pb-intro [data-pb=newSet]{background:#1e415f;color:#fff;border-color:#5382a0;margin-left:auto}
+.pb-sets{border-radius:14px;border:1px solid var(--line);padding:0 14px;background:var(--surface);margin:12px 0}
+.pb-sets summary,.pb-capture summary{font-weight:750;color:var(--link);min-height:44px;cursor:pointer;padding:11px 0}
+.pb-sets>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px;padding:0 0 14px}
+.pb-sets section{display:grid;grid-template-columns:1fr 1.4fr;gap:6px;align-items:center;background:var(--secondary);padding:12px;border-radius:12px;overflow-wrap:anywhere}
+.pb-sets :is(strong,svg){grid-column:1/-1}
+.pb-sets svg{width:100%;background:linear-gradient(120deg,#103e4a,#11233e);border-radius:10px}
+.fb .pb-sets section button{margin:0;padding:8px 5px;min-height:44px;font-size:15px;white-space:normal}
+.fb .pb-sets [data-use]{background:#10675b;color:white}
+.pb-capture{grid-column:1/-1;font-size:14px}
+.pb-capture[open]{display:grid;gap:8px}
+.pb-capture small{display:block;margin:6px 0;color:var(--muted)}
+.pb-nudge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.pb-studio .pb-nudge button{font-size:21px;padding:5px}
+.pb-align .pb-inspector p{font-size:15px;color:var(--muted);margin:0}
+.pb-align .pb-presets{grid-template-columns:minmax(0,1fr)}
+@media(max-width:960px){
+ .pb-align .pb-inspector{grid-template-columns:1fr 2fr;align-items:center}
+ .pb-align .pb-inspector label:has(input){grid-column:2}
+ .pb-align .pb-inspector :is(.pb-nudge,p){grid-column:1/-1}
+}
+.pb-align [data-pb=onLine]{grid-column:1/-1}
