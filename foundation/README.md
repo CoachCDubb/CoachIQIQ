@@ -14,7 +14,7 @@ Open **Settings → Two-iPad gym check** on a phone, or print it. Use a separate
 
 **Remove a game** · The program owner can tap **Remove game** on Home, Game Day or History. Check the teams, date, tip time and score. Choose **Keep game** to cancel. Removal is permanent for the program. It does not erase copies saved on other devices. Stop all tracking and sync every iPad first.
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 24C** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the team media library. Then reopen online and check **LIVE 25B** on every device. No data migration is required.
 
 **Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
 
@@ -117,7 +117,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 24C**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 25B**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -145,7 +145,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 24C** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 25B** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -566,7 +566,7 @@ Times and review notes are optional display hints. Team, date, opponent, site an
 
 ### Phase 18C · CoachIQ 1.0 competition rehearsal
 
-After deploying, confirm LIVE 24C on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
+After deploying, confirm LIVE 25B on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
 
 The optional file comparison requires two fresh checks from the same origin, program and game. Files contain a game-specific browser marker, board and display comparison codes, plan, revision, timestamps and sync and storage indicators. Keep the files private. They omit raw IDs, operator details, names, scores and play data. A random seed stays in local browser storage. The codes support consistency checks only. Different browser profiles can run on one physical device, files can be edited, and a saved report cannot detect later changes or pending plays elsewhere. Compare every live screen in person before posting. Manual checks never unlock posting.
 
@@ -609,3 +609,14 @@ Choose **Help** before sign-in or in the basketball workspace. Managers can stil
 **Start here** uses the current program and role to offer setup shortcuts. **Larger controls** is a browser preference shared by users of that browser. Change it in Help or Settings → This device. Browser storage restrictions may prevent it from surviving a reload.
 
 **Videos** searches 54 written lessons. The nine narrated chapters in public/coach-*.mp4 are fictional public examples, loaded one chapter at a time on selection. Keep student records and school-specific footage out of this directory. Only the text and rehearsal ship in the offline shell. The videos need connectivity. Release verification checks all 17 hosted files, including the MP4s. No Firestore changes or imports are required.
+
+## Football · Depth chart
+
+Select Football → Depth chart and choose the team level. Use **Roster** to set positions and availability first. Chart changes require a connection. A head coach can allow roster viewing and separately grant **Edit depth charts and packages** in Staff. Chart editors can view rosters without editing player records. Hub partners have no school access from Hub membership.
+
+- Start on the field or open Depth list. Tap a spot, choose Starter, First backup or Second backup, then search by name, number or position. Each tap on an eligible player saves the selection. Use Make starter to swap ranks. Selecting a starter at another position opens a review before moving or swapping.
+- **Suggest players** previews available position matches for vacant spots. It preserves existing choices. Suggestions use roster codes and available slots, without performance rankings. Check lineup flags missing players, starter availability, jersey conflicts and thin coverage. A reserve covering multiple positions is flagged.
+- **Next up** proposes replacing out or missing starters with available reserves in depth order. It skips starters already on the field and uses each reserve once. Review before applying. Limited and unconfirmed starters require a coaching decision.
+- **+ Package** starts from a layout or a copy. Matching labels may carry over when changing templates. Copies are independent. Give each spot a unique label. Each team supports 36 packages across offense, defense and special teams. Keep one per unit.
+- Compare packages within a unit to see substitutions. **Player roles** shows assignments across all packages at the selected level. **Print chart** shows the selected package for printing or saving as a PDF. Keep printed rosters private.
+- **Undo last change** is local to the open chart. Leaving the chart, switching team or receiving another coach’s update clears undo. If a save conflicts, review the new chart and retry. A removed roster player leaves a flagged spot until reassigned. Changing the player’s name or jersey keeps their existing assignments.

@@ -183,6 +183,24 @@ service cloud.firestore {
           (uid == parent().owner || (info.get('role','') in ['Offensive coordinator','Defensive coordinator','Special teams coordinator','Position coach','Assistant coach','Manager','Statistician']
             && (info.get(key,false) == true || (key == 'viewRoster' && info.get('editRoster',false) == true))));
       }
+      match /footballDepth/{level} {
+        function validDepth() {
+          let d = request.resource.data;
+          let path = /databases/$(database)/documents/programs/$(program)/footballRosters/$(level);
+          return footballPermit('viewRoster') && footballPermit('editDepth')
+            && d.keys().hasOnly(['team','version','rosterVersion','payload','by','at'])
+            && d.team is string && d.team in parent().teams && d.version is int
+            && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 300000
+            && d.by == request.auth.uid && d.at == request.time
+            && d.rosterVersion is int && (existsAfter(path)
+              ? (getAfter(path).data.team == d.team && getAfter(path).data.version == d.rosterVersion)
+              : d.rosterVersion == 0);
+        }
+        allow get: if footballPermit('viewRoster');
+        allow create: if validDepth() && request.resource.data.version == 1;
+        allow update: if validDepth() && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.team == resource.data.team;
+      }
       match /footballRosters/{level} {
         function validRoster() {
           let r = request.resource.data;

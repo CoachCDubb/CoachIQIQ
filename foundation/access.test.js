@@ -785,3 +785,37 @@ test('Hub requests, roles and screenshots are scoped to one private sport and ne
  await assertFails(updateDoc(idea(partner),{votes:['guest24']}));
  await assertSucceeds(getDoc(school(other)));
 });
+
+test('football depth charts require the right sport, roster and independent editing grant',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const db=uid=>env.authenticatedContext(uid,{email_verified:true}).firestore();
+ const head=db('head25b'),coach=db('staff25b');
+ const program=(db,id='football25b')=>doc(db,'programs',id);
+ const chart=db=>doc(program(db),'footballDepth','team-Varsity');
+ const base={name:'Comets',teams:['Varsity','JV'],owner:'head25b',members:['head25b']};
+ await assertSucceeds(setDoc(program(head),{...base,sport:'football',ruleset:'College'}));
+ await assertSucceeds(setDoc(program(head,'basketball25b'),base));
+ const data={team:'Varsity',payload:'[]',version:1,rosterVersion:0,by:'head25b',at:serverTimestamp()};
+ const court=doc(program(head,'basketball25b'),'footballDepth','team-Varsity');
+ await assertFails(setDoc(court,data));
+ await assertFails(getDoc(court));
+ await assertSucceeds(setDoc(chart(head),data));
+ await assertFails(getDoc(chart(coach)));
+ const grant=info=>updateDoc(program(head),{members:['head25b','staff25b'],staff:{staff25b:{role:'Position coach',...info}}});
+ await assertSucceeds(grant({editRoster:true}));
+ await assertSucceeds(getDoc(chart(coach)));
+ const edit={...data,version:2,by:'staff25b'};
+ await assertFails(setDoc(chart(coach),edit));
+ const roster=db=>doc(program(db),'footballRosters','team-Varsity');
+ await assertSucceeds(setDoc(roster(head),{team:'Varsity',players:[],version:1,at:serverTimestamp(),by:'head25b'}));
+ await assertSucceeds(grant({viewRoster:true,editDepth:true}));
+ await assertFails(setDoc(chart(coach),edit));
+ await assertFails(setDoc(chart(coach),{...edit,rosterVersion:1,team:'JV'}));
+ await assertSucceeds(setDoc(chart(coach),{...edit,rosterVersion:1}));
+ await assertFails(setDoc(chart(coach),{...edit,rosterVersion:1}));
+ await assertFails(updateDoc(roster(coach),{version:2,by:'staff25b',at:serverTimestamp()}));
+ await assertFails(deleteDoc(chart(coach)));
+ await assertSucceeds(grant({}));
+ await assertFails(getDoc(chart(coach)));
+});

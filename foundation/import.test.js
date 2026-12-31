@@ -274,3 +274,69 @@ test('private Hub links never match school staff invitations and a copied brief 
  assert.equal(filtered([first,second],'guest','','All','Most votes')[0],second);
  assert.doesNotMatch(brief('Football',first),/private|guest/);
 });
+
+import {defaults as depthDefaults,formations,makePackage,validate as validChart,assign,check as checkDepth,suggestions,changes as differences} from './depth-data.js';
+test('every personnel layout has eleven distinct spots and independent ranks',()=>{
+ for(const [i,t] of formations.entries()){
+  const packages=depthDefaults(),p=makePackage(i,'custom');
+  p.name='New package';
+  validChart([...packages,p]);
+  assert.equal(p.slots.length,11,t.name);
+  p.slots[0].ids[0]='demo';
+  assert.equal(p.slots[1].ids[0],'');
+ }
+});
+test('depth chart swaps ranks, allows two-way starters, rejects duplicate starters and names',()=>{
+ const data=depthDefaults(),p=data[0];
+ assign(p,0,0,'a');assign(p,0,1,'b');assign(p,0,0,'b');
+ assert.deepEqual(p.slots[0].ids,['b','a','']);
+ assign(data[1],0,0,'b');
+ validChart(data);
+ assign(p,1,0,'b');
+ assert.throws(()=>validChart(data),/cannot start twice/);
+ assign(p,1,0,'');
+ p.slots[1].label='x';
+ assert.throws(()=>validChart(data),/different label/);
+});
+test('next up reserves shared backups once, excludes other starters, flags missing players and jersey conflicts',()=>{
+ const [p]=depthDefaults();
+ p.slots[0].ids=['out','bench',''];
+ p.slots[1].ids=['removed','bench','other'];
+ p.slots[2].ids=['other','',''];
+ p.slots[3].ids=['second','',''];
+ const players=['out','bench','other','second'].map(id=>({id,status:id==='out'?'Out':'Available',number:'7'}));
+ const a=checkDepth(p,players);
+ assert.equal(a[0].next.id,'bench');
+ assert.equal(a[1].next,undefined);
+ assert.ok(a[1].flags.includes('Backup starts elsewhere'));
+ assert.ok(a[1].flags.includes('Starter removed'));
+ assert.ok(a[2].flags.includes('Shared starter number'));
+});
+test('suggestions preserve choices, use available position matches once and never alter the source',()=>{
+ const [p]=depthDefaults();
+ p.slots[0].ids[0]='kept';
+ const roster=[{id:'wr',offense:'WR'},{id:'qb',offense:'QB'},{id:'reserve',offense:'QB'},{id:'not',defense:'RB'},{id:'injured',offense:'LT',status:'Out'}].map(x=>({status:'Available',...x}));
+ const next=suggestions(p,roster);
+ assert.deepEqual(next.slots.find(s=>s.label==='QB').ids,['qb','reserve','']);
+ assert.equal(next.slots[0].ids[0],'kept');
+ assert.equal(next.slots.flatMap(s=>s.ids).filter(Boolean).length,4);
+ assert.equal(p.slots.flatMap(s=>s.ids).filter(Boolean).length,1);
+});
+test('package comparison handles empty spots, moved starters and substitutions',()=>{
+ const [a]=depthDefaults(),b=makePackage(1,'heavy');
+ a.slots[2].ids[0]='stay';a.slots[4].ids[0]='move';a.slots[6].ids[0]='out';
+ b.slots[2].ids[0]='stay';b.slots[3].ids[0]='move';b.slots[8].ids[0]='in';
+ assert.deepEqual(differences(a,b),{enter:['in'],leave:['out'],move:[{id:'move',from:'RG',to:'C'}]});
+});
+import {assignments as depthRoles,trade as tradeSpots} from './depth-data.js';
+test('player lookup spans packages and swaps remove self-backup without disturbing other ranks',()=>{
+ const p=depthDefaults();
+ p[0].slots[0].ids=['a','b','c'];
+ p[0].slots[1].ids=['b','d',''];
+ p[1].slots[0].ids=['a','',''];
+ assert.deepEqual(depthRoles(p).get('a').map(item=>item.unit),['Offense','Defense']);
+ const swapped=tradeSpots(p[0],0,1);
+ assert.deepEqual(swapped.slots[0].ids,['b','c','']);
+ assert.deepEqual(swapped.slots[1].ids,['a','d','']);
+ assert.equal(p[0].slots[0].ids[0],'a');
+});

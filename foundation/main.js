@@ -555,8 +555,8 @@ function workspace(user){
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
    if(!options.basketball){
-    if(page==='Roster'&&!filter)filter=teams[0]||'';
-    const picker=page==='Roster'?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
+    if(['Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
+    const picker=['Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
     html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
     html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
    }else{
@@ -674,7 +674,7 @@ function workspace(user){
    if(page==='Staff'){
     if(head)html+=`<h2>Invite staff</h2><p>Send the invitation privately to each staff member. Approve only verified email addresses you recognize.</p>${btn('Copy invitation link','invite','','primary')}
     ${requests.map(r=>`<div class="row">${safe(r.email)}${btn('Review','review',r.id)}${btn('Decline','decline',r.id)}</div>`).join('')}`;
-    html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe((p.staff?.[id]?.role||'Assistant coach')+' · '+(options.basketball?accessLine(p,id):[['schedule','Schedule'],['results','Scores'],['editRoster','Edit roster'],['viewRoster','View roster']].filter(([key])=>allowed(p,id,key)).map(([,name])=>name).join(', ')||'Schedule view only'))}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
+    html+=`<h2>Staff · ${p.members.length}/25</h2>${p.members.map(id=>`<div class="row"><div>${safe(person(id))}<br><small>${id===p.owner?'Program owner':safe((p.staff?.[id]?.role||'Assistant coach')+' · '+(options.basketball?accessLine(p,id):[['schedule','Schedule'],['results','Scores'],['editRoster','Edit roster'],['editDepth','Edit charts'],['viewRoster','View roster']].filter(([key])=>allowed(p,id,key)).map(([,name])=>name).join(', ')||'Schedule view only'))}</small></div>${head&&id!==uid?btn('Permissions','review',id)+btn('Remove','remove',id):''}</div>`).join('')}`;
    }
   }
   if(p)html+='</div></div>';
@@ -689,7 +689,7 @@ function workspace(user){
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${page==='Settings'&&p?'':btn('Development Hub','hub')}${btn('Sign out','out')}</div>`;
   view.querySelector('.fb-tabs .primary')?.setAttribute('aria-current','page');
-  if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'));
+  if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'),can('editDepth'),p.name);
   const setupGame=el('setup-game');
   const wrongTeam=setupGame&&filter&&!games.some(g=>g.id===setupGame.value&&g.team===filter);
   if(setupGame&&(chosenGame!=null||wrongTeam)){
@@ -1189,7 +1189,7 @@ function workspace(user){
     edit(request?'Review '+request.email:'Staff permissions',
      field('Display name','name',info.name,60)+(isFootball?select('Role','role',footballRoles,info.role||'Read only')+
      '<p>Everyone can see staff and schedules. Read only turns off all extra permissions. Editing a roster includes viewing it.</p>'+
-     [['schedule','Schedule games'],['results','Enter and edit final scores'],['viewRoster','View all team rosters'],['editRoster','Edit all team rosters']].map(([key,text])=>'<label><input type="checkbox" name="'+key+'" '+(info[key]?'checked':'')+'> '+text+'</label>').join(''):
+     [['schedule','Schedule games'],['results','Enter and edit final scores'],['viewRoster','View all team rosters'],['editRoster','Edit all team rosters'],['editDepth','Edit depth charts and packages (includes roster viewing)']].map(([key,text])=>'<label><input type="checkbox" name="'+key+'" '+(info[key]?'checked':'')+'> '+text+'</label>').join(''):
      select('Role','role',roles,info.role)+
      select('Access preset','preset',['Custom',...presets.map(r=>r[0])],'Custom')+
      '<div class="access-summary" data-access-note role="status"></div>'+
@@ -1199,7 +1199,7 @@ function workspace(user){
      <label><input type="checkbox" name="scout" ${info.scout?'checked':''}> View and edit scouting plans and staff notes</label>
      <label><input type="checkbox" name="practice" ${info.practice?'checked':''}> Plan practices, view rosters and take attendance</label>
      <label><input type="checkbox" name="development" ${info.development?'checked':''}> View and record private goals and evaluations</label>`),
-     async({name,role,schedule,results,scout,practice,development,viewRoster,editRoster})=>{
+     async({name,role,schedule,results,scout,practice,development,viewRoster,editRoster,editDepth})=>{
       if(!name)throw Error('Enter a staff name.');
       await runTransaction(db,async tx=>{
        const latest=(await tx.get(ref)).data(),r=doc(ref,'requests',id);
@@ -1208,7 +1208,7 @@ function workspace(user){
        if(request&&latest.members.includes(id))throw Error('Already approved. Reopen Staff.');
        if(request&&latest.members.length>=25)throw Error('All 25 staff spots are filled.');
        const enabled=role!=='Read only';
-       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results,...(isFootball?{viewRoster:enabled&&!!viewRoster,editRoster:enabled&&!!editRoster}:{scout:enabled&&!!scout,practice:enabled&&!!practice,development:enabled&&!!practice&&!!development})}});
+       tx.update(ref,{members:arrayUnion(id),['staff.'+id]:{name,role,schedule:enabled&&!!schedule,results:enabled&&!!results,...(isFootball?{viewRoster:enabled&&!!(viewRoster||editDepth),editRoster:enabled&&!!editRoster,editDepth:enabled&&!!editDepth}:{scout:enabled&&!!scout,practice:enabled&&!!practice,development:enabled&&!!practice&&!!development})}});
        if(request)tx.delete(r);
       });
      },request?'Approve staff member':'Save permissions');
