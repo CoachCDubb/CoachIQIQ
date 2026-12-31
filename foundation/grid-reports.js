@@ -45,7 +45,7 @@ function trends(rows,side,ui,choice){
  <div class="sc-thirds">
  ${rel('All · '+series.length+(series.length===1?' game':' games'),display(key,total),rateInfo(key,total))}
  ${rel('Latest · '+selected.game.opponent,display(key,last),rateInfo(key,last))}
- ${rel('Earlier · '+earlier.length+(earlier.length===1?' game':' games'),display(key,before),earlier.length?rateInfo(key,before):'No earlier game')}
+ ${rel((key==='turnovers'?'Earlier total':'Earlier')+' · '+earlier.length+(earlier.length===1?' game':' games'),display(key,before),earlier.length?rateInfo(key,before):'No earlier game')}
  </div>
  ${changes?'<p>Latest vs. earlier · '+changes+'</p>':''}</div>
  <p class="sc-help">Each bar is one game. Tap to review its snaps. Earlier includes up to three preceding games with matching snaps. Rates pool the snaps across games.</p>
@@ -78,7 +78,7 @@ function scout(rows,side,access,ui,choice){
   const other=summary(p.rows.filter(r=>!dominant.has(r)));
   return `<details class="sc-pattern" data-ga-open="signal${i}"><summary>
   <b>${esc(p.label)}</b><strong>${p.choice} · ${pct(p.count,p.n)}</strong>
-  <div>${fraction(p.count,p.n)} tagged · ${p.total-p.n} unknown · ${p.m.games} ${p.m.games===1?'game':'games'}</div></summary>
+  <div>${fraction(p.count,p.n)} tagged · ${p.total-p.n} unknown · ${p.games} ${p.games===1?'game':'games'}</div></summary>
   <div class="sc-result"><strong>${p.choice}</strong> · ${outcome(side,p.m)} · ${p.m.avg} yards per snap${side?' allowed':''}</div>
   ${other.n?'<div>Other choice · '+outcome(side,other)+' · '+other.avg+' yards per snap</div>':'<div>No other choice recorded.</div>'}
   <div class="sc-scroll">${evidence(p.rows,access)}</div></details>`;
@@ -100,7 +100,7 @@ function weeklyUnit(rows,prior,side,access){
  ${heading(count(m.n),label)}
  ${!m.n?'<p>No snaps for this unit.</p>':`<div class="sc-table sc-week-table"><div><b>Measure</b><b>Game</b><b>Earlier</b></div>
  ${['efficiency','yards','third','explosive','pressure'].map(k=>'<div><strong>'+trendMetrics[k][side]+'</strong><div>'+display(k,m)+'</div><div>'+display(k,b)+'</div></div>').join('')}</div>
- <p>${m.td} TD${side?' allowed':''} · ${m.big} explosive gains${side?' allowed':''} · ${m.turnovers} ${side?'takeaways':'giveaways'}</p>
+ <p>${m.td} scrimmage TD${side?' allowed':''} · ${m.big} explosive gains${side?' allowed':''} · ${m.turnovers} ${side?'takeaways':'giveaways'}</p>
  <p>Third down · ${fraction(m.thirdWon,m.third)} ${side?'stopped':'converted'}. Pressure known on ${m.pressureKnown} of ${m.passes} dropbacks.</p>
  ${pattern?'<p><b>Repeated pattern</b> · '+esc(pattern.label)+' · '+pattern.choice+' on '+fraction(pattern.count,pattern.n)+' tagged snaps.</p>':''}
  ${access&&top?'<p><b>Most used '+(side?'front':'call')+'</b> · '+esc(top.label)+' · '+outcome(side,top.m)+' ('+covered+' tagged snaps).</p>':''}`}</div>`;
@@ -112,7 +112,7 @@ function report(all,access,ui,choice,notes){
  const keys=[['off','Offensive adjustment'],['def','Defensive adjustment'],['staff','Staff follow-up']];
  return `<div class="ga-selects sc-week-choice">${choice('week','Report game',Object.fromEntries(games.map(v=>[v.game.id,gameName(v.game)])),g.id)}</div>
  <div class="sc-report"><div class="sc-banner">${heading(g.day+' / STAFF REPORT',g.team?g.team+' vs '+g.opponent:g.opponent)}
- <strong>${score}</strong><p>${earlier.length?'Earlier · '+earlier.map(e=>esc(e.game.opponent)).join(' · '):'First tracked matchup in this range'}</p></div>
+ <strong>${score}</strong><p>${earlier.length?'Earlier · '+earlier.map(e=>esc(e.game.opponent)).join(' · '):'No earlier tracked game in this range'}</p></div>
  <div class="sc-units">${[0,1].map(s=>weeklyUnit(selected.rows,previous,s,access)).join('')}</div>
  <div class="sc-notes">${keys.map(([id,label])=>{
   const key=g.id+'-'+id,val=esc(notes.get(key)||'');

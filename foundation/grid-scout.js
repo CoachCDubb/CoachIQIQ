@@ -69,7 +69,7 @@ export function scoutSignals(rows,side,access,minimum=5){
   const dominant=first.length>=second.length?first:second;
   if(dominant.length*4<recorded.length*3)return;
   result.push({label,choice:dominant===first?a:b,n:recorded.length,total:list.length,
-   count:dominant.length,rows:recorded,dominant,m:summary(dominant)});
+   count:dominant.length,games:new Set(recorded.map(r=>r.game.id)).size,rows:recorded,dominant,m:summary(dominant)});
  }
  const classify=r=>r.run?true:r.pass?false:null;
  const blitz=r=>r.tags.rush==='Blitz'?true:r.tags.rush==='No blitz'?false:null;

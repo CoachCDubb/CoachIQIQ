@@ -272,3 +272,15 @@ test('weekly notes and opponent text are escaped and invalid date ranges explain
  opts.ui.from='2027-12-01';opts.ui.until='2027-09-01';
  assert.match(reportView(opts),/Choose an end date/);
 });
+
+import {halfFocus} from './grid-sideline.js';
+test('a clean pocket differs from missing protection data at halftime',()=>{
+ const report=plays=>halfFocus(ledger(matchup,[start,...plays]),['pressure','pressure']);
+ assert.match(report([inc]),/No pressure data · 1 unknown/);
+ assert.match(report([{...inc,tags:{pocket:'Clean'}},inc]),/0 of 1 pressured · 0 sacks · 1 unknown/);
+ assert.match(report([{type:'Sack',yards:-5},inc]),/1 of 1 pressured · 1 sack · 1 unknown/);
+});
+test('self-scout game count includes games in which the less common choice was used',()=>{
+ const rows=[...fixtures('first',1,run(10),run(10),run(10),run(10)),...fixtures('second',2,inc)];
+ assert.equal(scoutSignals(rows,0,false)[0].games,2);
+});

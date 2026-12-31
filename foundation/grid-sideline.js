@@ -69,9 +69,13 @@ export function halfFocus(rows,focus){
   let text=fraction(m.won,m.n)+(side?' stopped':' successful');
   if(key==='big')text=plural(m.big,'explosive gain')+' on '+plural(m.n,'snap');
   if(key==='turnover')text=plural(m.turnovers,side?'takeaway':'giveaway')+' on '+plural(m.n,'snap');
-  if(key==='pressure')text=plural(m.pressures,'pressured dropback')+' · '+plural(m.sacks,'sack');
+  if(key==='pressure'){
+   const totals=summary(group);
+   text=totals.pressureKnown?fraction(totals.pressures,totals.pressureKnown)+' pressured · '+plural(totals.sacks,'sack'):'No pressure data';
+   if(totals.passes>totals.pressureKnown)text+=' · '+(totals.passes-totals.pressureKnown)+' unknown';
+  }
   return `<div><label>${side?'Defense':'Offense'}<select data-gi="priority${side}">${Object.entries(priorities).map(([v,t])=>'<option value="'+v+'" '+(v===key?'selected':'')+'>'+t+'</option>').join('')}</select></label>
-   <strong>${m.n?text:'No matching snaps'}</strong>
+   <strong>${m.n||key==='pressure'?text:'No matching snaps'}</strong>
    ${review('half'+side,'Review first-half snaps',pool.filter(r=>key==='big'?r.explosive:key==='turnover'?r.turnover:true))}</div>`;
  });
  return '<div class="gi-card sc-half"><h3>Halftime focus</h3><p>Choose one topic per side for this report.</p><div class="sc-pair">'+units.join('')+'</div></div>';
