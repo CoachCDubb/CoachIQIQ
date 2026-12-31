@@ -92,3 +92,30 @@ test('assigned player cards include only linked jobs and position cards split co
  assert.doesNotMatch(paper([p],'Call sheet',true),/playerA|Force outside/);
  p.units[1][10].athlete={};assert.throws(()=>load(p));
 });
+
+import {formationTemplate,readBookItem,applyFormation} from './play-design.js';
+import {snapshot} from './grid-analysis.js';
+test('a formation holds all eleven spots without copying assignments, motion or roster identities',()=>{
+ const p=fresh();p.name='Test play';
+ Object.assign(p.units[0][7],{label:'Wing',x:650,y:490,athlete:'a1',note:'Private',motion:[[200,550]]});
+ const t=readBookItem(JSON.stringify(formationTemplate('  Split   Wing  ',p.units[0])));
+ assert.equal(t.name,'Split Wing');
+ assert.deepEqual(t.positions[7],{label:'Wing',x:650,y:490});
+ assert.throws(()=>load(t));
+ const defense=structuredClone(p.units[1]);
+ applyFormation(p,t);
+ assert.deepEqual(p.units[1],defense);
+ assert.equal(p.concept,'Blank');
+ assert.ok(p.units[0].every(v=>!v.job&&!v.path.length&&!v.motion&&!v.athlete&&!v.note));
+ t.positions[7].x=120;
+ assert.equal(load(p).units[0][7].x,650);
+ assert.equal(snapshot('play',1,load(p)).set,'Split Wing');
+ offense(p,'Smash');assert.equal(load(p).formation,'Split Wing');
+});
+test('formations require a distinct name, valid coordinates and all eleven labels',()=>{
+ const unit=fresh().units[0];
+ for(const n of [' ','TRIPS RIGHT','x'.repeat(41)])assert.throws(()=>formationTemplate(n,unit));
+ assert.throws(()=>formationTemplate('Wing',unit.slice(1)));
+ for(const bad of [{label:'    '},{x:980},{y:'100'},{label:'WRONG'}])
+  assert.throws(()=>formationTemplate('Wing',[{...unit[0],...bad},...unit.slice(1)]));
+});

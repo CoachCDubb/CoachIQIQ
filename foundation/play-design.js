@@ -165,10 +165,36 @@ export function decode(payload){
  const str=(s,n)=>typeof s==='string'&&s.length<=n;
  const point=([x,y])=>Number.isInteger(x)&&Number.isInteger(y)&&x>=23&&x<=977&&y>=23&&y<=597;
  if(!concepts.includes(p.concept)||!schemes.includes(p.scheme)||!str(p.formation,40)||!str(p.front,40)
- ||!str(p.name,72)||!p.name.trim()||!str(p.notes,800)||!Object.hasOwn(formations,p.formation)||!Object.hasOwn(fronts,p.front)
+ ||!str(p.name,72)||!p.name.trim()||!str(p.notes,800)||!(p.customFormation===true?customName(p.formation)===p.formation:Object.hasOwn(formations,p.formation))||!Object.hasOwn(fronts,p.front)
  ||!Array.isArray(p.units)||p.units.length!==2||!p.units.every((unit,s)=>Array.isArray(unit)&&unit.length===11&&unit.every(v=>
   str(v.label,4)&&v.label.trim()&&point([v.x,v.y])&&str(v.note,160)&&str(v.job,36)&&(v.kind===''||kinds(s).includes(v.kind))
   &&Array.isArray(v.path)&&v.path.length<=32&&v.path.every(t=>Array.isArray(t)&&t.length===2&&point(t))
   &&!!v.kind===!!v.path.length))||!extrasValid(p,point))throw Error('Unsupported diagram');
  return p;
+}
+
+// Templates carry only the eleven offensive spots. Each play gets a copy.
+export const formationKey=name=>name.trim().replace(/\s+/g,' ').toLowerCase();
+export function customName(value){
+ const name=value.trim().replace(/\s+/g,' ');
+ if(!name||name.length>40||/[\x00-\x1f]/.test(name))throw Error('Enter a formation name up to 40 characters.');
+ if(Object.keys(formations).some(s=>formationKey(s)===formationKey(name)))throw Error('That name is built in. Choose a different formation name.');
+ return name;
+}
+export function formationTemplate(name,unit){
+ name=customName(name);
+ const positions=unit.map(({label,x,y})=>({label:label.trim(),x,y}));
+ if(positions.length!==11||positions.some(v=>!v.label||v.label.length>4||
+   !Number.isInteger(v.x)||v.x<23||v.x>977||!Number.isInteger(v.y)||v.y<23||v.y>597))
+  throw Error('Check the labels and locations of all 11 positions.');
+ return {template:true,name,positions};
+}
+export function readBookItem(payload){
+ const item=JSON.parse(payload);
+ return item.template===true?formationTemplate(item.name,item.positions):decode(payload);
+}
+export function applyFormation(play,template){
+ const {name,positions}=formationTemplate(template.name,template.positions);
+ play.formation=name;play.customFormation=true;play.concept='Blank';
+ play.units[0]=positions.map(v=>({...v,kind:'',job:'',path:[],note:''}));
 }

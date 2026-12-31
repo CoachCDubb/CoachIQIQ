@@ -1,16 +1,19 @@
 import {collection,doc,onSnapshot,query,where,runTransaction,serverTimestamp} from 'firebase/firestore';
-import {decode} from './play-design.js';
+import {readBookItem,formationKey} from './play-design.js';
 import {library} from './playbook.js';
 
 export function watchBook(db,uid,ref,team,editable,head){
  const plays=collection(ref,'footballPlays');
  async function save(row,play){
-  const target=row?doc(plays,row.id):doc(plays);
+  const key=play?.template?'formation-'+encodeURIComponent(JSON.stringify([team,formationKey(play.name)])):null;
+  const target=row?doc(plays,row.id):key?doc(plays,key):doc(plays);
   const payload=play&&JSON.stringify(play);
-  if(payload)decode(payload);
+  if(payload)readBookItem(payload);
   await runTransaction(db,async tx=>{
    const old=(await tx.get(target)).data();
-   if(row?(!old||old.team!==team||old.version!==row.version):old)
+   if(key&&!row&&old)throw Error('duplicate');
+   if(row?(!old||old.team!==team||old.version!==row.version||
+     (row.play.template&&old.payload!==JSON.stringify(row.play))):old)
     throw Error('changed');
    if(!play)tx.delete(target);
    else tx.set(target,{team,payload,version:(row?.version||0)+1,by:uid,at:serverTimestamp()});
@@ -30,7 +33,7 @@ export function watchBook(db,uid,ref,team,editable,head){
   for(const item of snap.docs){
    try{
     const {payload,version}=item.data();
-    rows.push({id:item.id,version,play:decode(payload)});
+    rows.push({id:item.id,version,play:readBookItem(payload)});
    }catch{errors++;}
   }
   book.update(rows,errors?'Some plays couldn’t be read. Keep the originals and check with the head coach.':'',true);
