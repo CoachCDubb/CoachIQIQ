@@ -30,7 +30,7 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
   }
  }
  if(page==='Depth chart'){
-  html+=can('viewRoster')?'<div id="football-list" data-depth>Loading depth chart…</div>':'<p>Ask the head coach for roster viewing access to see lineups.</p>';
+  html+=can('viewRoster')?'<div id="football-list" data-depth>Loading depth chart…</div>':'<p>Ask your head coach for roster viewing access under Staff to see lineups.</p>';
  }
  if(page==='Roster'){
   html+=can('viewRoster')?'<div id="football-list" aria-live="polite">Loading roster…</div>':'<p>Ask your head coach for roster access under Staff.</p>';
