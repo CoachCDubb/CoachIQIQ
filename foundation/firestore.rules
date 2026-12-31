@@ -186,6 +186,34 @@ service cloud.firestore {
       function gridPath(game) {
         return /databases/$(database)/documents/programs/$(program)/footballLive/$(game);
       }
+      function callReader() { return footballPermit('viewRoster') && footballPermit('viewPlan'); }
+      match /footballCalls/{game} {
+        function shape(c) {
+          return c is map && c.keys().hasOnly(['id','version','name','code','unit','set','personnel','concept','folder'])
+            && c.id is string && c.id.size()<=100 && c.version is int && c.version>=0
+            && c.unit in ['Offense','Defense'] && c.name is string && c.name.size()<=72
+            && c.code is string && c.code.size()<=10 && c.set is string && c.set.size()<=40
+            && c.personnel is string && c.personnel.size()<=32 && c.folder is string && c.folder.size()<=36
+            && c.concept is string && c.concept.size()<=40;
+        }
+        function linked() {
+          let d=request.resource.data;
+          let board=getAfter(gridPath(game)).data;
+          let prior=get(gridPath(game)).data;
+          return callReader() && d.keys().hasOnly(['entries','key','by','at'])
+            && d.key.matches('[a-f0-9-]{36}') && shape(d.entries[d.key])
+            && d.by==request.auth.uid && d.at==request.time && board.by==d.by
+            && board.version==prior.version+1 && !board.final && !prior.final
+            && (request.auth.uid==parent().owner || (board.plays[board.plays.size()-1].call==d.key
+              && d.entries[d.key].unit==['Offense','Defense'][prior.turn]));
+        }
+        allow get: if callReader();
+        allow create: if linked() && request.resource.data.entries.size()==1;
+        allow update: if linked() && !(request.resource.data.key in resource.data.entries)
+          && request.resource.data.entries.diff(resource.data.entries).affectedKeys().hasOnly([request.resource.data.key]);
+        allow delete: if callReader() && request.auth.uid==parent().owner &&
+          !existsAfter(/databases/$(database)/documents/programs/$(program)/games/$(game));
+      }
       match /footballLive/{game} {
         function scheduled() { return /databases/$(database)/documents/programs/$(program)/games/$(game); }
         function staff() { return programMember() && parent().get('sport','basketball') == 'football'; }
@@ -209,7 +237,10 @@ service cloud.firestore {
             && t.get('pocket','') in ['','Clean','Pressure'];
         }
         function validPlay(e) {
-          return e is map && e.keys().hasOnly(['type','side','kick','spot','reset','distance','down','scores','yards','td','onside','rule','note','clock','credit','tags'])
+          return e is map && e.keys().hasOnly(['type','side','kick','spot','reset','distance','down','scores','yards','td','onside','rule','note','clock','credit','tags','call'])
+            && (!('call' in e) || (e.type in ['Run','Complete','Incomplete','Sack','Fumble lost','Interception']
+              && e.call.matches('[a-f0-9-]{36}') && callReader()
+              && e.call in getAfter(/databases/$(database)/documents/programs/$(program)/footballCalls/$(game)).data.entries))
             && validFootballTags(e.get('tags',{}))
             && validCredits(e.get('credit',{}))
             && e.get('note','') is string && e.get('note','').size()<=100

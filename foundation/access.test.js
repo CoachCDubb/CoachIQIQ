@@ -879,7 +879,27 @@ test('GameDay grants one scorer at a time, blocks stale saves and locks the fina
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',credit:{other:'10'}}]}));
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',tags:{direction:'free text'}}]}));
  await assertFails(setDoc(board(b),{...edit,plays:[...data.plays,{type:'Run',tags:{name:'Player'}}]}));
- await assertSucceeds(setDoc(board(b),edit));
+ const calls=db=>doc(db,'footballCalls','test');
+ const token='cf4a238b-36d2-42e1-879a-577259deafa2';
+ const snap={id:'playA',name:'Pressure',version:1,unit:'Defense',set:'4–3',personnel:'Base',folder:'',code:'11',concept:'Cover 1'};
+ const tag={key:token,entries:{[token]:snap},by:'coach26',at:serverTimestamp()};
+ await assertFails(getDoc(calls(b)));
+ await assertFails(setDoc(calls(b),tag));
+ const linked={...edit,plays:[...data.plays,{...edit.plays[1],call:token}]};
+ await assertFails(setDoc(board(b),linked));
+ const writeLink=value=>{
+  const batch=writeBatch(b.firestore);
+  batch.set(board(b),linked);batch.set(calls(b),value);return batch.commit();
+ };
+ await assertFails(writeLink(tag));
+ await assertSucceeds(updateDoc(a,{'staff.coach26.viewPlan':true,'staff.coach26.viewRoster':true}));
+ await assertFails(writeLink({...tag,entries:{[token]:{...snap,unit:'Offense'}}}));
+ await assertFails(writeLink({...tag,entries:{[token]:{...snap,diagram:'private'}}}));
+ await assertSucceeds(writeLink(tag));
+ await assertSucceeds(getDoc(calls(a)));
+ await assertFails(setDoc(calls(b),tag));
+ await assertSucceeds(updateDoc(a,{'staff.coach26.viewPlan':false}));
+ await assertFails(getDoc(calls(b)));
  await assertFails(setDoc(board(b),edit));
  await assertFails(setDoc(board(b),{...edit,version:3,plays:[...edit.plays,{type:'Run'}]}));
  await assertFails(updateDoc(game,{us:7,them:0,...stamp}));
@@ -891,6 +911,6 @@ test('GameDay grants one scorer at a time, blocks stale saves and locks the fina
  await assertFails(updateDoc(board(a),{...stamp,version:4}));
  await assertFails(updateDoc(game,{us:8,...stamp}));
  const clean=writeBatch(a.firestore);
- clean.delete(board(a));clean.delete(game);
+ clean.delete(board(a));clean.delete(calls(a));clean.delete(game);
  await assertSucceeds(clean.commit());
 });

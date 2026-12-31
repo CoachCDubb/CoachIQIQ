@@ -2668,7 +2668,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .gd-board{padding:14px 7px}
 }
 @media print{
- body:has(dialog.gd[open])>*:not(.gd),.gd button,.gd-field,.gd-banner{display:none!important}
+ body:has(dialog.gd[open])>*:not(.gd):not(.ga-printing),.gd button,.gd-field,.gd-banner{display:none!important}
  body:has(dialog.gd[open]),dialog.gd[open]{display:block!important;max-height:none!important;height:auto!important;position:static!important;width:100%!important;overflow:visible!important;background:white!important}
  .gd::backdrop{background:white}
  .gd :is(.gd-bar,.gd-board,.gd-board *,.gd-bar *){background:white;color:black!important;position:static}
@@ -2783,7 +2783,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .fb .stadium .fb-mark{box-shadow:0 0 0 5px #ffffff20,0 12px 26px #020d2166}
  .fb .stadium h1{letter-spacing:-.045em;line-height:1.02}
  .fb .fb-tabs,.gd .gd-nav{display:grid;gap:4px;border-radius:16px;padding:5px}
- .fb .fb-tabs{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .fb .fb-tabs{grid-template-columns:repeat(9,minmax(0,1fr))}
  .fb .fb-tabs button,.gd .gd-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;font-size:15px;min-width:0;padding:10px 1px;letter-spacing:-.025em;overflow-wrap:anywhere}
  .fb .fb-icon,.gd .fb-icon{width:21px;height:21px;flex:none;pointer-events:none}
  .fb .fb-tabs .primary .fb-icon,.gd .gd-active .fb-icon{color:#95f4cf}
@@ -2892,7 +2892,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
  .dark .fb .fb-game,.dark .fb .wk-row{background:#10253a}
 }
 @media screen and (min-width:741px) and (max-width:950px){
- .fb .fb-tabs{grid-template-columns:.76fr .83fr 1.25fr 1.1fr 1.28fr 1fr .72fr .94fr}
+ .fb .fb-tabs{grid-template-columns:.76fr .83fr 1.25fr 1.1fr 1.1fr 1.28fr 1fr .72fr .94fr}
  .fb .fb-tabs button{font-size:14px}
 }
 
@@ -3070,3 +3070,84 @@ dialog.pb-studio{scroll-padding-top:84px;background:var(--secondary);padding:0;w
 .pr-list button{min-width:0;overflow-wrap:anywhere}
 .pb-studio .pr-list button b{font-size:14px}
 .pb-replay [data-r=close]{flex-shrink:0}
+
+/* Football performance views */
+.gd-sheet .ga-call{border:1px solid var(--line);border-radius:12px;padding:10px;margin:9px 0;background:var(--secondary)}
+.gd-sheet .ga-call details{border:0;margin:2px 0;padding:0}
+.gd-sheet .ga-call summary{padding:9px 0}
+.gd-sheet .ga-call small{letter-spacing:0;font-weight:500}
+.gd-sheet .ga-call select{width:100%;min-width:0}
+.gd .gd-body [data-g=analysis]{width:100%;margin:0 0 12px;background:#0c655c;color:white;border-color:transparent}
+.ga-panel{background:var(--secondary);border-radius:18px;overflow-wrap:anywhere;line-height:1.38;font-size:16px;color:inherit;box-shadow:0 6px 18px #061a3520}
+dialog.ga-panel{width:min(1040px,98vw);padding:0;max-width:none;max-height:96dvh;overscroll-behavior:contain}
+body:has(dialog.ga-panel[open]){overflow:hidden}
+.ga-panel .ga-mast{display:flex;gap:8px;align-items:center;background:linear-gradient(110deg,#0c2037,#123e5a);color:white;padding:16px 18px;border-radius:16px 16px 0 0}
+dialog.ga-panel .ga-mast{position:sticky;top:0;z-index:2}
+.ga-mast>div{flex:1}
+.ga-mast small{color:#96f2cc}
+.ga-panel .ga-mast h2{font-size:22px;line-height:1.2;margin:3px 0}
+.ga-panel .ga-inner{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+.ga-panel :is(button,select),.fb .ga-panel :is(button,select){font:650 15px/1.3 system-ui;padding:10px 14px;min-height:44px;width:auto;min-width:0;margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;white-space:normal}
+.ga-panel .ga-mast button,.fb .ga-panel .ga-mast button{background:#204866;color:white;border-color:#53728d}
+.ga-switch,.ga-selects,.ga-strip,.ga-chips{display:flex;flex-wrap:wrap;gap:8px;scroll-margin-top:110px}
+.ga-panel .ga-switch button,.fb .ga-panel .ga-switch button{flex:auto}
+.ga-panel button.ga-active,.fb .ga-panel button.ga-active{background:#10675b;border-color:transparent;color:white}
+.ga-panel .ga-selects label{display:grid;gap:5px;font-size:14px;font-weight:700;flex:1 1 160px;min-width:0;margin:0}
+.ga-panel .ga-selects select,.fb .ga-panel .ga-selects select{width:100%;font-size:16px;padding-inline:9px}
+.ga-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-variant-numeric:tabular-nums}
+.ga-kpis>div{display:grid;gap:4px;border-radius:14px;padding:13px 12px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.ga-kpis>div:first-child{background:linear-gradient(125deg,#0c524b,#12725e);color:white}
+.ga-kpis>div:first-child strong{color:#aaffd9}
+.ga-kpis strong{font-size:clamp(25px,3vw,36px);line-height:1.18;letter-spacing:-1px}
+.ga-kpis small{color:inherit;font-size:14px;letter-spacing:0}
+.ga-strip b{font-size:14px;font-weight:600;padding-right:8px;border-right:1px solid var(--line)}
+.ga-caption,.ga-count{font-weight:600;color:var(--muted);font-size:15px}
+.ga-heading{font-size:14px;color:var(--link);font-weight:750}
+.ga-panel button.ga-bar,.fb .ga-panel button.ga-bar{display:grid;width:100%;text-align:left;grid-template-columns:1.05fr 1fr 1fr;gap:16px;align-items:center;padding:13px 15px;font-weight:500;font-size:14px}
+.ga-bar strong{font-size:18px}
+.ga-meter{background:var(--secondary);height:9px;border-radius:8px;margin-top:6px;overflow:hidden}
+.ga-meter i{display:block;background:#17ad8a;height:100%;border-radius:8px}
+.ga-panel details{margin:0;border-radius:12px;background:var(--surface);border:1px solid var(--line);padding:0 12px}
+.ga-panel summary{padding:14px 0;min-height:46px}
+.ga-evidence{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.ga-evidence b{color:var(--link)}
+.ga-panel .ga-note{margin:0;color:var(--muted)}
+@media(max-width:790px){
+ .ga-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ga-panel .ga-inner{padding:10px;gap:9px}
+ .ga-panel .ga-mast h2{font-size:17px}
+ .ga-panel .ga-mast{padding:10px}
+ .ga-panel .ga-selects label{flex-basis:130px}
+ .ga-switch button,.fb .ga-panel .ga-switch button{padding:9px 6px}
+}
+@media(max-width:550px){
+ .ga-panel button.ga-bar,.fb .ga-panel button.ga-bar{grid-template-columns:1fr 1fr;gap:9px}
+ .ga-bar>div:first-child{grid-column:1/-1}
+ .ga-evidence{grid-template-columns:1fr}
+ .ga-mast small{font-size:10px}
+ .ga-panel .ga-mast button,.fb .ga-panel .ga-mast button{padding:7px}
+}
+@media print{
+ body:has(.ga-printing)>*:not(.ga-printing):not(:has(.ga-printing)),body:has(.ga-printing) :is(main,section,#view,.fb,.fb-body):has(.ga-printing)>*:not(:has(.ga-printing)):not(.ga-printing){display:none!important}
+ body:has(.ga-printing),.ga-printing,dialog.ga-printing[open]{position:static!important;display:block!important;max-height:none!important;max-width:none!important;width:100%!important;margin:0!important;overflow:visible!important;background:white!important;color:black!important;box-shadow:none!important;print-color-adjust:exact}
+ .ga-printing .ga-mast{position:static!important}
+ .ga-printing .ga-mast button,.ga-printing [data-ga=reset]{display:none!important}
+ .ga-printing .ga-inner{display:block}
+ .ga-printing .ga-inner>*{margin-bottom:6px!important}
+ .ga-printing :is(.ga-bar,.ga-evidence,.ga-kpis){break-inside:avoid}
+}
+.ga-peer{padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-left:5px solid #14a382;border-radius:12px;font-size:15px;line-height:1.65}
+@media print{
+ body:has(.ga-printing) dialog.gd[open]{display:none!important}
+ .ga-printing{color-scheme:light;--surface:white;--secondary:#edf3f7;--link:#125948;--line:#b5c7d4;--muted:#234361;font-size:10pt!important}
+ .ga-printing::backdrop{background:white}
+ .ga-printing .ga-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .ga-printing .ga-kpis>div,.ga-printing .ga-inner{padding:6px!important}
+ .ga-printing .ga-kpis strong{font-size:18pt}
+ .ga-printing .ga-kpis small,.ga-printing .ga-strip b,.ga-printing .ga-selects :is(label,select){font-size:9pt!important}
+ .ga-printing .ga-switch button:not(.ga-active),.ga-printing details:not([open]):not([data-ga-open=pass]),.ga-printing [data-ga=more],.ga-printing [data-ga=older]{display:none!important}
+ .ga-printing .ga-mast{padding:10px!important}
+ .ga-printing button,.ga-printing select{font-size:10pt!important;min-height:0!important;padding:6px!important}
+ .ga-printing .ga-bar strong{font-size:11pt}
+ .ga-printing .ga-heading{break-after:avoid}
+}
