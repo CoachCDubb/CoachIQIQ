@@ -20,13 +20,8 @@ printf '%s\n' "$DISTRIBUTION_KEY" > "$work/private.pem"
 unset STORE_PROFILE DISTRIBUTION_KEY
 security cms -D -i "$work/profile.mobileprovision" > "$work/profile.plist"
 python3 Release/check.py profile "$work"
-openssl x509 -inform der -in "$work/certificate.der" -out "$work/cert.pem" -checkend 0
 pw=$(openssl rand -hex 24)
-export P12_PASS="$pw"
-# Apple Security.framework expects legacy PKCS12 encodings on some runners.
-openssl pkcs12 -export -inkey "$work/private.pem" -in "$work/cert.pem" -out "$work/sign.p12" \
-  -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -passout env:P12_PASS
-unset P12_PASS
+P12_PASS="$pw" bash Release/identity.sh "$work"
 security create-keychain -p "$pw" "$keys"
 security set-keychain-settings -lut 1800 "$keys"
 security unlock-keychain -p "$pw" "$keys"

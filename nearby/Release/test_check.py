@@ -2,6 +2,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import plistlib
 import tempfile
+import os
+import subprocess
 import unittest
 
 from gate import gate
@@ -43,6 +45,17 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_profile({**self.profile, 'Entitlements': {**self.profile['Entitlements'], **patch}},
                               self.team, self.bundle, self.now)
+
+    def test_temporary_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, P12_PASS='ephemeral-example-only')
+            subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=Example',
+                            '-keyout',root/'private.pem','-outform','DER','-out',root/'certificate.der',
+                            '-days','1'], check=True,stderr=subprocess.DEVNULL)
+            subprocess.run(['bash','Release/identity.sh',tmp],env=env,check=True)
+            subprocess.run(['openssl','pkcs12','-in',root/'sign.p12','-passin','env:P12_PASS','-noout'],
+                           check=True,env=env)
 
     def test_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
