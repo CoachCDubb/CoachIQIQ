@@ -17,6 +17,11 @@ export function watchBook(db,uid,ref,team,editable,head){
   });
  }
  const book=library(team,editable,head,save);
+ const stopRoster=onSnapshot(doc(ref,'footballRosters','team-'+encodeURIComponent(team)),{includeMetadataChanges:true},snap=>{
+  const row=snap.data();
+  if(snap.metadata.hasPendingWrites)return;
+  book.roster(!snap.metadata.fromCache&&row?.team===team&&Array.isArray(row.players)?row.players:[]);
+ },()=>book.roster([]));
  const stop=onSnapshot(query(plays,where('team','==',team)),{includeMetadataChanges:true},snap=>{
   if(snap.metadata.hasPendingWrites)return;
   if(snap.metadata.fromCache)return book.update([], 'Connect to load your team’s plays.');
@@ -30,5 +35,5 @@ export function watchBook(db,uid,ref,team,editable,head){
   }
   book.update(rows,errors?'Some plays couldn’t be read. Keep the originals and check with the head coach.':'',true);
  },()=>book.update([],'Playbook unavailable. Check staff access and your connection.'));
- return {render:book.render,close(){stop();book.close();}};
+ return {render:book.render,close(){stopRoster();stop();book.close();}};
 }

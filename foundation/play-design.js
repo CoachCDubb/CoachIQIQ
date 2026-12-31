@@ -1,3 +1,4 @@
+import {extrasValid} from './play-timing.js';
 // Field coordinates run left to right. Offense attacks toward the top.
 export const formations={
  'Trips right':[[90,442],[600,548],[700,487],[802,482],[920,442],[500,540]],
@@ -53,6 +54,7 @@ export function move(p,x,y){
 export function mirror(players){
  const swap=s=>s.replace(/left|right/g,x=>x==='left'?'right':'left');
  for(const p of players){
+  if(p.motion)p.motion=p.motion.map(([x,y])=>[1000-x,y]);
   p.x=1000-p.x;p.path=p.path.map(([x,y])=>[1000-x,y]);
   p.job=swap(p.job);
   if(['LT','RT','LG','RG'].includes(p.label))p.label=(p.label[0]==='L'?'R':'L')+p.label[1];
@@ -167,6 +169,6 @@ export function decode(payload){
  ||!Array.isArray(p.units)||p.units.length!==2||!p.units.every((unit,s)=>Array.isArray(unit)&&unit.length===11&&unit.every(v=>
   str(v.label,4)&&v.label.trim()&&point([v.x,v.y])&&str(v.note,160)&&str(v.job,36)&&(v.kind===''||kinds(s).includes(v.kind))
   &&Array.isArray(v.path)&&v.path.length<=32&&v.path.every(t=>Array.isArray(t)&&t.length===2&&point(t))
-  &&!!v.kind===!!v.path.length)))throw Error('Unsupported diagram');
+  &&!!v.kind===!!v.path.length))||!extrasValid(p,point))throw Error('Unsupported diagram');
  return p;
 }

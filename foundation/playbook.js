@@ -1,3 +1,6 @@
+import {replay} from './play-replay.js';
+import {printBook} from './play-paper.js';
+import {metadata,timings,installs,rosterName,positionName} from './play-timing.js';
 import {escape as esc,field,legend} from './play-field.js';
 import {fresh,formations,fronts,lineup,offense,coverage,lineCalls,protection,concepts,schemes,tools,kinds,move,mirror,preset,assign,clamp} from './play-design.js';
 
@@ -9,12 +12,35 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function library(team,edit,owner,save){
  const host=document.createElement('div');
  host.className='pb-library';
- let rows=[],message='Loading plays…',ready=false,editor,search='';
+ let rows=[],message='Loading plays…',ready=false,editor,search='',found=[];
+ const roster=new Map();
+ const filters={unit:'',folder:'',install:'',situation:''},picked=new Set();
+ const values=(p,key)=>key==='unit'?[p.unit||'Offense']:key==='install'?installs(p):[p[key]||''];
+ function filterList(key,title){
+  const choices=[...new Set(rows.flatMap(r=>values(r.play,key)).filter(Boolean))].sort();
+  if(ready&&!choices.includes(filters[key]))filters[key]='';
+  return `<select aria-label="${title}" data-filter="${key}"><option value="">All ${title.toLowerCase()}</option>
+   ${choices.map(v=>`<option ${filters[key]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`;
+ }
  function cards(){
   const list=host.querySelector('.pb-cards');
-  const found=rows.filter(({play:p})=>[p.name,p.formation,p.front,p.concept,p.scheme,p.notes].join(' ').toLowerCase().includes(search.toLowerCase()));
-  list.innerHTML=found.map(({id,play:p})=>`<button data-book="${esc(id)}"><small>${esc(p.formation)} · ${esc(p.front)}</small><strong>${esc(p.name)}</strong><div>${esc(p.concept)} · ${esc(p.scheme)}</div>${p.notes?'<div>'+esc(p.notes.slice(0,84))+'</div>':''}</button>`).join('')||
-   (ready?(search?'No matching plays.':edit?'Start with a sample, then change the formation or tap any player.':'Your coaches haven’t saved a play yet.'):'');
+  found=rows.filter(({play:p})=>Object.entries(filters).every(([k,v])=>!v||values(p,k).includes(v))&&
+   [p.name,p.formation,p.front,p.concept,p.scheme,p.notes,...Object.keys(metadata).map(k=>p[k]),...p.units.flat().map(v=>[v.job,v.note,rosterName(v,roster)].join(' '))]
+    .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  list.innerHTML=found.map(({id,play:p})=>`<div class="pb-card"><button data-book="${esc(id)}">
+   <small>${esc([p.unit||'Offense',p.folder,p.situation].filter(Boolean).join(' · '))}</small>
+   <strong>${esc([p.code,p.name].filter(Boolean).join(' · '))}</strong>
+   <div>${esc(p.formation)} · ${esc(p.front)}</div>
+   <div>${esc([p.personnel,p.install].filter(Boolean).join(' · '))}</div></button>
+   <div class="pb-actions"><button data-watch="${esc(id)}">▶ Watch</button>
+   <label><input type="checkbox" data-pick="${esc(id)}" ${picked.has(id)?'checked':''}> Include</label></div></div>`).join('')||
+   (ready?(rows.length?'No matching plays.':edit?'Start with a sample, then change the formation or tap any player.':'Your coaches haven’t saved a play yet.'):'');
+  buttons();
+ }
+ function buttons(){
+  host.querySelector('.pb-batch').innerHTML=ready&&rows.length?
+   button('sheet',picked.size?'Print selected ('+picked.size+')':'Print visible ('+found.length+')',true,!picked.size&&!found.length)+
+   (picked.size?button('unpick','Clear selection'):'')+button('all','Include visible',false,!found.length)+button('reset','Reset filters'):'';
  }
  function render(root){
   if(root)root.replaceChildren(host);
@@ -22,28 +48,55 @@ export function library(team,edit,owner,save){
   host.innerHTML=`<div class="pb-intro"><div><small>${esc(team)} · PLAYBOOK</small><h3>${rows.length} saved ${rows.length===1?'play':'plays'}</h3></div>
   ${edit&&ready?button('new','+ Design play',true):''}</div>
   <p role="status">${esc(message||(!edit?'View only · Ask the head coach for game plan editing access.':''))}</p>
-  ${rows.length||search?'<input type="search" aria-label="Search plays" placeholder="Search plays, formations or notes" value="'+esc(search)+'">':''}
-  <div class="pb-cards"></div>`;
+  ${rows.length||search?'<input type="search" aria-label="Search plays" placeholder="Search names, calls, notes or assignments" value="'+esc(search)+'"><div class="pb-filters">'+
+   filterList('unit','Sides')+filterList('folder','Folders')+filterList('install','Installs')+filterList('situation','Situations')+'</div>':''}
+  <div class="pb-batch"></div><div class="pb-cards"></div>`;
   cards();
   if(focus)host.querySelector('input')?.focus();
  }
- host.oninput=e=>{search=e.target.value;cards();};
+ host.oninput=e=>{if(e.target.type==='search'){search=e.target.value;cards();}};
+ host.onchange=e=>{
+  const {pick,filter}=e.target.dataset;
+  if(pick){if(e.target.checked)picked.add(pick);else picked.delete(pick);buttons();}
+  if(filter){filters[filter]=e.target.value;cards();}
+ };
  host.onclick=e=>{
   const b=e.target.closest('button');
   if(!b||!ready)return;
-  const row=rows.find(r=>r.id===b.dataset.book);
-  if(row||edit)editor=designer({team,row,edit,owner,save});
+  const {pb,watch,book}=b.dataset;
+  if(pb==='reset'){search='';for(const k in filters)filters[k]='';return render();}
+  if(pb==='unpick'){picked.clear();return cards();}
+  if(pb==='all'){found.forEach(r=>picked.add(r.id));return cards();}
+  if(pb==='sheet'){
+   const selected=picked.size?rows.filter(r=>picked.has(r.id)):found;
+   if(selected.length)editor=printBook(team,selected.map(r=>r.play),roster);
+   return;
+  }
+  const row=rows.find(r=>r.id===(watch||book));
+  if(watch&&row){editor=replay(row.play,Number(row.play.unit==='Defense'),row.play.unit==='Defense'?8:5,roster);return;}
+  if(row||pb==='new'&&edit)editor=designer({team,row,edit,owner,save,roster,options:rows.map(r=>r.play)});
  };
- return {render,update(items,msg='',online=false){
+ return {render,roster(players){
+  roster.clear();
+  for(const p of players){
+   if(typeof p?.id==='string'&&p.id&&typeof p.name==='string')
+    roster.set(p.id,(p.number?'#'+p.number+' ':'')+p.name);
+  }
+  editor?.refreshRoster?.();
+  if(search&&host.querySelector(".pb-cards"))cards();
+ },update(items,msg='',online=false){
   rows=items.sort((a,b)=>a.play.name.localeCompare(b.play.name));
+  if(online)for(const id of picked)if(!rows.some(r=>r.id===id))picked.delete(id);
   message=msg;ready=online;render();
  },close(){editor?.();host.remove();}};
 }
 
-export function designer({team,row,edit,owner,save}){
+export function designer({team,row,edit,owner,save,roster=new Map(),options=[]}){
  const panel=document.createElement('dialog');
  panel.className='pb-studio';panel.setAttribute('aria-label','Football play designer');
  let play=clone(row?.play||fresh()),original=clone(play),side=0,index=5,mode='Alignment',draw='',drag,busy=false;
+ let stopReplay;
+ if(play.unit==='Defense'){side=1;index=8;}
  const past=[],future=[];
  const player=()=>play.units[side][index];
  const dirty=()=>!same(play,original);
@@ -53,15 +106,22 @@ export function designer({team,row,edit,owner,save}){
   find('.pb-bar strong').textContent=dirty()?'Unsaved play':'Play designer';
  };
  const warn=e=>{if(dirty()||busy){e.preventDefault();e.returnValue=true;}};
- const close=()=>{window.removeEventListener('beforeunload',warn);panel.close();panel.remove();};
+ const close=()=>{stopReplay?.();window.removeEventListener('beforeunload',warn);panel.close();panel.remove();};
  const leave=()=>{if(!busy&&(!dirty()||confirm('Discard the unsaved changes to this play?')))close();};
  window.addEventListener('beforeunload',warn);
  panel.oncancel=e=>{e.preventDefault();leave();};
  panel.innerHTML=`<div class="pb-bar"><div><small>COACHIQ / ${esc(team)}</small><strong>Play designer</strong></div>
- ${edit?button('save',row?'Save changes':'Save play',true):'View only'}${button('close','Close')}</div>
+ ${button('watch','▶ Watch')}${edit?button('save',row?'Save changes':'Save play',true):'View only'}${button('close','Close')}</div>
  <div class="pb-paper">
  <div class="pb-title"><input maxlength="72" aria-label="Play name" placeholder="Name this play" ${edit?'':'readonly'}>
  <div class="pb-units"></div></div>
+ <details class="pb-file"><summary>Organize play</summary>
+ <div><label>Call for<select data-meta="unit"><option>Offense</option><option>Defense</option></select></label>
+ ${Object.entries({code:'Call number',personnel:'Personnel',folder:'Folder',install:'Installs · separate with commas',situation:'Situation',cue:'Call sheet reminder'}).map(([k,label])=>{
+  const suggestions=k==='situation'?['First down','Third and short','Third and long','Red zone','Goal line','Two minute']:k==='personnel'?['11','12','21','22','10']:[];
+  const choices=new Set([...suggestions,...options.flatMap(o=>k==='install'?installs(o):[o[k]]).filter(Boolean)]);
+  return `<label>${label}<input data-meta="${k}" list="pb-${k}" maxlength="${metadata[k]}"><datalist id="pb-${k}">${[...choices].map(x=>'<option value="'+esc(x)+'"></option>').join('')}</datalist></label>`;
+ }).join('')}</div></details>
  <div class="pb-layout"><div class="pb-canvas">
  <div class="pb-presets"></div><div class="pb-base"></div><div class="pb-pitch">
  <div class="pb-key"></div><svg aria-label="Football field, offense moves up" viewBox="0 0 1000 620" role="group"></svg>
@@ -81,26 +141,46 @@ export function designer({team,row,edit,owner,save}){
   if(box.top<bar.bottom||box.bottom>panel.getBoundingClientRect().bottom)
    panel.scrollTop+=box.top-bar.bottom-12;
  }
- function paint(){svg.innerHTML=field(play,side,index,mode,edit);}
+ function paint(){svg.innerHTML=field(play,side,index,mode,edit,draw==='Motion');}
  function history(){
   find('.pb-history').innerHTML=(edit?button('undo','Undo',false,!past.length)+button('redo','Redo',false,!future.length)+button('flip','Flip field'):'')+
    ['Alignment','Both','Solo'].map((v,i)=>button('view'+i,['Matchup','Both plays','One side'][i],mode===v)).join('');
  }
+ function refreshRoster(){
+  const v=player(),box=find('.pb-person');
+  if(!box)return;
+  const name=rosterName(v,roster);
+  if(!edit){box.textContent=name;return;}
+  const others=new Set(play.units[side].filter(p=>p!==v).map(p=>p.athlete));
+  box.innerHTML='<label>Assign player<select data-person><option value="">Position only</option>'+
+   (v.athlete&&!roster.has(v.athlete)?'<option selected value="'+esc(v.athlete)+'">Check roster</option>':'')+
+   [...roster].map(([id,text])=>'<option value="'+esc(id)+'" '+(id===v.athlete?'selected':'')+(others.has(id)?' disabled':'')+'>'+esc(text)+(others.has(id)?' · assigned':'')+'</option>').join('')+
+   '</select></label>';
+ }
+ close.refreshRoster=()=>{if(panel.open){refreshRoster();stopReplay?.refreshRoster?.();}};
  function controls(){
   const p=player();
   find('.pb-strip').innerHTML=play.units[side].map((v,i)=>button('player'+i,v.label,index===i)).join('');
   find('.pb-key').innerHTML='<strong>↑ OFFENSE</strong>'+legend(side);
-  find('.pb-hint').textContent=!edit?'Tap a player to see their assignment.':draw?'Tap each turn or drag to draw. Tap Done when finished.':'Drag a player to move. Tap a player to change their job. Drag white dots to adjust.';
-  find('.pb-inspector').innerHTML=`<small>${side?'DEFENSE':'OFFENSE'} · ${esc(p.label)}</small><h3>${esc(p.kind?p.kind+' · '+p.job:'No assignment')}</h3>
+  find('.pb-hint').textContent=!edit?'Tap a player to see their assignment.':draw==='Motion'?'Tap where the player starts, then any turns. The purple line ends at the snap. Drag dots to adjust.':draw?'Tap each turn or drag to draw. Tap Done when finished.':'Drag a player to move. Tap a player to change their job. Drag white dots to adjust.';
+  find('.pb-inspector').innerHTML=`<small>${side?'DEFENSE':'OFFENSE'} · ${esc(positionName(play.units[side],p))}</small><h3>${esc(p.kind?p.kind+' · '+p.job:'No assignment')}</h3>
+  ${edit?'<div class="pb-motion">'+button('motion',p.motion?.length?'Edit motion':'+ Pre-snap motion',draw==='Motion')+
+   (p.motion?.length?button('removeMotion','Clear motion'):'')+select('delay','Release',timings,p.delay||timings[0])+'</div>':
+    '<div>'+esc([p.motion?.length?'Pre-snap motion':'',p.delay].filter(Boolean).join(' · '))+'</div>'}
   ${edit?kinds(side).map(k=>select(k,k,tools[k])).join('')+
-  '<div class="pb-draw">'+(draw?button('done','Done',true)+button('back','Remove turn',false,!p.path.length):
+  '<div class="pb-draw">'+(draw?button('done','Done',true)+button('back','Remove turn',false,!(draw==='Motion'?p.motion:p.path)?.length):
   '<label>Draw your own<select data-choose="draw"><option value="">Choose a tool…</option>'+kinds(side).map(k=>'<option>'+k+'</option>').join('')+'</select></label>')+
   button('clear','Clear job',false,!p.path.length)+'</div><label>Position label<input data-text="label" maxlength="4" value="'+esc(p.label)+'"></label>':''}
-  <label>Player instructions<textarea rows="2" data-text="note" maxlength="160" placeholder="Add a coaching point" ${edit?'':'readonly'}>${esc(p.note)}</textarea></label>`;
-  paint();history();
+  <div class="pb-person"></div><label>Player instructions<textarea rows="2" data-text="note" maxlength="160" placeholder="Add a coaching point" ${edit?'':'readonly'}>${esc(p.note)}</textarea></label>`;
+  refreshRoster();paint();history();
  }
  function render(){
   title.value=play.name;notes.value=play.notes;
+  find('.pb-file summary').textContent=['Organize play',play.unit||'Offense',play.folder,play.code].filter(Boolean).join(' · ');
+  for(const el of panel.querySelectorAll('[data-meta]')){
+   const k=el.dataset.meta;
+   el.value=play[k]||(k==='unit'?'Offense':'');el.disabled=!edit;
+  }
   find('.pb-units').innerHTML=button('offense','Offense',!side)+button('defense','Defense',!!side);
   find('.pb-base').textContent='Starting point · '+play.concept+' vs '+play.scheme;
   find('.pb-presets').innerHTML=edit?(side?select('front','Front',Object.keys(fronts),play.front)+select('scheme','Apply coverage',schemes):
@@ -125,7 +205,13 @@ export function designer({team,row,edit,owner,save}){
  function updateDrag(e,last){
   const [x,y]=point(e),p=player(),[a,b]=drag.start;
   if(Math.hypot(x-a,y-b)>5)drag.moved=true;
-  if(drag.grip!=null){if(drag.moved)p.path[drag.grip]=[x,y];}
+  if(draw==='Motion'){
+   if(drag.grip!=null){if(drag.moved)p.motion[drag.grip]=[x,y];}
+   else if(last){
+    if((p.motion||[]).length===8){status('Eight motion points reached. Remove a turn to add another.');return;}
+    p.motion=[...(p.motion||[]),[x,y]];
+   }
+  }else if(drag.grip!=null){if(drag.moved)p.path[drag.grip]=[x,y];}
   else if(drag.player!=null){
    if(drag.moved){
     const old=drag.before.units[side][index];
@@ -173,14 +259,28 @@ export function designer({team,row,edit,owner,save}){
  panel.oninput=e=>{
   if(!edit||busy||!e.target.matches('input,textarea'))return;
   const el=e.target,k=el.dataset.text,before=clone(play);
+  if(el.dataset.meta){play[el.dataset.meta]=el.value;remember(before);return;}
   if(k)player()[k]=el.value;
   else play[el===title?'name':'notes']=el.value;
   remember(before);if(k==='label')paint();
  };
  panel.onchange=e=>{
+  if(edit&&!busy&&e.target.matches('[data-person]')){
+   const id=e.target.value;
+   return change(()=>{if(id)player().athlete=id;else delete player().athlete;});
+  }
+  if(edit&&!busy&&e.target.dataset.meta){
+   const k=e.target.dataset.meta,before=clone(play);
+   play[k]=e.target.value.trim();
+   if(k==='install')play.install=installs(play).join(',').slice(0,metadata.install);
+   remember(before);
+   find('.pb-file summary').textContent=['Organize play',play.unit||'Offense',play.folder,play.code].filter(Boolean).join(' · ');
+   return;
+  }
   const key=e.target.dataset.choose,v=e.target.value;
   if(!edit||!key||!v||busy)return;
   draw='';
+  if(key==='delay')return change(()=>{player().delay=v;});
   if(key==='formation'||key==='front'){
    if(!confirm('Reset this side’s positions, jobs and player instructions? You can undo this.'))return render();
    return change(()=>{play[key]=v;play.units[side]=lineup(side,v);play[side?'scheme':'concept']='Blank';});
@@ -207,7 +307,7 @@ export function designer({team,row,edit,owner,save}){
   try{
    await save(copy?null:row,remove?null:{...play,name:play.name.trim()});close();
   }catch(err){
-   busy=false;panel.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=false);history();
+   busy=false;panel.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=false);controls();
    status(err.message==='changed'?'Another coach changed this play. Save as new or close and reopen.':'Couldn’t save. Check your connection and staff access, then try again.');
   }
  }
@@ -220,13 +320,17 @@ export function designer({team,row,edit,owner,save}){
   const key=e.target.closest('button')?.dataset.pb;
   if(!key)return;
   if(key==='close')return leave();
+  if(key==='watch'){stopReplay=replay(play,side,index,roster);return;}
   if(key.startsWith('player'))return choose(+key.slice(6));
   if(key.startsWith('view')){mode=['Alignment','Both','Solo'][+key.slice(4)];paint();history();return;}
   if(key==='offense'||key==='defense'){side=Number(key==='defense');index=side?8:5;draw='';render();return;}
   if(!edit)return;
   if(['save','copy','delete'].includes(key))return commit(key);
+  if(key==='motion'){draw='Motion';controls();revealField();return;}
+  if(key==='removeMotion'){draw='';return change(()=>{delete player().motion;});}
   if(key==='done'){draw='';controls();revealField();return;}
   if(key==='back')return change(()=>{
+   if(draw==='Motion'){player().motion.pop();return;}
    const p=player(),path=p.path.slice(0,-1);
    assign(p,path.length?p.kind:'',path.length?'Custom':'',path);
   });

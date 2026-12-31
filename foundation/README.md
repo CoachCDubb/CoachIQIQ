@@ -14,7 +14,7 @@ Open **Settings → Two-iPad gym check** on a phone, or print it. Use a separate
 
 **Remove a game** · The program owner can tap **Remove game** on Home, Game Day or History. Check the teams, date, tip time and score. Choose **Keep game** to cancel. Removal is permanent for the program. It does not erase copies saved on other devices. Stop all tracking and sync every iPad first.
 
-**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the Football Playbook. Then reopen online and check **LIVE 27B** on every device. No data migration is required.
+**Already live?** Follow the [production release steps](PRODUCTION.md) after merging. Finish syncing every device before updating. Update Firestore rules and Hosting together for the Football Playbook. Then reopen online and check **LIVE 27D** on every device. No data migration is required.
 
 **Settings → Customize Home** keeps the team motto, optional season dates and up to three goals. Set the dates to filter the record strip. Without dates it counts all posted finals.
 
@@ -117,7 +117,7 @@ Review the teams, dates, sites and players. Save once while online. A roster ver
 
 ## Verify the release
 
-1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 27B**. Run **Settings → Device checks** on the lead device. This remains the development project.
+1. Finish syncing existing sessions before updating. Close all GameDay tabs, reopen [GameDay](https://coachiq-development-c5e14.web.app/) online and check **PILOT 27D**. Run **Settings → Device checks** on the lead device. This remains the development project.
 2. **Head coach** · Create a program, add a team and schedule a test game. Under **Game Day** use **Assign stats** and publish the setup. The first upcoming basketball game has a device check shortcut.
 3. **Game manager** · Stay signed out. Tap **Pair iPad** and show the current code to the head coach. The coach enters it under the published manager assignment. Never put a pairing code in a support message.
 4. **Existing staff** · Use **More → Copy staff game link** on a matchup. Open the link in another browser and sign in with an approved staff account. It selects the program, clears the team filter and highlights the game. This link grants no access. **Find game** or Ctrl/⌘ K searches all teams in the selected program. Try an opponent, date, team name, shared or final.
@@ -145,7 +145,7 @@ Open **Practice** online. Choose the team, season and calendar date. Pick a focu
 
 ## Rehearse before tipoff
 
-After deploying, look for **PILOT 27B** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
+After deploying, look for **PILOT 27D** on both tablets. On the lead, open **Settings → Device checks → Open two-iPad gym check**. You can also [open the checklist on your phone](https://coachiq-development-c5e14.web.app/ipad-check.html). Use a separate test program. The checklist walks through a 3–1 test final and saves manual marks on this browser. Reset before each run.
 
 Tap **Synced** on each board while entry is paused. The badge describes the local listener and upload queue. **Compare iPads** performs fresh server reads of the board and assignment plan. Confirm the same game, plan, score, revision and zero pending on every device. The confirmation expires after 30 seconds or when you leave the tab. Tap **Check again** after returning. These are point-in-time checks. The lead cannot see another iPad’s unsent plays.
 
@@ -566,7 +566,7 @@ Times and review notes are optional display hints. Team, date, opponent, site an
 
 ### Phase 18C · CoachIQ 1.0 competition rehearsal
 
-After deploying, confirm LIVE 27B on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
+After deploying, confirm LIVE 27D on both devices. Open Settings → Device checks → Open two-iPad gym check. Use a separate fictional program. Run the ten short checks and then a new four-period game. Use the printed play sequence with an independent paper book. Enter both observed running scores after every period. Confirm all 18 book values before posting and verify the manager loses access. Save the report privately. A run older than 24 hours needs a reset. Scores here are manual rehearsal entries, never live records.
 
 The optional file comparison requires two fresh checks from the same origin, program and game. Files contain a game-specific browser marker, board and display comparison codes, plan, revision, timestamps and sync and storage indicators. Keep the files private. They omit raw IDs, operator details, names, scores and play data. A random seed stays in local browser storage. The codes support consistency checks only. Different browser profiles can run on one physical device, files can be edited, and a saved report cannot detect later changes or pending plays elsewhere. Compare every live screen in person before posting. Manual checks never unlock posting.
 
@@ -658,3 +658,13 @@ Open Football → Playbook, pick a level and tap **Design play**. No roster or s
 Drag markers to align them. Select a player on the field or position strip, then choose a job or draw your own. Tap each turn or drag a path. Adjust the white dots and tap Done. Flip field mirrors both sides. Check spacing, leverage, eligibility and matchups after edits. Coverage targets are fixed points and do not follow a moved receiver. Save the named diagram online. Use Save as new play for a variation.
 
 Plays are stored under programs/{program}/footballPlays with a team filter. As with Coordinator, viewing requires viewRoster and viewPlan across program levels. Editing also requires editPlan. Only the owner can delete. Transactions reject stale edits. Keep the dialog open on an unsuccessful save. This release requires Hosting and Firestore rules together. Diagrams are independent of the game log.
+
+### Football Playbook · 27C and 27D
+
+Open a play and tap **Watch → Play**. Use At snap, the timeline, speed and loop controls to teach an assignment. Select a marker or position to see its instructions. Pre-snap motion finishes at the player's diagram spot. Add the starting point first, then up to seven turns. Release controls the delay after the snap. Playback is illustrative and uses the drawn paths. It does not infer reactions, collisions, passing or game results.
+
+**Organize play** saves the side, call number, personnel, folder, installs, situation and sideline reminder with the diagram. Separate multiple installs with commas. Player links use the current team roster IDs. A removed player shows Check roster until reassigned. Use distinct position labels or check left and right from the diagram's perspective. A formation reset clears assignments for that unit.
+
+Print the visible results or include plays across filters for one print selection. The selection and custom print heading last only for this session. Call sheets, install diagrams and position cards omit roster names unless a coach typed them into a field. Choose Player card to include an assigned player's name. Handle printed or exported materials under school privacy policy.
+
+No Firestore rule changes from 27B. Update all editors before adding motion and roster links. Older diagrams remain readable. No edits to the basketball workspace, live stats, Film Room or PlayerIQ are required.
