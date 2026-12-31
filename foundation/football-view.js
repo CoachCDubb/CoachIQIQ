@@ -7,6 +7,7 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  const tab=(name,text=name)=>btn(text,'fb-tab',name,name===page?'primary':'');
  const team=filter||p.teams[0];
  const future=shown.filter(g=>g.us==null&&g.day>=date);
+ const pending=shown.filter(g=>g.us==null&&g.day<date).reverse();
  const upcoming=future[0],finals=shown.filter(g=>g.us!=null);
  const record=[finals.filter(g=>g.us>g.them).length,finals.filter(g=>g.us<g.them).length,finals.filter(g=>g.us===g.them).length];
  const dateText=g=>new Date(g.day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
@@ -21,7 +22,8 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  ${error?'<p role="status">'+safe(error)+'</p>':''}`;
  if(!team&&['Home','Roster','Depth chart','Playbook','Analytics','Coordinator','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
  if(page==='Home'){
-  html+='<div class="fb-grid"><div class="fb-card fb-next"><small>NEXT GAME</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2 class="fb-record">'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
+  html+='<div class="fb-grid"><div class="fb-card fb-next"><small>'+(upcoming?.day===date?'GAME DAY':'NEXT GAME')+'</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2 class="fb-record">'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
+  if(pending.length)html+='<details class="fb-pending" '+(!upcoming?'open':'')+'><summary>Past games without a final score ('+pending.length+')</summary>Open GameDay to review or continue a game.'+pending.map(game).join('')+'</details>';
   if(head&&!error&&!shown.length)html+='<div class="coach-steps"><h3>Get ready for your first game</h3><p>Start with your players. Set starters and backups in Depth chart, then use Playbook to draw your first play.</p>'+tab('Roster','1 · Roster')+tab('Depth chart','2 · Depth chart')+tab('Playbook','3 · Playbook')+'</div>';
   html+='<h3>Quick actions</h3><div class="fb-actions">'+tab('Analytics','Play effectiveness')+(can('viewRoster')&&!(head&&!error&&!shown.length)?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
  }

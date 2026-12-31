@@ -148,7 +148,7 @@ export function coachBoard({uid,program,role,names,game,school,button}){
   const rows=sample(snaps,unit,range);
   const subject=unit===2?'Kicking & returns':unit===1?'Our defense vs '+esc(names[1]):esc(names[0])+' offense';
   const customize=unit<2?button('gi:settings:',settings?'Done':'Customize'):'';
-  return nav+'<div class="gi-options"><h3>'+subject+'</h3>'+options('range',unit===2?windows.slice(0,3):windows,range,'Show')+customize+'</div>'+
+  return nav+'<div class="gi-options"><h3>'+subject+'</h3>'+options('range',unit===2?windows.filter(w=>w!=='Last 10'):windows,range,'Show')+customize+'</div>'+
    (settings?strip('Show on this device',modules.map((m,i)=>'<label><input type="checkbox" data-gi="toggle" value="'+i+'" '+(hidden.includes(i)?'':'checked')+'> '+m+'</label>').join('')+button('gi:reset:','Show all')):'')+warning+
    (unit===2?special(log,state,names,range):rows.length?dashboard(rows,state,unit,range,hidden,roster,final,down,band):
     '<p>No scrimmage plays for this team in this time range.</p>');
