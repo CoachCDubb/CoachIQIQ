@@ -150,3 +150,48 @@ test('pattern requires at least four classified snaps, ignores lost fumbles and 
  assert.deepEqual([trend.count,trend.total,trend.kind,trend.rows.length],[3,4,'runs',4]);
  assert.equal(repeatedPattern(ours([start,run(10),{type:'Complete',yards:10},run(12),inc])),undefined);
 });
+
+import {ledger,metrics,breakdown,subset,trackedFinal,snapshot,resolveCall} from './grid-analysis.js';
+import {fresh as starter} from './play-design.js';
+const matchup={id:'one',day:'2027-09-03',opponent:'Bay'};
+test('efficiency reconciles to replay across offense, defense, halftime, returns and penalties',()=>{
+ const log=[start,run(5),{type:'Timeout',side:0},{type:'Penalty',spot:25,rule:'Replay down'},
+  {type:'Sack',yards:-4},inc,{type:'Punt',spot:20},{type:'Complete',yards:20},run(10),
+  {type:'Interception',td:true},{type:'PAT good'},{type:'Kickoff',spot:25},{type:'Fumble lost',spot:87},run(13)];
+ const rows=ledger(matchup,log);
+ for(const s of [0,1]){
+  const m=metrics(rows.filter(r=>r.side===s)),t=replay(log).stats[s];
+  assert.deepEqual([m.n,m.yards,m.att,m.turnovers],[t.plays,t.yards,t.attempts,t.lost]);
+ }
+ const us=metrics(rows.filter(r=>!r.side)),them=metrics(rows.filter(r=>r.side));
+ assert.deepEqual([us.won,us.sacks,us.td,us.yards,us.lateWon],[2,1,1,14,0]);
+ assert.deepEqual([them.won,them.big,them.turnovers,them.td],[2,2,2,0]);
+ assert.equal(rows.at(-1).red,true);
+});
+test('different call revisions group by ID, equal names remain distinct, private snapshots survive edits',()=>{
+ const play={...starter(),name:'Drive',personnel:'11'};
+ const a=snapshot('a',1,play);
+ play.name='New name';play.personnel='11 personnel';
+ const b=snapshot('a',2,play),c=snapshot('b',1,play);
+ const log=[start,{...run(5),call:'a'},{...run(4),call:'b'},{...run(1),call:'c'},run(2)];
+ const rows=ledger(matchup,log,{a,b,c});
+ assert.equal(rows[0].call.name,'Drive');
+ assert.equal(breakdown(rows,'call').items.length,2);
+ assert.equal(breakdown(rows,'combo').items[0].m.n,3);
+ assert.equal(breakdown(rows,'personnel').covered,3);
+ assert.equal(metrics(subset(rows,[{key:'call',id:'a'},{key:'personnel',id:'11 personnel'}])).won,2);
+ assert.equal(resolveCall(log[1],1,{a}),null);
+ assert.equal(breakdown(ledger(matchup,log),'call').covered,0);
+ assert.equal(metrics(ledger(matchup,log.slice(0,2),{a})).yards,5);
+});
+test('score-only games are skipped, mismatched finals rejected and player credits stay separate',()=>{
+ const plays=[start,{type:'Complete',yards:10,credit:{qb:'3',target:'4'}},{type:'Sack',yards:-2,credit:{qb:'3'}}];
+ const final={...matchup,us:0,them:0},board={us:0,them:0,plays,final:true};
+ assert.equal(trackedFinal(final,null),null);
+ assert.throws(()=>trackedFinal(final,{...board,final:false}));
+ assert.throws(()=>trackedFinal({...final,us:7},board));
+ const rows=trackedFinal(final,board);
+ const qb=breakdown(rows,'qb').items[0].m;
+ assert.deepEqual([qb.n,qb.att,qb.passYards,qb.yards],[2,1,10,8]);
+ assert.equal(breakdown(rows,'target').covered,1);
+});

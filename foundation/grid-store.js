@@ -1,11 +1,31 @@
-import {doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {allowed} from './pilot-data.js';
+import {decode} from './play-design.js';
+import {snapshot} from './grid-analysis.js';
+import {collection,query,where,doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {gridView} from './grid-view.js';
 import {replay} from './gridiron.js';
 
 export function openFootball({db,uid,ref,game,p}){
  const target=doc(ref,'footballLive',game.id),match=doc(ref,'games',game.id);
  let closed=false,stop,latest,cached=true;
- const view=gridView({uid,game,p,program:ref.id,save,onClose:close});
+ const privateCalls=doc(ref,'footballCalls',game.id);
+ const access=allowed(p,uid,'viewPlan')&&allowed(p,uid,'viewRoster');
+ const watches=[];
+ const view=gridView({library:access?[]:null,uid,game,p,program:ref.id,save,onClose:close});
+ if(access){
+  watches.push(onSnapshot(query(collection(ref,'footballPlays'),where('team','==',game.team)),{includeMetadataChanges:true},s=>{
+   if(closed||s.metadata.hasPendingWrites||s.metadata.fromCache)return;
+   const options=[];
+   for(const item of s.docs){
+    try{const {payload,version}=item.data();options.push(snapshot(item.id,version,decode(payload)));}
+    catch{/* Unreadable diagrams stay out of the picker. */}
+   }
+   view.setLibrary(options);
+  },()=>view.setLibrary(null)));
+  watches.push(onSnapshot(privateCalls,{includeMetadataChanges:true},s=>{
+   if(!closed&&!s.metadata.hasPendingWrites&&!s.metadata.fromCache)view.setCalls(s.data()?.entries||{});
+  },()=>view.setCalls({})));
+ }
  const info=p.staff?.[uid];
  if(uid===p.owner||info?.viewRoster||info?.editRoster){
   const path=doc(ref,'footballRosters','team-'+encodeURIComponent(game.team));
@@ -15,7 +35,7 @@ export function openFootball({db,uid,ref,game,p}){
  }
  function close(){
   if(closed)return;
-  closed=true;stop?.();window.removeEventListener('offline',draw);view.close();
+  closed=true;stop?.();watches.forEach(fn=>fn());window.removeEventListener('offline',draw);view.close();
  }
  function draw(){if(!closed&&latest)view.refresh(latest,cached||!navigator.onLine);}
  window.addEventListener('offline',draw);
@@ -33,7 +53,7 @@ export function openFootball({db,uid,ref,game,p}){
    draw();
   }catch{latest=null;view.fail('Play log needs review. Close GameDay and contact the head coach.');}
  },()=>{latest=null;view.fail('Game unavailable. Close and check your program access.');});
- async function save({log,crew,version,final}){
+ async function save({log,crew,version,final,link,value}){
   const state=replay(log),plays=log;
   if(plays.length>1200)throw Error('Play log full. Review and finish the game.');
   const [us,them]=state.scores;
@@ -44,6 +64,7 @@ export function openFootball({db,uid,ref,game,p}){
      (board.data()?.version??0)!==version)throw Error('Game changed. Check the last play before trying again.');
    const stamp={by:uid,at:serverTimestamp()};
    const record={version:version+1,crew,plays,us,them,turn:state.turn,final,...stamp};
+   if(value&&link)tx.set(privateCalls,{entries:{[link]:value},key:link,...stamp},{merge:true});
    tx.set(target,record);
    if(final)tx.update(match,{us,them,...stamp});
    return {...record,log};

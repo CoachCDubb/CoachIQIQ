@@ -558,8 +558,8 @@ function workspace(user){
    const featured=page==='Game Day'&&options.basketball&&future.length>0;
    const teamFilter=`<select id="filter" aria-label="Filter teams"><option value="">All teams</option>${teams.map(t=>`<option ${t===filter?'selected':''}>${safe(t)}</option>`).join('')}</select>`;
    if(!options.basketball){
-    if(['Playbook','Coordinator','Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
-    const picker=['Playbook','Coordinator','Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
+    if(['Playbook','Analytics','Coordinator','Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
+    const picker=['Playbook','Analytics','Coordinator','Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
     html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
     html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
    }else{
@@ -692,7 +692,7 @@ function workspace(user){
   const expanded=view.querySelector('nav')?.classList.contains('expanded');
   view.innerHTML=html+`<div class="bar account">${safe(user.email)}${page==='Settings'&&p?'':btn('Development Hub','hub')}${btn('Sign out','out')}</div>`;
   view.querySelector('.fb-tabs .primary')?.setAttribute('aria-current','page');
-  if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'),can('editDepth'),p.name,head,games,can('editPlan'));
+  if(p?.sport==='football')football.show(active.ref,filter||teams[0],can('editRoster'),can('editDepth'),p.name,head,games,can('editPlan'),can('viewPlan')&&can('viewRoster'),can('viewRoster'));
   const setupGame=el('setup-game');
   const wrongTeam=setupGame&&filter&&!games.some(g=>g.id===setupGame.value&&g.team===filter);
   if(setupGame&&(chosenGame!=null||wrongTeam)){

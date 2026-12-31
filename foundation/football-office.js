@@ -1,3 +1,4 @@
+import {finalsView} from './grid-finals.js';
 import {watchBook} from './play-store.js';
 import {footballFaces} from './faces.js';
 import {watchDepth} from './depth-store.js';
@@ -20,10 +21,18 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
   book?.close();book=null;faces?.close();faces=null;depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
  }
  const path=(ref,team)=>doc(ref,'footballRosters','team-'+encodeURIComponent(team));
- function show(ref,team,editable,editDepth,school,owner,gameList,editPlan){
+ function show(ref,team,editable,editDepth,school,owner,gameList,editPlan,access,viewRoster){
   const root=document.getElementById('football-list');
   if(!root){if(key)reset();return;}
   const target=path(ref,team),isWeek=root.hasAttribute('data-week'),isDepth=root.hasAttribute('data-depth')||isWeek;
+  if(root.hasAttribute('data-analysis')){
+   const finals=gameList.filter(g=>g.team===team&&g.us!=null).sort((a,b)=>a.day.localeCompare(b.day));
+   const id=JSON.stringify(['analysis',target.path,finals,access,viewRoster]);
+   if(key!==id){
+    reset();key=id;book=finalsView(ref,team,finals,access,viewRoster);
+   }
+   book.render(root);return;
+  }
   if(root.hasAttribute('data-book')){
    const id=JSON.stringify(['plays',target.path,editPlan,owner]);
    if(key!==id){
@@ -87,7 +96,7 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
     callback(tx,target);
    });
   }
-  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes the entire play log, final score and coordinator plan.</p>',()=>change((tx,r)=>{tx.delete(doc(ref,'footballWeeks',id));tx.delete(doc(ref,'footballLive',id));tx.delete(r);}),'Remove game');
+  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes the entire play log, final score and coordinator plan.</p>',()=>change((tx,r)=>{tx.delete(doc(ref,'footballWeeks',id));tx.delete(doc(ref,'footballCalls',id));tx.delete(doc(ref,'footballLive',id));tx.delete(r);}),'Remove game');
   if(g&&act==='fb-score'&&can('results'))return edit('Final score',field(g.team,'us',g.us??'',3,'number')+field(g.opponent,'them',g.them??'',3,'number'),async data=>{
    if(![data.us,data.them].every(n=>/^\d{1,3}$/.test(n)))throw Error('Use whole scores from 0 to 999.');
    await change((tx,r)=>tx.update(r,{us:+data.us,them:+data.them,...stamp()}));
