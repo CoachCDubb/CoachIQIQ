@@ -74,6 +74,13 @@ export function designer({team,row,edit,owner,save}){
  <div role="status"></div>`;
  document.body.append(panel);
  const svg=find('svg'),title=find('.pb-title input'),notes=find('.pb-paper > label textarea');
+ // On phones the drawing tools sit below the field. Bring the whole
+ // field back above the fold without hiding the selected marker under Save.
+ function revealField(){
+  const box=svg.getBoundingClientRect(),bar=find('.pb-bar').getBoundingClientRect();
+  if(box.top<bar.bottom||box.bottom>panel.getBoundingClientRect().bottom)
+   panel.scrollTop+=box.top-bar.bottom-12;
+ }
  function paint(){svg.innerHTML=field(play,side,index,mode,edit);}
  function history(){
   find('.pb-history').innerHTML=(edit?button('undo','Undo',false,!past.length)+button('redo','Redo',false,!future.length)+button('flip','Flip field'):'')+
@@ -179,7 +186,7 @@ export function designer({team,row,edit,owner,save}){
    return change(()=>{play[key]=v;play.units[side]=lineup(side,v);play[side?'scheme':'concept']='Blank';});
   }
   if(key==='draw'){
-   draw=v;controls();return;
+   draw=v;controls();revealField();return;
   }
   change(()=>{
    if(key==='concept')offense(play,v);
@@ -187,6 +194,7 @@ export function designer({team,row,edit,owner,save}){
    else if(key==='line')protection(play,v);
    else preset(player(),key,v);
   });
+  revealField();
  };
  async function commit(action){
   const remove=action==='delete',copy=action==='copy';
@@ -217,6 +225,7 @@ export function designer({team,row,edit,owner,save}){
   if(key==='offense'||key==='defense'){side=Number(key==='defense');index=side?8:5;draw='';render();return;}
   if(!edit)return;
   if(['save','copy','delete'].includes(key))return commit(key);
+  if(key==='done'){draw='';controls();revealField();return;}
   if(key==='back')return change(()=>{
    const p=player(),path=p.path.slice(0,-1);
    assign(p,path.length?p.kind:'',path.length?'Custom':'',path);

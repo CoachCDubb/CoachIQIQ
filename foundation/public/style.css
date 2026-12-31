@@ -2909,7 +2909,7 @@ dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
 .pb-cards strong{font-size:20px}
 .pb-cards div{font-size:14px;color:var(--muted);font-weight:450}
 body:has(.pb-studio[open]){overflow:hidden}
-dialog.pb-studio{background:var(--secondary);padding:0;width:min(1280px,98vw);max-width:none;max-height:97dvh;color:inherit;overscroll-behavior:contain;box-shadow:0 25px 80px #03132a66}
+dialog.pb-studio{scroll-padding-top:84px;background:var(--secondary);padding:0;width:min(1280px,98vw);max-width:none;max-height:97dvh;color:inherit;overscroll-behavior:contain;box-shadow:0 25px 80px #03132a66}
 .pb-studio .pb-bar{position:sticky;top:0;z-index:2;flex-wrap:nowrap}
 .pb-bar div{flex:1}
 .pb-bar strong{display:block;font-size:21px;line-height:1.18}
