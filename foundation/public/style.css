@@ -2621,3 +2621,56 @@ dialog.dp-dialog{width:min(94vw,650px);max-height:90dvh;overscroll-behavior:cont
  .dp-print .dp-paper .wk-entry h3{display:inline;margin-left:10px;font-size:11pt}
  .dp-print .dp-paper .wk-entry small{letter-spacing:normal;font-size:10pt}
 }
+
+/* Football GameDay */
+dialog.gd,dialog.gd-sheet{box-sizing:border-box;color:#102841;background:#f2f6fa;border:0;border-radius:22px;padding:0;width:min(900px,98vw);max-width:98vw;max-height:97dvh;overscroll-behavior:contain}
+dialog.gd-sheet{width:min(540px,96vw);padding:22px;background:white}
+.gd::backdrop,.gd-sheet::backdrop{background:#031326c9}
+.gd-bar,.gd-turn,.gd-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gd-bar{padding:10px 18px;background:#071c32;color:white;font-size:20px;position:sticky;top:0;z-index:3}
+.gd-bar span,.gd-bar small,.gd-score small{color:#94f5cf}
+.gd-body{padding:clamp(10px,2vw,24px)}
+:is(.gd,.gd-sheet) button{font:700 16px/1.2 system-ui;border-radius:12px;min-height:52px;padding:10px 14px;touch-action:manipulation;color:#102841;background:white;border:1px solid #c6d3df;width:auto;margin:0;overflow-wrap:anywhere}
+:is(.gd,.gd-sheet) button:active{transform:scale(.97)}
+:is(.gd,.gd-sheet) .gd-main{background:#1655be;color:white;border-color:transparent;min-height:62px;font-size:18px}
+.gd button.gd-active{background:#0d564d;color:#fff;border-color:transparent}
+.gd-board{padding:20px 16px;background:linear-gradient(125deg,#0b3d48,#0b2039 52%,#163e70);color:white;border-radius:18px;text-align:center}
+.gd-score{display:grid;grid-template-columns:1fr 1.6fr 1fr;align-items:center;gap:6px;overflow-wrap:anywhere}
+.gd-score strong{display:block;font:850 clamp(32px,6vw,56px)/1 system-ui;font-variant-numeric:tabular-nums}
+.gd-score h2{font-size:clamp(20px,3vw,30px);margin:4px 0;color:white}
+.gd-score .gd-ball strong{color:#9af9ce}
+.gd-banner{margin:14px auto 0;color:#a0ffcf;font-weight:850;font-size:20px}
+.gd-field{height:70px;margin-top:14px;background:repeating-linear-gradient(90deg,#fff4 0 1px,transparent 1px 10%),repeating-linear-gradient(90deg,#116558 0 10%,#14574f 10% 20%);border:2px solid #fff9;position:relative}
+.gd-field span{position:absolute;top:50%;transform:translate(-50%,-50%);font-weight:800;color:#fff;opacity:.7}
+.gd-gain,.gd-scrim{position:absolute;top:0;bottom:0;width:4px;background:#ffdd58;transform:translateX(-50%);z-index:1}
+.gd-scrim{background:white}
+.gd-scrim:before{content:'';position:absolute;top:19px;left:-9px;width:18px;height:26px;transform:rotate(36deg);background:#a34c24;border:2px solid white;border-radius:60% 30%}
+.gd-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.gd-row>button,.gd-row>label{flex:1 1 20%;min-width:0}
+.gd-turn,.gd-line{padding:12px;background:white;border-radius:12px;margin-top:12px;font-size:16px}
+.gd-turn b{font-size:19px;color:#0d564d}
+.gd-line{overflow-wrap:anywhere;border-left:4px solid #11836e}
+.gd-line small{color:#425876;font-size:15px;letter-spacing:normal}
+:is(.gd,.gd-sheet) :is(p,h2,h3,label,summary){color:inherit}
+:is(.gd,.gd-sheet) summary{cursor:pointer;padding:14px 0;font-weight:750}
+.gd summary span{display:block;font-size:15px;margin:4px 0;color:#425876}
+.gd-sheet label{display:block;font-weight:700;margin:12px 0}
+.gd-sheet :is(input:not([type=checkbox]),select){display:block;box-sizing:border-box;width:100%;font-size:18px;padding:10px;background:#f2f6fa;color:#102841;min-height:50px;border:1px solid #abc0d3;border-radius:10px}
+.gd-sheet input[type=checkbox]{width:24px;height:24px;vertical-align:middle}
+.gd-sheet [role=alert],.gd [role=status]{font-weight:700;color:#854305}
+.gd table{width:100%;table-layout:fixed;background:white;color:#102841;border-collapse:collapse}
+.gd :is(td,th){padding:10px;text-align:center;border-bottom:1px solid #cfdae6;white-space:normal;overflow-wrap:anywhere;color:#102841;background:white}
+.gd th:first-child{text-align:left;width:45%}
+@media(max-width:600px){
+ .gd-row>button{flex-basis:40%;padding:8px}
+ .gd-sheet .gd-row>button[data-g]{flex-basis:19%}
+ .gd-bar{font-size:14px;padding:6px;gap:4px}
+ .gd-board{padding:14px 7px}
+}
+@media print{
+ body:has(dialog.gd[open])>*:not(.gd),.gd button,.gd-field,.gd-banner{display:none!important}
+ body:has(dialog.gd[open]),dialog.gd[open]{display:block!important;max-height:none!important;height:auto!important;position:static!important;width:100%!important;overflow:visible!important;background:white!important}
+ .gd::backdrop{background:white}
+ .gd :is(.gd-bar,.gd-board,.gd-board *,.gd-bar *){background:white;color:black!important;position:static}
+ .gd-line,.gd tr{break-inside:avoid}
+}

@@ -839,3 +839,36 @@ test('football depth charts require the right sport, roster and independent edit
  await assertSucceeds(grant({}));
  await assertFails(getDoc(chart(coach)));
 });
+
+test('GameDay grants one scorer at a time, blocks stale saves and locks the final',async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const school=uid=>doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),'programs','live26');
+ const a=school('owner26'),b=school('coach26'),game=doc(a,'games','test');
+ const board=r=>doc(r,'footballLive','test');
+ await assertSucceeds(setDoc(a,{name:'Comets',teams:['Varsity'],owner:'owner26',members:['owner26'],sport:'football',ruleset:'High school'}));
+ await assertSucceeds(updateDoc(a,{members:['owner26','coach26'],staff:{coach26:{role:'Position coach'}}}));
+ const stamp={by:'owner26',at:serverTimestamp()};
+ await assertSucceeds(setDoc(game,{...stamp,team:'Varsity',opponent:'Owls',day:'2027-08-10',us:null,them:null,site:'Away'}));
+ const data={...stamp,crew:['owner26','coach26','owner26'],turn:1,version:1,plays:['a'],us:0,them:0,final:false};
+ await assertFails(setDoc(board(b),{...data,by:'coach26'}));
+ await assertSucceeds(setDoc(board(a),data));
+ await assertFails(getDoc(board(school('outsider26'))));
+ const edit={...data,version:2,plays:['a','b'],turn:0,by:'coach26'};
+ await assertFails(setDoc(board(b),{...edit,plays:['x','b']}));
+ await assertFails(setDoc(board(b),{...edit,crew:['coach26','coach26','coach26']}));
+ await assertSucceeds(setDoc(board(b),edit));
+ await assertFails(setDoc(board(b),edit));
+ await assertFails(setDoc(board(b),{...edit,version:3,plays:['a','b','c']}));
+ await assertFails(updateDoc(game,{us:7,them:0,...stamp}));
+ await assertFails(deleteDoc(game));
+ const finish=writeBatch(a.firestore);
+ finish.update(game,{us:0,them:0,...stamp});
+ finish.update(board(a),{...stamp,version:3,final:true});
+ await assertSucceeds(finish.commit());
+ await assertFails(updateDoc(board(a),{...stamp,version:4}));
+ await assertFails(updateDoc(game,{us:8,...stamp}));
+ const clean=writeBatch(a.firestore);
+ clean.delete(board(a));clean.delete(game);
+ await assertSucceeds(clean.commit());
+});

@@ -183,6 +183,37 @@ service cloud.firestore {
           (uid == parent().owner || (info.get('role','') in ['Offensive coordinator','Defensive coordinator','Special teams coordinator','Position coach','Assistant coach','Manager','Statistician']
             && (info.get(key,false) == true || (key == 'viewRoster' && info.get('editRoster',false) == true))));
       }
+      function gridPath(game) {
+        return /databases/$(database)/documents/programs/$(program)/footballLive/$(game);
+      }
+      match /footballLive/{game} {
+        function scheduled() { return /databases/$(database)/documents/programs/$(program)/games/$(game); }
+        function staff() { return programMember() && parent().get('sport','basketball') == 'football'; }
+        function head() { return request.auth.uid == parent().owner; }
+        function validBoard() {
+          let d=request.resource.data;
+          let g=getAfter(scheduled()).data;
+          return staff() && d.keys().hasOnly(['version','crew','plays','turn','at','by','final','us','them'])
+            && d.by == request.auth.uid && d.at == request.time && d.version is int
+            && d.crew is list && d.crew.size()==3 && d.crew.toSet().hasOnly(parent().members)
+            && d.turn is int && d.turn in [0,1,2]
+            && d.plays is list && d.plays.size()>0 && d.plays.size()<=1200
+            && d.plays[d.plays.size()-1] is string && d.plays[d.plays.size()-1].size()<=600
+            && d.us is int && d.them is int && d.us>=0 && d.them>=0 && d.us<=999 && d.them<=999
+            && ((d.final==false && g.us==null) || (d.final==true && head() && d.us==g.us && d.them==g.them));
+        }
+        function assignedPlay() {
+          let prev=resource.data;
+          let d=request.resource.data;
+          return request.auth.uid == prev.crew[prev.turn] && d.crew==prev.crew
+            && d.plays.size()==prev.plays.size()+1 && d.plays==prev.plays.concat([d.plays[prev.plays.size()]]);
+        }
+        allow get: if staff();
+        allow create: if validBoard() && head() && request.resource.data.version==1 && request.resource.data.final==false;
+        allow update: if validBoard() && resource.data.final==false
+          && request.resource.data.version==resource.data.version+1 && (head() || assignedPlay());
+        allow delete: if staff() && head() && !existsAfter(scheduled());
+      }
       match /footballWeeks/{game} {
         function gamePath() { return /databases/$(database)/documents/programs/$(program)/games/$(game); }
         function planValid() {
@@ -709,7 +740,13 @@ service cloud.firestore {
         }
         allow read: if programMember();
         allow get: if invited(game,resource.data);
-        allow update: if !basketball() && validGame() && (
+        function compatibleBoard() {
+          let path=gridPath(game);
+          let d=request.resource.data;
+          return !existsAfter(path) || (request.auth.uid==parent().owner && resource.data.us==null
+            && d.us!=null && getAfter(path).data.final && getAfter(path).data.us==d.us && getAfter(path).data.them==d.them);
+        }
+        allow update: if !basketball() && validGame() && compatibleBoard() && (
           (footballPermit('results') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at']))
           || (footballPermit('schedule') && resource.data.us == null
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['opponent','day','site','time','by','at'])));
@@ -717,7 +754,7 @@ service cloud.firestore {
         allow update: if permits('results') && ('crew' in resource.data ? sharedFinal() : (validGame()
           && (resource.data.us != null || currentDevice(game,request.resource.data))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['us','them','by','at','device'])));
-        allow delete: if coach() && request.auth.uid == parent().owner;
+        allow delete: if coach() && request.auth.uid == parent().owner && (basketball() || !existsAfter(gridPath(game)));
       }
     }
   }
