@@ -1,0 +1,46 @@
+name: Sport partner feedback
+description: Suggest a coaching workflow or report a confusing step with fictional data
+title: "[Sport] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Use fictional examples only. Keep student records, staff names, private strategy, screenshots of real programs, links, codes and keys out of this form. For access or privacy issues, contact the owner privately.
+  - type: dropdown
+    id: sport
+    attributes:
+      label: Which sport?
+      options:
+        - Football
+        - Basketball
+        - Shared app
+        - Future sport
+    validations:
+      required: true
+  - type: input
+    id: role
+    attributes:
+      label: What job were you doing?
+      placeholder: Defensive coordinator checking two-way starters
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you tap, and where did you slow down?
+      description: Include the screen, device and release label if known. Use a fictional example.
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would a coach expect to see or do next?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I used only fictional information and included no confidential details.
+          required: true

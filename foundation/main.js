@@ -550,7 +550,7 @@ function workspace(user){
    if(!options.basketball){
     if(page==='Roster'&&!filter)filter=teams[0]||'';
     const picker=page==='Roster'?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
-    html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,error:status.games});
+    html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
     html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
    }else{
    html+=`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
@@ -788,6 +788,10 @@ function workspace(user){
   try{
    const isFootball=p?.sport==='football';
    if(isFootball){
+    if(act==='fb-default'){
+     if(preferred()===active.id)localStorage.removeItem(prefKey);else localStorage.setItem(prefKey,active.id);
+     draw();return;
+    }
     if(act==='fb-tab'&&footballTabs.includes(id)){page=id;draw();window.scrollTo(0,0);return;}
     if(act.startsWith('fb-'))return await football.action({act,id,p,ref,team:filter||p.teams[0],games,can:key=>allowed(p,uid,key)});
     if(!['team','new','settings','media','review','invite','remove','decline','out','privacy','join','dismiss','retry-list','coach-help','larger'].includes(act))return;
