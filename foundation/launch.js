@@ -58,7 +58,10 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
  modal.innerHTML='<div class="finder-title"><div><small></small><h2>Find a game or tool</h2></div><button>Close</button></div><input type="search" aria-label="Search all teams" placeholder="Try a team, tomorrow, 3/14 or a task" autocomplete="off"><div class="finder-links"></div><p role="status"></p><div class="finder-results"></div>';
  modal.querySelector('small').textContent=program+' · All teams';
  const input=modal.querySelector('input'),list=modal.querySelector('.finder-results');
- modal.querySelector('button').onclick=()=>modal.close();
+ // The close event is queued. Remove now so reopening with Ctrl+K never
+ // leaves two search fields in the document during the same frame.
+ const dismiss=()=>{modal.close();modal.remove();};
+ modal.querySelector('button').onclick=dismiss;
  const shortcuts=modal.querySelector('.finder-links');
  let limit=16;
  function render(){
@@ -70,7 +73,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
    ['Players','Scouting','Practice','Settings','Device checks','Roster','Depth chart','Playbook','Schedule'].includes(label));
   for(const [label,act,id] of tools){
    const jump=document.createElement('button');jump.textContent=label;
-   jump.onclick=()=>{modal.close();go(act,id);};shortcuts.append(jump);
+   jump.onclick=()=>{dismiss();go(act,id);};shortcuts.append(jump);
   }
   modal.querySelector('p').textContent=found.length?found.length+(found.length===1?' game':' games')+' · Tap a game to open it':tools.length?'Tap a matching tool to open it':'No matches. Try a date, opponent or tool name. Your staff permissions control which tools appear.';
   list.replaceChildren();
@@ -81,7 +84,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
    meta.textContent=[g.team,matchupTime(g),g.site].filter(Boolean).join(' · ');
    state.textContent=g.us!=null?g.us+'–'+g.them:g.day===day?'Today':g.day<day?'No final':'Scheduled';
    button.append(name,meta,state);
-   button.onclick=()=>{modal.close();open(g.id);};
+   button.onclick=()=>{dismiss();open(g.id);};
    const action=quick(g);
    if(!action){list.append(button);continue;}
    const row=document.createElement('div'),jump=document.createElement('button');
@@ -89,7 +92,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
    jump.className='primary';
    jump.textContent=action.label;
    jump.setAttribute('aria-label',action.label+' · '+g.team+' vs '+g.opponent+' · '+matchupTime(g));
-   jump.onclick=()=>{modal.close();action.run();};
+   jump.onclick=()=>{dismiss();action.run();};
    row.append(button,jump);
    list.append(row);
   }
@@ -103,7 +106,7 @@ export function finder(program,rows,day,open,links=()=>[],go=()=>{},quick=()=>nu
  input.oninput=()=>{limit=16;render();};
  input.onkeydown=e=>{
   if(e.isComposing)return;
-  if(e.key==='Escape'){e.preventDefault();modal.close();return;}
+  if(e.key==='Escape'){e.preventDefault();dismiss();return;}
   if(e.key==='Enter')(list.querySelector('button')||shortcuts.querySelector('button'))?.click();
  };
  modal.onclose=()=>modal.remove();
