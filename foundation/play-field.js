@@ -10,6 +10,12 @@ ${repeat(30,i=>`<path d="M0 ${34+i*20}h14m294 0h14m356 0h14m294 0h14" stroke="#b
 ${repeat(3,i=>`<text x="43" y="${428-i*200}" fill="#deefff" opacity=".23" font-size="42" font-weight="800" text-anchor="middle">${30+i*10}</text><text x="957" y="${428-i*200}" fill="#deefff" opacity=".23" font-size="42" font-weight="800" text-anchor="middle">${30+i*10}</text>`)}
 <path stroke="#65c7ff" stroke-width="4" d="M0 414H1000"/>`;
 function assignment(p,active){
+ const pre=p.motion?.length?`<g stroke="#e9bbff" stroke-width="5" fill="none">
+  <polyline points="${p.motion.join(' ')} ${p.x},${p.y}" stroke-dasharray="8 9"/>
+  <circle cx="${p.motion[0][0]}" cy="${p.motion[0][1]}" r="14"/></g>`:'';
+ return '<g data-path>'+pre+postSnap(p,active)+'</g>';
+}
+function postSnap(p,active){
  if(!p.path.length)return '';
  const c=colors[p.kind],zone=p.kind==='Zone',block=p.kind==='Block';
  const [x,y]=p.path.at(-1),[a,b]=p.path.at(-2)||[p.x,p.y];
@@ -20,13 +26,13 @@ function assignment(p,active){
  <polyline points="${p.x},${p.y} ${p.path.join(' ')}" ${p.kind==='Man'||p.kind==='Blitz'?'stroke-dasharray="11 9"':''}/>
  <g transform="translate(${x},${y}) rotate(${angle})">${block?'<path d="M0 -14V14"/>':'<path d="M-15 -10L0 0L-15 10"/>'}</g></g>`;
 }
-export function field(play,side,index,mode,edit){
+export function field(play,side,index,mode,edit,motion=false){
  const active=play.units[side][index];
  function markers(s){
   return play.units[s].map(({x,y,label,job},i)=>{
    const selected=s===side&&i===index;
    const color=s?'#b4d7fc':'#a4f6db';
-   return `<g transform="translate(${x} ${y})" ${s===side?`data-player="${i}" tabindex="0" role="button" aria-pressed="${selected}" aria-label="${escape(label+' '+job)}"`:''}>
+   return `<g data-track="${s*11+i}" transform="translate(${x} ${y})" ${s===side?`data-player="${i}" tabindex="0" role="button" aria-pressed="${selected}" aria-label="${escape(label+' '+job)}"`:''}>
     ${selected?'<circle r="29" stroke="#ffe295" stroke-width="3" fill="#ffc768" fill-opacity=".23"/>':''}
     <circle r="25" fill="transparent"/>
     ${s?`<rect x="-21" y="-21" width="42" height="42" rx="10" fill="${selected?'#ffdb84':'#14335a'}" stroke="${color}" stroke-width="2"/>`:`<circle r="22" fill="${selected?'#ffdb84':color}" stroke="#0a2737" stroke-width="2"/>`}
@@ -36,5 +42,5 @@ export function field(play,side,index,mode,edit){
  const opposite=1-side;
  return turf+(mode==='Solo'?'':`<g opacity="${mode==='Both'?.82:.53}">${mode==='Both'?play.units[opposite].map(p=>assignment(p,false)).join(''):''}${markers(opposite)}</g>`)+
   play.units[side].map((p,i)=>assignment(p,i===index)).join('')+markers(side)+
-  (edit?active.path.map(([x,y],i)=>`<g data-grip="${i}"><circle cx="${x}" cy="${y}" r="20" fill="transparent"/><circle cx="${x}" cy="${y}" r="8" fill="#102c40" stroke="white" stroke-width="4"/></g>`).join(''):'');
+  (edit?(motion?active.motion||[]:active.path).map(([x,y],i)=>`<g data-grip="${i}"><circle cx="${x}" cy="${y}" r="20" fill="transparent"/><circle cx="${x}" cy="${y}" r="8" fill="#102c40" stroke="white" stroke-width="4"/></g>`).join(''):'');
 }

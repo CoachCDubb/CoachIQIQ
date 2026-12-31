@@ -42,3 +42,53 @@ test('bad diagrams fail closed and position labels stay plain text',()=>{
  x.path=[[40,30]];x.kind='Zone';assert.throws(()=>load(p));
  p.units[0].pop();assert.throws(()=>load(p));
 });
+
+import {timeline,installs} from './play-timing.js';
+import {paper,orderPlays} from './play-paper.js';
+test('motion reaches snap exactly, pauses release and traces turns at constant speed',()=>{
+ const p=fresh();p.name='Timing';
+ const runner=p.units[0][5],{x,y}=runner;
+ runner.motion=[[x+200,y],[x+100,y+50]];
+ runner.delay='Wait 1 s';runner.path=[[x,y-152],[x+152,y-152]];
+ const snapshot=JSON.stringify(p),clock=timeline(load(p));
+ assert.deepEqual(clock.at(0)[5],runner.motion[0]);
+ assert.deepEqual(clock.at(clock.snap)[5],[x,y]);
+ assert.deepEqual(clock.at(clock.snap+.9)[5],[x,y]);
+ assert.deepEqual(clock.at(clock.snap+2)[5],[x,y-152]);
+ assert.deepEqual(clock.at(clock.end)[5],runner.path[1]);
+ assert.equal(JSON.stringify(p),snapshot);
+ mirror(p.units[0]);assert.deepEqual(timeline(p).at(0)[5],[800-x,y]);
+ mirror(p.units[0]);assert.deepEqual(load(p),JSON.parse(snapshot));
+});
+test('27B plays run immediately, including empty jobs and repeated points',()=>{
+ const p=fresh();p.name='Legacy';p.units[0][0].path=[[396,442]];
+ const clock=timeline(load(p));assert.equal(clock.snap,0);
+ for(const t of [0,1,clock.end])assert.ok(clock.at(t).flat().every(Number.isFinite));
+ assert.deepEqual(clock.at(clock.end)[0],[396,442]);
+});
+test('new playback and library fields are bounded and print text is escaped',()=>{
+ const p=fresh();p.name='<script>';p.install='Week one, Base, Base';
+ assert.deepEqual(installs(p),['Week one','Base']);
+ for(const invalid of [{cue:7},{install:'a'.repeat(91)},{unit:'Bad'}])assert.throws(()=>load({...p,...invalid}));
+ for(const bad of [{delay:'-1'},{motion:[[20,54]]},{motion:[[41,'oops']]},{motion:Array(9).fill([300,320])}]){
+  const copy=load(p);Object.assign(copy.units[0][0],bad);assert.throws(()=>load(copy));
+ }
+ p.units[0][0].note='<img>';p.cue='<b>';
+ for(const format of ['Call sheet','Install diagrams','Position card']){
+  const html=paper([load(p)],format,true,'0|LT');
+  assert.doesNotMatch(html,/<script>|<img>/);assert.match(html,/&lt;script&gt;/);
+ }
+ const rows=[{name:'Run',code:'10'},{name:'Pass',code:'2'}];
+ assert.equal(orderPlays(rows,'Call number')[0].code,'2');assert.equal(rows[0].code,'10');
+});
+
+test('assigned player cards include only linked jobs and position cards split corners',()=>{
+ const p=fresh();p.name='Coverage';
+ p.units[1][7].athlete='playerA';p.units[1][7].note='Force outside';
+ p.units[1][10].athlete='playerB';p.units[1][10].note='Backside help';
+ for(const html of [paper([load(p)],'Player card',false,'playerA'),paper([p],'Position card',false,'1|C L')]){
+  assert.match(html,/Force outside/);assert.doesNotMatch(html,/Backside help/);
+ }
+ assert.doesNotMatch(paper([p],'Call sheet',true),/playerA|Force outside/);
+ p.units[1][10].athlete={};assert.throws(()=>load(p));
+});
