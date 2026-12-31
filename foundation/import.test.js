@@ -340,3 +340,27 @@ test('player lookup spans packages and swaps remove self-backup without disturbi
  assert.deepEqual(swapped.slots[1].ids,['a','d','']);
  assert.equal(p[0].slots[0].ids[0],'a');
 });
+
+import {bounds} from './photo-frame.js';
+import {emptyWeek,validateWeek,weekRoster,workloads,rotationWarning,unitSummary} from './week-data.js';
+test('team framing preserves every edge at fit and headshots can move to either edge',()=>{
+ assert.deepEqual(bounds(1200,600,false,1,80,30),[0,0,1200,600]);
+ assert.deepEqual(bounds(600,1200,true,1,50,50),[0,300,600,600]);
+ assert.deepEqual(bounds(1200,600,true,2,100,0),[900,0,300,300]);
+});
+test('game status affects availability, reserve checks and rotation without changing season data',()=>{
+ const w=emptyWeek(),packs=depthDefaults(),p=packs[0];
+ const players=['a','b'].map(id=>({id,name:id,status:'Available'}));
+ assign(p,0,0,'a');assign(p,0,1,'b');assign(packs[1],0,0,'a');
+ const sub={out:'a',in:'b',pkg:p.id,situation:'Goal line',note:''};
+ w.units[0].subs.push(sub);
+ assert.equal(rotationWarning(sub,packs,players),'');
+ w.health.b='Out';
+ const current=weekRoster(players,validateWeek(w));
+ assert.match(rotationWarning(sub,packs,current),/Out/);
+ assert.equal(unitSummary(packs,current,'removed',p.unit).missing,true);
+ assert.equal(unitSummary(packs,current,p.id,p.unit).covered,0);
+ assert.equal(workloads(packs,current)[0].twoWay,true);
+ assert.equal(weekRoster(players,emptyWeek())[1].status,'Available');
+ sub.in='a';assert.throws(()=>validateWeek(w));
+});

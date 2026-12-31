@@ -1,6 +1,6 @@
 import {rulesets,duplicates,availability,positions} from './football.js';
 
-export const tabs=['Home','Roster','Depth chart','Schedule','Staff','Settings'];
+export const tabs=['Home','Roster','Depth chart','Coordinator','Schedule','Staff','Settings'];
 export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,badge,shown,date,btn,safe,error,preferred}){
  const tab=(name,text=name)=>btn(text,'fb-tab',name,name===page?'primary':'');
  const team=filter||p.teams[0];
@@ -12,12 +12,12 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  ${g.us!=null?'<strong>Final · '+(g.us===g.them?'Tie':g.us>g.them?'Won':'Lost')+' '+safe(g.us)+'–'+safe(g.them)+'</strong>':''}
  ${page==='Schedule'?'<div class="fb-actions">'+(can('results')?btn(g.us==null?'Enter final':'Edit score','fb-score',g.id):'')+(can('schedule')&&g.us==null?btn('Edit game','fb-edit',g.id):'')+(head?btn('Remove','fb-remove',g.id):'')+'</div>':''}</div>`;
  let html=`<div class="fb"><div class="fb-switch"><select aria-label="Switch program" id="program">${menu}</select>${btn('+ Program','new')}</div>
- <div class="fb-banner ${page==='Home'?'stadium':''}">${cover?'<img class="fb-photo" src="'+cover+'" alt="">':''}
+ <div class="fb-banner ${page==='Home'?'stadium':''}">${cover?'<button type="button" class="show-photo team-frame" aria-label="View full team photo"><img class="fb-photo" src="'+cover+'" alt=""></button>':''}
  <div class="fb-mark">${badge}</div><div><small>FOOTBALL &nbsp; / &nbsp; ${safe(p.season)}</small><h1>${safe(p.name)}</h1>${safe(role)} · ${safe(p.ruleset)}</div></div>
  <div class="fb-tabs" role="navigation" aria-label="Football">${tabs.map(t=>tab(t)).join('')}</div>
- <div class="fb-body"><div class="fb-switch"><h2>${page==='Home'?'Team overview':page}</h2>${team&&['Home','Schedule','Roster','Depth chart'].includes(page)?teamFilter:''}</div>
+ <div class="fb-body"><div class="fb-switch"><h2>${page==='Home'?'Team overview':page}</h2>${team&&['Home','Schedule','Roster','Depth chart','Coordinator'].includes(page)?teamFilter:''}</div>
  ${error?'<p role="status">'+safe(error)+'</p>':''}`;
- if(!team&&['Home','Roster','Depth chart','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
+ if(!team&&['Home','Roster','Depth chart','Coordinator','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
  if(page==='Home'){
   html+='<div class="fb-grid"><div class="fb-card"><small>NEXT GAME</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2>'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
   html+='<h3>Quick actions</h3><div class="fb-actions">'+(can('viewRoster')?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
@@ -28,6 +28,9 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
   for(const [label,items] of [['Upcoming',future],['Awaiting final',shown.filter(g=>g.us==null&&g.day<date)],['Finals',finals.reverse()]]){
    if(items.length)html+='<h3>'+label+'</h3>'+items.map(game).join('');
   }
+ }
+ if(page==='Coordinator'){
+  html+=can('viewPlan')&&can('viewRoster')?'<div id="football-list" data-week>Loading game plan…</div>':'<p>Ask your head coach for Coordinator access under Staff.</p>';
  }
  if(page==='Depth chart'){
   html+=can('viewRoster')?'<div id="football-list" data-depth>Loading depth chart…</div>':'<p>Ask your head coach for roster viewing access under Staff to see lineups.</p>';
@@ -43,7 +46,7 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  return html;
 }
 
-export function renderRoster(root,team,players,editable,btn,safe,state){
+export function renderRoster(root,team,players,editable,btn,safe,state,owner=false){
  const shared=duplicates(players);
  const groups=[...new Set(players.flatMap(positions))].sort();
  const options=(items,val)=>items.map(x=>'<option '+(x===val?'selected':'')+'>'+safe(x)+'</option>').join('');
@@ -57,7 +60,7 @@ export function renderRoster(root,team,players,editable,btn,safe,state){
   Object.assign(state,{text:query.value,unit:unit.value,position:position.value,status:status.value});
   const rows=players.filter(p=>[true,p.offense,p.defense,p.special,p.offense&&p.defense][unit.selectedIndex]&&
    (!position.selectedIndex||positions(p).includes(position.value))&&(!status.selectedIndex||p.status===status.value)&&[p.name,p.number,p.offense,p.defense,p.special].join(' ').toLowerCase().includes(query.value.trim().toLowerCase().replace(/^#/,'')));
-  root.querySelector('.fb-results').innerHTML=rows.map(p=>'<div class="fb-game"><strong>'+(p.number?'#'+safe(p.number)+' · ':'')+safe(p.name)+'</strong><div>'+[p.grade,p.offense&&'Offense · '+p.offense,p.defense&&'Defense · '+p.defense,p.special&&'ST · '+p.special,p.status].filter(Boolean).map(safe).join(' / ')+'</div>'+(editable?btn('Edit','fb-player',p.id)+btn('Remove','fb-drop',p.id):'')+'</div>').join('')||(players.length?'No matches. Try another filter.':'No players yet.');
+  root.querySelector('.fb-results').innerHTML=rows.map(p=>'<div class="fb-game"><strong><img hidden alt="" class="fb-face" data-face="'+safe(p.id)+'">'+(p.number?'#'+safe(p.number)+' · ':'')+safe(p.name)+'</strong><div>'+[p.grade,p.offense&&'Offense · '+p.offense,p.defense&&'Defense · '+p.defense,p.special&&'ST · '+p.special,p.status].filter(Boolean).map(safe).join(' / ')+'</div>'+(editable?'<div class="fb-person-actions">'+(owner?btn('Photo','fb-face',p.id):'')+btn('Edit','fb-player',p.id)+btn('Remove','fb-drop',p.id)+'</div>':'')+'</div>').join('')||(players.length?'No matches. Try another filter.':'No players yet.');
  }
  query.oninput=unit.onchange=position.onchange=status.onchange=list;list();
 }

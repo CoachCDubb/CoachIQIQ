@@ -1,3 +1,4 @@
+import {faceReader} from './faces.js';
 import {boardDefaults} from './board-settings.js';
 import {brand} from './branding.js';
 import {screenControl} from './screen.js';
@@ -62,7 +63,13 @@ export function openCourt(auth,db,match,players=[],program,{direct=true,loadRost
  const token=deviceFor(uid,match);
  const backup=backupSession(db,match,uid,token,panel);
  const feed=publisher(db,match,uid,panel,token);
+ const photos=faceReader(doc(db,'programs',match.program),'portraits');
  frame.coachDesk={
+  async headshot(id){
+   if(!panel.open||auth.currentUser?.uid!==uid)return '';
+   const result=await photos(id);
+   return panel.open&&auth.currentUser?.uid===uid?result:'';
+  },
   direct,
   loadRoster:loadRoster&& (async()=>{
    const roster=await loadRoster(panel);

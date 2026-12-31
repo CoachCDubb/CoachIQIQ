@@ -1,3 +1,4 @@
+import {footballFaces} from './faces.js';
 import {watchDepth} from './depth-store.js';
 import {doc,onSnapshot,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {extract,readDocument,formats,help,pasted} from './document-import.js';
@@ -13,25 +14,28 @@ function file({cells,upload}){
 const fields=(data,select,safe)=>columns.map((key,i)=>key==='status'?select('Availability',key,availability,data.status||'Unconfirmed'):
  '<label>'+headings[i]+(['offense','defense','special'].includes(key)?' position':'')+'<input name="'+key+'" maxlength="'+[80,3,30,30,30,30][i]+'" '+(key==='name'?'required':'')+' value="'+safe(data[key]||'')+'"></label>').join('');
 export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
- let depth,stop,key,roster,state={},generation=0;
+ let faces,depth,stop,key,roster,state={},generation=0;
  function reset(){
-  depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
+  faces?.close();faces=null;depth?.close();depth=null;stop?.();stop=null;key=null;roster=null;state={};generation++;
  }
  const path=(ref,team)=>doc(ref,'footballRosters','team-'+encodeURIComponent(team));
- function show(ref,team,editable,editDepth,school){
+ function show(ref,team,editable,editDepth,school,owner,gameList,editPlan){
   const root=document.getElementById('football-list');
   if(!root){if(key)reset();return;}
-  const target=path(ref,team),isDepth=root.hasAttribute('data-depth'),next=JSON.stringify([target.path,editable,editDepth,isDepth,school]);
+  const target=path(ref,team),isWeek=root.hasAttribute('data-week'),isDepth=root.hasAttribute('data-depth')||isWeek;
+  const context=isWeek?{games:gameList.map(({id,team,day,opponent,site,time,us})=>({id,team,day,opponent,site,time,us})),edit:editPlan}:null;
+  const next=JSON.stringify([target.path,editable,editDepth,isDepth,school,context]);
   function render(){
    const list=document.getElementById('football-list');
    if(!list||key!==next)return;
    if(depth)return depth.render(list,roster);
    if(roster?.error)list.textContent=roster.error;
-   else if(roster)renderRoster(list,team,roster.players,editable,btn,safe,state);
+   else if(roster)renderRoster(list,team,roster.players,editable,btn,safe,state,owner);
   }
   if(next===key)return render();
   reset();key=next;
-  if(isDepth)depth=watchDepth(db,uid,ref,team,school,editDepth,target);
+  faces=footballFaces(db,target);
+  if(isDepth)depth=watchDepth(db,uid,ref,team,school,editDepth,target,context);
   const failed=()=>{if(key===next){roster={error:'Roster unavailable. Check your connection and staff access, then reopen Roster.'};render();}};
   stop=onSnapshot(target,{includeMetadataChanges:true},snap=>{
    if(key!==next||snap.metadata.hasPendingWrites)return;
@@ -74,7 +78,7 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
     callback(tx,target);
    });
   }
-  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes its final score.</p>',()=>change((tx,r)=>tx.delete(r)),'Remove game');
+  if(g&&act==='fb-remove'&&p.owner===uid)return edit('Remove game?',safe([g.team,g.day,g.opponent].join(' · '))+'<p>This also removes its final score and coordinator plan.</p>',()=>change((tx,r)=>{tx.delete(doc(ref,'footballWeeks',id));tx.delete(r);}),'Remove game');
   if(g&&act==='fb-score'&&can('results'))return edit('Final score',field(g.team,'us',g.us??'',3,'number')+field(g.opponent,'them',g.them??'',3,'number'),async data=>{
    if(![data.us,data.them].every(n=>/^\d{1,3}$/.test(n)))throw Error('Use whole scores from 0 to 999.');
    await change((tx,r)=>tx.update(r,{us:+data.us,them:+data.them,...stamp()}));
@@ -100,10 +104,12 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
    await runTransaction(db,async tx=>{
     const saved=await tx.get(target);current();
     if((saved.data()?.version??0)!==version)throw Error('Another coach updated this roster. Close and review it before saving.');
+    if(act==='fb-drop')tx.delete(doc(target,'faces',id));
     tx.set(target,{players:rows,team,version:version+1,...stamp()});
    });
   };
   const record=players.find(x=>x.id===id);
+  if(act==='fb-face'&&record&&p.owner===uid)return faces.edit(record,version);
   if(act==='fb-drop'&&record)return edit('Remove '+record.name+'?',safe(team)+' · Their depth chart spots will show as removed. Adding the player again will not restore those assignments.',()=>save(players.filter(x=>x!==record)),'Remove player');
   if(act==='fb-add'||act==='fb-player'&&record){
    edit((record?'Edit player':'Add player')+' · '+team,fields(record||{},select,safe)+'<p class="fb-jersey" role="status"></p>',async data=>{

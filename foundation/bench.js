@@ -16,7 +16,7 @@ export function undoTarget(state,id,pending,uid,can){
  return state.log.find(e=>e.id===id&&!e.void&&e.by===uid&&can(e.kind));
 }
 
-export function quickSwap({panel,add,tap,jersey,name,five,numbers,label,apply}){
+export function quickSwap({showFace,panel,add,tap,jersey,name,five,numbers,label,apply}){
  const box=add(panel,'dialog',null,'quick-swap');
  box.setAttribute('aria-label','Quick substitution');
  const top=add(box,'div',null,'swap-heading');
@@ -30,7 +30,7 @@ export function quickSwap({panel,add,tap,jersey,name,five,numbers,label,apply}){
   groups.push(grid);
   for(const n of list){
    const b=tap(grid,label(n),()=>{choose(n);draw();});
-   b.dataset.number=n;
+   b.dataset.number=n;showFace?.(b,n);
    b.setAttribute('aria-label',(groups.length===1?'Take out ':'Put in ')+label(n));
   }
  }

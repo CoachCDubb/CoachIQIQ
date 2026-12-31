@@ -2568,3 +2568,47 @@ dialog.dp-dialog{width:min(94vw,650px);max-height:90dvh;overscroll-behavior:cont
  .dp-print::backdrop{background:white}
  .dp-print tr{break-inside:avoid}
 }
+
+/* Keep team pictures clear of labels and logos across aspect ratios. */
+#view .team-page .team-frame,.fb .fb-banner .team-frame{position:static;display:block;grid-column:1/-1;width:100%;height:auto;padding:0;border:0;border-radius:0;overflow:hidden;background:#071d31;margin:0}
+#view .team-frame :is(.team-photo,.fb-photo){display:block;position:static;object-fit:contain;object-position:center;width:100%;height:auto;max-height:min(48vh,480px)}
+#view .team-page.has-photo:before,.fb-banner:has(.team-frame):after{display:none}
+#view .team-page.has-photo .program-name{min-height:0}
+#view .team-page.has-photo .crest{width:100px;height:100px}
+#view .team-page.has-photo .crest img{width:95%;height:95%}
+.fb-banner.stadium:has(.team-frame){display:grid;grid-template-columns:auto minmax(0,1fr);padding:0 0 22px;gap:18px}
+.fb-banner:has(.team-frame) .fb-mark{margin-left:20px;width:clamp(72px,11vw,114px)}
+.fb-banner:has(.team-frame)>div:last-child{padding-right:14px}
+.photo-frame:not([hidden]){display:grid;gap:12px;background:var(--secondary);border-radius:16px;padding:14px;margin:12px 0}
+.photo-frame canvas{display:block;margin:auto;max-width:100%;width:auto;height:auto;max-height:290px;cursor:grab;touch-action:none;border-radius:12px}
+.frame-sliders{display:grid;gap:8px}
+.frame-sliders label{display:grid;grid-template-columns:minmax(105px,36%) minmax(0,1fr);align-items:center;gap:8px;font-size:15px;margin:0}
+.photo-frame .frame-sliders input[type=range]{min-width:0;width:100%;padding:0;min-height:40px;margin:0;accent-color:var(--club-primary,#145996)}
+.photo-frame[hidden],.media-preview[hidden],.fb-face[hidden]{display:none!important}
+.player-portrait:has(img){width:clamp(100px,17vw,164px);height:auto;aspect-ratio:1}
+.player-portrait img{object-position:center 32%}
+.rotation-face,.fb-face:not([hidden]){display:inline-block;vertical-align:middle;width:54px;height:54px;border-radius:14px;object-fit:cover;margin:3px 8px 3px 0;pointer-events:none}
+.dp-tile .fb-face:not([hidden]){width:clamp(36px,7vw,62px);max-width:100%;height:auto;aspect-ratio:1;margin:0}
+.dp-tile:has(.fb-face:not([hidden])) strong{height:auto;width:auto;background:transparent;color:white;font-size:17px}
+.dp-lineup .fb-face:not([hidden]){width:43px;height:43px}
+.fb .fb-results .fb-game{grid-template-columns:minmax(0,1fr) auto}
+.fb .fb-results .fb-person-actions{grid-column:2;grid-row:1/3;display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:630px){.fb .fb-results .fb-person-actions{grid-column:1/-1;grid-row:auto}.fb .fb-results .fb-game>div:not(.fb-person-actions){grid-column:1/-1}.fb-person-actions button{flex:1}}
+
+/* Coordinator · one matchup, three units */
+.wk-match,.wk-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.wk-match label,.wk-row>div{flex:1 1 150px;min-width:0}
+.wk-match select{max-width:100%;width:100%;font-weight:700}
+.wk-match{align-items:flex-end}
+.wk-hero{background:linear-gradient(125deg,#09203b,#184d82);color:white;border-radius:20px;padding:22px;display:grid;gap:10px;justify-items:start}
+.wk-hero small{color:#a4f8ce}
+.fb .wk-hero button{background:#b0fad9;color:#102a42;border:0}
+.wk-row,.wk-library>div{padding:12px 0;border-bottom:1px solid var(--line)}
+.wk-row>div p{color:var(--muted);font-size:16px}
+.wk-entry{padding:16px;border-radius:16px;border:1px solid var(--line);display:grid;gap:8px;break-inside:avoid}
+.wk-entry small{color:var(--link)}
+.wk-alert{color:#742f00;background:#ffebc4;padding:10px;border-radius:10px}
+.wk-players details,.wk-library{margin:8px 0;padding:8px 0}
+[data-week] .dp-tools :is(select,input){flex:1 1 150px;min-width:0}
+.dp-dialog textarea{max-width:100%;font:inherit;min-height:100px}
+@media print{.dp-print .wk-entry{padding:8px;gap:2px}.dp-print .wk-entry :is(h3,p){margin:0}.dp-print .wk-entry small{color:black}}

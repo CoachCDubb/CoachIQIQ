@@ -1,5 +1,6 @@
 import {doc,getDocFromServer,runTransaction} from 'firebase/firestore';
-import {prepareImage,mediaUrl} from './team-media.js';
+import {photoFrame} from './photo-frame.js';
+import {mediaUrl} from './team-media.js';
 
 export async function playerIdentity({db,program,person,owner,hero}){
  const ref=doc(db,'programs',program,'portraits',person.id);
@@ -31,19 +32,30 @@ export async function playerIdentity({db,program,person,owner,hero}){
  const form=controls.querySelector('form'),[height,role,file,remove]=form.querySelectorAll('input');
  height.value=record?.height||'';role.value=record?.role||'';
  const button=form.querySelector('button'),note=form.querySelector('span');
+ const box=document.createElement('div');file.parentElement.after(box);
+ const framing=photoFrame(box,{square:true});
+ let seq=0;
+ async function load(source){
+  const request=++seq;button.disabled=true;
+  try{await framing.load(source);}
+  catch{if(request===seq){note.textContent='Choose a JPEG, PNG or WebP up to 16 MB.';file.value='';}}
+  finally{if(request===seq)button.disabled=false;}
+ }
+ if(record?.src)load(mediaUrl({kind:'logo',src:record.src}));
+ file.onchange=()=>{remove.checked=false;note.textContent='';load(file.files[0]||record?.src);};
  form.onsubmit=async e=>{
   e.preventDefault();if(button.disabled)return;
   button.disabled=true;note.textContent='Saving…';
   const incoming=file.files[0];
   const data={height:height.value.trim(),role:role.value.trim(),src:remove.checked?'':record?.src||'',version:(record?.version||0)+1};
   try{
-   if(!remove.checked&&incoming)data.src=await prepareImage(incoming,false);
+   if(!remove.checked&&(incoming||framing.dirty))data.src=framing.encode();
    await runTransaction(db,async tx=>{
     const prior=(await tx.get(ref)).data();
     if(!hero.isConnected||prior?.version!==record?.version)throw Error('Changed');
     tx.set(ref,data);
    });
-   record=data;show(data);note.textContent='Player card saved.';file.value='';remove.checked=false;
+   record=data;show(data);await load(data.src);note.textContent='Player card saved.';file.value='';remove.checked=false;
   }catch{note.textContent='Unable to save. Check access and image format, then reopen the card.';}
   finally{button.disabled=false;}
  };

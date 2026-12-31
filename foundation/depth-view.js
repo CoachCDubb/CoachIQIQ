@@ -2,6 +2,7 @@ import {units,formations,ranks,validate,makePackage,matchScore,suggestions,check
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(text,action,id='',cls='')=>`<button type="button" data-d="${action}" data-key="${esc(id)}" class="${cls}">${esc(text)}</button>`;
+const face=id=>id?'<img class="fb-face" alt="" hidden data-face="'+esc(id)+'">':'';
 const option=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'selected':''}>${esc(label)}</option>`;
 const label=p=>(p.number?'#'+p.number+' · ':'')+p.name;
 const withStatus=p=>label(p)+(p.status==='Available'?'':' · '+p.status);
@@ -35,10 +36,10 @@ export function depthBoard({team,school,editable,save}){
   const lines=formations[p.template].lines.map(line=>'<div class="dp-line">'+line.map(()=>{
    const i=index++,s=p.slots[i],a=audit[i],player=a.starter;
    const title=s.label+' · '+who(s.ids[0]);
-   return `<button type="button" data-d="spot" data-key="${i}" aria-label="${esc(title)}" class="dp-tile ${!player?'open':player.status!=='Available'?'check':''}"><b>${esc(s.label)}</b><strong>${player?esc(player.number||'—'):s.ids[0]?'!':editable?'+':'—'}</strong><span>${esc(player?player.name:who(s.ids[0]))}</span>${player&&player.status!=='Available'?'<small>'+esc(player.status)+'</small>':''}</button>`;
+   return `<button type="button" data-d="spot" data-key="${i}" aria-label="${esc(title)}" class="dp-tile ${!player?'open':player.status!=='Available'?'check':''}"><b>${esc(s.label)}</b>${face(player?.id)}<strong>${player?esc(player.number||'—'):s.ids[0]?'!':editable?'+':'—'}</strong><span>${esc(player?player.name:who(s.ids[0]))}</span>${player&&player.status!=='Available'?'<small>'+esc(player.status)+'</small>':''}</button>`;
   }).join('')+'</div>').join('');
   const columns=selectable(p,map);
-  const rows=p.slots.map((s,i)=>'<div class="dp-lineup"><b>'+esc(s.label)+'</b>'+columns[i].map((name,r)=>btn(name,'spot',i+':'+r,s.ids[r]&&map.get(s.ids[r])?.status!=='Available'?'dp-flag':'')).join('')+'</div>').join('');
+  const rows=p.slots.map((s,i)=>'<div class="dp-lineup"><b>'+esc(s.label)+'</b>'+columns[i].map((name,r)=>btn(name,'spot',i+':'+r,s.ids[r]&&map.get(s.ids[r])?.status!=='Available'?'dp-flag':'').replace('>',()=>'>'+face(s.ids[r]))).join('')+'</div>').join('');
   const issues=audit.filter(a=>a.flags.length);
   const checks=issues.map(a=>'<div class="dp-review">'+btn(a.label,'spot',audit.indexOf(a))+'<div><b>'+esc(a.flags.join(' · '))+'</b>'+(a.next?'<p>Next available · '+esc(label(a.next))+'</p>':'')+'</div></div>').join('');
   root.innerHTML=`<div class="dp-controls">${units.map(u=>btn(u,'unit',u,u===unit?'primary':'')).join('')}</div>
@@ -109,7 +110,7 @@ export function depthBoard({team,school,editable,save}){
      return btn(withStatus(x)+' · '+(s.ids[0]?'Swap with starter at ':'Move from ')+other.label,'trade',i+':'+p.slots.indexOf(other));
     }
     const extra=[here===rank?'Selected':here>=0?'Swap with '+ranks[here].toLowerCase():'',other?'Starts at '+other.label:'',score?'Position match':'',x.offense,x.defense,x.special].filter(Boolean).join(' · ');
-    return `<button type="button" data-d="pick" data-key="${i}:${rank}:${n}" ${duplicate||x.status==='Out'||here===rank?'disabled':''}><b>${esc(withStatus(x))}</b><br>${esc(extra)}</button>`;
+    return `<button type="button" data-d="pick" data-key="${i}:${rank}:${n}" ${duplicate||x.status==='Out'||here===rank?'disabled':''}>${face(x.id)}<b>${esc(withStatus(x))}</b><br>${esc(extra)}</button>`;
    }).join('')||'<p>No matching players.</p>';
   }
   input.oninput=fill;fill();
