@@ -78,7 +78,8 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const first=gameAction(g,results);
  const ipad=!!globalThis.webkit?.messageHandlers?.program&&head&&results&&basketball&&open;
  const nativeCourt=ipad&&globalThis.navigator?.userAgent?.includes("CoachSenseGameDay/35");
- const primary=ipad&&g.crew?.ipad?action('Resume on lead iPad','ipad-game',true):
+ const primary=ipad&&g.crew?.ipad?action('Resume on lead iPad','ipad-game',true)+
+  (globalThis.navigator?.userAgent?.includes('CoachSenseGameDay/35G')?action('Refresh roster photos','ipad-photos'):''):
   ipad&&solo?action('One iPad',nativeCourt?'ipad-solo':'track',true)+action(nativeCourt?'2–8 iPads':'Two iPads','ipad-game',true):first?action(...first,true):'';
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',

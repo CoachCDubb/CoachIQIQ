@@ -64,6 +64,7 @@ with sync_playwright() as pw:
     expect(a.get_by_text('Join game',exact=True)).to_be_visible()
     event(a,'schedule',json.dumps({'data':file,'binding':{'uid':'private-id','program':'school','fixture':'abc','roster':[]}}))
     tap(a,'Show join code')
+    tap(a,'Quick Entry')
     expect(a.get_by_text('Saved on this iPad · Waiting for school sync')).to_be_visible()
     tap(b,'Join game')
     b.get_by_label('Game code').fill('123456789')

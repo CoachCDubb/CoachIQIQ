@@ -270,6 +270,21 @@ installOutsideTap(panel=>{
  if(panel.querySelector('[aria-busy=true]'))return;
  if(panel.matches('#editor,.identity-panel:not(.athlete-editor),.individual-stats,.objective-editor,.repair-sheet,.coach-options,.team-media,.postgame,.center:not(.doc-review)')&&canLeave(panel))cancelPanel(panel);
 });
+async function courtPhotos(ref,players){
+ const read=faceReader(ref,'portraits');
+ const photos=await Promise.all(players.map(async x=>{
+  const src=await read(x.playerId);
+  if(!src)return null;
+  const image=new Image();image.src=src;
+  try{
+   await image.decode();
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+   canvas.getContext('2d').drawImage(image,0,0,64,64);
+   return [x.jersey,canvas.toDataURL()];
+  }catch{return null;}
+ }));
+ return Object.fromEntries(photos.filter(Boolean));
+}
 function edit(title,html,save,verb='Save'){
  resetEdits(dialog);
  delete dialog.dataset.resultsProgram;delete dialog.dataset.game;
@@ -1050,9 +1065,21 @@ function workspace(user){
     }
    }
    if(act==='trends'&&allowed(p,uid,'results'))return trends(games,p,filter);
-   if((act==='ipad-game'||act==='ipad-solo')&&inApp()&&p.owner===uid&&sportOf(p)==='basketball'){
+   if((act==='ipad-game'||act==='ipad-solo'||act==='ipad-photos')&&inApp()&&p.owner===uid&&sportOf(p)==='basketball'){
     const g=games.find(x=>x.id===id&&x.us==null);
     if(!g)return;
+    if(act==='ipad-photos'){
+     if(!g.crew?.ipad)return;
+     return edit('Refresh roster photos','<p>Load approved headshots on this lead iPad. Check that the roster still matches the players in this game. Your score and lineup stay the same.</p>',async()=>{
+      const directory=await readDirectory(db,ref.id,p.teams);
+      const players=lineup(directory.players,g.team);
+      const faces=await courtPhotos(ref,players);
+      if(!Object.keys(faces).length)throw Error('No photos loaded. Check your connection and player cards. Your saved game is unchanged.');
+      if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid||!games.some(x=>x.id===id&&x.crew?.ipad===g.crew.ipad&&x.us==null))throw Error('Reopen this game.');
+      const photos={program:ref.id,uid,fixture:id,game:g.crew.ipad,roster:gameRoster(players),ids:players.map(x=>x.playerId),faces};
+      await nativeProgram('start',{value:JSON.stringify({photos})});
+     },'Load photos');
+    }
     if(g.crew?.ipad)return await nativeProgram('court');
     if(g.crew)return;
     const modern=navigator.userAgent.includes('CoachSenseGameDay/35'),one=modern&&act==='ipad-solo';
@@ -1071,20 +1098,11 @@ function workspace(user){
       const data=matchup({format:'CoachIQ matchup 1',team:g.team,opponent:g.opponent,day:g.day,time:g.time,roster:roster.map(r=>r.jersey)});
       const binding={program:ref.id,uid,fixture:id,site:g.site,roster};
       if(modern){
-       binding.maps=true;
+       binding.maps=true;binding.ids=players.map(x=>x.playerId);
        binding.logos=[asset(media,'logo',g.team)||brand(p).logo,asset(media,'opponent',g.team,g.opponent)];
        if(values.photos){
-        const read=faceReader(ref,'portraits');
-        const photos=await Promise.all(players.map(async x=>{
-         const src=await read(x.playerId);
-         if(!src)return '';
-         const image=new Image();image.src=src;
-         try{await image.decode();}catch{return '';}
-         const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
-         canvas.getContext('2d').drawImage(image,0,0,64,64);
-         return canvas.toDataURL();
-        }));
-        binding.faces=Object.fromEntries(players.map((x,i)=>[x.jersey,photos[i]]));
+        binding.faces=await courtPhotos(ref,players);
+        if(!Object.keys(binding.faces).length&&players.length)throw Error('No headshots loaded. Check your connection and player cards, or uncheck photos to start without them.');
        }
       }
       if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid)throw Error('Reopen this game.');

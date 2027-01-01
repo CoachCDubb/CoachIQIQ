@@ -1,9 +1,11 @@
 # CoachSense · Basketball GameDay for 1–8 iPads
 
-## Phases 35A through 35F
+## Phases 35A through 35G
 
-Finish active games and verify school saves before updating. Publish Hosting **LIVE 35F** from the merged branch and install **0.9.2** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
+Finish active games and verify school saves before updating. Publish Hosting **LIVE 35G** from the merged branch and install **0.9.3** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
 
+- **Classic GameDay** — When the lead tracks field goals, select Offense or Defense, then Make or Miss, shot value and jersey. Use 1 pt for a made free throw. Switch sides after free throws if needed. Quick Entry opens individual stats. Classic GameDay switches back. The choice stays on this device for the game.
+- **Existing game without photos** — On the original lead while online, use Program → Game Day → Refresh roster photos → Load photos. Check each face against its jersey before using the photos. Old copies can only match abbreviated names and jersey numbers. New games also verify player IDs. This replaces the local picture set and turns off helper sharing until explicitly enabled again. No game restart or reimport is needed.
 - **School game** — The owner opens Program → Game Day and selects One iPad or 2–8 iPads on a fresh matchup while online. Choose whether to load headshots. Wait for Saved to school. Use More → Original tracker for games already started there. A local game cannot be attached to a scheduled game afterward.
 - **Local rehearsal** — Tap Basketball → One iPad · Local game or Host local game. Use fictional teams. For multiple devices, select the count including the lead. Open Choose who tracks each stat to adjust any suggestion. A helper with no entry duties opens the Coach Board.
 - **Pair** — Keep Wi-Fi and Bluetooth on, allow Local Network, keep the app open and use automatic time. Give each helper the nine digits for their iPad number. The helper taps Basketball → Join game while signed out. Compare the second number in person before approving that device. Check Sync details for every assigned device.
