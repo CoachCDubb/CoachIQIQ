@@ -1,5 +1,13 @@
 # CoachSense · Basketball GameDay for 1–8 iPads
 
+## Basketball for iPad · 0.14.0
+
+- Restyle the start screen, scoreboard, team cards and Coach tools. Keep scoring and last-play corrections together.
+- Use Fast shots for result → shooter. Tap it again for the original shot chart. The preference stays on this game and device. Existing Quick Entry and drag controls remain available.
+- Open Timeout view without logging a timeout. Toggle whole game and current period, see shooting, scoring runs, turnovers, rebound totals and foul counts, then compare real fives. Offense and defense require five field goal attempts by the corresponding side, margin requires five each, and rebounding requires five recorded rebounds. Substitution differences are informational.
+- Check both devices against an independent overtime book after each period. Rehearse photo rosters, fast scoring, rebounds, switching back, refresh, assignment changes and recovery.
+
+One TestFlight upload after merge. Use the same version on every iPad. Keep the existing LIVE 40 school deployment from #369. No new school configuration, security rules or data migration. Test real radios and large text on physical devices before live competition.
 ## Basketball • 0.13.0
 - Start or resume from GameDay and reopen the saved book through My games.
 - Preview an opponent file offline before using the roster. Show names with jerseys and available photos on rebound and scoring choices.

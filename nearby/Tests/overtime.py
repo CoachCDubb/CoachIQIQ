@@ -78,7 +78,16 @@ def overtime(lead, helper, deliver, event, state, shot):
                 summary=pad.locator('.period-grid>div').nth(side)
                 for i,q in enumerate(quarters[:period],1):
                     expect(summary).to_contain_text(f'P{i} {q[side]}')
-            if not state(pad)['game']['final']:press(pad,'Entry')
+            if not state(pad)['game']['final']:
+                press(pad,'Timeout view')
+                expect(pad.locator('.breakScore strong')).to_have_text([str(team['Team'][0]) for team in book])
+                press(pad,'Period '+str(period)+' only')
+                expect(pad.locator('.breakScore strong')).to_have_text([str(v) for v in quarters[period-1]])
+                press(pad,'Whole game')
+                press(pad.locator('.timeout40'),'Defense')
+                if period==4 and pad==lead:shot(pad,'TimeoutOT40')
+                press(pad,'Close')
+                press(pad,'Entry')
 
     for period,points in enumerate(quarters,1):
         if period>1:
