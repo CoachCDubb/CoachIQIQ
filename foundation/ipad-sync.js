@@ -1,3 +1,5 @@
+import {activeTag} from '../nearby/Web/notes.js';
+import {publicGoals,manual} from './objectives.js';
 import {available} from '../nearby/Web/crew.js';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {grantMap,summarize} from './shared-data.js';
@@ -51,6 +53,17 @@ export function schoolEvents(g,uid){
     player:'',kind:'spot',shot:id,x:Math.round(e.spot.x/5),y:Math.round(e.spot.y/4.2),void:!!e.void};
   }
  }
+ if(g.coaching)for(const n of g.notes||[]){
+  const id='note'+n.id;
+  if(result[id])conflict();
+  const base={id,by:uid,time:n.at*2+1,period:n.period,side:0,player:'',void:!!n.void};
+  if(n.kind==='tag'){
+   const shot=g.events[n.at-1];
+   if(shot?.id!==n.play)conflict();
+   result[id]={...base,side:n.side,kind:n.side?'coverage':'call',label:n.label,points:n.points,void:!activeTag(n,shot)};
+  }else if(n.kind==='grade')result[id]={...base,kind:'goal'+n.index,answer:n.answer};
+  else result[id]={...base,kind:'timeout',label:'Other'};
+ }
  return result;
 }
 
@@ -63,6 +76,12 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
  const ref=name=>doc(db,'programs',program,name,b.fixture);
  const match=ref('games'),board=ref('statBoards'),plan=ref('devicePlans');
  const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties).filter(k=>available(g,k)),'sub',...(g.maps?['spot']:[])]}];
+ const goals=g.coaching?publicGoals(b.objectives):[];
+ if(g.coaching){
+  rows[0].stats.push('call','coverage');
+  goals.forEach((goal,i)=>{if(manual(goal))rows[0].stats.push('goal'+i);});
+  for(const n of g.notes||[])if(n.kind==='grade'&&(!goals[n.index]||!manual(goals[n.index])))conflict();
+ }
  const check=()=>{if(!active())throw Error('Program closed');};
  for(let left=expected.reduce((n,e)=>n+1+(e.edits?.length||0),3);left>0;left--){
   check();
@@ -75,7 +94,7 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
     check();
     tx.set(plan,{version:1,payload:JSON.stringify(rows),at:serverTimestamp()});
     tx.set(board,{revision:0,version:1,events:{}});
-    tx.update(match,{crew:{...grantMap(rows,1),ipad:g.id,roster:b.roster}});
+    tx.update(match,{crew:{...grantMap(rows,1),ipad:g.id,roster:b.roster,...(goals.length?{goals}:{})}});
     return false;
    }
    if(m.crew.ipad!==g.id||m.crew.period!==uid||m.crew.version!==1)conflict();

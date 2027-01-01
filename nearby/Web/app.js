@@ -1,4 +1,7 @@
-import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
+import {coaching} from './coach.js';
+import {activeTag} from './notes.js';
+import {draggable} from './drag.js';
+import {court,shotPoint,shotValue,signedDistance} from '../../offline-app/src/court.js';
 import {freeThrows} from './trip.js';
 import {reviewTools} from './review.js';
 import {available,assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
@@ -77,8 +80,10 @@ async function hostEvent(n,type,value){
 }
 
 let chain=Promise.resolve(),ui={open:true},activeSheet;
-function job(fn){
- chain=chain.then(fn).catch(error=>{message=error.message||'Check storage and reconnect.';render();});
+function job(fn,wait=false){
+ const work=chain.then(fn);
+ chain=work.catch(error=>{message=error.message||'Check storage and reconnect.';render();});
+ if(wait)return work;
 }
 const host=()=>station?.role==='lead';
 async function save(next){
@@ -254,6 +259,8 @@ async function openSchedule(payload){
   async function start(plan){
    let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
    if(binding.effort)game.effort=true;
+   if(binding.layout)game.layout=binding.layout;
+   if(binding.coaching)game.coaching=true;
    if(!one)game=assign(game,plan);
    game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
    await activate({role:'lead',game,binding,pending:[],ready:null});
@@ -584,12 +591,32 @@ async function record(play,base,token=id()){
  if(solo()&&['fg','to','dreb','oreb','stl'].includes(play.kind))side=ball(station.game).side??side;
  player='';message='';await sync();render();
 }
-const live=gameDay({owns,photos:()=>portraits,leadRoster,add,button,row,sheet,record,current:()=>station?.game,change:async(g,patch)=>{
+async function change(g,patch){
  if(!host()||station.game!==g)throw Error('Game changed. Check both iPads and try again.');
+ if(patch.ball&&g.pendingTags?.length&&patch.ball.side!==g.pendingTags[0].side)patch.pendingTags=[];
  await save({...station,game:liveSettings(g,patch)});
  if(patch.ball){side=ball(station.game).side;player='';reselect='';}
  await sync();render();
-}});
+}
+const live=gameDay({owns,photos:()=>portraits,leadRoster,add,button,row,sheet,record,current:()=>station?.game,change});
+const coach=coaching({add,row,field,button,sheet,change,job,id,current:()=>station?.game,season,refresh:render});
+function season({binding,game}){
+ const d=sheet(game.team+' · Season reports');
+ const games=binding.finals||[];
+ if(games.length){
+  const total=games.reduce((a,x)=>[a[0]+x.us,a[1]+x.them,a[2]+Number(x.us>x.them),a[3]+Number(x.us<x.them)],[0,0,0,0]);
+  const ties=games.length-total[2]-total[3];
+  add(d,'strong',total[2]+'–'+total[3]+(ties?'–'+ties:'')+' · '+games.length+' saved final'+(games.length===1?'':'s'));
+  add(d,'p','Per game · '+(total[0]/games.length).toFixed(1)+' scored · '+(total[1]/games.length).toFixed(1)+' allowed');
+  add(d,'small','Up to 100 team finals saved at setup. Current game excluded.');
+  const history=add(d,'details',null,'splits35');
+  add(history,'summary','Scores by game');
+  for(const x of games)add(history,'p',x.day+' · '+x.opponent+' · '+x.us+'–'+x.them);
+ }else add(d,'p','No previous scores saved with this game.');
+ add(d,'p','Connect to the internet and sign in to this program for full season reports, player profiles and shot charts.');
+ button(row(d),'Open season analytics',async()=>{try{await native('season',JSON.stringify({program:binding.program,team:game.team}));d.close();}catch{add(d,'p','Connect to the internet and open this team in Program first.','notice');}},'primary');
+ button(row(d),'Close',()=>d.close());
+}
 const desk=reviewTools({add,row,button,sheet,live,leadRoster,native});
 function lineup(g,floor){
  const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
@@ -662,12 +689,11 @@ function classicPanel(root,g,state,floor){
  }
  const tools=row(root,'row tools35');
  layoutSwitch(tools);
- const notes=desk.alerts(g,state);
+ const goals=station.binding?.brief?.goals||g.localGoals;
+ const notes=coach.notices(g,goals);
  button(tools,'Alerts'+(notes.length?' · '+notes.length:''),()=>{
   const d=sheet('Game alerts');
-  for(const note of notes)add(d,'p',note);
-  if(!notes.length)add(d,'p','No active scoring run of 6 or more. No player has 4 fouls. No team limits exceeded.');
-  live.coach(d,g,state,false);
+  coach.inbox(d,g,goals);
   button(row(d),'Close',()=>d.close());
  });
  button(tools,'Help',()=>{
@@ -680,21 +706,24 @@ function classicPanel(root,g,state,floor){
  function result(title,plays){
   if(team==null)return;
   const d=sheet((team?g.opponent:g.team)+' · '+title);
+  if(plays.length>1)d.classList.add('shot37');
   const options=row(d),hint=add(d,'p'),picks=row(d,'row jerseys');
   let choice;
-  function select(play){
-   choice=play;
-   d.querySelector('.map35')?.remove();
-   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i].value===choice.value));
-   hint.textContent=(play.spot?play.value+' PT · ':'')+'Who gets the stat? Tap once to save.';
-   picks.replaceChildren();
-   const numbers=team?[...new Set(g.events.filter(e=>e.side&&!e.void&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
    async function savePlay(n){
     if(!d.open)return;
     d.close();
     if(station.game.id!==g.id||ball(station.game).key!==ball(g).key||ball(station.game).side!==team)throw Error('Possession changed. Check the play log before adding this stat.');
     await record({...choice,side:team,player:n},g);
    }
+  function select(play){
+   d.querySelector('[data-confirm]')?.remove();
+   d.querySelector('.drag-list37')?.remove();
+   choice=play;
+   d.querySelector('.map35')?.remove();
+   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i].value===choice.value));
+   hint.textContent=(play.spot?play.value+' PT · ':'')+'Who gets the stat? Tap once to save.';
+   picks.replaceChildren();
+   const numbers=team?[...new Set(g.events.filter(e=>e.side&&!e.void&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
    for(const n of numbers){
     const pick=button(picks,'#'+n,()=>savePlay(n));
     if(!team)live.jersey(pick,station,n);
@@ -717,7 +746,28 @@ function classicPanel(root,g,state,floor){
    hint.textContent='Choose the shot value.';
    if(owns('spot')){
     hint.textContent='Tap the court to record a location, or choose a value above to skip it.';
+    const lineup=row(d,'row jerseys drag-list37');
     const surface=add(d,'div',null,'map35 pick');
+    const choices=team?[...new Set(g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
+    let picked;
+    if(choices.length)hint.textContent='Drag a player onto the court, or tap a spot and choose a jersey. Choose 2 PT or 3 PT to skip location.';
+    function place(spot,value,n=picked){
+     const play={...plays[0],value,spot};
+     if(n===undefined){select(play);return;}
+     if(Math.abs(signedDistance(spot))>8){choice=play;job(()=>savePlay(n));return;}
+     select(play);
+     hint.textContent='Close to the arc · '+(n?'#'+n:'Team only')+' · '+value+' PT · Tap Save to confirm or tap another jersey.';
+     const save=button(options,'Save '+title+' · '+(n?'#'+n:'Team only'),()=>savePlay(n),'primary');
+     save.dataset.confirm='true';
+    }
+    for(const n of choices){
+     const b=button(lineup,'#'+n,()=>{
+      picked=picked===n?undefined:n;
+      for(const child of lineup.children)child.setAttribute('aria-pressed',String(child===b&&picked!==undefined));
+     });
+     if(!team)live.jersey(b,station,n);
+     draggable(b,surface,(spot,value)=>place(spot,value,n));
+    }
     surface.innerHTML=court([]);
     let point;
     const dot=add(surface,'i');
@@ -734,7 +784,7 @@ function classicPanel(root,g,state,floor){
     surface.onpointerup=e=>{
      if(!surface.hasPointerCapture(e.pointerId))return;
      locate(e);
-     select({...plays[0],value:shotValue(point),spot:point});
+     place(point,shotValue(point));
     };
    }
    for(const play of plays)button(options,play.value+' PT',()=>select(choice?.spot?{...play,spot:choice.spot}:play));
@@ -919,6 +969,8 @@ function log(root,g){
  for(const e of plays.reverse()){
   const line=row(root,'log'),info=add(line,'div');
   add(info,'strong','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
+  const tags=(g.notes||[]).filter(n=>n.kind==='tag'&&n.play===e.id&&activeTag(n,e));
+  if(tags.length)add(info,'small',tags.map(n=>n.label).join(' · '));
   if(!station.released&&station.ready!==g.rev&&owns('spot')&&e.kind==='fg'&&!e.void&&!e.spot&&!g.final&&!station.pending.some(r=>r.play.shot===e.id))
    button(line,'Add location',()=>live.chart(g,e.side,e.player,e));
   if(e.edits?.length){
@@ -1006,7 +1058,7 @@ function finalReview(g,state){
  checkPaper(d,g,audit.sides.map(t=>t.score),finish,finish.disabled);
 }
 function stats(root,g,state){
- if(!guided())desk.report(row(root),g,state,host()&&!COURT_REHEARSAL);
+ if(!guided())desk.report(row(root),g,state,host()&&!COURT_REHEARSAL,station.binding?.brief?.goals);
  review(root,g,state);
  state.teams.forEach((t,i)=>{
   add(root,'h2',i?g.opponent:g.team);
@@ -1117,7 +1169,21 @@ function guide(head,g){
  if(step.hint)add(info,'div',step.hint);
  button(box,step.hint?'Hide hint':'Show hint',()=>{training.showHint();render();});
 }
+// Status receipts, reconnects and new plays rebuild the DOM. Remember disclosure
+// state by game, tab and section identity, including reordered Coach cards.
+let screen='',opened=new Set();
 function render(){
+ const key=station?.game?.id+'-'+view;
+ const identity=d=>d.dataset.card||d.querySelector('summary')?.textContent;
+ if(screen===key&&view==='Coach'){
+  for(const d of main.querySelectorAll('section details'))if(d.open)opened.add(identity(d));else opened.delete(identity(d));
+ }else opened.clear();
+ screen=key;
+ drawScreen();
+ if(view==='Coach')for(const d of main.querySelectorAll('section details'))if(opened.has(identity(d)))d.open=true;
+}
+function drawScreen(){
+ for(const b of main.querySelectorAll('.drag37'))b.dispatchEvent(new Event('dragcleanup'));
  main.replaceChildren();
  main.className=station?.game&&!guided()?'live35':'';
  const head=add(main,'header');add(head,'strong','CoachSense  /  Game Day');
@@ -1192,6 +1258,10 @@ function render(){
   if(!host()&&station.ready===g.rev)add(panel,'p','Waiting for the lead. Resume entry to record more plays.');
   else {
    entry(panel,g,state);
+   if(!guided()&&host()){
+    coach.tags(panel,g);
+    coach.notify(panel,g,station.binding?.brief?.goals||g.localGoals);
+   }
    const last=state.log.find(e=>!e.void);
    if(last){
     const line=row(panel,'log');
@@ -1204,14 +1274,15 @@ function render(){
    }
   }
  }else if(view==='Shot chart'){
-  desk.chart(panel,g,state);
+  desk.chart(panel,g,state,station,owns('fg')&&owns('spot')&&station.ready!==g.rev&&!station.pending.length);
  }else if(view==='Coach'){
   let splits=panel;
   if(!guided()){
    live.coach(panel,g,state,host());
-   desk.report(panel.querySelector('.board-tools'),g,state,host()&&!COURT_REHEARSAL);
+   coach.board(panel,station,host());
+   desk.report(panel.querySelector('.board-tools'),g,state,host()&&!COURT_REHEARSAL,station.binding?.brief?.goals);
    if(host()&&station.binding?.brief)desk.plan(panel,station.binding.brief,state,g);
-   for(const note of desk.alerts(g,state))add(panel,'p',note,'notice');
+
    splits=add(panel,'details',null,'splits35');
    add(splits,'summary','Period and game totals');
   }

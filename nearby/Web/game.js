@@ -1,3 +1,4 @@
+import {attach,checkNotes} from './notes.js';
 import {owner,seats,checkCrew,jobs,effort,available} from './crew.js';
 import {verifySettings,validSpot,shotTimer} from './gameday.js';
 import {corrected} from '../../foundation/correction.js';
@@ -27,6 +28,7 @@ export function validate(g){
   if(g.solo!==!g.crew.seats.length)throw Error('Check iPad count.');
  }
  if(g.effort!==undefined&&g.effort!==true||g.events.some(e=>!available(g,e.kind))||Object.keys(g.crew?.owners||{}).some(k=>!available(g,k)))throw Error('Check game version.');
+ checkNotes(g);
  verifySettings(g);
  let period=1;
  const seen=new Set();
@@ -48,7 +50,11 @@ export function repair(g,original,patch){
  if(g.final||!event||event!==original)throw Error('Play changed. Reopen the log.');
  const updated=corrected(event,patch,'lead');
  if(!updated)throw Error('Select a different team, jersey or result.');
- return {...g,rev:g.rev+1,events:g.events.map(e=>e===event?updated:e)};
+ // Published tactical tags are immutable. Retire a stale value permanently
+ // so a second edit cannot revive a voided school record.
+ const stale=updated.side!==event.side||(updated.made?updated.value:0)!==(event.made?event.value:0);
+ return {...g,rev:g.rev+1,events:g.events.map(e=>e===event?updated:e),
+  ...(stale&&g.notes?{notes:g.notes.map(n=>n.play===event.id?{...n,void:true}:n)}:{})};
 }
 export function request(g,id,play){
  return {game:g.id,id,plan:g.plan,period:g.period,line:g.line,play};
@@ -105,7 +111,7 @@ export function apply(g,req,manager=false){
   if(!target)throw Error('Shot already mapped or removed. Check the play log.');
   return {...g,rev:g.rev+1,events:g.events.map(x=>x===target?{...x,spot:e.spot,mapId:req.id,mapSeat:seat}:x)};
  }
- return {...g,rev:g.rev+1,period:e.period,...(e.kind==='period'&&g.clock?{clock:shotTimer(g.clock.length)}:{}),line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
+ return attach({...g,rev:g.rev+1,period:e.period,...(e.kind==='period'&&g.clock?{clock:shotTimer(g.clock.length)}:{}),line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]},e);
 }
 export function undo(g,id){
  if(g.final)throw Error('Game is final.');

@@ -263,6 +263,8 @@ with sync_playwright() as pw:
     gameday(a,b,tap,event,deliver,state,shot)
     from bench35 import bench
     bench(pad,tap,event,state,shot)
+    from board37 import courtside
+    courtside(pad,tap,event,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

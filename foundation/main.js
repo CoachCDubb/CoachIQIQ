@@ -11,7 +11,7 @@ import {autoPublish,inApp,nativeProgram} from './ipad-sync.js';
 import {gameRoster} from './rotation.js';
 import {matchup} from '../nearby/Web/transfer.js';
 import {removeGame} from './remove-game.js';
-import {watchBoard,programBoard} from './board-settings.js';
+import {watchBoard,programBoard,boardDefaults} from './board-settings.js';
 import {openFilm} from './film.js';
 import {byTip} from './tip.js';
 import {programLaunch} from './program-launch.js';
@@ -357,9 +357,19 @@ function workspace(user){
   finally{photoBusy=false;}
  }
  const retryPhotos=()=>refreshCourt(true);
+ function showCourtSeason(event){
+  const {team,program}=event.detail||{};
+  if(closed||!navigator.onLine||auth.currentUser?.uid!==uid||active?.id!==program||
+     sportOf(active.data())!=='basketball'||!allowed(active.data(),uid,'results')||!active.data().teams.includes(team))return;
+  event.preventDefault();
+  seasonPanel?.close();
+  seasonPanel=openSeason(db,program,games,team,active.data().season);
+  seasonPanel.addEventListener('close',e=>{if(seasonPanel===e.target)seasonPanel=null;},{once:true});
+ }
  if(autoCourt){
   window.addEventListener('online',retryPhotos);
   window.addEventListener('courtRoster',retryPhotos);
+  window.addEventListener('courtSeason',showCourtSeason);
  }
  const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid&&sportOf(active.data())==='basketball'?active.id:null);
  let hub;
@@ -1109,7 +1119,7 @@ function workspace(user){
      (one?'<p>Track all stats on this iPad. Add a manager later from Game options.</p>':
      '<p>Use this iPad as the lead. On each helper iPad, tap Join game. All devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>')+
      (modern?'<p>Roster photos load automatically on the lead iPad. Helpers see jersey numbers unless you allow photos.</p>':'')+
-     (navigator.userAgent.includes('CoachSenseCourt/36F')?'<p>The lead saves the game plan on this iPad for offline use. Open Coach to see it.</p>':'')+
+     (navigator.userAgent.includes('CoachSenseCourt/36F')?'<p>Open Coach to see the saved game plan offline. On version 0.11.0, objective labels, grades and possession tags sync to school game reports. Keep private notes out of labels.</p>':'')+
      '<p>CoachSense will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async values=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
@@ -1126,6 +1136,13 @@ function workspace(user){
        binding.faces=await courtPhotos(ref,players);
        if(navigator.userAgent.includes('CoachSenseCourt/36F')){
         binding.effort=true;
+        if(navigator.userAgent.includes('CoachSenseBoard/37')){
+         binding.coaching=true;
+         binding.layout=boardDefaults(db,uid,ref.id,true).read()||null;
+         binding.finals=games.filter(x=>x.team===g.team&&Number.isInteger(x.us)&&Number.isInteger(x.them)&&x.id!==id&&
+          (x.season||'')===(g.season||'')).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,100)
+          .map(({day,opponent,us,them})=>({day,opponent,us,them}));
+        }
         const scout=(await getDocFromServer(doc(ref,'scouts',id))).data()?.data;
         if(scout){
          const {focus,offense,defense,transition,special}=scout;
@@ -1417,7 +1434,7 @@ function workspace(user){
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
   help.hidden=true;help.onclick=()=>coachHelp();
-  hub?.close();closed=true;window.removeEventListener('online',retryPhotos);window.removeEventListener('courtRoster',retryPhotos);stopPublishing();unsubscribe();clear();view.onclick=null;
+  hub?.close();closed=true;window.removeEventListener('online',retryPhotos);window.removeEventListener('courtRoster',retryPhotos);window.removeEventListener('courtSeason',showCourtSeason);stopPublishing();unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
 }
