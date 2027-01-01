@@ -180,6 +180,9 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     }
     weak var web: WKWebView?
     var link: Nearby?
+    // Each basketball seat has its own encrypted pair and comparison number.
+    // A disconnect or re-pair only retires that seat. Football uses link.
+    private var courts: [Int: Nearby] = [:]
     @Published private var football = UserDefaults.standard.bool(forKey: "footballWorkspace")
     var workspace: Int { onCourt ? (football ? 2 : 1) : 0 }
     func selectWorkspace(_ value: Int) {
@@ -201,6 +204,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     func wake() {
         retrySchool()
         link?.resumeDiscovery()
+        courts.values.forEach { $0.resumeDiscovery() }
         event("wake")
         school?.evaluateJavaScript("window.dispatchEvent(new Event('coachSync'))", completionHandler: nil)
     }
@@ -211,7 +215,11 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             DispatchQueue.main.async { if UserDefaults.standard.object(forKey:"openScoring") == nil { self.onCourt = true } }
         }
     }
-    func stop() { link?.stop(); link = nil }
+    func stop() {
+        link?.stop(); link = nil
+        courts.values.forEach { $0.stop() }
+        courts.removeAll()
+    }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if webView === school { loadSchool() } else { stop(); start() }
     }
@@ -281,6 +289,32 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
               let body = message.body as? [String:String], let op = body["op"] else { reply(nil,"Invalid request"); return }
         let value = body["value"] ?? ""
         do {
+            if let raw = body["seat"] {
+                guard !football, let seat = Int(raw), (2...8).contains(seat) else { reply(nil,"Invalid iPad"); return }
+                switch op {
+                case "host":
+                    courts.removeValue(forKey: seat)?.stop()
+                    let occupied = Set(courts.values.map { String($0.code.prefix(3)) })
+                    let room = Nearby(host: true, code: "", occupied: occupied)
+                    courts[seat] = room
+                    room.notify = { [weak self, weak room] type, text in
+                        guard let self = self, let room = room, self.courts[seat] === room else { return }
+                        self.event(String(seat) + "." + type, text)
+                    }
+                    room.begin()
+                    reply(room.code,nil); return
+                case "stop": courts.removeValue(forKey:seat)?.stop()
+                case "approve": courts[seat]?.approve(value)
+                case "reject": courts[seat]?.disconnect()
+                case "discover": courts[seat]?.resumeDiscovery()
+                case "reconnect": reply(courts[seat]?.reconnect() == true ? "retrying" : "",nil); return
+                case "send":
+                    guard let room = courts[seat] else { reply(nil,"Disconnected"); return }
+                    try room.send(value)
+                default: reply(nil,"Invalid iPad command"); return
+                }
+                reply("",nil); return
+            }
             switch op {
             case "ready":
                 courtReady = true

@@ -12,10 +12,10 @@ struct BenchGuide: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Check both iPads") {
+                Section("Check the iPads") {
                     Label(release, systemImage: "ipad")
-                    Text("Match this build on both devices. Update through TestFlight between games, after saving and syncing.")
-                    Text("Turn on Wi-Fi and Bluetooth. Allow Local Network access on both iPads. Nearby scoring works without a router, internet or hotspot.")
+                    Text("Match this build on every device. Update through TestFlight between games, after saving and syncing.")
+                    Text("Turn on Wi-Fi and Bluetooth. Allow Local Network access on each iPad. Nearby scoring works without a router, internet or hotspot.")
                     Button("Open CoachSense in Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
@@ -27,11 +27,11 @@ struct BenchGuide: View {
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
                 Section("Basketball lead") {
-                    Text("For a school game, sign in online. Open Program → Basketball → Game Day and choose Two iPads. Assign stats and show the join code. Wait for Saved to school before going offline.")
+                    Text("For a school game, sign in online. Open Program → Basketball → Game Day and choose One iPad or 2–8 iPads. Set the count and check assignments. Give each helper their own code. Wait for Saved to school before going offline.")
                     Text("For a practice run, open Basketball → Host local game. Local games stay on the iPad.")
                 }
                 Section("Manager iPad") {
-                    Text("Stay signed out of the school. Open Basketball → Join game. Type the nine digits from the lead. Compare the second number on both screens before the lead approves.")
+                    Text("Stay signed out of the school. Open Basketball → Join game. Type the nine digits for your iPad number. Compare the second number on both screens before the lead approves.")
                 }
                 Section("If the connection drops") {
                     Text("Keep both apps open. The same pair retries automatically. Never enter waiting plays again. After a restart, get a new code from the lead.")
@@ -40,7 +40,7 @@ struct BenchGuide: View {
                     Text("Switching sports pauses the link. Reopen the sport on both iPads and pair again.")
                 }
                 Section("Basketball final") {
-                    Text("Compare both logs with the book. Manager taps Ready for final. Lead saves the final. Export both copies. For school games verify Final saved to school and check History before clearing either device.")
+                    Text("Check the log against the book. Every helper taps Ready for final. Lead saves the final. Export your copies. For school games verify Final saved to school and check History before clearing any device.")
                 }
             }.navigationTitle("Two-iPad setup")
              .navigationBarTitleDisplayMode(.inline)

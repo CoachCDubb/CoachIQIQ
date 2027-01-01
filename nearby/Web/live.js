@@ -1,7 +1,7 @@
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
 
-export function gameDay({add,button,row,sheet,change,record,current}){
+export function gameDay({owns,photos,add,button,row,sheet,change,record,current}){
  function image(root,src){
   if(typeof src==='string'&&/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src)){
    const img=add(root,'img');img.alt='';img.src=src;return true;
@@ -9,10 +9,10 @@ export function gameDay({add,button,row,sheet,change,record,current}){
  }
  function jersey(btn,station,n){
   const info=station.binding?.roster?.find(p=>p.jersey===n);
-  if(!info)return;
+  const hasPhoto=image(btn,station.binding?.faces?.[n]||photos()[n]);
+  if(!info&&!hasPhoto)return;
   btn.setAttribute('aria-label','#'+n);
-  image(btn,station.binding.faces?.[n]);
-  add(btn,'small',info.name);
+  if(info)add(btn,'small',info.name);
  }
  function clockSettings(root,g){
   const details=add(root,'details',null,'splits35');
@@ -84,8 +84,8 @@ export function gameDay({add,button,row,sheet,change,record,current}){
    else button(strip,'Switch sides',()=>change(g,{ball:{key:live.key,side:1-live.side}}));
   }else add(strip,'span',live.side===null?'Lead sets possession':'Lead controls possession');
  }
- function chart(g,side,player,canScore){
-  const d=sheet(canScore?'Record a shot':'Shot chart');
+ function chart(g,side,player,canScore,target){
+  const d=sheet(target?'Add location · '+(target.made?'Made ':'Missed ')+target.value+' PT':canScore?'Record a shot':'Shot chart');
   d.classList.add('chart35');
   let selected=null,period=false,jersey=player,team=side;
   function draw(){
@@ -111,9 +111,10 @@ export function gameDay({add,button,row,sheet,change,record,current}){
    if(!canScore)return;
    surface.classList.add('pick');
    const dot=add(surface,'i');
-   const outcomes=[true,false].map(made=>{
+   const outcomes=(target?[target.made]:[true,false]).map(made=>{
     const btn=button(bar,made?'Make':'Miss',async()=>{
      if(!selected||!d.open)return;
+     if(target){d.close();await record({kind:'spot',shot:target.id,spot:selected},g);return;}
      if(current()!==g){d.close();throw Error('The game changed. Check the shot before recording it.');}
      d.close();await record({kind:'fg',made,value:shotValue(selected),spot:selected,side:team,player:jersey},g);
     },made?'make':'miss');
@@ -123,7 +124,7 @@ export function gameDay({add,button,row,sheet,change,record,current}){
     const p=shotPoint(surface.getBoundingClientRect(),e.clientX,e.clientY);
     selected={x:Math.max(0,Math.min(500,p.x)),y:Math.max(0,Math.min(420,p.y))};
     dot.style.cssText='display:block;left:'+selected.x/5+'%;top:'+selected.y/4.2+'%';
-    outcomes.forEach((btn,i)=>{btn.disabled=false;btn.textContent=(i?'Miss ':'Make ')+shotValue(selected)+' PT';});
+    outcomes.forEach((btn,i)=>{btn.disabled=false;btn.textContent=target?'Save location':(i?'Miss ':'Make ')+shotValue(selected)+' PT';});
    }
    surface.onpointercancel=()=>{selected=null;dot.style.display='none';for(const b of outcomes)b.disabled=true;};
    surface.onpointerdown=e=>{if(e.isPrimary){surface.setPointerCapture(e.pointerId);locate(e);}};
@@ -178,7 +179,7 @@ export function gameDay({add,button,row,sheet,change,record,current}){
   const g=station.game,last=state.log.find(e=>!e.void);
   if(!last||station.pending.length||g.final)return;
   const kind=last.kind==='fg'?(last.made?'ast':'blk'):last.kind==='to'?'stl':null;
-  if(!kind||g.manager.includes(kind)!==(station.role==='manager'))return;
+  if(!kind||!owns(kind))return;
   const side=kind==='ast'?last.side:1-last.side;
   const label={ast:'Assist',stl:'Steal',blk:'Block'}[kind];
   const team=side?g.opponent:g.team;
@@ -202,5 +203,5 @@ export function gameDay({add,button,row,sheet,change,record,current}){
    button(bar,'Team only',()=>credit(''));
   },'extra35');
  }
- return {score,chart,jersey,coach,followUp,clockSettings};
+ return {image,score,chart,jersey,coach,followUp,clockSettings};
 }

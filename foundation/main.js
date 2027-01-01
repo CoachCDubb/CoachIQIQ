@@ -671,7 +671,7 @@ function workspace(user){
      html+='<div class="bench-next">'+fixture(selected,options,true)+pregame(p,selected,uid,btn,safe)+'</div>';
     }
     html+=
-    inApp()?'<details class="bench-guide"><summary>How to connect two iPads</summary><p>Use the installed CoachSense app on both iPads. Turn on Wi-Fi and Bluetooth. Allow Local Network access.</p><ol><li>Program owner · Open an unused scheduled game while online. Tap Two iPads, choose the manager’s stats and tap Show join code.</li><li>Manager · Stay signed out. Open Game Day → Join game. Enter the lead’s code.</li><li>Lead coach · Compare both screens. Tap Numbers match only if the numbers agree. Wait for Synced.</li></ol></details>':
+    inApp()?'<details class="bench-guide"><summary>How to connect iPads</summary><p>Use the same CoachSense build on every iPad. Turn on Wi-Fi and Bluetooth. Allow Local Network access.</p><ol><li>Program owner · Open an unused scheduled game while online. Choose 2–8 iPads, assign stats and tap Show join code.</li><li>Manager · Stay signed out. Open Basketball → Join game. Enter the code for your iPad number.</li><li>Lead coach · Compare both screens. Tap Numbers match only if the numbers agree. Wait for Synced.</li></ol></details>':
     '<details class="bench-guide"><summary>How to connect another device</summary><ol><li><b>Lead coach</b> · Open Assign stats. Add a manager, choose duties and publish setup.</li><li><b>Game manager</b> · Stay signed out. Tap Pair iPad and show the code to the lead coach.</li><li><b>Lead coach</b> · Enter that code under the manager and tap Pair iPad. Check Synced on both screens.</li></ol><p>Already on staff? Sign in and tap Find game or tool. Your coach can also send you a game link from More. You still need staff access.</p><a href="/ipad-check.html" target="_blank" rel="noopener">Open gym rehearsal ↗</a></details>';
    }
    if(page==='History'||page==='Game Day')html+=shortcuts;
@@ -1056,10 +1056,10 @@ function workspace(user){
     if(g.crew?.ipad)return await nativeProgram('court');
     if(g.crew)return;
     const modern=navigator.userAgent.includes('CoachSenseGameDay/35'),one=modern&&act==='ipad-solo';
-    edit((one?'One iPad':'Two iPads')+' · '+g.team+' vs '+g.opponent,
+    edit((one?'One iPad':modern?'2–8 iPads':'Two iPads')+' · '+g.team+' vs '+g.opponent,
      (one?'<p>Track all stats on this iPad. Add a manager later from Game options.</p>':
-     '<p>Use this iPad as the lead. On the other iPad, tap Join game. Both devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>')+
-     (modern?'<label><input type="checkbox" name="photos"> Include player photos on this lead iPad only</label>':'')+
+     '<p>Use this iPad as the lead. On each helper iPad, tap Join game. All devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>')+
+     (modern?'<label><input type="checkbox" name="photos"> Load roster photos on the lead. Share with approved helpers later in Game options.</label>':'')+
      '<p>CoachSense will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async values=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
@@ -1089,7 +1089,7 @@ function workspace(user){
       }
       if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid)throw Error('Reopen this game.');
       await nativeProgram('start',{value:JSON.stringify({data,binding,one,color:brand(p).primary})});
-     },one?'Continue':'Set up two iPads');
+     },one?'Continue':modern?'Choose iPads':'Set up two iPads');
     return;
    }
    if(act==='shared'){

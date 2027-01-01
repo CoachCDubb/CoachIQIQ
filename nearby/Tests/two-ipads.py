@@ -243,6 +243,11 @@ with sync_playwright() as pw:
     expect(b.get_by_text('Use recovery copy')).to_have_count(0)
     from overtime import overtime
     overtime(a,b,deliver,event,state,shot)
+    # The final is archived on cold start. Explicitly reopen hosting before
+    # simulating the approved native connection for the final receipt.
+    tap(a,'Resume hosting')
+    tap(b,'Game options');tap(b,'Pair again')
+    b.get_by_label('Game code').fill('123456789');tap(b,'Join')
     # Expired link status cannot continue to claim that both iPads agree.
     event(b,'connected');event(a,'connected');deliver()
     expect(a.locator('header')).to_contain_text('Synced')
@@ -255,6 +260,8 @@ with sync_playwright() as pw:
     assert state(a)['game']==state(b)['game']
     from gameday35 import gameday
     gameday(a,b,tap,event,deliver,state,shot)
+    from bench35 import bench
+    bench(pad,tap,event,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

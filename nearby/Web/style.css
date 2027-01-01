@@ -238,3 +238,24 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .timer35 button{padding:6px 10px;min-height:44px;font-size:15px;color:#102640}
 .splits35 input{min-width:4em}
 @media(max-width:700px){.phase .timer35{order:3;width:100%;justify-content:center}}
+
+/* Bench setup and roster portraits */
+.plan35{min-width:min(550px,77vw)}
+.count35,.seats35,.roles35,.floor35{display:grid;gap:8px;margin:12px 0}
+.count35{grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}
+.count35 button{padding:5px}
+.seats35,.roles35{grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr))}
+.seats35>div,.floor35>div{background:#edf5ff;border:1px solid #cbdbee;padding:12px;border-radius:15px;display:grid;gap:6px;align-content:start}
+.seats35>div:first-child{border-color:#1d9e93}
+.seats35 small{color:#34506a}
+.seats35 button{min-height:44px;padding:6px}
+.seats35 .code{font-size:24px;letter-spacing:2px}
+.roles35 label{margin:2px}
+.roles35 select{background:white}
+.jerseys button:has(img){display:grid;justify-items:center;align-content:center;gap:3px;padding:7px;font-size:19px}
+.jerseys button img,.floor35 img{width:clamp(54px,7vw,76px);height:clamp(54px,7vw,76px);border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #fff}
+.floor35{grid-template-columns:repeat(5,minmax(0,1fr))}
+.floor35>div{text-align:center;justify-items:center;padding:9px 3px}
+.floor35 small{font-size:14px}
+.live35 .five-row strong img{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-left:5px}
+@media(max-width:550px){.floor35 img{width:36px;height:36px}}

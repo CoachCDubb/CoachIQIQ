@@ -24,7 +24,7 @@ export function searchLessons(query){
 
 const direct=()=>!!globalThis.webkit?.messageHandlers?.program;
 const joinTip='Stay signed out. In the installed app open Game Day → Join game. Enter the code shown on the lead iPad.';
-const leadTip='The program owner opens an unused scheduled game online. Tap Two iPads → choose duties → Show join code. Compare the numbers on both iPads before tapping Numbers match.';
+const leadTip='The program owner opens an unused scheduled game online. Choose 2–8 iPads → choose duties → Show join code. Compare the numbers on both iPads before tapping Numbers match.';
 export function setupSteps({member=false,owner=false,teams=false,games=false}={}){
  if(!member)return [
   ['Join a staff','Open the private link from your head coach. Sign in with the invited email and request access. Wait for approval.'],
