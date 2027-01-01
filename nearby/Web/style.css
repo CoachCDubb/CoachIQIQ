@@ -343,3 +343,9 @@ body.contrast38 button,body.contrast38 summary,body.contrast38 input{outline:2px
 body.contrast38 :focus-visible{outline:4px solid #e7870a;outline-offset:1px}
 body.contrast38 .live35 small{opacity:1;font-weight:700}
 .quick38 button{min-width:105px}.quick38{margin:12px 0}dialog select{max-width:100%}
+
+/* Keep long school names and foul labels readable on portrait iPads. */
+.live35 .secondary35 button{flex:1 1 calc(25% - 8px);min-width:min(145px,100%);padding:9px 6px;line-height:1.25}
+.live35 .tools35 button{min-width:min(120px,100%)}
+.live35 .pinned38 button,.live35 .tag37 button{min-width:0;max-width:100%}
+.live35 .log>div{min-width:0;overflow-wrap:anywhere}
