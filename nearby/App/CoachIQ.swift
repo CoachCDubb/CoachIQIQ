@@ -118,7 +118,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.applicationNameForUserAgent = "CoachSenseGameDay/35G"
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35H"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
@@ -266,6 +266,25 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 if courtReady { event("schedule",value) }
                 else { pendingStart = value }
             case "court": selectWorkspace(1)
+            case "photos":
+                if !football, courtReady, let value = input["value"], value.utf8.count < 700000 {
+                    event("photos",value)
+                }
+            case "activeRoster":
+                if !football, courtReady, let data = try? store.load(),
+                   let station = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
+                   station["role"] as? String == "lead",
+                   let binding = station["binding"] as? [String:Any],
+                   let uid = input["uid"], let program = input["program"],
+                   binding["uid"] as? String == uid, binding["program"] as? String == program,
+                   let fixture = binding["fixture"] as? String,
+                   let game = station["game"] as? [String:Any], game["final"] as? Bool == false,
+                   let id = game["id"] as? String, let team = game["team"] as? String {
+                    let info = ["uid":uid, "program":program, "fixture":fixture, "game":id, "team":team]
+                    if let json = try? JSONSerialization.data(withJSONObject:info) {
+                        reply(String(decoding:json,as:UTF8.self),nil); return
+                    }
+                }
             case "pull":
                 if !football, courtReady, let data = try? store.load(),
                    let station = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
@@ -275,7 +294,16 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                    binding["uid"] as? String == uid, binding["program"] as? String == program,
                    let game = station["game"] as? [String:Any], let rev = game["rev"] as? Int,
                    station["published"] as? Int != rev {
-                    reply(String(decoding: data, as: UTF8.self),nil); return
+                    // Publish the active scorebook only. Paused games and
+                    // portrait images are never needed by the publisher.
+                    var current = station
+                    current.removeValue(forKey:"paused")
+                    var roster = binding
+                    for key in ["faces","ids","logos"] { roster.removeValue(forKey:key) }
+                    current["binding"] = roster
+                    if let copy = try? JSONSerialization.data(withJSONObject:current) {
+                        reply(String(decoding:copy,as:UTF8.self),nil); return
+                    }
                 }
             case "receipt","notice":
                 if let data = try? JSONSerialization.data(withJSONObject: input) {
@@ -330,6 +358,8 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 reply(try store.recovery(),nil); return
             case "save":
                 if try store.write(Data(value.utf8)) == false { reply("single",nil); return }
+            case "rosterCheck":
+                if !football { school?.evaluateJavaScript("window.dispatchEvent(new Event('courtRoster'))",completionHandler:nil) }
             case "sync":
                 school?.evaluateJavaScript("window.dispatchEvent(new Event('coachSync'))", completionHandler:nil)
             case "host","join":

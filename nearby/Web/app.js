@@ -174,68 +174,107 @@ async function handle(packet,n){
   problem=String(packet.text);
  }
 }
+// Keep each scorebook and its school binding together. Only the active
+// game can be broadcast or published. Save the whole switch atomically.
+const sameFixture=(s,b)=>!!s?.binding&&!!b&&['uid','program','fixture'].every(k=>s.binding[k]===b[k])&&(!b.game||s.game.id===b.game);
+const gameTitle=s=>s.game.team+' vs '+s.game.opponent+' · '+s.game.day;
+function resetCourt(){
+ offline();started=false;periodOnly=true;reselect=lastTap=dismissedMiss='';
+ logFilter='All plays';schoolNote=message=problem=code=player='';view='Entry';side=0;ui={open:true};
+}
+async function activate(next,keep=true){
+ const paused=(station?.paused||[]).filter(s=>s.game.id!==next.game.id);
+ if(keep&&station?.game&&station.game.id!==next.game.id){
+  if(!host()||station.pending.length)throw Error('Check waiting plays with the lead before switching games.');
+  const {paused:others,...old}=station;
+  paused.push(old);
+ }
+ // Reserve space for the live scorebook. Never discard an older save
+ // automatically to make space for a new one.
+ if(keep&&new Blob([JSON.stringify(paused)]).size>2000000)throw Error('Saved games are full. Export and clear an old completed game before starting another.');
+ await save({...next,paused});
+ await native('stop');
+ resetCourt();
+ activeSheet?.close();
+ render();
+ if(!solo()&&!station.game.final){await pair('lead');render();}
+ if(station.binding&&!station.game.final)await native('rosterCheck').catch(()=>{});
+}
+async function updateFaces(refresh){
+ const b=station?.binding;
+ if(!host()||!sameFixture(station,refresh)||station.game.final)return;
+ const faces={...b.faces};
+ for(const [i,r] of b.roster.entries()){
+  const j=refresh.roster.findIndex((x,k)=>x.jersey===r.jersey&&(b.ids?b.ids[i]===refresh.ids?.[k]:x.name===r.name));
+  if(j<0)continue;
+  const src=refresh.faces?.[r.jersey];
+  if(src)faces[r.jersey]=src;
+ }
+ if(JSON.stringify(faces)===JSON.stringify(b.faces||{}))return;
+ await save({...station,binding:{...b,faces}});
+ for(const [n,p] of peers)if(p.authorized&&p.online){
+  await toSeat(n,{type:'photos',game:station.game.id,faces});
+ }
+ render();
+}
+function switchPrompt(title,go){
+ const current=station.game.id;
+ const d=sheet('Switch games?');
+ add(d,'p','Open now · '+gameTitle(station));
+ add(d,'strong','Next · '+title);
+ add(d,'p','Your current game will stay on this iPad. Return from Game options → Saved games.'+
+  (solo()?'':' Check waiting plays first. Helpers will need to reconnect when you return.'));
+ if(station.binding&&station.published!==station.game.rev)add(d,'p','School sync will pause. Resume this game online to finish sending your plays.','notice');
+ const bar=row(d);
+ button(bar,'Stay here',()=>d.close());
+ button(bar,'Pause and switch',async()=>{
+  if(station.game.id!==current||[...peers.values()].some(p=>p.online&&p.ack?.pending))throw Error('Check waiting plays before switching.');
+  d.close();await go();
+ },'primary');
+}
+async function openSchedule(payload){
+ const {data,binding,one=false,color,resume}=payload;
+ const target=resume||binding;
+ if(sameFixture(station,target)){
+  activeSheet?.close();view='Entry';message='';render();
+  if(binding)await updateFaces(binding);
+  return;
+ }
+ const old=station?.paused?.find(s=>sameFixture(s,target));
+ if(resume&&!old)throw Error('This school game belongs to another lead iPad. Open it there to continue.');
+ if([station,...(station?.paused||[])].some(s=>s?.binding&&s.binding.uid!==target.uid))throw Error('This iPad has another coach’s game. Ask that coach to save and close it first.');
+ if(station&&!host()&&(station.game||station.pending.length))throw Error('This is a helper iPad. Check waiting plays with the lead and leave the helper game in Game options first.');
+ const fixture=old?null:matchup(data);
+ async function open(){
+  if(old){await activate(old);if(binding)await updateFaces(binding);return;}
+  async function start(plan){
+   let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
+   if(!one)game=assign(game,plan);
+   game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
+   await activate({role:'lead',game,binding,pending:[],ready:null});
+  }
+  if(one)return start();
+  const d=sheet(fixture.team+' vs '+fixture.opponent);
+  add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
+  if(binding.roster.length)add(d,'small',Object.values(binding.faces||{}).filter(Boolean).length+' of '+binding.roster.length+' roster photos loaded');
+  const selected=planner(d),bar=row(d);
+  button(bar,'Cancel',()=>d.close());
+  button(bar,'Show join code',async()=>{if(activeSheet===d)await start(selected().plan);},'primary');
+ }
+ if(station?.game)return switchPrompt(old?gameTitle(old):fixture.team+' vs '+fixture.opponent,open);
+ return open();
+}
 if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
  // Protected files can be unavailable until iPadOS unlocks. Retry the
  // original only. Never auto-confirm a potentially older recovery copy.
  if(type==='wake'&&blocked&&!backup&&!activeSheet?.open)return loadStation();
  if(blocked||!booted)return;
  if(type==='wake'){await checkLink(true);return;}
+ if(type==='photos')return updateFaces(JSON.parse(value));
  if(type==='schedule'){
   const payload=JSON.parse(value);
-  if(payload.photos){
-   const refresh=payload.photos,b=station?.binding;
-   if(!host()||!b||station.game.final||refresh.game!==station.game.id||
-      ['fixture','program','uid'].some(k=>refresh[k]!==b[k]))throw Error('Open this game on its original lead iPad to refresh photos.');
-   const faces={};
-   for(const [i,r] of b.roster.entries()){
-    const j=refresh.roster.findIndex(x=>x.jersey===r.jersey&&x.name===r.name);
-    if(j<0||b.ids&&b.ids[i]!==refresh.ids[j])continue;
-    const src=refresh.faces[r.jersey];
-    if(src)faces[r.jersey]=src;
-   }
-   const count=Object.keys(faces).length;
-   if(!count)throw Error('No photos matched this game’s roster. Your saved game is unchanged.');
-   const d=sheet('Check roster photos');
-   add(d,'p',count+' of '+b.roster.length+' photos loaded. Confirm the faces and jerseys before replacing the pictures on this iPad. Helper photo sharing will turn off.');
-   const grid=row(d,'row jerseys');
-   for(const r of b.roster){
-    const item=add(grid,'button','#'+r.jersey);
-    item.disabled=true;item.style.opacity='1';
-    live.jersey(item,{binding:{...b,faces}},r.jersey);
-   }
-   button(row(d),'Cancel',()=>d.close());
-   button(row(d),'Use these photos',async()=>{
-    if(station?.binding!==b||station.game.final)throw Error('Reopen the game and try again.');
-    await save({...station,binding:{...b,faces}});
-    for(const peer of peers.values())peer.authorized=false;
-    d.close();message='';await sync();render();
-   },'primary');
-   return;
-  }
-  if(station){
-   if(host()&&station.binding&&station.game.final&&station.published===station.game.rev){
-    decision('Open the next game?','The last final is saved in school History. Replace this iPad’s copy?','Open next game',async()=>{
-     await leave();window.receive('schedule',value);
-    });
-   }else{message='Game already open. Finish and save it before opening another. See Game options.';render();}
-   return;
-  }
-  const {data,binding,one=false,color}=payload;
-  const fixture=matchup(data);
-  const d=sheet(fixture.team+' vs '+fixture.opponent);
-  add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
-  if(binding.roster.length)add(d,'small',Object.values(binding.faces||{}).filter(Boolean).length+' of '+binding.roster.length+' roster photos loaded');
-  const selected=one?null:planner(d),bar=row(d);
-  button(bar,'Cancel',()=>d.close());
-  button(bar,one?'Start GameDay':'Show join code',async()=>{
-   if(station||activeSheet!==d)return;
-   let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
-   if(!one)game=assign(game,selected().plan);
-   game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
-   await save({role:'lead',game,binding,pending:[],ready:null});
-   d.close();if(!one)await pair('lead');render();
-  },'primary');
-  return;
+  if(payload.photos)return updateFaces(payload.photos);
+  return openSchedule(payload);
  }
  if(type==='receipt'||type==='notice'){
   const data=JSON.parse(value);
@@ -467,12 +506,13 @@ function resume(){
  return host()?pair('lead').then(render):join();
 }
 async function leave(){
+ if(station.paused?.length)return activate(station.paused.at(-1),false);
  await native('stop');await save(null);offline();started=false;
  periodOnly=true;reselect=lastTap='';logFilter='All plays';
  schoolNote=message=problem=code=player='';view='Entry';side=0;ui={open:true};render();
 }
 function exportGame(){
- const {binding,...local}=station;
+ const {binding,paused,...local}=station;
  return native('export',JSON.stringify({format:'CoachIQ Nearby 1',...local}));
 }
 function manage(){
@@ -480,12 +520,29 @@ function manage(){
  if(station.game){
   add(d,'strong',[station.game.day,station.game.time,station.game.team+' vs '+station.game.opponent].filter(Boolean).join(' · '));
   add(d,'p',station.binding?'Open Program and stay signed in to your school to finish syncing.':'This game is stored on this iPad. Export before leaving. Check with the lead for school sync.');
-  if(station.binding&&!station.game.final)add(d,'p',Object.values(station.binding.faces||{}).filter(Boolean).length+' of '+station.binding.roster.length+' roster photos loaded. To update, open Program → Game Day → Refresh roster photos while online.');
+  if(station.binding&&!station.game.final)add(d,'p',Object.values(station.binding.faces||{}).filter(Boolean).length+' of '+station.binding.roster.length+' roster photos loaded. Photos update automatically when you resume from Program online.');
+  if(host()&&station.paused?.length){
+   add(d,'h2','Saved games');
+   for(const old of station.paused)button(row(d),'Resume '+gameTitle(old),()=>switchPrompt(gameTitle(old),()=>activate(old)));
+  }
+  if(host()&&!station.test&&!station.paused?.some(s=>s.source===station.game.id))button(row(d),'One-iPad test game',()=>switchPrompt('Local test · No school stats',async()=>{
+   const g=station.game;
+   const game=create(id(),g.team,'Test opponent',g.roster,[]);
+   game.solo=true;game.day=new Date().toISOString().slice(0,10);
+   await activate({role:'lead',game,pending:[],ready:null,test:true,source:g.id});
+  }));
   button(row(d),'Save game file',exportGame);
  }
- if(host()&&!station.game.final){
+ if(host()&&!station.game.final&&!station.test){
   live.clockSettings(d,station.game);
   button(row(d),'iPads & assignments',editCrew,'primary');
+  if(!solo()&&![...peers.values()].some(p=>p.online)){
+   button(row(d),'Score on one iPad',()=>decision('Move all stats to this iPad?','Check any waiting plays with your helpers first. This keeps the score, lineup and play log and stops all helper connections.','Move all stats here',async()=>{
+    if([...peers.values()].some(p=>p.online)||station.game.final)throw Error('A helper reconnected. Check Sync details before changing assignments.');
+    await save({...station,game:assign(station.game,suggested(1))});
+    await native('stop');resetCourt();side=ball(station.game).side??0;render();
+   }));
+  }
   if(solo())button(row(d),'Add a second iPad',async()=>{
    d.close();
    await save({...station,game:assign(station.game,suggested(2))});
@@ -521,7 +578,7 @@ async function record(play,base,token=id()){
  if(solo()&&['fg','to','dreb','oreb','stl'].includes(play.kind))side=ball(station.game).side??side;
  player='';message='';await sync();render();
 }
-const live=gameDay({owns,photos:()=>portraits,add,button,row,sheet,record,current:()=>station?.game,change:async(g,patch)=>{
+const live=gameDay({owns,photos:()=>portraits,leadRoster,add,button,row,sheet,record,current:()=>station?.game,change:async(g,patch)=>{
  if(!host()||station.game!==g)throw Error('Game changed. Check both iPads and try again.');
  await save({...station,game:liveSettings(g,patch)});
  if(patch.ball){side=ball(station.game).side;player='';reselect='';}
@@ -558,13 +615,14 @@ function lineup(g,floor){
 let lastTap='',lastTime=0;
 import {reboundRequest,reboundPanel} from '../../foundation/rebound-prompt.js';
 let dismissedMiss='';
+function leadRoster(){return station.test?station.paused?.find(s=>s.game.id===station.source)?.binding:station.binding;}
 function floorCards(root,state){
- const faces=station.binding?.faces||portraits;
+ const faces=leadRoster()?.faces||portraits;
  const cards=row(root,'floor35');
  for(const n of state.teams[0].five){
   const item=add(cards,'div');
   live.image(item,faces[n]);add(item,'strong','#'+n);
-  const label=station.binding?.roster.find(r=>r.jersey===n)?.name;
+  const label=leadRoster()?.roster.find(r=>r.jersey===n)?.name;
   if(label)add(item,'small',label);
   const stats=state.teams[0].players.get(n);
   add(item,'small',(stats?.pts||0)+' pts · '+(stats?.foul||0)+' fouls');
@@ -581,7 +639,20 @@ function layoutSwitch(root){
  });
 }
 function classicPanel(root,g,state,floor){
- const team=ball(g).side;
+ let team=ball(g).side;
+ function withBall(next){
+  if(team!=null)return next();
+  const d=sheet('Who has the ball?');
+  for(const [i,name] of [g.team,g.opponent].entries())button(row(d),name,async()=>{
+   d.close();
+   if(station.game!==g)throw Error('Possession changed. Try again.');
+   team=i;
+   await save({...station,game:liveSettings(g,{ball:{key:ball(g).key,side:i}})});
+   g=station.game;side=i;player='';await sync();render();
+   return next();
+  },i?'':'primary');
+  button(row(d),'Cancel',()=>d.close());
+ }
  const tools=row(root,'row tools35');
  layoutSwitch(tools);
  button(tools,'Alerts',()=>{
@@ -643,12 +714,12 @@ function classicPanel(root,g,state,floor){
   button(row(d),'Cancel',()=>d.close());
  }
  const actions=row(root,'grid classic35');
- const key=(label,plays,style)=>{if(owns(plays[0].kind))button(actions,label,()=>result(label,plays),style).disabled=team==null;};
+ const key=(label,plays,style)=>{if(owns(plays[0].kind))button(actions,label,()=>withBall(()=>result(label,plays)),style);};
  for(const made of [true,false])key(made?'Make':'Miss',[2,3].map(value=>({kind:'fg',made,value})),made?'make':'miss');
  key('1 pt',[{kind:'ft',made:true,value:1}],'free35');
  key('Turnover',[{kind:'to'}],'danger35');
  const extra=row(root,'row secondary35');
- if(owns('ft'))button(extra,'Miss FT',()=>result('Miss FT',[{kind:'ft',value:1}])).disabled=team==null;
+ if(owns('ft'))button(extra,'Miss FT',()=>withBall(()=>result('Miss FT',[{kind:'ft',value:1}])));
  if(owns('foul'))for(const i of [0,1])button(extra,(i?g.opponent:g.team)+' foul',()=>{
   const d=sheet((i?g.opponent:g.team)+' · Personal foul'),bar=row(d,'row jerseys');
   for(const n of [...(i?[]:floor.length?floor:g.roster),'']){
@@ -657,13 +728,22 @@ function classicPanel(root,g,state,floor){
   }
   button(row(d),'Cancel',()=>d.close());
  });
- if(owns('spot'))button(extra,'Map shot',()=>live.chart(g,team,'',true)).disabled=team==null;
+ if(owns('spot'))button(extra,'Map shot',()=>withBall(()=>live.chart(g,team,'',true)));
  if(floor.length){
   const strip=row(root,'row courtFive35');
   add(strip,'strong','Our five');
   if(owns('sub'))button(strip,'Change five',()=>lineup(g,floor));
   floorCards(root,state);
- }else if(owns('sub'))button(row(root),'Set our starting five',()=>lineup(g,floor));
+ }else if(owns('sub')){
+  button(row(root),'Set our starting five',()=>lineup(g,floor),'primary');
+  if(Object.values(leadRoster()?.faces||{}).some(Boolean)){
+   const cards=row(root,'row jerseys');
+   for(const n of g.roster){
+    const pick=button(cards,'#'+n,()=>lineup(g,[n]));
+    live.jersey(pick,station,n);
+   }
+  }
+ }
 }
 function entry(root,g,state){
  const floor=[...state.teams[0].five];
@@ -727,7 +807,7 @@ function entry(root,g,state){
   });
   button(row(d),'Cancel',()=>d.close());
  });
- const who=!side&&player&&station.binding?.roster.find(r=>r.jersey===player)?.name;
+ const who=!side&&player&&leadRoster()?.roster.find(r=>r.jersey===player)?.name;
  if(!g.events.some(e=>!e.void&&editable(e)))add(root,'p','Tap a team, then a jersey, then the stat. Team only leaves the player blank.','first-tip');
  const off=player&&!side&&floor.length===5&&!floor.includes(player);
  const stats=state.teams[side].players.get(player);
@@ -895,6 +975,11 @@ function stats(root,g,state){
 }
 function status(root){
  const g=station.game;
+ if(station.test&&station.paused?.length){
+  const old=station.paused.find(s=>s.game.id===station.source)||station.paused.at(-1);
+  add(root,'strong','Test game · Only on this iPad','notice');
+  button(row(root),'Return to '+old.game.opponent,()=>switchPrompt(gameTitle(old),()=>activate(old)));
+ }
  if(station.binding){
   const published=station.published===g.rev;
   add(root,'strong',published?(g.final?'Final saved to school':'Saved to school'):schoolNote||'Saved on this iPad · Waiting for school sync',published?'saved':'notice');
@@ -1074,13 +1159,13 @@ function render(){
    }
   }
   gameBreak(splits,state,[g.team,g.opponent],add,periodOnly,period=>{periodOnly=period;});
-  const faces=station.binding?.faces||portraits;
+  const faces=leadRoster()?.faces||portraits;
   const floor=[...state.teams[0].five];
   if(floor.some(n=>faces[n]))floorCards(panel,state);
   const rows=sharedFives(state.log);
   if(!rows.length)add(panel,'p','Lead iPad → Entry → Set our starting five. Record shots or rebounds to compare groups.');
   else {
-   bestFivePanel(panel,rows,{ui,roster:station.binding?.roster||[],five:floor});
+   bestFivePanel(panel,rows,{ui,roster:leadRoster()?.roster||[],five:floor});
    const decorate=()=>{
     for(const group of panel.querySelectorAll('.five-row strong')){
      if(group.querySelector('img'))continue;
@@ -1161,6 +1246,7 @@ async function loadStation(){
  if(solo())side=ball(station.game).side??0;
  render();
  await native('ready');
+ if(station?.binding&&!station.game.final)await native('rosterCheck').catch(()=>{});
  if(host()&&!solo()&&!station.game.final){await pair('lead');render();}
  if(station?.binding&&station.published!==station.game.rev)await native('sync');
 }

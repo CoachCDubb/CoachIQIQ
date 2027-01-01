@@ -139,6 +139,14 @@ export function readStation(text){
  const s=JSON.parse(text);
  if(!['lead','manager'].includes(s?.role)||!Array.isArray(s.pending))throw Error('Invalid iPad save.');
  if(s.role==='lead'&&(!s.game||s.pending.length)||s.role==='manager'&&s.binding)throw Error('Check this device role.');
+ if(s.paused!==undefined){
+  if(s.role!=='lead'||!Array.isArray(s.paused))throw Error('Check saved games.');
+  const games=new Set([s.game.id]);
+  for(const snapshot of s.paused){
+   if(snapshot?.role!=='lead'||snapshot.paused!==undefined||games.has(snapshot.game?.id))throw Error('Check saved games.');
+   games.add(readStation(JSON.stringify(snapshot)).game.id);
+  }
+ }
  if(!s.game){
   if(s.game!==null||s.pending.length||s.ready!=null)throw Error('Missing game.');
   return s;

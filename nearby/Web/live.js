@@ -1,15 +1,15 @@
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
 
-export function gameDay({owns,photos,add,button,row,sheet,change,record,current}){
+export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,record,current}){
  function image(root,src){
   if(typeof src==='string'&&/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src)){
    const img=add(root,'img');img.alt='';img.src=src;return true;
   }
  }
  function jersey(btn,station,n){
-  const info=station.binding?.roster?.find(p=>p.jersey===n);
-  const hasPhoto=image(btn,station.binding?.faces?.[n]||photos()[n]);
+  const info=leadRoster()?.roster?.find(p=>p.jersey===n);
+  const hasPhoto=image(btn,leadRoster()?.faces?.[n]||photos()[n]);
   if(!info&&!hasPhoto)return;
   btn.setAttribute('aria-label','#'+n);
   if(info)add(btn,'small',info.name);

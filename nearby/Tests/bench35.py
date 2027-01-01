@@ -61,11 +61,9 @@ def bench(pad,tap,event,state,shot):
     expect(lead.get_by_text('Quick Entry',exact=True)).to_be_visible()
     update=dict(binding,game=game['id'],ids=nums)
     event(lead,'schedule',json.dumps(dict(photos=dict(update,fixture='another'))))
-    expect(lead.locator('main')).to_contain_text('original lead')
+    expect(lead.get_by_text('Quick Entry',exact=True)).to_be_visible()
     assert not state(lead)['binding'].get('faces')
-    event(lead,'schedule',json.dumps(dict(photos=update)))
-    expect(lead.locator('dialog img')).to_have_count(6)
-    tap(lead,'Use these photos')
+    event(lead,'photos',json.dumps(update))
     expect(lead.locator('.floor35 img')).to_have_count(5)
     assert state(lead)['game']==game
     event(lead,'receipt',json.dumps({'id':game['id'],'rev':str(game['rev'])}))
@@ -78,6 +76,33 @@ def bench(pad,tap,event,state,shot):
     expect(lead.locator('.floor35 img')).to_have_count(5)
     tap(lead,'Miss');tap(lead,'2 PT');tap(lead,'Team only')
     assert state(lead)['game']['events'][-1]['side']==1
+    original_game=state(lead)['game']
+    event(lead,'schedule',json.dumps(dict(resume=update)))
+    expect(lead.locator('dialog')).to_have_count(0)
+    tap(lead,'Game options');tap(lead,'One-iPad test game')
+    tap(lead,'Pause and switch')
+    expect(lead.locator('main')).to_contain_text('Test game')
+    expect(lead.locator('.jerseys img')).to_have_count(6)
+    tap(lead,'Make');tap(lead.locator('dialog'),'Emberbay')
+    tap(lead,'2 PT');tap(lead.locator('dialog'),'#1')
+    assert state(lead)['game']['events'][-1]['value']==2
+    assert not state(lead).get('binding')
+    tap(lead,'Game options');tap(lead,'Save game file')
+    assert 'private-id' not in lead.evaluate('JSON.stringify(report)') and 'paused' not in lead.evaluate('JSON.stringify(report)')
+    tap(lead,'Back');lead.reload()
+    tap(lead,'Return to Flintvale');tap(lead,'Pause and switch')
+    assert state(lead)['game']==original_game
+    tap(lead,'Game options');tap(lead,'Score on one iPad');tap(lead,'Move all stats here')
+    assert state(lead)['game']['solo'] and state(lead)['game']['events']==original_game['events']
+    new=dict(binding=binding|{'fixture':'xyz'},data=data|{'opponent':'Riverbend'},one=True)
+    event(lead,'schedule',json.dumps(new))
+    tap(lead,'Pause and switch')
+    tap(lead,'Turnover');tap(lead.locator('dialog'),'Riverbend');tap(lead.locator('dialog'),'Team only')
+    assert state(lead)['game']['events'][0]['side']==1
+    event(lead,'schedule',json.dumps(new))
+    expect(lead.locator('dialog')).to_have_count(0)
+    assert len(state(lead)['game']['events'])==1
+    shot(lead,'Solo35H')
     lead.context.close()
     print('PASS · classic layout, resume, safe photo refresh and unchanged game log')
     event(a,'schedule',json.dumps(dict(binding=binding,data=data)))
