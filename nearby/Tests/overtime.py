@@ -15,7 +15,7 @@ def overtime(lead, helper, deliver, event, state, shot):
     for label, value in [('Our team','Emberbay'), ('Opponent','Flintvale'),
                          ('Our jerseys, separated by spaces','00 0 2 3 4 5 6 7 8 9')]:
         lead.get_by_label(label).fill(value)
-    press(lead,'Create game')
+    press(lead,'Start game')
     press(lead,'Quick Entry')
     press(helper,'Join game')
     helper.get_by_label('Game code').fill('123456789')

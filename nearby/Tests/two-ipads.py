@@ -25,6 +25,7 @@ with sync_playwright() as pw:
           if(op==='reconnect'){window.retries=(window.retries||0)+1;return 'retrying';}
           if(op==='host')return '123456789';
           if(op==='send')sent.push(value);
+          if(op==='report')window.report=JSON.parse(value);
           if(op==='export')window.report=JSON.parse(value);
           return '';
         }}}}""")
@@ -56,7 +57,7 @@ with sync_playwright() as pw:
     file={'format':'CoachIQ matchup 1','team':'Emberbay','opponent':'Flintvale','day':'2027-01-01','roster':['00']+list(map(str,range(1,20)))}
     a.locator('input[type=file]').set_input_files({'name':'game.json','mimeType':'application/json','buffer':json.dumps(file).encode()})
     expect(a.get_by_label('Our team')).to_have_value('Emberbay')
-    tap(a,'Create game')
+    tap(a,'Start game')
     # Repeat the start via the school schedule and ensure account metadata
     # never crosses the device link or leaves via the game share sheet.
     a.evaluate('localStorage.clear()')
@@ -265,6 +266,8 @@ with sync_playwright() as pw:
     bench(pad,tap,event,state,shot)
     from board37 import courtside
     courtside(pad,tap,event,state,shot)
+    from court39 import rehearse
+    rehearse(pad,tap,event,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

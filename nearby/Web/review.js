@@ -3,7 +3,7 @@ import {visitors,segments} from './bench.js';
 import {draggable} from './drag.js';
 import {ball} from './gameday.js';
 import {graded,goalLine} from './possessions.js';
-import {activeTag} from './notes.js';
+import {showReport} from './report.js';
 import {mountShots} from '../../foundation/shot-view.js';
 import {courtShots,shotReport} from '../../foundation/shot-data.js';
 import {breakRows} from '../../foundation/game-break.js';
@@ -50,7 +50,7 @@ export function reportLines(g,state){
 export function reviewTools({add,row,button,sheet,live,leadRoster,native,navigate,crewPhotos}){
  let filters={},game;
  function profile(g,state,side,n){
-  const name=!side&&leadRoster()?.roster?.find(p=>p.jersey===n)?.name;
+  const name=live.playerName(side,n);
   const title=(side?g.opponent:g.team)+' #'+n+(name?' · '+name:'');
   const d=sheet(title),top=row(d,'row player38');
   if(!side)live.image(top,leadRoster()?.faces?.[n]||crewPhotos()[n]);
@@ -83,7 +83,7 @@ export function reviewTools({add,row,button,sheet,live,leadRoster,native,navigat
   if(game!==g.id){filters={side:0};game=g.id;}
   const shots=courtShots(g.events);
   const people=state.teams.flatMap((team,side)=>[...new Set([...(side?visitors(g):g.roster),...team.players.keys()])].map(n=>{
-   const name=!side&&leadRoster()?.roster?.find(r=>r.jersey===n)?.name;
+   const name=live.playerName(side,n);
    return {side,n,key:side+'-'+n,label:(side?g.opponent:g.team)+' #'+n+(name?' · '+name:'')};
   }));
   if(filters.key&&!people.some(p=>p.key===filters.key))filters.key=undefined;
@@ -96,7 +96,7 @@ export function reviewTools({add,row,button,sheet,live,leadRoster,native,navigat
    const bar=row(container,'row jerseys direct37');
    for(const n of numbers.filter(n=>!filters.key||filters.key===side+'-'+n)){
     const b=button(bar,'#'+n,()=>live.chart(g,side,n,null,station));
-    if(!side)live.jersey(b,station,n);
+    live.jersey(b,station,n,side);
     draggable(b,map,spot=>live.chart(g,side,n,null,station,spot));
    }
    if(bar.childElementCount)add(container,'small','Drag a jersey onto the court, then choose Make or Miss.');
@@ -108,17 +108,7 @@ export function reviewTools({add,row,button,sheet,live,leadRoster,native,navigat
   },{title:g.final?'Final':'Period '+g.period+' · Game to date',opponent:g.opponent,filters,entry});
  }
  function report(root,g,state,share,goals){
-  button(root,'Game report',()=>{
-   const d=sheet('Game report'),lines=reportLines(g,state);
-   const tags=(g.notes||[]).filter(n=>n.kind==='tag'&&activeTag(n,g.events[n.at-1]));
-   for(const t of tags)lines.push('P'+t.period+' · '+(t.side?g.opponent:g.team)+' · '+t.label+' · '+t.points+' pts');
-   if(goals||g.localGoals)lines.push(...graded(g,goals||g.localGoals).map(goalLine));
-   const bar=row(d);
-   button(bar,'Close',()=>d.close());
-   if(share)button(bar,'Share report',()=>native('report',lines.join('\n')),'primary');
-   add(d,'small','Snapshot of confirmed plays. Reopen for updates.');
-   add(d,'div',lines.join('\n'),'report36');
-  });
+  button(root,'Game report',()=>showReport(g,state,goals,share,{live,sheet,add,button,row,native,leadRoster,crewPhotos}));
  }
  function plan(root,brief,state,g){
   const panel=add(root,'details',null,'splits35');

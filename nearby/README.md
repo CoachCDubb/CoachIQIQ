@@ -1,5 +1,13 @@
 # CoachSense · Basketball GameDay for 1–8 iPads
 
+## Basketball • 0.13.0
+- Start or resume from GameDay and reopen the saved book through My games.
+- Preview an opponent file offline before using the roster. Show names with jerseys and available photos on rebound and scoring choices.
+- Give coaches a period breakdown, team comparison, individual lines, scouting notes, season trends and a shareable game report. PDF player names are opt-in. Check notes and team names before sharing.
+- Recover a lead game export into an independent local game. This does not send a second school result or restore device links.
+
+## Release checks
+Run nearby unit, offline WebKit, overtime, crew and football regression suites. On both physical iPads update between games, verify a real school roster and helper photo permission, reopen after disconnect, and inspect PDF pagination in Files. No hosting or rules change. Football, Film Room and PlayerIQ are out of scope.
 ## Phase 38 · Basketball controls
 
 See [the screen and button comparison](PHASE-38.md). With LIVE 37 already deployed, install version 0.12.0 together between games. No new Firebase deployment or Apple credentials are required.

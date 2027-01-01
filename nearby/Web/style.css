@@ -349,3 +349,40 @@ body.contrast38 .live35 small{opacity:1;font-weight:700}
 .live35 .tools35 button{min-width:min(120px,100%)}
 .live35 .pinned38 button,.live35 .tag37 button{min-width:0;max-width:100%}
 .live35 .log>div{min-width:0;overflow-wrap:anywhere}
+
+.upload39{background:#f2f6fc;color:#0d2841;border-radius:16px;padding:14px;margin:12px 0}
+.upload39 input,.upload39 textarea{width:100%;min-width:0;background:white}
+.upload39 textarea{font:inherit;padding:12px;min-height:140px;border:1px solid #90a8bb;border-radius:10px}
+.upload39 summary,.rebound-panel summary{padding:10px 0;font-weight:700;cursor:pointer}
+.preview39{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:5px;margin:10px 0}
+.preview39 span{padding:7px;background:white;border-radius:8px;overflow-wrap:anywhere}
+.rebound-panel .rebound39{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.rebound-panel .rebound39 button{min-width:0;font-size:20px;border:0;background:white;color:#113356;border-radius:12px;display:flex;flex-direction:column;align-items:center;padding:8px 3px;gap:3px}
+.rebound39 img{height:58px;width:58px;object-fit:cover;border-radius:50%}
+.playerName39,.live35 button .playerName39,dialog:has(.drag37) .jerseys .playerName39{display:block;font-size:14px;line-height:1.2;overflow-wrap:anywhere;max-width:100%;color:inherit}
+.credit-choices img{width:42px;height:42px;border-radius:50%}
+.setup39 button{background:#e2f4ff;color:#104575;font-weight:750}
+@media(max-width:570px){.rebound-panel .rebound39{grid-template-columns:repeat(3,minmax(0,1fr))}}
+dialog.sheet39{width:min(980px,97vw);max-width:97vw;padding:0 18px 22px;background:#eff4fa;color:#0b2239}
+.sheet39 h2{margin:16px 0 0}
+.actions39{position:sticky;top:0;z-index:3;background:#eff4fa;padding:10px 0;margin:0;align-items:center}
+.actions39 label{display:flex;align-items:center;justify-content:center;gap:7px;margin:0}
+.actions39 input{min-height:24px;width:24px;margin:0}
+.report39{white-space:normal;line-height:1.35;margin-top:4px}
+.hero39{color:white;background:linear-gradient(130deg,#071c30,#143e60);display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:22px;border-radius:18px;border-bottom:4px solid #24dec0}
+.hero39 small{grid-column:1/-1;color:#6ff6dc;font-size:14px;font-weight:750;letter-spacing:.075em}
+.hero39 div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:21px;font-weight:bold;overflow-wrap:anywhere}
+.hero39 div+div{border-left:1px solid #ffffff45;padding-left:16px}
+.hero39 strong{font-size:44px;letter-spacing:-.05em}
+.report39>small{display:block;margin:12px 4px;font-size:15px;color:#425870}
+.report39 section{padding:12px 16px;box-shadow:0 2px 5px #122f490b;margin-top:12px;break-inside:avoid}
+.report39 h3{margin:0 0 10px;font-size:20px;color:#123551}
+.report39 table{width:100%;min-width:0;border-collapse:collapse}
+.report39 :is(td,th){font-size:16px;padding:9px 6px;text-align:center;color:#122f49;border:0;border-bottom:1px solid #e5ebf4}
+.report39 :is(td,th):first-child{text-align:left;white-space:normal;min-width:130px;overflow-wrap:anywhere}
+.report39 th{background:#e8f1f9;color:#274965;font-size:14px}
+.report39 tr:nth-child(odd) td{background:#f7fafc}
+.report39 td img{width:36px;height:36px;border-radius:50%;vertical-align:middle;margin-right:7px}
+@media(max-width:620px){.hero39 div{flex-direction:column;align-items:start;font-size:17px}.report39 section{padding:10px}}
+.scout39{font:inherit;width:100%;min-height:150px;border:1px solid #91abc4;border-radius:12px;padding:12px;margin:12px 0;background:#f3f8fc;color:#0b2137}
+.rebound-panel button small{display:block;font-weight:500;font-size:13px;color:inherit}
