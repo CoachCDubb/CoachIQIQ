@@ -28,7 +28,8 @@ struct BenchGuide: View {
                 }
                 Section("Basketball lead") {
                     Text("For a school game, sign in online. Open Program → Basketball → Game Day and choose One iPad or 2–8 iPads. Set the count and check assignments. Give each helper their own code. Wait for Saved to school before going offline.")
-                    Text("For a practice run, open Basketball → Host local game. Local games stay on the iPad.")
+                    Text("Tap the menu at the top to switch workspaces. For a practice run choose Basketball → Host local game. Local games stay on the iPad.")
+                    Text("Tap Make or Miss, tap the court, then tap a jersey. If another iPad maps shots, choose the point value instead. Shot chart shows both teams. Coach opens your game plan and report.")
                 }
                 Section("Manager iPad") {
                     Text("Stay signed out of the school. Open Basketball → Join game. Type the nine digits for your iPad number. Compare the second number on both screens before the lead approves.")
@@ -42,7 +43,7 @@ struct BenchGuide: View {
                 Section("Basketball final") {
                     Text("Check the log against the book. Every helper taps Ready for final. Lead saves the final. Export your copies. For school games verify Final saved to school and check History before clearing any device.")
                 }
-            }.navigationTitle("Two-iPad setup")
+            }.navigationTitle("GameDay setup")
              .navigationBarTitleDisplayMode(.inline)
              .toolbar { ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }

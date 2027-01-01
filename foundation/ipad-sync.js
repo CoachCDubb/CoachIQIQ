@@ -1,3 +1,4 @@
+import {available} from '../nearby/Web/crew.js';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {grantMap,summarize} from './shared-data.js';
 import {validate,duties} from '../nearby/Web/game.js';
@@ -61,7 +62,7 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
  const events=schoolEvents(g,uid),expected=Object.values(events);
  const ref=name=>doc(db,'programs',program,name,b.fixture);
  const match=ref('games'),board=ref('statBoards'),plan=ref('devicePlans');
- const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties),'sub',...(g.maps?['spot']:[])]}];
+ const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties).filter(k=>available(g,k)),'sub',...(g.maps?['spot']:[])]}];
  const check=()=>{if(!active())throw Error('Program closed');};
  for(let left=expected.reduce((n,e)=>n+1+(e.edits?.length||0),3);left>0;left--){
   check();

@@ -29,6 +29,7 @@ export function reportLines(g,state){
  state.teams.forEach((team,side)=>{
   const {sample,mapped,areas}=shotReport(shots,{side});
   lines.push('',names[side],line(team.total),mapped.length+' of '+sample.length+' field goal attempts mapped');
+  if(g.effort)lines.push(team.total.paint+' paint touches · '+team.total.deflection+' deflections · '+team.total.charge+' charges taken · '+team.total.loose+' loose balls');
   for(const a of areas)lines.push(a.label+'   '+a.made+'/'+a.n+' · '+a.fg);
   for(const [n,t] of [...team.players].sort(([a],[b])=>Number(a)-Number(b)))lines.push('#'+n+'   '+line(t)+' · '+shooting(t));
  });
@@ -77,14 +78,14 @@ export function reviewTools({add,row,button,sheet,live,leadRoster,native}){
   }
   return notes;
  }
- function plan(root,brief,state){
+ function plan(root,brief,state,g){
   const panel=add(root,'details',null,'splits35');
   add(panel,'summary','Game plan · '+brief.focus);
   add(panel,'small','Lead iPad only · Saved at game setup');
   for(const key of ['offense','defense','transition','special'])if(brief[key]){
    add(panel,'strong',key[0].toUpperCase()+key.slice(1));add(panel,'p',brief[key]);
   }
-  const crew={goals:publicGoals(brief.goals),fg:true,ft:true,to:true,ast:true,oreb:true,dreb:true,foul:true,stl:true,blk:true};
+  const crew={...(g.effort?{paint:true,deflection:true,charge:true,loose:true}:{}),goals:publicGoals(brief.goals),fg:true,ft:true,to:true,ast:true,oreb:true,dreb:true,foul:true,stl:true,blk:true};
   for(const goal of evaluate(crew,state)){
    const unit=goal.metric.endsWith('%')?'%':'';
    add(panel,'strong',goal.label);

@@ -1,9 +1,9 @@
-import {owner,seats,checkCrew,jobs} from './crew.js';
+import {owner,seats,checkCrew,jobs,effort,available} from './crew.js';
 import {verifySettings,validSpot,shotTimer} from './gameday.js';
 import {corrected} from '../../foundation/correction.js';
 import {summarize} from '../../foundation/shared-data.js';
 
-export const duties={fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks'};
+export const duties={fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks',...effort};
 const number=n=>typeof n==='string'&&/^\d{1,3}$/.test(n);
 const unique=f=>Array.isArray(f)&&f.length===5&&new Set(f).size===5&&f.every(number);
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(id);
@@ -26,6 +26,7 @@ export function validate(g){
   checkCrew(g.crew);
   if(g.solo!==!g.crew.seats.length)throw Error('Check iPad count.');
  }
+ if(g.effort!==undefined&&g.effort!==true||g.events.some(e=>!available(g,e.kind))||Object.keys(g.crew?.owners||{}).some(k=>!available(g,k)))throw Error('Check game version.');
  verifySettings(g);
  let period=1;
  const seen=new Set();
@@ -58,6 +59,7 @@ export function eventFor(g,req,manager){
  if(g.final)throw Error('Game is final.');
  if(req.period!==g.period||req.line!==g.line||req.plan!==g.plan)throw Error('Period, five or duties changed. Check with the lead before recording this play.');
  const {kind,side=0,player='',made=false,value=0,five,spot}=req.play||{};
+ if(!available(g,kind))throw Error('This stat needs a new GameDay game.');
  if(spot!==undefined&&(!['fg','spot'].includes(kind)||!validSpot(spot)))throw Error('Choose a spot on the court.');
  if(![0,1].includes(side)||player!==''&&!number(player))throw Error('Check team and jersey.');
  if(seat!==1&&!seats(g).includes(seat)||kind!=='period'&&owner(g,kind)!==seat)throw Error('This stat belongs to the other iPad.');

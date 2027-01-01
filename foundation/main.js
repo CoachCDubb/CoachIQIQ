@@ -1125,6 +1125,7 @@ function workspace(user){
        binding.logos=[asset(media,'logo',g.team)||brand(p).logo,asset(media,'opponent',g.team,g.opponent)];
        binding.faces=await courtPhotos(ref,players);
        if(navigator.userAgent.includes('CoachSenseCourt/36F')){
+        binding.effort=true;
         const scout=(await getDocFromServer(doc(ref,'scouts',id))).data()?.data;
         if(scout){
          const {focus,offense,defense,transition,special}=scout;

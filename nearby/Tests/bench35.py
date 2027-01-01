@@ -41,7 +41,7 @@ def bench(pad,tap,event,state,shot):
     })""")
     nums=['00','1','2','3','4','5']
     data=dict(format='CoachIQ matchup 1',team='Emberbay',opponent='Flintvale',day='2027-01-01',roster=nums)
-    binding=dict(uid='private-id',program='school',fixture='abc',maps=True,faces=dict(zip(nums,faces)),
+    binding=dict(effort=True,uid='private-id',program='school',fixture='abc',maps=True,faces=dict(zip(nums,faces)),
                  roster=[dict(jersey=n,name=name) for n,name in zip(nums,['J. Hayes','M. Adams','R. Lane','T. Brooks','C. Mills','A. Carter'])])
     # Resume a saved game made before photo refresh was available.
     lead=pad(820,1080)

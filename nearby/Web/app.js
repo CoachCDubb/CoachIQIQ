@@ -1,7 +1,7 @@
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {freeThrows} from './trip.js';
 import {reviewTools} from './review.js';
-import {assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
+import {available,assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
 import {gameDay} from './live.js';
 import {ball,liveSettings} from './gameday.js';
 import {retryApproved,fresh,age} from './link.js';
@@ -29,7 +29,7 @@ const solo=()=>station?.role==='lead'&&station.game?.solo===true;
 const peers=new Map();
 let portraits={};
 const seat=()=>host()?1:station.seat||2;
-const owns=k=>owner(station.game,k)===seat();
+const owns=k=>available(station.game,k)&&owner(station.game,k)===seat();
 const channel=(n,op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value,seat:String(n)});
 const matchedNow=()=>COURT_REHEARSAL||solo()||(host()?confirmations(station.game,peers)?.pending===0:
  online&&station?.game&&fresh(lastContact,18000)&&received&&!station.pending.length);
@@ -253,6 +253,7 @@ async function openSchedule(payload){
   if(old){await activate(old);if(binding)await updateFaces(binding);return;}
   async function start(plan){
    let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
+   if(binding.effort)game.effort=true;
    if(!one)game=assign(game,plan);
    game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
    await activate({role:'lead',game,binding,pending:[],ready:null});
@@ -261,7 +262,7 @@ async function openSchedule(payload){
   const d=sheet(fixture.team+' vs '+fixture.opponent);
   add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
   if(binding.roster.length)add(d,'small',Object.values(binding.faces||{}).filter(Boolean).length+' of '+binding.roster.length+' roster photos loaded');
-  const selected=planner(d),bar=row(d);
+  const selected=planner(d,null,!!binding.effort),bar=row(d);
   button(bar,'Cancel',()=>d.close());
   button(bar,'Show join code',async()=>{if(activeSheet===d)await start(selected().plan);},'primary');
  }
@@ -372,9 +373,9 @@ function decision(title,text,action,fn){
 }
 function seatName(n){return n===1?'Lead':'iPad '+n;}
 function tasks(g,n){
- return Object.keys(jobs).filter(k=>owner(g,k)===n).map(k=>jobs[k]).join(' · ')||'Coach Board only';
+ return Object.keys(jobs).filter(k=>available(g,k)&&owner(g,k)===n).map(k=>jobs[k]).join(' · ')||'Coach Board only';
 }
-function planner(root,g){
+function planner(root,g,extended=g?!!g.effort:true){
  let plan=g?.crew?structuredClone(g.crew):suggested(g?.solo?1:2);
  if(g&&!g.crew&&!g.solo)plan.owners=Object.fromEntries(g.manager.map(k=>[k,2]));
  const photos=new Set([...peers].filter(([,p])=>p.authorized).map(([n])=>n));
@@ -400,7 +401,7 @@ function planner(root,g){
   for(const n of [1,...plan.seats]){
    const box=add(cards,'div');
    add(box,'strong',seatName(n));
-   add(box,'small',tasks({crew:plan,manager:[]},n));
+   add(box,'small',tasks({crew:plan,manager:[],effort:extended},n));
    if(g&&n!==1){
     if(peers.get(n)?.online&&Object.values(station.binding?.faces||{}).some(Boolean)){
      const label=add(box,'label',null,'duty'),c=add(label,'input');
@@ -417,13 +418,14 @@ function planner(root,g){
   add(details,'summary','Choose who tracks each stat');
   const grid=row(details,'roles35');
   for(const [k,title] of Object.entries(jobs)){
+   if(!available({effort:extended},k))continue;
    const label=add(grid,'label',title),select=add(label,'select');
    select.setAttribute('aria-label',title);
    for(const n of [1,...plan.seats])add(select,'option',seatName(n)).value=n;
    select.value=plan.owners[k]||1;
    select.onchange=()=>{
     if(select.value==='1')delete plan.owners[k];else plan.owners[k]=Number(select.value);
-    [1,...plan.seats].forEach((n,i)=>cards.children[i].querySelector('small').textContent=tasks({crew:plan,manager:[]},n));
+    [1,...plan.seats].forEach((n,i)=>cards.children[i].querySelector('small').textContent=tasks({crew:plan,manager:[],effort:extended},n));
    };
   }
  }
@@ -499,7 +501,7 @@ function setup(one=false){
   let game;
   try{game=create(id(),team.value.trim(),opponent.value.trim(),roster.value.trim().split(/[ ,]+/).filter(Boolean),[]);if(!one)game=assign(game,selection().plan);}
   catch(error){feedback.textContent=error.message;return;}
-  game.solo=one;
+  game.solo=one;game.effort=true;
   if(details){game.day=details.day;game.time=details.time;}
   else game.day=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   await save({role:'lead',game,pending:[],ready:null});d.close();
@@ -532,7 +534,7 @@ function manage(){
   if(host()&&!station.test&&!station.paused?.some(s=>s.source===station.game.id))button(row(d),'One-iPad test game',()=>switchPrompt('Local test · No school stats',async()=>{
    const g=station.game;
    const game=create(id(),g.team,'Test opponent',g.roster,[]);
-   game.solo=true;game.day=new Date().toISOString().slice(0,10);
+   game.solo=true;game.effort=true;game.day=new Date().toISOString().slice(0,10);
    await activate({role:'lead',game,pending:[],ready:null,test:true,source:g.id});
   }));
   button(row(d),'Save game file',exportGame);
@@ -683,7 +685,7 @@ function classicPanel(root,g,state,floor){
   function select(play){
    choice=play;
    d.querySelector('.map35')?.remove();
-   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i]===choice));
+   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i].value===choice.value));
    hint.textContent=(play.spot?play.value+' PT · ':'')+'Who gets the stat? Tap once to save.';
    picks.replaceChildren();
    const numbers=team?[...new Set(g.events.filter(e=>e.side&&!e.void&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
@@ -735,7 +737,7 @@ function classicPanel(root,g,state,floor){
      select({...plays[0],value:shotValue(point),spot:point});
     };
    }
-   for(const play of plays)button(options,play.value+' PT',()=>select(play));
+   for(const play of plays)button(options,play.value+' PT',()=>select(choice?.spot?{...play,spot:choice.spot}:play));
   }else select(plays[0]);
   button(row(d),'Cancel',()=>d.close());
  }
@@ -775,6 +777,7 @@ function classicPanel(root,g,state,floor){
   }
   button(row(d),'Cancel',()=>d.close());
  });
+ if(owns('paint'))button(extra,'Paint touch',()=>withBall(()=>result('Paint touch',[{kind:'paint'}])));
  if(owns('spot'))button(extra,'Map shot',()=>withBall(()=>live.chart(g,team,'',null,station)),'mapAction36');
  if(floor.length){
   const strip=row(root,'row courtFive35');
@@ -1014,8 +1017,8 @@ function stats(root,g,state){
   if(Object.values(missing).some(n=>n>0))rows.push(['No jersey',missing]);
   for(const [n,s] of rows){
    const tr=add(table,'tr');
-   const cells=s?[n,s.pts,s.oreb+s.dreb,s.ast,s.foul,s.to,s.stl,s.blk,s.fg+'/'+s.fga,s.three+'/'+s.threes,s.ft+'/'+s.fta,s.oreb,s.dreb]:
-    [n,'PTS','REB','AST','PF','TO','STL','BLK','FG','3PT','FT','OREB','DREB'];
+   const cells=s?[n,s.pts,s.oreb+s.dreb,s.ast,s.foul,s.to,s.stl,s.blk,s.fg+'/'+s.fga,s.three+'/'+s.threes,s.ft+'/'+s.fta,s.oreb,s.dreb,...(g.effort?[s.paint,s.deflection,s.charge,s.loose]:[])]:
+    [n,'PTS','REB','AST','PF','TO','STL','BLK','FG','3PT','FT','OREB','DREB',...(g.effort?['Paint touches','Deflections','Charges taken','Loose balls']:[])];
    for(const value of cells)add(tr,s?'td':'th',value);
   }
  });
@@ -1083,6 +1086,7 @@ async function startSample(g){
  if(!g){
   training=lesson();
   g=create(id(),'Emberbay','Flintvale',['00','0','2','3','4','5','6'],[]);
+  if(explore)g.effort=true;
  }
  station={role:'lead',game:g,pending:[],ready:null};
  online=true;side=0;player=message=lastTap='';view='Entry';logFilter='All plays';
@@ -1206,7 +1210,7 @@ function render(){
   if(!guided()){
    live.coach(panel,g,state,host());
    desk.report(panel.querySelector('.board-tools'),g,state,host()&&!COURT_REHEARSAL);
-   if(host()&&station.binding?.brief)desk.plan(panel,station.binding.brief,state);
+   if(host()&&station.binding?.brief)desk.plan(panel,station.binding.brief,state,g);
    for(const note of desk.alerts(g,state))add(panel,'p',note,'notice');
    splits=add(panel,'details',null,'splits35');
    add(splits,'summary','Period and game totals');
