@@ -39,8 +39,8 @@ def gameday(a,b,tap,event,deliver,state,shot):
     tap(a,'Save board')
     expect(a.locator('.cards35')).to_contain_text('9 to go')
     tap(a,'Shot chart')
-    expect(a.locator('.chart35')).to_contain_text('1 mapped')
-    tap(a,'Close')
+    expect(a.locator('.shot-areas')).to_contain_text('1 of ')
+    tap(a,'Coach')
     a.reload()
     expect(a.locator('.phase')).to_contain_text('OFFENSE')
     expect(a.get_by_role('button',name='Possession arrow for Flintvale')).to_have_attribute('aria-pressed','true')
@@ -54,7 +54,6 @@ def gameday(a,b,tap,event,deliver,state,shot):
     data={'format':'CoachIQ matchup 1','team':'Emberbay','opponent':'Flintvale','day':'2027-01-01','roster':['00','1','2','3','4','5']}
     binding={'uid':'secret','program':'school','fixture':'abc','maps':True,'roster':[{'jersey':'1','name':'Private Player'}]}
     event(a,'schedule',json.dumps(dict(one=True,binding=binding,data=data,color='#324dbf')))
-    tap(a,'Start GameDay')
     tap(a,'Quick Entry')
     tap(a,'Game options');tap(a,'Add a second iPad')
     tap(b,'Join game');b.get_by_label('Game code').fill('123456789');tap(b,'Join')
@@ -78,8 +77,8 @@ def gameday(a,b,tap,event,deliver,state,shot):
     tap(b,'Coach')
     expect(b.locator('.cards35')).to_contain_text('30 to go')
     tap(b,'Shot chart')
-    expect(b.locator('.chart35')).to_contain_text('1 mapped')
-    tap(b,'Close')
+    expect(b.locator('.shot-areas')).to_contain_text('1 of ')
+    tap(b,'Coach')
     assert 'Private Player' not in json.dumps(state(b))
     assert state(a)['game']==state(b)['game']
     tap(a,'Entry');tap(b,'Entry')

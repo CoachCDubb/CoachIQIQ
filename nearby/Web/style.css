@@ -276,3 +276,30 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .live35 .invite35 .code{margin:0;font-size:19px}
 .live35 .invite35 small{display:none}
 @media(max-width:570px){.live35 .classic35{grid-template-columns:1fr 1fr}.live35 .floor35 small{font-size:11px}}
+.live35 nav{grid-template-columns:repeat(auto-fit,minmax(16%,1fr))}
+.live35 nav button{line-height:1.1}
+.live35 .mapAction36{background:#0b3946;color:#90ffe6}
+.analysis36{--secondary:#edf4fa;--link:#173857}
+.analysis36 .growth-title small,.analysis36 .growth-cards small{font-size:14px;font-weight:700;color:#345673}
+.analysis36 .growth-title h2{margin-top:0}
+.analysis36 .growth-tools{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.analysis36 label{display:grid;flex:1 1 100px;gap:5px;min-width:0;font-size:15px;font-weight:650}
+.analysis36 select{width:100%;background:white;padding:8px}
+.analysis36 .growth-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+.analysis36 .growth-cards div{padding:10px;background:#edf5ff;border-radius:12px}
+.analysis36 .growth-cards b{display:block;font-size:22px}
+.analysis36 .shot-areas p,.analysis36>p{font-size:15px;color:#345673}
+.analysis36 .shot-map svg{width:100%}
+.analysis36 .shot-key button{padding:5px;min-height:46px}
+.analysis36 .shot-areas button{font-size:16px}
+.report36{margin-top:14px;white-space:pre-wrap;line-height:1.7;font-variant-numeric:tabular-nums}
+.portrait36 img{width:94px;border-radius:18px}
+@media(max-width:715px){
+ .analysis36 .shot-layout{grid-template-columns:100%;gap:0}
+ .analysis36 .growth-cards{grid-template-columns:1fr 1fr}
+ .live35 nav button{font-size:13px;padding:3px}
+}
+dialog:has(.map35){width:min(96%,650px)}
+dialog:has(.map35) .map35{width:min(100%,54vh)}
+dialog:has(.map35) .row:last-child{position:sticky;bottom:0;background:white}
+.splits35>strong{display:block;margin-top:10px}

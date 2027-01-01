@@ -1,15 +1,15 @@
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
 
-export function gameDay({owns,photos,add,button,row,sheet,change,record,current}){
+export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,record,current}){
  function image(root,src){
   if(typeof src==='string'&&/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src)){
    const img=add(root,'img');img.alt='';img.src=src;return true;
   }
  }
  function jersey(btn,station,n){
-  const info=station.binding?.roster?.find(p=>p.jersey===n);
-  const hasPhoto=image(btn,station.binding?.faces?.[n]||photos()[n]);
+  const info=leadRoster()?.roster?.find(p=>p.jersey===n);
+  const hasPhoto=image(btn,leadRoster()?.faces?.[n]||photos()[n]);
   if(!info&&!hasPhoto)return;
   btn.setAttribute('aria-label','#'+n);
   if(info)add(btn,'small',info.name);
@@ -84,39 +84,46 @@ export function gameDay({owns,photos,add,button,row,sheet,change,record,current}
    else button(strip,'Switch sides',()=>change(g,{ball:{key:live.key,side:1-live.side}}));
   }else add(strip,'span',live.side===null?'Lead sets possession':'Lead controls possession');
  }
- function chart(g,side,player,canScore,target){
-  const d=sheet(target?'Add location · '+(target.made?'Made ':'Missed ')+target.value+' PT':canScore?'Record a shot':'Shot chart');
+
+ function chart(g,team,player,target,station){
+  const d=sheet(target?'Add location · '+(target.made?'Made ':'Missed ')+target.value+' PT':'Record a shot');
   d.classList.add('chart35');
-  let selected=null,period=false,jersey=player,team=side;
+  let selected=null,shooter=player;
   function draw(){
-   while(d.children.length>1)d.lastChild.remove();
-   if(canScore)add(d,'p',(team?g.opponent:g.team)+' · '+(jersey?'#'+jersey:'Team only')+' · Tap or drag to the shot.');
-   else {
-    const filters=row(d);
-    for(const [i,name] of [g.team,g.opponent].entries())button(filters,name,()=>{team=i;jersey='';draw();}).setAttribute('aria-pressed',String(team===i));
-    button(filters,period?'Period '+g.period:'Full game',()=>{period=!period;draw();});
-    const select=add(filters,'select');select.setAttribute('aria-label','Filter by jersey');
-    for(const n of new Set(['',...g.events.filter(e=>!e.void&&e.side===team&&e.kind==='fg').map(e=>e.player)])){
-     const option=add(select,'option',n?'#'+n:'All players');option.value=n;
+   const who=add(d,'p');
+   function hint(){who.textContent=(team?g.opponent:g.team)+' · '+(shooter?'#'+shooter:'Team only')+' · Tap or drag to the shot.';}
+   hint();
+   if(!target&&station){
+    const floor=g.events.findLast(e=>!e.void&&e.kind==='sub')?.five;
+    const numbers=team?[...new Set(g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player))]:floor||g.roster;
+    const picks=row(d,'row jerseys');
+    for(const n of new Set(['',...numbers,player])){
+     const pick=button(picks,n?'#'+n:'Team only',()=>{
+      shooter=n;hint();paint();surface.append(dot);
+      for(const el of picks.children)el.setAttribute('aria-pressed',String(el===pick));
+     });
+     pick.setAttribute('aria-pressed',String(n===shooter));
+     if(n&&!team)jersey(pick,station,n);
     }
-    select.value=jersey;select.onchange=()=>{jersey=select.value;draw();};
    }
-   const shots=g.events.filter(e=>!e.void&&e.side===team&&e.kind==='fg'&&(!jersey||jersey===e.player)&&(!period||g.period===e.period));
+   function paint(){
+   const shots=g.events.filter(e=>!e.void&&e.side===team&&e.kind==='fg'&&(!shooter||shooter===e.player));
    const dots=shots.filter(e=>e.spot).map(e=>({spot:e.spot,type:e.made?'made':'miss'}));
-   if(!canScore)add(d,'p',shots.filter(e=>e.made).length+' made on '+shots.length+' attempts · '+dots.length+' mapped · ● Make   × Miss');
-   const surface=add(d,'div',null,'map35');
    surface.innerHTML=court(dots);
+   }
+   const surface=add(d,'div',null,'map35');
+   paint();
    const bar=row(d);
    button(bar,'Close',()=>d.close());
-   if(!canScore)return;
    surface.classList.add('pick');
    const dot=add(surface,'i');
-   const outcomes=(target?[target.made]:[true,false]).map(made=>{
+   const choices=target?[target.made]:[true,false];
+   const outcomes=choices.map(made=>{
     const btn=button(bar,made?'Make':'Miss',async()=>{
      if(!selected||!d.open)return;
      if(target){d.close();await record({kind:'spot',shot:target.id,spot:selected},g);return;}
-     if(current()!==g){d.close();throw Error('The game changed. Check the shot before recording it.');}
-     d.close();await record({kind:'fg',made,value:shotValue(selected),spot:selected,side:team,player:jersey},g);
+     if(current()?.id!==g.id||ball(current()).key!==ball(g).key||ball(current()).side!==ball(g).side){d.close();throw Error('The game changed. Check the shot before recording it.');}
+     d.close();await record({kind:'fg',made,value:shotValue(selected),spot:selected,side:team,player:shooter},g);
     },made?'make':'miss');
     btn.disabled=true;return btn;
    });
@@ -124,7 +131,7 @@ export function gameDay({owns,photos,add,button,row,sheet,change,record,current}
     const p=shotPoint(surface.getBoundingClientRect(),e.clientX,e.clientY);
     selected={x:Math.max(0,Math.min(500,p.x)),y:Math.max(0,Math.min(420,p.y))};
     dot.style.cssText='display:block;left:'+selected.x/5+'%;top:'+selected.y/4.2+'%';
-    outcomes.forEach((btn,i)=>{btn.disabled=false;btn.textContent=target?'Save location':(i?'Miss ':'Make ')+shotValue(selected)+' PT';});
+    outcomes.forEach((btn,i)=>{btn.disabled=false;btn.textContent=target?'Save location':(choices[i]?'Make ':'Miss ')+shotValue(selected)+' PT';});
    }
    surface.onpointercancel=()=>{selected=null;dot.style.display='none';for(const b of outcomes)b.disabled=true;};
    surface.onpointerdown=e=>{if(e.isPrimary){surface.setPointerCapture(e.pointerId);locate(e);}};
@@ -136,10 +143,9 @@ export function gameDay({owns,photos,add,button,row,sheet,change,record,current}
   const cards=g.cards||defaults,goals=g.goals||{};
   const tools=row(root,'board-tools');
   add(tools,'strong','Coach Board');
-  button(tools,'Shot chart',()=>chart(g,0,'',false));
   if(lead&&!g.final)button(tools,'Customize',()=>{
    const d=sheet('Coach Board');
-   add(d,'p','Choose game totals to show. Add an optional target for '+g.team+'. Both iPads see the board.');
+   add(d,'p','Choose game totals to show. Add an optional target for '+g.team+'. Every connected iPad sees the board.');
    const settings=Object.entries(measures).map(([key,[title,,limit]])=>{
     const line=row(d,'target35'),label=add(line,'label');
     const check=add(label,'input');check.type='checkbox';check.checked=cards.includes(key);

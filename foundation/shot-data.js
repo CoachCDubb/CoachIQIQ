@@ -13,6 +13,14 @@ export function trackerShots(log){
    attempt(p.teamSide==='offense'?0:1,p.period,e.jersey,e.type,e.spot?.x,e.spot?.y)));
 }
 
+// Device scoring stores exact half-court coordinates directly on the play.
+export function courtShots(events){
+ return events.filter(e=>!e.void&&e.kind==='fg').map(e=>({
+  ...attempt(e.side,e.period,e.player,(e.made?'made':'miss')+e.value,e.spot?.x,e.spot?.y),
+  id:e.id,game:0,key:e.player?e.side+'-'+e.player:undefined,label:e.player?'#'+e.player:'Team only'
+ }));
+}
+
 export function boardShots(state){
  return state.log.filter(e=>!e.void&&e.kind==='fg'&&[2,3].includes(e.value)).map(e=>{
   const loc=state.spots.get(e.id);

@@ -1,5 +1,7 @@
 // Seat numbers are assigned by the lead's transport, never by an incoming play.
-export const jobs={fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks',sub:'Substitutions',spot:'Shot locations'};
+export const effort={paint:'Paint touches',deflection:'Deflections',charge:'Charges taken',loose:'Loose balls'};
+export const available=(g,k)=>!Object.hasOwn(effort,k)||g?.effort===true;
+export const jobs={...effort,fg:'Field goals',ft:'Free throws',oreb:'Offensive rebounds',dreb:'Defensive rebounds',foul:'Personal fouls',ast:'Assists',to:'Turnovers',stl:'Steals',blk:'Blocks',sub:'Substitutions',spot:'Shot locations'};
 export function seats(g){return g.solo?[]:g.crew?.seats??[2];}
 export function owner(g,k){return g.crew?.owners[k]??(g.manager.includes(k)?2:1);}
 export function suggested(count){

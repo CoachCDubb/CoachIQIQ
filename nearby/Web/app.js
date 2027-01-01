@@ -1,11 +1,15 @@
-import {assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
+import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
+import {freeThrows} from './trip.js';
+import {reviewTools} from './review.js';
+import {available,assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
 import {gameDay} from './live.js';
 import {ball,liveSettings} from './gameday.js';
 import {retryApproved,fresh,age} from './link.js';
 import {gameBreak,paperCheck} from '../../foundation/game-break.js';
 let reselect='',periodOnly=true;
 import {lesson} from './rehearsal.js';
-let training;
+let training,explore=false;
+const guided=()=>COURT_REHEARSAL&&!explore;
 import {gameCheck} from '../../foundation/game-check.js';
 import {editPlay,editable} from '../../foundation/correction.js';
 import {describe as statName,counters} from '../../foundation/shared-data.js';
@@ -25,7 +29,7 @@ const solo=()=>station?.role==='lead'&&station.game?.solo===true;
 const peers=new Map();
 let portraits={};
 const seat=()=>host()?1:station.seat||2;
-const owns=k=>owner(station.game,k)===seat();
+const owns=k=>available(station.game,k)&&owner(station.game,k)===seat();
 const channel=(n,op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value,seat:String(n)});
 const matchedNow=()=>COURT_REHEARSAL||solo()||(host()?confirmations(station.game,peers)?.pending===0:
  online&&station?.game&&fresh(lastContact,18000)&&received&&!station.pending.length);
@@ -174,68 +178,108 @@ async function handle(packet,n){
   problem=String(packet.text);
  }
 }
+// Keep each scorebook and its school binding together. Only the active
+// game can be broadcast or published. Save the whole switch atomically.
+const sameFixture=(s,b)=>!!s?.binding&&!!b&&['uid','program','fixture'].every(k=>s.binding[k]===b[k])&&(!b.game||s.game.id===b.game);
+const gameTitle=s=>s.game.team+' vs '+s.game.opponent+' · '+s.game.day;
+function resetCourt(){
+ offline();started=false;periodOnly=true;reselect=lastTap=dismissedMiss='';
+ logFilter='All plays';schoolNote=message=problem=code=player='';view='Entry';side=0;ui={open:true};
+}
+async function activate(next,keep=true){
+ const paused=(station?.paused||[]).filter(s=>s.game.id!==next.game.id);
+ if(keep&&station?.game&&station.game.id!==next.game.id){
+  if(!host()||station.pending.length)throw Error('Check waiting plays with the lead before switching games.');
+  const {paused:others,...old}=station;
+  paused.push(old);
+ }
+ // Reserve space for the live scorebook. Never discard an older save
+ // automatically to make space for a new one.
+ if(keep&&new Blob([JSON.stringify(paused)]).size>2000000)throw Error('Saved games are full. Export and clear an old completed game before starting another.');
+ await save({...next,paused});
+ await native('stop');
+ resetCourt();
+ activeSheet?.close();
+ render();
+ if(!solo()&&!station.game.final){await pair('lead');render();}
+ if(station.binding&&!station.game.final)await native('rosterCheck').catch(()=>{});
+}
+async function updateFaces(refresh){
+ const b=station?.binding;
+ if(!host()||!sameFixture(station,refresh)||station.game.final)return;
+ const faces={...b.faces};
+ for(const [i,r] of b.roster.entries()){
+  const j=refresh.roster.findIndex((x,k)=>x.jersey===r.jersey&&(b.ids?b.ids[i]===refresh.ids?.[k]:x.name===r.name));
+  if(j<0)continue;
+  const src=refresh.faces?.[r.jersey];
+  if(src)faces[r.jersey]=src;
+ }
+ if(JSON.stringify(faces)===JSON.stringify(b.faces||{}))return;
+ await save({...station,binding:{...b,faces}});
+ for(const [n,p] of peers)if(p.authorized&&p.online){
+  await toSeat(n,{type:'photos',game:station.game.id,faces});
+ }
+ render();
+}
+function switchPrompt(title,go){
+ const current=station.game.id;
+ const d=sheet('Switch games?');
+ add(d,'p','Open now · '+gameTitle(station));
+ add(d,'strong','Next · '+title);
+ add(d,'p','Your current game will stay on this iPad. Return from Game options → Saved games.'+
+  (solo()?'':' Check waiting plays first. Helpers will need to reconnect when you return.'));
+ if(station.binding&&station.published!==station.game.rev)add(d,'p','School sync will pause. Resume this game online to finish sending your plays.','notice');
+ const bar=row(d);
+ button(bar,'Stay here',()=>d.close());
+ button(bar,'Pause and switch',async()=>{
+  if(station.game.id!==current||[...peers.values()].some(p=>p.online&&p.ack?.pending))throw Error('Check waiting plays before switching.');
+  d.close();await go();
+ },'primary');
+}
+async function openSchedule(payload){
+ const {data,binding,one=false,color,resume}=payload;
+ const target=resume||binding;
+ if(sameFixture(station,target)){
+  activeSheet?.close();view='Entry';message='';render();
+  if(binding)await updateFaces(binding);
+  return;
+ }
+ const old=station?.paused?.find(s=>sameFixture(s,target));
+ if(resume&&!old)throw Error('This school game belongs to another lead iPad. Open it there to continue.');
+ if([station,...(station?.paused||[])].some(s=>s?.binding&&s.binding.uid!==target.uid))throw Error('This iPad has another coach’s game. Ask that coach to save and close it first.');
+ if(station&&!host()&&(station.game||station.pending.length))throw Error('This is a helper iPad. Check waiting plays with the lead and leave the helper game in Game options first.');
+ const fixture=old?null:matchup(data);
+ async function open(){
+  if(old){await activate(old);if(binding)await updateFaces(binding);return;}
+  async function start(plan){
+   let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
+   if(binding.effort)game.effort=true;
+   if(!one)game=assign(game,plan);
+   game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
+   await activate({role:'lead',game,binding,pending:[],ready:null});
+  }
+  if(one)return start();
+  const d=sheet(fixture.team+' vs '+fixture.opponent);
+  add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
+  if(binding.roster.length)add(d,'small',Object.values(binding.faces||{}).filter(Boolean).length+' of '+binding.roster.length+' roster photos loaded');
+  const selected=planner(d,null,!!binding.effort),bar=row(d);
+  button(bar,'Cancel',()=>d.close());
+  button(bar,'Show join code',async()=>{if(activeSheet===d)await start(selected().plan);},'primary');
+ }
+ if(station?.game)return switchPrompt(old?gameTitle(old):fixture.team+' vs '+fixture.opponent,open);
+ return open();
+}
 if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
  // Protected files can be unavailable until iPadOS unlocks. Retry the
  // original only. Never auto-confirm a potentially older recovery copy.
  if(type==='wake'&&blocked&&!backup&&!activeSheet?.open)return loadStation();
  if(blocked||!booted)return;
  if(type==='wake'){await checkLink(true);return;}
+ if(type==='photos')return updateFaces(JSON.parse(value));
  if(type==='schedule'){
   const payload=JSON.parse(value);
-  if(payload.photos){
-   const refresh=payload.photos,b=station?.binding;
-   if(!host()||!b||station.game.final||refresh.game!==station.game.id||
-      ['fixture','program','uid'].some(k=>refresh[k]!==b[k]))throw Error('Open this game on its original lead iPad to refresh photos.');
-   const faces={};
-   for(const [i,r] of b.roster.entries()){
-    const j=refresh.roster.findIndex(x=>x.jersey===r.jersey&&x.name===r.name);
-    if(j<0||b.ids&&b.ids[i]!==refresh.ids[j])continue;
-    const src=refresh.faces[r.jersey];
-    if(src)faces[r.jersey]=src;
-   }
-   const count=Object.keys(faces).length;
-   if(!count)throw Error('No photos matched this game’s roster. Your saved game is unchanged.');
-   const d=sheet('Check roster photos');
-   add(d,'p',count+' of '+b.roster.length+' photos loaded. Confirm the faces and jerseys before replacing the pictures on this iPad. Helper photo sharing will turn off.');
-   const grid=row(d,'row jerseys');
-   for(const r of b.roster){
-    const item=add(grid,'button','#'+r.jersey);
-    item.disabled=true;item.style.opacity='1';
-    live.jersey(item,{binding:{...b,faces}},r.jersey);
-   }
-   button(row(d),'Cancel',()=>d.close());
-   button(row(d),'Use these photos',async()=>{
-    if(station?.binding!==b||station.game.final)throw Error('Reopen the game and try again.');
-    await save({...station,binding:{...b,faces}});
-    for(const peer of peers.values())peer.authorized=false;
-    d.close();message='';await sync();render();
-   },'primary');
-   return;
-  }
-  if(station){
-   if(host()&&station.binding&&station.game.final&&station.published===station.game.rev){
-    decision('Open the next game?','The last final is saved in school History. Replace this iPad’s copy?','Open next game',async()=>{
-     await leave();window.receive('schedule',value);
-    });
-   }else{message='Game already open. Finish and save it before opening another. See Game options.';render();}
-   return;
-  }
-  const {data,binding,one=false,color}=payload;
-  const fixture=matchup(data);
-  const d=sheet(fixture.team+' vs '+fixture.opponent);
-  add(d,'p',fixture.day+' · '+fixture.roster.length+' players · Saves to your school');
-  if(binding.roster.length)add(d,'small',Object.values(binding.faces||{}).filter(Boolean).length+' of '+binding.roster.length+' roster photos loaded');
-  const selected=one?null:planner(d),bar=row(d);
-  button(bar,'Cancel',()=>d.close());
-  button(bar,one?'Start GameDay':'Show join code',async()=>{
-   if(station||activeSheet!==d)return;
-   let game=create(id(),fixture.team,fixture.opponent,fixture.roster,[]);
-   if(!one)game=assign(game,selected().plan);
-   game.solo=one;game.maps=!!binding.maps;if(color)game.color=color;game.day=fixture.day;game.time=fixture.time;
-   await save({role:'lead',game,binding,pending:[],ready:null});
-   d.close();if(!one)await pair('lead');render();
-  },'primary');
-  return;
+  if(payload.photos)return updateFaces(payload.photos);
+  return openSchedule(payload);
  }
  if(type==='receipt'||type==='notice'){
   const data=JSON.parse(value);
@@ -329,9 +373,9 @@ function decision(title,text,action,fn){
 }
 function seatName(n){return n===1?'Lead':'iPad '+n;}
 function tasks(g,n){
- return Object.keys(jobs).filter(k=>owner(g,k)===n).map(k=>jobs[k]).join(' · ')||'Coach Board only';
+ return Object.keys(jobs).filter(k=>available(g,k)&&owner(g,k)===n).map(k=>jobs[k]).join(' · ')||'Coach Board only';
 }
-function planner(root,g){
+function planner(root,g,extended=g?!!g.effort:true){
  let plan=g?.crew?structuredClone(g.crew):suggested(g?.solo?1:2);
  if(g&&!g.crew&&!g.solo)plan.owners=Object.fromEntries(g.manager.map(k=>[k,2]));
  const photos=new Set([...peers].filter(([,p])=>p.authorized).map(([n])=>n));
@@ -357,7 +401,7 @@ function planner(root,g){
   for(const n of [1,...plan.seats]){
    const box=add(cards,'div');
    add(box,'strong',seatName(n));
-   add(box,'small',tasks({crew:plan,manager:[]},n));
+   add(box,'small',tasks({crew:plan,manager:[],effort:extended},n));
    if(g&&n!==1){
     if(peers.get(n)?.online&&Object.values(station.binding?.faces||{}).some(Boolean)){
      const label=add(box,'label',null,'duty'),c=add(label,'input');
@@ -374,13 +418,14 @@ function planner(root,g){
   add(details,'summary','Choose who tracks each stat');
   const grid=row(details,'roles35');
   for(const [k,title] of Object.entries(jobs)){
+   if(!available({effort:extended},k))continue;
    const label=add(grid,'label',title),select=add(label,'select');
    select.setAttribute('aria-label',title);
    for(const n of [1,...plan.seats])add(select,'option',seatName(n)).value=n;
    select.value=plan.owners[k]||1;
    select.onchange=()=>{
     if(select.value==='1')delete plan.owners[k];else plan.owners[k]=Number(select.value);
-    [1,...plan.seats].forEach((n,i)=>cards.children[i].querySelector('small').textContent=tasks({crew:plan,manager:[]},n));
+    [1,...plan.seats].forEach((n,i)=>cards.children[i].querySelector('small').textContent=tasks({crew:plan,manager:[],effort:extended},n));
    };
   }
  }
@@ -456,7 +501,7 @@ function setup(one=false){
   let game;
   try{game=create(id(),team.value.trim(),opponent.value.trim(),roster.value.trim().split(/[ ,]+/).filter(Boolean),[]);if(!one)game=assign(game,selection().plan);}
   catch(error){feedback.textContent=error.message;return;}
-  game.solo=one;
+  game.solo=one;game.effort=true;
   if(details){game.day=details.day;game.time=details.time;}
   else game.day=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   await save({role:'lead',game,pending:[],ready:null});d.close();
@@ -467,12 +512,13 @@ function resume(){
  return host()?pair('lead').then(render):join();
 }
 async function leave(){
+ if(station.paused?.length)return activate(station.paused.at(-1),false);
  await native('stop');await save(null);offline();started=false;
  periodOnly=true;reselect=lastTap='';logFilter='All plays';
  schoolNote=message=problem=code=player='';view='Entry';side=0;ui={open:true};render();
 }
 function exportGame(){
- const {binding,...local}=station;
+ const {binding,paused,...local}=station;
  return native('export',JSON.stringify({format:'CoachIQ Nearby 1',...local}));
 }
 function manage(){
@@ -480,12 +526,29 @@ function manage(){
  if(station.game){
   add(d,'strong',[station.game.day,station.game.time,station.game.team+' vs '+station.game.opponent].filter(Boolean).join(' · '));
   add(d,'p',station.binding?'Open Program and stay signed in to your school to finish syncing.':'This game is stored on this iPad. Export before leaving. Check with the lead for school sync.');
-  if(station.binding&&!station.game.final)add(d,'p',Object.values(station.binding.faces||{}).filter(Boolean).length+' of '+station.binding.roster.length+' roster photos loaded. To update, open Program → Game Day → Refresh roster photos while online.');
+  if(station.binding&&!station.game.final)add(d,'p',Object.values(station.binding.faces||{}).filter(Boolean).length+' of '+station.binding.roster.length+' roster photos loaded. Photos update automatically when you resume from Program online.');
+  if(host()&&station.paused?.length){
+   add(d,'h2','Saved games');
+   for(const old of station.paused)button(row(d),'Resume '+gameTitle(old),()=>switchPrompt(gameTitle(old),()=>activate(old)));
+  }
+  if(host()&&!station.test&&!station.paused?.some(s=>s.source===station.game.id))button(row(d),'One-iPad test game',()=>switchPrompt('Local test · No school stats',async()=>{
+   const g=station.game;
+   const game=create(id(),g.team,'Test opponent',g.roster,[]);
+   game.solo=true;game.effort=true;game.day=new Date().toISOString().slice(0,10);
+   await activate({role:'lead',game,pending:[],ready:null,test:true,source:g.id});
+  }));
   button(row(d),'Save game file',exportGame);
  }
- if(host()&&!station.game.final){
+ if(host()&&!station.game.final&&!station.test){
   live.clockSettings(d,station.game);
   button(row(d),'iPads & assignments',editCrew,'primary');
+  if(!solo()&&![...peers.values()].some(p=>p.online)){
+   button(row(d),'Score on one iPad',()=>decision('Move all stats to this iPad?','Check any waiting plays with your helpers first. This keeps the score, lineup and play log and stops all helper connections.','Move all stats here',async()=>{
+    if([...peers.values()].some(p=>p.online)||station.game.final)throw Error('A helper reconnected. Check Sync details before changing assignments.');
+    await save({...station,game:assign(station.game,suggested(1))});
+    await native('stop');resetCourt();side=ball(station.game).side??0;render();
+   }));
+  }
   if(solo())button(row(d),'Add a second iPad',async()=>{
    d.close();
    await save({...station,game:assign(station.game,suggested(2))});
@@ -521,12 +584,13 @@ async function record(play,base,token=id()){
  if(solo()&&['fg','to','dreb','oreb','stl'].includes(play.kind))side=ball(station.game).side??side;
  player='';message='';await sync();render();
 }
-const live=gameDay({owns,photos:()=>portraits,add,button,row,sheet,record,current:()=>station?.game,change:async(g,patch)=>{
+const live=gameDay({owns,photos:()=>portraits,leadRoster,add,button,row,sheet,record,current:()=>station?.game,change:async(g,patch)=>{
  if(!host()||station.game!==g)throw Error('Game changed. Check both iPads and try again.');
  await save({...station,game:liveSettings(g,patch)});
  if(patch.ball){side=ball(station.game).side;player='';reselect='';}
  await sync();render();
 }});
+const desk=reviewTools({add,row,button,sheet,live,leadRoster,native});
 function lineup(g,floor){
  const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
  const hint=add(d,'p','');
@@ -558,46 +622,58 @@ function lineup(g,floor){
 let lastTap='',lastTime=0;
 import {reboundRequest,reboundPanel} from '../../foundation/rebound-prompt.js';
 let dismissedMiss='';
+function leadRoster(){return station.test?station.paused?.find(s=>s.game.id===station.source)?.binding:station.binding;}
 function floorCards(root,state){
- const faces=station.binding?.faces||portraits;
+ const faces=leadRoster()?.faces||portraits;
  const cards=row(root,'floor35');
  for(const n of state.teams[0].five){
   const item=add(cards,'div');
   live.image(item,faces[n]);add(item,'strong','#'+n);
-  const label=station.binding?.roster.find(r=>r.jersey===n)?.name;
+  const label=leadRoster()?.roster.find(r=>r.jersey===n)?.name;
   if(label)add(item,'small',label);
   const stats=state.teams[0].players.get(n);
   add(item,'small',(stats?.pts||0)+' pts · '+(stats?.foul||0)+' fouls');
  }
 }
 function classic(){
- return !COURT_REHEARSAL&&host()&&owns('fg')&&!station.quick;
+ return !guided()&&host()&&owns('fg')&&!station.quick;
 }
 function layoutSwitch(root){
- if(COURT_REHEARSAL||!host()||!owns('fg'))return;
+ if(guided()||!host()||!owns('fg'))return;
  button(root,classic()?'Quick Entry':'Classic GameDay',async()=>{
   await save({...station,quick:classic()});
   side=ball(station.game).side??side;player=reselect='';render();
  });
 }
 function classicPanel(root,g,state,floor){
- const team=ball(g).side;
+ let team=ball(g).side;
+ function withBall(next){
+  if(team!=null)return next();
+  const d=sheet('Who has the ball?');
+  for(const [i,name] of [g.team,g.opponent].entries())button(row(d),name,async()=>{
+   d.close();
+   if(station.game!==g)throw Error('Possession changed. Try again.');
+   team=i;
+   await save({...station,game:liveSettings(g,{ball:{key:ball(g).key,side:i}})});
+   g=station.game;side=i;player='';await sync();render();
+   return next();
+  },i?'':'primary');
+  button(row(d),'Cancel',()=>d.close());
+ }
  const tools=row(root,'row tools35');
  layoutSwitch(tools);
- button(tools,'Alerts',()=>{
+ const notes=desk.alerts(g,state);
+ button(tools,'Alerts'+(notes.length?' · '+notes.length:''),()=>{
   const d=sheet('Game alerts');
-  const notes=[];
-  for(const [i,t] of state.teams.entries())for(const [n,v] of t.players)
-   if(v.foul>=4)notes.push((i?g.opponent:g.team)+' #'+n+' has '+v.foul+' fouls.');
   for(const note of notes)add(d,'p',note);
-  if(!notes.length)add(d,'p','No player has four or more fouls.');
+  if(!notes.length)add(d,'p','No active scoring run of 6 or more. No player has 4 fouls. No team limits exceeded.');
   live.coach(d,g,state,false);
   button(row(d),'Close',()=>d.close());
  });
  button(tools,'Help',()=>{
   const d=sheet('Track a possession');
   add(d,'p','Choose Offense when your team has the ball. Choose Defense when the opponent has it. Switch sides corrects the team with the ball.');
-  add(d,'p','Tap Make or Miss, select the shot value and credit a jersey or Team only. Use Quick Entry for other stats. Check the team after free throws.');
+  add(d,'p','Tap Make or Miss, then tap the court or choose 2 PT or 3 PT. Tap a jersey or Team only to save. Use Free throws for a trip to the line and Quick Entry for individual stats.');
   add(d,'p','The arrows track the next alternating possession separately.');
   button(row(d),'Close',()=>d.close());
  });
@@ -608,8 +684,9 @@ function classicPanel(root,g,state,floor){
   let choice;
   function select(play){
    choice=play;
-   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i]===choice));
-   hint.textContent='Who gets the stat? Tap once to save.';
+   d.querySelector('.map35')?.remove();
+   for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i].value===choice.value));
+   hint.textContent=(play.spot?play.value+' PT · ':'')+'Who gets the stat? Tap once to save.';
    picks.replaceChildren();
    const numbers=team?[...new Set(g.events.filter(e=>e.side&&!e.void&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
    async function savePlay(n){
@@ -638,17 +715,60 @@ function classicPanel(root,g,state,floor){
   }
   if(plays.length>1){
    hint.textContent='Choose the shot value.';
-   for(const play of plays)button(options,play.value+' PT',()=>select(play));
+   if(owns('spot')){
+    hint.textContent='Tap the court to record a location, or choose a value above to skip it.';
+    const surface=add(d,'div',null,'map35 pick');
+    surface.innerHTML=court([]);
+    let point;
+    const dot=add(surface,'i');
+    function locate(e){
+     point=shotPoint(surface.getBoundingClientRect(),e.clientX,e.clientY);
+     point.x=Math.min(500,Math.max(0,point.x));point.y=Math.min(420,Math.max(0,point.y));
+     dot.style.cssText='display:block;left:'+point.x/5+'%;top:'+point.y/4.2+'%';
+    }
+    // Avoid a synthetic tap landing on a jersey when the court disappears on release.
+    surface.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+    surface.onpointerdown=e=>{if(e.isPrimary){surface.setPointerCapture(e.pointerId);locate(e);}};
+    surface.onpointermove=e=>{if(surface.hasPointerCapture(e.pointerId))locate(e);};
+    surface.onpointercancel=()=>{dot.style.display='none';};
+    surface.onpointerup=e=>{
+     if(!surface.hasPointerCapture(e.pointerId))return;
+     locate(e);
+     select({...plays[0],value:shotValue(point),spot:point});
+    };
+   }
+   for(const play of plays)button(options,play.value+' PT',()=>select(choice?.spot?{...play,spot:choice.spot}:play));
   }else select(plays[0]);
   button(row(d),'Cancel',()=>d.close());
  }
  const actions=row(root,'grid classic35');
- const key=(label,plays,style)=>{if(owns(plays[0].kind))button(actions,label,()=>result(label,plays),style).disabled=team==null;};
+ const key=(label,plays,style)=>{if(owns(plays[0].kind))button(actions,label,()=>withBall(()=>result(label,plays)),style);};
  for(const made of [true,false])key(made?'Make':'Miss',[2,3].map(value=>({kind:'fg',made,value})),made?'make':'miss');
  key('1 pt',[{kind:'ft',made:true,value:1}],'free35');
  key('Turnover',[{kind:'to'}],'danger35');
  const extra=row(root,'row secondary35');
- if(owns('ft'))button(extra,'Miss FT',()=>result('Miss FT',[{kind:'ft',value:1}])).disabled=team==null;
+ if(owns('ft')){
+  function trip(shooting,previous){
+   freeThrows({station,team:shooting,previous,floor,add,row,button,sheet,live,commit:async plays=>{
+    const now=station.game;
+    if(!host()||now.id!==g.id||now.plan!==g.plan||now.period!==g.period||now.line!==g.line||
+       ball(now).key!==ball(g).key||ball(now).side!==ball(g).side||
+       now.events.findLast(e=>!e.void&&e.kind==='ft')!==g.events.findLast(e=>!e.void&&e.kind==='ft'))
+     throw Error('Play changed. Check the log before adding free throws.');
+    let game=now;
+    for(const play of plays)game=apply(game,request(game,id(),play));
+    const last=game.events.at(-1);
+    // Only the last attempt ends a trip. Undo or a correction replays possession.
+    last.endTrip=true;
+    await save({...station,game});
+    side=ball(game).side;player='';message='';await sync();render();
+   }});
+  }
+  button(extra,'Free throws',()=>withBall(()=>trip(team)));
+  const basket=g.events.findLast(e=>!e.void&&['fg','ft','period','to','oreb','dreb','stl'].includes(e.kind));
+  if(basket?.kind==='fg'&&basket.made)button(extra,'And-one · '+(basket.side?g.opponent:g.team),()=>trip(basket.side,basket));
+ }
+ if(owns('ft'))button(extra,'Miss FT',()=>withBall(()=>result('Miss FT',[{kind:'ft',value:1}])));
  if(owns('foul'))for(const i of [0,1])button(extra,(i?g.opponent:g.team)+' foul',()=>{
   const d=sheet((i?g.opponent:g.team)+' · Personal foul'),bar=row(d,'row jerseys');
   for(const n of [...(i?[]:floor.length?floor:g.roster),'']){
@@ -657,13 +777,23 @@ function classicPanel(root,g,state,floor){
   }
   button(row(d),'Cancel',()=>d.close());
  });
- if(owns('spot'))button(extra,'Map shot',()=>live.chart(g,team,'',true)).disabled=team==null;
+ if(owns('paint'))button(extra,'Paint touch',()=>withBall(()=>result('Paint touch',[{kind:'paint'}])));
+ if(owns('spot'))button(extra,'Map shot',()=>withBall(()=>live.chart(g,team,'',null,station)),'mapAction36');
  if(floor.length){
   const strip=row(root,'row courtFive35');
   add(strip,'strong','Our five');
   if(owns('sub'))button(strip,'Change five',()=>lineup(g,floor));
   floorCards(root,state);
- }else if(owns('sub'))button(row(root),'Set our starting five',()=>lineup(g,floor));
+ }else if(owns('sub')){
+  button(row(root),'Set our starting five',()=>lineup(g,floor),'primary');
+  if(Object.values(leadRoster()?.faces||{}).some(Boolean)){
+   const cards=row(root,'row jerseys');
+   for(const n of g.roster){
+    const pick=button(cards,'#'+n,()=>lineup(g,[n]));
+    live.jersey(pick,station,n);
+   }
+  }
+ }
 }
 function entry(root,g,state){
  const floor=[...state.teams[0].five];
@@ -673,7 +803,7 @@ function entry(root,g,state){
   const waiting=g.events.filter(e=>e.kind==='fg'&&!e.void&&!e.spot&&!station.pending.some(r=>r.play.shot===e.id));
   const shot=waiting.at(-1);
   if(shot&&!owns('fg')){
-   button(row(root),'Map last shot · '+describe(shot),()=>live.chart(g,shot.side,shot.player,true,shot),'primary');
+   button(row(root),'Map last shot · '+describe(shot),()=>live.chart(g,shot.side,shot.player,shot),'primary');
   }
  }
  if(!Object.keys(duties).some(owns)){
@@ -727,7 +857,7 @@ function entry(root,g,state){
   });
   button(row(d),'Cancel',()=>d.close());
  });
- const who=!side&&player&&station.binding?.roster.find(r=>r.jersey===player)?.name;
+ const who=!side&&player&&leadRoster()?.roster.find(r=>r.jersey===player)?.name;
  if(!g.events.some(e=>!e.void&&editable(e)))add(root,'p','Tap a team, then a jersey, then the stat. Team only leaves the player blank.','first-tip');
  const off=player&&!side&&floor.length===5&&!floor.includes(player);
  const stats=state.teams[side].players.get(player);
@@ -736,11 +866,11 @@ function entry(root,g,state){
   add(credit,'small','  ·  '+(stats?.pts||0)+' points  ·  '+(stats?.foul||0)+' fouls');
   if(off)add(root,'div','#'+player+' is outside the recorded five. Check Change five on the lead iPad.','notice');
  }
- if(!COURT_REHEARSAL){
+ if(!guided()){
   credit.className='credit35';
   layoutSwitch(credit);
   const canShoot=owns('fg')&&(!g.crew||owns('spot'))&&!reselect;
-  button(credit,canShoot?'Map shot':'Shot chart',()=>live.chart(g,side,player,canShoot));
+  if(canShoot)button(credit,'Map shot',()=>live.chart(g,side,player,null,station),'mapAction36');
  }
  const grid=row(root,'grid');
  function stat(label,play){
@@ -790,7 +920,7 @@ function log(root,g){
   const line=row(root,'log'),info=add(line,'div');
   add(info,'strong','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
   if(!station.released&&station.ready!==g.rev&&owns('spot')&&e.kind==='fg'&&!e.void&&!e.spot&&!g.final&&!station.pending.some(r=>r.play.shot===e.id))
-   button(line,'Add location',()=>live.chart(g,e.side,e.player,true,e));
+   button(line,'Add location',()=>live.chart(g,e.side,e.player,e));
   if(e.edits?.length){
    const history=add(info,'details');
    add(history,'summary','Previous credit');
@@ -876,6 +1006,7 @@ function finalReview(g,state){
  checkPaper(d,g,audit.sides.map(t=>t.score),finish,finish.disabled);
 }
 function stats(root,g,state){
+ if(!guided())desk.report(row(root),g,state,host()&&!COURT_REHEARSAL);
  review(root,g,state);
  state.teams.forEach((t,i)=>{
   add(root,'h2',i?g.opponent:g.team);
@@ -886,8 +1017,8 @@ function stats(root,g,state){
   if(Object.values(missing).some(n=>n>0))rows.push(['No jersey',missing]);
   for(const [n,s] of rows){
    const tr=add(table,'tr');
-   const cells=s?[n,s.pts,s.oreb+s.dreb,s.ast,s.foul,s.to,s.stl,s.blk,s.fg+'/'+s.fga,s.three+'/'+s.threes,s.ft+'/'+s.fta,s.oreb,s.dreb]:
-    [n,'PTS','REB','AST','PF','TO','STL','BLK','FG','3PT','FT','OREB','DREB'];
+   const cells=s?[n,s.pts,s.oreb+s.dreb,s.ast,s.foul,s.to,s.stl,s.blk,s.fg+'/'+s.fga,s.three+'/'+s.threes,s.ft+'/'+s.fta,s.oreb,s.dreb,...(g.effort?[s.paint,s.deflection,s.charge,s.loose]:[])]:
+    [n,'PTS','REB','AST','PF','TO','STL','BLK','FG','3PT','FT','OREB','DREB',...(g.effort?['Paint touches','Deflections','Charges taken','Loose balls']:[])];
    for(const value of cells)add(tr,s?'td':'th',value);
   }
  });
@@ -895,6 +1026,11 @@ function stats(root,g,state){
 }
 function status(root){
  const g=station.game;
+ if(station.test&&station.paused?.length){
+  const old=station.paused.find(s=>s.game.id===station.source)||station.paused.at(-1);
+  add(root,'strong','Test game · Only on this iPad','notice');
+  button(row(root),'Return to '+old.game.opponent,()=>switchPrompt(gameTitle(old),()=>activate(old)));
+ }
  if(station.binding){
   const published=station.published===g.rev;
   add(root,'strong',published?(g.final?'Final saved to school':'Saved to school'):schoolNote||'Saved on this iPad · Waiting for school sync',published?'saved':'notice');
@@ -950,6 +1086,7 @@ async function startSample(g){
  if(!g){
   training=lesson();
   g=create(id(),'Emberbay','Flintvale',['00','0','2','3','4','5','6'],[]);
+  if(explore)g.effort=true;
  }
  station={role:'lead',game:g,pending:[],ready:null};
  online=true;side=0;player=message=lastTap='';view='Entry';logFilter='All plays';
@@ -959,6 +1096,8 @@ function guide(head,g){
  head.firstChild.textContent='CoachSense  /  Practice only';
  add(head,'span','No school records change');
  button(head,'Restart',()=>decision('Restart practice?','This clears only your sample plays.','Start over',()=>startSample()));
+ button(head,explore?'Guided lesson':'Explore GameDay',()=>decision('Start a fresh sample?','Only sample plays will be cleared.',explore?'Start lesson':'Explore',()=>{explore=!explore;return startSample();}));
+ if(explore)return;
  const step=training.update(g,view);
  const box=row(main,'guide');box.setAttribute('aria-live','polite');
  if(step.done){
@@ -980,7 +1119,7 @@ function guide(head,g){
 }
 function render(){
  main.replaceChildren();
- main.className=station?.game&&!COURT_REHEARSAL?'live35':'';
+ main.className=station?.game&&!guided()?'live35':'';
  const head=add(main,'header');add(head,'strong','CoachSense  /  Game Day');
  if(message)add(main,'div',message,'notice');
  if(blocked)return recoveryView();
@@ -1014,7 +1153,7 @@ function render(){
   button(head,'Game options',manage);
  }
  const state=g&&board(g);
- if(g&&!COURT_REHEARSAL)live.score(main,station,state);
+ if(g&&!guided())live.score(main,station,state);
  else if(g){
   const scores=row(main,'score');
   for(const i of [0,1]){
@@ -1045,7 +1184,7 @@ function render(){
   });
  }
  const nav=add(main,'nav');
- for(const name of [...(g.final||observer?[]:['Entry']),'Coach','Box score','Play log'])
+ for(const name of [...(g.final||observer?[]:['Entry']),'Coach',...(guided()?[]:['Shot chart']),'Box score','Play log'])
   button(nav,name,()=>{logFilter='All plays';view=name;render();}).setAttribute('aria-pressed',String(view===name));
  const panel=add(main,'section');
 
@@ -1057,30 +1196,33 @@ function render(){
    if(last){
     const line=row(panel,'log');
     add(line,'span','Last play · P'+last.period+' · '+describe(last));
-    if(!COURT_REHEARSAL)live.followUp(line,station,state);
+    if(!guided()&&owns('spot')&&owns('fg')&&last.kind==='fg'&&!last.spot&&!station.pending.some(p=>p.play.shot===last.id))
+     button(line,'Add location',()=>live.chart(g,last.side,last.player,last));
+    if(!guided())live.followUp(line,station,state);
     if(host()&&last.kind!=='period')button(line,'Undo',()=>removePlay(last));
     if(host()&&editable(last))button(line,'Correct',()=>correctPlay(g,last));
    }
   }
+ }else if(view==='Shot chart'){
+  desk.chart(panel,g,state);
  }else if(view==='Coach'){
   let splits=panel;
-  if(!COURT_REHEARSAL){
+  if(!guided()){
    live.coach(panel,g,state,host());
+   desk.report(panel.querySelector('.board-tools'),g,state,host()&&!COURT_REHEARSAL);
+   if(host()&&station.binding?.brief)desk.plan(panel,station.binding.brief,state,g);
+   for(const note of desk.alerts(g,state))add(panel,'p',note,'notice');
    splits=add(panel,'details',null,'splits35');
    add(splits,'summary','Period and game totals');
-   for(const [i,t] of state.teams.entries()){
-    const watch=[...t.players].filter(([,v])=>v.foul>=4).map(([n,v])=>'#'+n+' · '+v.foul+' fouls');
-    if(watch.length)add(panel,'p',(i?g.opponent:g.team)+' · '+watch.join(' / '),'notice');
-   }
   }
   gameBreak(splits,state,[g.team,g.opponent],add,periodOnly,period=>{periodOnly=period;});
-  const faces=station.binding?.faces||portraits;
+  const faces=leadRoster()?.faces||portraits;
   const floor=[...state.teams[0].five];
   if(floor.some(n=>faces[n]))floorCards(panel,state);
   const rows=sharedFives(state.log);
   if(!rows.length)add(panel,'p','Lead iPad → Entry → Set our starting five. Record shots or rebounds to compare groups.');
   else {
-   bestFivePanel(panel,rows,{ui,roster:station.binding?.roster||[],five:floor});
+   bestFivePanel(panel,rows,{ui,roster:leadRoster()?.roster||[],five:floor});
    const decorate=()=>{
     for(const group of panel.querySelectorAll('.five-row strong')){
      if(group.querySelector('img'))continue;
@@ -1092,7 +1234,7 @@ function render(){
  }
  else if(view==='Box score')stats(panel,g,state);
  else log(panel,g);
- if(!COURT_REHEARSAL){
+ if(!guided()){
   const end=strip.querySelector('.period-actions');
   if(end)main.append(end);
  }
@@ -1161,6 +1303,7 @@ async function loadStation(){
  if(solo())side=ball(station.game).side??0;
  render();
  await native('ready');
+ if(station?.binding&&!station.game.final)await native('rosterCheck').catch(()=>{});
  if(host()&&!solo()&&!station.game.final){await pair('lead');render();}
  if(station?.binding&&station.published!==station.game.rev)await native('sync');
 }

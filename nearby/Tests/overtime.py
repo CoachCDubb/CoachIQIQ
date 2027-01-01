@@ -34,8 +34,8 @@ def overtime(lead, helper, deliver, event, state, shot):
     press(lead,'Confirm five')
     deliver()
 
-    # PTS, REB, AST, PF, TO, STL, BLK, FGM/A, 3PM/A, FTM/A, OREB, DREB
-    book=[defaultdict(lambda:[0]*15) for _ in range(2)]
+    # PTS, REB, AST, PF, TO, STL, BLK, FGM/A, 3PM/A, FTM/A, OREB, DREB, paint touches, deflections, charges taken, loose balls
+    book=[defaultdict(lambda:[0]*19) for _ in range(2)]
     def play(side, number, label, sync=True):
         page=helper if label in ['Defensive rebounds','Offensive rebounds','Personal fouls'] else lead
         press(page,['Emberbay','Flintvale'][side])
@@ -58,9 +58,9 @@ def overtime(lead, helper, deliver, event, state, shot):
                     row[idx+1]+=1
             else:
                 idx={'Offensive rebounds':13,'Defensive rebounds':14,'Assists':2,'Personal fouls':3,
-                     'Turnovers':4,'Steals':5,'Blocks':6}[label]
+                     'Turnovers':4,'Steals':5,'Blocks':6,'Paint touches':15,'Deflections':16,'Charges taken':17,'Loose balls':18}[label]
                 row[idx]+=1
-                if idx>=13:row[1]+=1
+                if idx in (13,14):row[1]+=1
 
     quarters=[(12,10),(11,14),(15,12),(14,16),(7,5)]
     def audit(period):
@@ -91,6 +91,9 @@ def overtime(lead, helper, deliver, event, state, shot):
             five[0]=str(period+3)
             press(lead,'Confirm five')
             deliver()
+        if period==1:
+            for label in ['Paint touches','Deflections','Charges taken','Loose balls']:
+                play(0,'2',label)
         play(0,five[0],'Miss 2 PT')
         play(0,'4','Offensive rebounds')
         play(0,'4','Miss 2 PT')

@@ -1,3 +1,4 @@
+import {publicGoals} from './objectives.js';
 import {faceReader} from './faces.js';
 import {openFootball} from './grid-store.js';
 import {openHub} from './hub.js';
@@ -334,6 +335,32 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const football=footballOffice({db,uid,dialog,edit,select,field,btn,safe});
+ const autoCourt=navigator.userAgent.includes('CoachSenseGameDay/35H')&&inApp();
+ let photoCheck='',photoBusy=false;
+ async function refreshCourt(force=false){
+  if(!autoCourt||closed||photoBusy||!navigator.onLine||active?.data().owner!==uid||sportOf(active.data())!=='basketball')return;
+  const ref=active.ref;
+  photoBusy=true;
+  try{
+   const raw=await nativeProgram('activeRoster',{program:ref.id,uid});
+   if(!raw)return;
+   const target=JSON.parse(raw);
+   if(!force&&target.game===photoCheck)return;
+   const directory=await readDirectory(db,ref.id,active.data().teams);
+   const players=lineup(directory.players,target.team);
+   const faces=await courtPhotos(ref,players);
+   if(closed||active?.id!==ref.id||auth.currentUser?.uid!==uid||active.data().owner!==uid)return;
+   const photos={...target,roster:gameRoster(players),ids:players.map(x=>x.playerId),faces};
+   await nativeProgram('photos',{value:JSON.stringify(photos)});
+   photoCheck=target.game;
+  }catch{/* A missing connection must never interrupt scoring. */}
+  finally{photoBusy=false;}
+ }
+ const retryPhotos=()=>refreshCourt(true);
+ if(autoCourt){
+  window.addEventListener('online',retryPhotos);
+  window.addEventListener('courtRoster',retryPhotos);
+ }
  const stopPublishing=autoPublish(db,uid,()=>!closed&&active?.data().owner===uid&&sportOf(active.data())==='basketball'?active.id:null);
  let hub;
  function launchHub(){hub?.close();hub=openHub(db,user);}
@@ -587,6 +614,7 @@ function workspace(user){
   draw();
  }
  function draw(){
+  void refreshCourt();
   const p=active?.data(),head=p?.owner===uid,info=p?.staff?.[uid]||{};
   if(findPanel?.open)findPanel.refresh();
   applyBrand(document.body,p);
@@ -1065,28 +1093,23 @@ function workspace(user){
     }
    }
    if(act==='trends'&&allowed(p,uid,'results'))return trends(games,p,filter);
-   if((act==='ipad-game'||act==='ipad-solo'||act==='ipad-photos')&&inApp()&&p.owner===uid&&sportOf(p)==='basketball'){
+   if((act==='ipad-game'||act==='ipad-solo')&&inApp()&&p.owner===uid&&sportOf(p)==='basketball'){
     const g=games.find(x=>x.id===id&&x.us==null);
     if(!g)return;
-    if(act==='ipad-photos'){
-     if(!g.crew?.ipad)return;
-     return edit('Refresh roster photos','<p>Load approved headshots on this lead iPad. Check that the roster still matches the players in this game. Your score and lineup stay the same.</p>',async()=>{
-      const directory=await readDirectory(db,ref.id,p.teams);
-      const players=lineup(directory.players,g.team);
-      const faces=await courtPhotos(ref,players);
-      if(!Object.keys(faces).length)throw Error('No photos loaded. Check your connection and player cards. Your saved game is unchanged.');
-      if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid||!games.some(x=>x.id===id&&x.crew?.ipad===g.crew.ipad&&x.us==null))throw Error('Reopen this game.');
-      const photos={program:ref.id,uid,fixture:id,game:g.crew.ipad,roster:gameRoster(players),ids:players.map(x=>x.playerId),faces};
-      await nativeProgram('start',{value:JSON.stringify({photos})});
-     },'Load photos');
+    if(g.crew?.ipad){
+     if(!autoCourt)return nativeProgram('court');
+     const resume={uid,program:ref.id,fixture:id,game:g.crew.ipad};
+     await nativeProgram('start',{value:JSON.stringify({resume})});
+     if(resume.game===photoCheck)void refreshCourt(true);
+     return;
     }
-    if(g.crew?.ipad)return await nativeProgram('court');
     if(g.crew)return;
     const modern=navigator.userAgent.includes('CoachSenseGameDay/35'),one=modern&&act==='ipad-solo';
     edit((one?'One iPad':modern?'2–8 iPads':'Two iPads')+' · '+g.team+' vs '+g.opponent,
      (one?'<p>Track all stats on this iPad. Add a manager later from Game options.</p>':
      '<p>Use this iPad as the lead. On each helper iPad, tap Join game. All devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>')+
-     (modern?'<label><input type="checkbox" name="photos"> Load roster photos on the lead. Share with approved helpers later in Game options.</label>':'')+
+     (modern?'<p>Roster photos load automatically on the lead iPad. Helpers see jersey numbers unless you allow photos.</p>':'')+
+     (navigator.userAgent.includes('CoachSenseCourt/36F')?'<p>The lead saves the game plan on this iPad for offline use. Open Coach to see it.</p>':'')+
      '<p>CoachSense will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async values=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
@@ -1100,9 +1123,14 @@ function workspace(user){
       if(modern){
        binding.maps=true;binding.ids=players.map(x=>x.playerId);
        binding.logos=[asset(media,'logo',g.team)||brand(p).logo,asset(media,'opponent',g.team,g.opponent)];
-       if(values.photos){
-        binding.faces=await courtPhotos(ref,players);
-        if(!Object.keys(binding.faces).length&&players.length)throw Error('No headshots loaded. Check your connection and player cards, or uncheck photos to start without them.');
+       binding.faces=await courtPhotos(ref,players);
+       if(navigator.userAgent.includes('CoachSenseCourt/36F')){
+        binding.effort=true;
+        const scout=(await getDocFromServer(doc(ref,'scouts',id))).data()?.data;
+        if(scout){
+         const {focus,offense,defense,transition,special}=scout;
+         binding.brief={focus,offense,defense,transition,special,goals:publicGoals(scout.goals)};
+        }
        }
       }
       if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid)throw Error('Reopen this game.');
@@ -1389,7 +1417,7 @@ function workspace(user){
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
   help.hidden=true;help.onclick=()=>coachHelp();
-  hub?.close();closed=true;stopPublishing();unsubscribe();clear();view.onclick=null;
+  hub?.close();closed=true;window.removeEventListener('online',retryPhotos);window.removeEventListener('courtRoster',retryPhotos);stopPublishing();unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
 }

@@ -1,12 +1,13 @@
 # CoachSense · Basketball GameDay for 1–8 iPads
 
-## Phases 35A through 35G
+## Phases 35A through 36F
 
-Finish active games and verify school saves before updating. Publish Hosting **LIVE 35G** from the merged branch and install **0.9.3** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
+Finish active games and verify school saves before updating. Publish Hosting **LIVE 36F** from the merged branch and install **0.10.0** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
 
-- **Classic GameDay** — When the lead tracks field goals, select Offense or Defense, then Make or Miss, shot value and jersey. Use 1 pt for a made free throw. Switch sides after free throws if needed. Quick Entry opens individual stats. Classic GameDay switches back. The choice stays on this device for the game.
-- **Existing game without photos** — On the original lead while online, use Program → Game Day → Refresh roster photos → Load photos. Check each face against its jersey before using the photos. Old copies can only match abbreviated names and jersey numbers. New games also verify player IDs. This replaces the local picture set and turns off helper sharing until explicitly enabled again. No game restart or reimport is needed.
-- **School game** — The owner opens Program → Game Day and selects One iPad or 2–8 iPads on a fresh matchup while online. Choose whether to load headshots. Wait for Saved to school. Use More → Original tracker for games already started there. A local game cannot be attached to a scheduled game afterward.
+- **Classic GameDay** — When the lead tracks field goals, select Offense or Defense, then Make or Miss, a spot on the court or the shot value, then a jersey. Use 1 pt for a made free throw. Switch sides after free throws if needed. Quick Entry opens individual stats. Classic GameDay switches back. The choice stays on this device for the game.
+- **Existing game** — Resume the matchup from Program → Game Day online on the original lead. Approved headshots load automatically. Older saves match the original jersey and abbreviated name. New games also check player IDs. Helper sharing remains optional. No reimport is needed.
+- **Switch or test** — Reopening the same matchup resumes it. To try a separate one-iPad game with this roster, tap Game options → One-iPad test game → Pause and switch. Test plays stay local. Tap Return to go back. Other paused games are under Game options → Saved games. Check pending plays before switching and re-pair any helpers on return. School uploads only run for the active game. Export completed games before clearing local copies to make room.
+- **School game** — The owner opens Program → Game Day and selects One iPad or 2–8 iPads on a fresh matchup while online. Approved roster headshots load automatically on the lead. Wait for Saved to school. Use More → Original tracker for games already started there. A local game cannot be attached to a scheduled game afterward.
 - **Local rehearsal** — Tap Basketball → One iPad · Local game or Host local game. Use fictional teams. For multiple devices, select the count including the lead. Open Choose who tracks each stat to adjust any suggestion. A helper with no entry duties opens the Coach Board.
 - **Pair** — Keep Wi-Fi and Bluetooth on, allow Local Network, keep the app open and use automatic time. Give each helper the nine digits for their iPad number. The helper taps Basketball → Join game while signed out. Compare the second number in person before approving that device. Check Sync details for every assigned device.
 - **Adjust** — Game options → iPads & assignments. Change any responsibility during a stoppage. New devices start as observers until assigned duties. Suggest assignments will redistribute duties. Removing one gives its responsibilities back to the lead. Check logs and resolve waiting plays first. An absent device can still have unsent plays. No automatic takeover on signal loss.
@@ -16,12 +17,12 @@ Finish active games and verify school saves before updating. Publish Hosting **L
 - **Test coverage** — Tests/two-ipads.py includes eight offline browser contexts with a substituted native bridge. Rehearse the intended number of physical devices in the gym before competition. Apple radio capacity, interference, wake and school restrictions need physical validation.
 - **Separate shot tracker** — The scorer taps Make or Miss. The location tracker selects Map last shot, places the dot and saves it. Play log → Add location also maps a previously recorded shot. Mapping never adds another attempt.
 - **Possession** — Use Offense or Defense for your team. Made field goals, turnovers, steals and rebounds update the banner. Use Switch sides to correct it or set possession after free throws. The alternating arrow is independent. Tap its selected direction again to clear it. Check the Credit to line for stat ownership, especially on the second iPad.
-- **Shots** — Use Map shot to tap or drag on the high-school court. Confirm the value with Make or Miss. Quick buttons skip mapping. Coach → Shot chart filters both teams by jersey and period. Optional assists, blocks and steals require a tap. A rebound prompt appears on the assigned device.
+- **Shots** — Use Map shot to tap or drag on the high-school court. Confirm the value with Make or Miss. Quick buttons skip mapping. Shot chart filters both teams by jersey, zone, result, shot value and period. Optional assists, blocks and steals require a tap. A rebound prompt appears on the assigned device.
 - **Coach** — Customize game totals and optional numeric targets. These settings, the arrow and optional Game options → Shot clock are shared within the local game. Use automatic time on both iPads. Zero never records a turnover.
 
 [Phase 34A · Native sign-in and app lock](SIGNIN.md)
 
-Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has three tabs. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
+Use a fictional program and a paper scorebook for the first scrimmage. Tap the current workspace name in the top bar to switch. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
 
 ## Phase 34B + 34C · 0.9.1
 
@@ -114,3 +115,18 @@ Compare groups that actually played together. Set the five before tipoff and upd
 - **Best offense** ranks the most field-goal points per shot. **Best defense** ranks the fewest opponent field-goal points per shot. Both require five attempts on the relevant side. Free throws are excluded from these two rates. The single-device possession tracker uses points per completed possession instead.
 - **Scoring margin** compares points scored minus points allowed, including free throws in Nearby. Five attempts per team are needed to rank. Longer shifts have more chances to build a lead.
 - **Rebounding** compares our share of all recorded rebounds, with five boards needed to rank. Record both teams’ rebounds for a fair comparison.
+
+## Phase 36 · Website and offline coverage
+
+| Area | Available on the bench | Boundaries |
+| --- | --- | --- |
+| 36A · School | Program loads the existing school website. Open the scheduled game while online. | Sign-in, roster changes, season history and school uploads need internet. A local test never writes to school. |
+| 36B · Navigation | The workspace menu keeps the current sport visible. Program returns to school. The browser sample offers Explore GameDay with the same local scorer. | Switching sports stops nearby links. Re-pair on return. Sample games clear on exit. |
+| 36C · Entry | Tap Make or Miss, tap or drag on the court and select a jersey. Manual 2 PT and 3 PT skip location. Free throws saves one to three attempts as a group. And-one uses the last basket's shooter. | Record the foul separately. The last made free throw switches possession. Check the banner after technicals or retained possession. Individual FT controls remain available on split crews. |
+| 36D · Devices | One lead, up to seven helpers. New games add paint touches, charges taken, loose balls and deflections under Quick Entry and assignments. Late locations attach to shot IDs. | Use matching builds. Existing games retain their original stat permissions. The earlier web-only possession tracker has a separate save format. Finish existing games where they started. |
+| 36E · Review | Website shot chart, shot zones, player lines, targets, runs, best fives, box score and a shareable text report use the confirmed log. New scheduled games save selected scouting fields and objectives at setup for the lead only. | Targets stay with the local board. Manual goals require coach review. The nearby scorer does not replicate all legacy custom tags, tactical breakdowns, manual grading or season reports. Reports are snapshots. Verify pending plays before sharing. |
+| 36F · Rehearsal | The guided web sample, independent overtime book, eight-page reconnect test and rules emulator exercise different parts of the flow. | TestFlight hardware checks remain necessary. Browser simulations substitute the file and radio bridge. |
+
+### Physical acceptance check
+
+Use fictional teams, with both iPads on the same build. Start a local two-device game. Leave Wi-Fi and Bluetooth on with no internet connection. Assign shot locations to iPad 2. Make a two on the lead and add its location on the helper. Both charts must show one attempt and the score must stay 2–0. Disconnect the helper, queue one assigned rebound, reconnect, then compare both logs before continuing. Verify a full restart and re-pair. Compare a saved final and the exported report to the paper book. Repeat on a disposable scheduled fixture with school access restored and verify History before relying on school sync. Rehearse the actual number of iPads intended for competition.

@@ -657,7 +657,7 @@ test('one app syncs a live iPad, correction and offline catch-up into one school
  const game={day:'2027-01-01',site:'Home',team:'West',opponent:'East',us:null,them:null,by:'lead',at:serverTimestamp()};
  await setDoc(m,game);
  const station={role:'lead',binding:{uid:'lead',program:'ipads',fixture:'one',site:'Home',roster:[{name:'A. Test',jersey:'00'}]},
-  game:{...newCourt('native','West','East',['00','1','2','3','4'],['dreb']),day:game.day}};
+  game:{...newCourt('native','West','East',['00','1','2','3','4'],['dreb']),day:game.day,effort:true,maps:true}};
  const sync=()=>publishCourt(db,'lead','ipads',station);
  let serial=0;
  const add=play=>station.game=playCourt(station.game,playRequest(station.game,String(++serial).padStart(32,'0'),play),play.kind==='dreb');
@@ -678,10 +678,13 @@ test('one app syncs a live iPad, correction and offline catch-up into one school
  station.game=undoCourt(station.game,station.game.events[1].id);
  add({kind:'period'});add({kind:'fg',player:'00',value:2,made:true});
  add({kind:'dreb',player:'00'});add({kind:'ft',side:1,value:1,made:true});
+ add({kind:'spot',shot:station.game.events[3].id,spot:{x:250,y:42}});
+ for(const kind of ['paint','charge','deflection','loose'])add({kind,player:'00'});
  station.game.final=true;
  await sync();await sync();
  const saved=(await getDoc(m)).data(),board=(await getDoc(b)).data();
- assert.deepEqual([saved.us,saved.them,board.revision],[2,1,9]);
+ assert.deepEqual([saved.us,saved.them,board.revision],[2,1,14]);
+ assert.equal(Object.values(board.events).find(e=>e.kind==='spot').x,50);
  assert.equal(finalStats(saved,board).people[0].dreb,1);
  station.game.id='different';
  await assert.rejects(sync());

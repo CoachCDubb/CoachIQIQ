@@ -12,24 +12,25 @@ function badge(area,i){
  return '<button data-area="'+i+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+area.label+' · '+area.fg+'"><b>'+area.fg+'</b>'+area.made+'/'+area.n+'</button>';
 }
 
-export function mountShots(body,shots,rows,people,name,player,openProfile){
- const state={side:0,key:player?.key,zone:'',result:''};
+export function mountShots(body,shots,rows,people,name,player,openProfile,live){
+ const state=live?.filters??{side:0,key:player?.key,zone:'',result:''};
  const periods=[...new Set(shots.map(s=>s.period).filter(Boolean))].sort((a,b)=>a-b);
  const games=new Set(shots.map(s=>s.game));
- const gameLabel=i=>rows[i].day+' · '+rows[i].opponent;
- let current=0,overview=!player&&shots.filter(s=>!s.side&&s.spot).length>180;
+ const gameLabel=i=>live?live.title:rows[i].day+' · '+rows[i].opponent;
+ let current=0,overview=live?!!state.overview:!player&&shots.filter(s=>!s.side&&s.spot).length>180;
  function draw(focus){
+  if(live)state.overview=overview;
   const who=people.findIndex(p=>p.key===state.key);
   const {sample,mapped,areas,selected,made,points}=shotReport(shots,state);
   const visible=selected.filter(s=>s.spot&&(!state.result||state.result===(s.made?'Makes':'Misses')));
-  const shooters=[[-1,name],[-2,'Opponents'],...people.map((p,i)=>[i,p.label])];
-  const source=state.side?-2:who;
+  const shooters=[[-1,name],[-2,live?.opponent||'Opponents'],...people.map((p,i)=>[i,p.label])];
+  const source=who>=0?who:state.side?-2:-1;
   const zones=areas.map((a,i)=>'<button data-area="'+i+'" aria-pressed="'+(state.zone===a.label)+'"><span>'+a.label+
    '<small>'+a.made+'/'+a.n+' · '+a.pps+' pts / shot</small></span><b>'+a.fg+'</b><i style="width:'+100*a.n/mapped.length+'%"></i></button>');
   const summary=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>';
-  body.innerHTML='<div class="growth-title"><small>'+esc(name)+' · '+esc(rows.at(-1).day)+' → '+esc(rows[0].day)+'</small><h2>'+esc(shooters.find(([i])=>i===source)[1])+' · Shot chart</h2></div>'+
+  body.innerHTML='<div class="growth-title"><small>'+(live?esc(live.title):esc(name)+' · '+esc(rows.at(-1).day)+' → '+esc(rows[0].day))+'</small><h2>'+esc(shooters.find(([i])=>i===source)[1])+' · Shot chart</h2></div>'+
    '<div class="growth-tools shot-filters">'+select('Shooter','who',shooters,source)+
-   select('Game','game',[['','All games'],...[...games].map(i=>[i,gameLabel(i)])],state.game??'')+
+   (live?'':select('Game','game',[['','All games'],...[...games].map(i=>[i,gameLabel(i)])],state.game??''))+
    select('Period','period',[['','All periods'],...periods.map(n=>[n,'Period '+n])],state.period??'')+
    select('Shot','value',[['','All shots'],[2,'2 PT'],[3,'3 PT']],state.value??'')+
    '<button data-clear>Reset filters</button></div>'+
@@ -42,7 +43,7 @@ export function mountShots(body,shots,rows,people,name,player,openProfile){
    '<button data-area="-1" aria-pressed="'+!state.zone+'">All areas <b>'+percent(sample.filter(s=>s.made).length,sample.length)+'</b></button>'+zones.join('')+
    (who>=0?'<button data-profile>View player profile →</button>':'')+'</div></div>'+
    '<p>Tap a mark or step through attempts. Makes and misses filter marks only. Zone selection changes the numbers above. All areas includes unlocated shots.</p>'+
-   '<p>'+rows.filter(g=>g.teams).length+' of '+rows.length+' finals with complete scoring. Reference arc only. Shot value follows the log. Period numbers can span different formats.</p>';
+   (live?'':'<p>'+rows.filter(g=>g.teams).length+' of '+rows.length+' finals with complete scoring. Reference arc only. Shot value follows the log. Period numbers can span different formats.</p>');
   const map=body.querySelector('.shot-map svg'),review=body.querySelector('.shot-review');
   const ring=document.createElementNS(map.namespaceURI,'circle');
   ring.setAttribute('r','15');ring.setAttribute('class','shot-ring');
@@ -76,7 +77,7 @@ export function mountShots(body,shots,rows,people,name,player,openProfile){
   };
   body.querySelectorAll('[data-shot]').forEach(el=>el.onchange=()=>{
    const k=el.dataset.shot,v=Number(el.value);
-   if(k==='who'){state.side=v===-2?1:0;state.key=people[v]?.key;}
+   if(k==='who'){state.side=people[v]?.side??(v===-2?1:0);state.key=people[v]?.key;}
    else state[k]=el.value===''?undefined:v;
    state.zone='';state.result='';overview=false;draw('[data-shot="'+k+'"]');
   });
@@ -87,7 +88,7 @@ export function mountShots(body,shots,rows,people,name,player,openProfile){
    overview=b.dataset.result==='0';if(overview)state.zone='';
    state.result=['','','Makes','Misses'][b.dataset.result];draw('[data-result="'+b.dataset.result+'"]');
   });
-  body.querySelector('[data-clear]').onclick=()=>{Object.assign(state,{game:undefined,period:undefined,value:undefined,zone:'',result:''});draw('[data-clear]');};
+  body.querySelector('[data-clear]').onclick=()=>{Object.assign(state,{...(live?{key:undefined,side:0}:{}),game:undefined,period:undefined,value:undefined,zone:'',result:''});draw('[data-clear]');};
   if(who>=0)body.querySelector('[data-profile]').onclick=()=>openProfile(who);
   if(focus)body.querySelector(focus)?.focus({preventScroll:true});
  }
