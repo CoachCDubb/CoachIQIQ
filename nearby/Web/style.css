@@ -259,3 +259,20 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .floor35 small{font-size:14px}
 .live35 .five-row strong img{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-left:5px}
 @media(max-width:550px){.floor35 img{width:36px;height:36px}}
+
+/* Lead entry, portrait and landscape */
+.live35 .classic35{grid-template-columns:repeat(auto-fit,minmax(18%,1fr));gap:9px}
+.live35 .classic35 button{min-height:74px;font-size:clamp(17px,2.25vw,23px);font-weight:800}
+.live35 .classic35 .free35{background:#e4f1ff;color:#13395b}
+.live35 .classic35 button:disabled{opacity:.72}
+.live35 .tools35 button,.live35 .secondary35 button{flex:1;min-height:45px}
+.live35 .courtFive35{align-items:center;justify-content:space-between;margin-bottom:0;padding:4px 8px 4px 14px;background:#e9f4ff;border-radius:12px}
+.live35 .courtFive35 button{background:#13578c;color:white;min-height:44px;padding:6px 16px}
+.live35 .floor35{margin:6px 0}
+.live35 .floor35>div{gap:2px;min-width:0}
+.live35 .floor35 small{line-height:1.2}
+.live35 .invite35{margin:0}
+.live35 .invite35>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 13px}
+.live35 .invite35 .code{margin:0;font-size:19px}
+.live35 .invite35 small{display:none}
+@media(max-width:570px){.live35 .classic35{grid-template-columns:1fr 1fr}.live35 .floor35 small{font-size:11px}}

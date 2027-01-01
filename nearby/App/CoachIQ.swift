@@ -118,7 +118,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.applicationNameForUserAgent = "CoachSenseGameDay/35"
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35G"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller

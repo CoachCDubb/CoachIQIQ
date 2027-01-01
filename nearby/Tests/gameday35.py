@@ -11,6 +11,7 @@ def gameday(a,b,tap,event,deliver,state,shot):
     for label,value in [('Our team','Emberbay'),('Opponent','Flintvale'),('Our jerseys, separated by spaces','00 1 2 3 4 5')]:
         a.get_by_label(label).fill(value)
     tap(a,'Create game')
+    tap(a,'Quick Entry')
     tap(a,'Offense')
     tap(a,'Possession arrow for Flintvale')
     tap(a,'Set our starting five')
@@ -54,6 +55,7 @@ def gameday(a,b,tap,event,deliver,state,shot):
     binding={'uid':'secret','program':'school','fixture':'abc','maps':True,'roster':[{'jersey':'1','name':'Private Player'}]}
     event(a,'schedule',json.dumps(dict(one=True,binding=binding,data=data,color='#324dbf')))
     tap(a,'Start GameDay')
+    tap(a,'Quick Entry')
     tap(a,'Game options');tap(a,'Add a second iPad')
     tap(b,'Join game');b.get_by_label('Game code').fill('123456789');tap(b,'Join')
     event(b,'connected');event(a,'connected');deliver()
