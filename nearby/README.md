@@ -1,4 +1,21 @@
-# CoachSense · One app for two iPads
+# CoachSense · Basketball GameDay for 1–8 iPads
+
+## Phases 35A through 35F
+
+Finish active games and verify school saves before updating. Publish Hosting **LIVE 35F** from the merged branch and install **0.9.2** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
+
+- **School game** — The owner opens Program → Game Day and selects One iPad or 2–8 iPads on a fresh matchup while online. Choose whether to load headshots. Wait for Saved to school. Use More → Original tracker for games already started there. A local game cannot be attached to a scheduled game afterward.
+- **Local rehearsal** — Tap Basketball → One iPad · Local game or Host local game. Use fictional teams. For multiple devices, select the count including the lead. Open Choose who tracks each stat to adjust any suggestion. A helper with no entry duties opens the Coach Board.
+- **Pair** — Keep Wi-Fi and Bluetooth on, allow Local Network, keep the app open and use automatic time. Give each helper the nine digits for their iPad number. The helper taps Basketball → Join game while signed out. Compare the second number in person before approving that device. Check Sync details for every assigned device.
+- **Adjust** — Game options → iPads & assignments. Change any responsibility during a stoppage. New devices start as observers until assigned duties. Suggest assignments will redistribute duties. Removing one gives its responsibilities back to the lead. Check logs and resolve waiting plays first. An absent device can still have unsent plays. No automatic takeover on signal loss.
+- **Photos** — In the same menu, enable photos individually after a helper connects, with school approval. Names and logos remain on the lead. Helpers receive jersey numbers, team color and game data. Approved portraits stay in helper memory and are excluded from helper saves and game exports. A new pairing requires fresh approval. Protect all devices as school records.
+- **Recover** — Leave the apps open to retry. A restarted helper needs a new code for that iPad. A restarted lead needs to re-pair the group. Resolve any waiting play against the log. If a device is lost, review with the book before removing it. There is one authoritative lead. A helper cannot replace a lost lead automatically.
+- **Finish** — Every active helper, including observers, taps Ready for final. Check Sync details, compare against the book and finish on the lead. Verify Final saved to school online before clearing copies.
+- **Test coverage** — Tests/two-ipads.py includes eight offline browser contexts with a substituted native bridge. Rehearse the intended number of physical devices in the gym before competition. Apple radio capacity, interference, wake and school restrictions need physical validation.
+- **Separate shot tracker** — The scorer taps Make or Miss. The location tracker selects Map last shot, places the dot and saves it. Play log → Add location also maps a previously recorded shot. Mapping never adds another attempt.
+- **Possession** — Use Offense or Defense for your team. Made field goals, turnovers, steals and rebounds update the banner. Use Switch sides to correct it or set possession after free throws. The alternating arrow is independent. Tap its selected direction again to clear it. Check the Credit to line for stat ownership, especially on the second iPad.
+- **Shots** — Use Map shot to tap or drag on the high-school court. Confirm the value with Make or Miss. Quick buttons skip mapping. Coach → Shot chart filters both teams by jersey and period. Optional assists, blocks and steals require a tap. A rebound prompt appears on the assigned device.
+- **Coach** — Customize game totals and optional numeric targets. These settings, the arrow and optional Game options → Shot clock are shared within the local game. Use automatic time on both iPads. Zero never records a turnover.
 
 [Phase 34A · Native sign-in and app lock](SIGNIN.md)
 

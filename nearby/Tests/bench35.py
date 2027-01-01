@@ -1,0 +1,103 @@
+"""Exercise seven independently addressed links against eight bundled offline pages."""
+import json
+from playwright.sync_api import expect
+
+def bench(pad,tap,event,state,shot):
+    pages={i:pad(1024,768) for i in range(1,9)}
+    a=pages[1]
+    for page in pages.values():
+        expect(page.get_by_text('Join game',exact=True)).to_be_visible()
+    a.evaluate("""()=>{
+        const bridge=webkit.messageHandlers.court,post=bridge.postMessage;
+        bridge.postMessage=m=>{
+            if(m.op==='send'){sent.push([Number(m.seat),m.value]);return Promise.resolve('')}
+            if(m.op==='host')return Promise.resolve(String(Number(m.seat)*100000000+12345678))
+            return post(m)
+        }
+    }""")
+    def deliver():
+        for _ in range(20):
+            count=0
+            for n,data in a.evaluate('sent.splice(0)'):
+                event(pages[n],'data',data)
+                count+=1
+            for n,page in pages.items():
+                if n==1:continue
+                for data in page.evaluate('sent.splice(0)'):
+                    event(a,str(n)+'.data',data)
+                    count+=1
+            if not count:return
+        raise AssertionError('Crew messages did not settle')
+    faces=a.evaluate("""()=>Array.from({length:6},(_,i)=>{
+        const c=document.createElement('canvas');c.width=c.height=64;
+        const x=c.getContext('2d');
+        function oval(a,b,r,h,color){x.fillStyle=color;x.beginPath();x.ellipse(a,b,r,h,0,0,Math.PI*2);x.fill()}
+        const skin=['#85442d','#d09060','#663927','#f0b57e','#b86542','#864225'][i];
+        oval(32,32,49,49,'#b1ddf4');oval(32,66,28,18,'#123f76');
+        oval(32,44,8,10,skin);oval(32,25,17,17+i,'#29222a');oval(32,31,15,17,skin);
+        oval(32,16,15,5+i,'#29222a');
+        for(const p of [26,38])oval(p,30,1.6,1.8,'#111');
+        oval(32,39,4,1.4,'white');return c.toDataURL()
+    })""")
+    nums=['00','1','2','3','4','5']
+    data=dict(format='CoachIQ matchup 1',team='Emberbay',opponent='Flintvale',day='2027-01-01',roster=nums)
+    binding=dict(uid='private-id',program='school',fixture='abc',maps=True,faces=dict(zip(nums,faces)),
+                 roster=[dict(jersey=n,name=name) for n,name in zip(nums,['J. Hayes','M. Adams','R. Lane','T. Brooks','C. Mills','A. Carter'])])
+    event(a,'schedule',json.dumps(dict(binding=binding,data=data)))
+    tap(a,'8')
+    shot(a,'Assignments')
+    tap(a,'Show join code')
+    for n in range(2,9):
+        page=pages[n]
+        tap(page,'Join game')
+        page.get_by_label('Game code').fill(str(n*100000000+12345678))
+        tap(page,'Join')
+        event(page,'connected')
+        event(a,str(n)+'.connected')
+    deliver()
+    expect(a.locator('header')).to_contain_text('Synced · 8 iPads')
+    tap(a,'Game options');tap(a,'iPads & assignments')
+    a.get_by_label('Allow photos on iPad 5').check()
+    a.locator('dialog summary').tap()
+    a.get_by_label('Turnovers',exact=True).select_option('7')
+    tap(a,'Save assignments');deliver()
+    expect(pages[5].get_by_text('Set our starting five',exact=True)).to_be_visible()
+    expect(pages[2].locator('.jerseys img')).to_have_count(0)
+    expect(pages[7].get_by_text('Turnovers',exact=True)).to_be_visible()
+    tap(pages[5],'Set our starting five')
+    expect(pages[5].locator('dialog .jerseys img')).to_have_count(6)
+    for n in nums[:5]:tap(pages[5].locator('dialog'),'#'+n)
+    shot(pages[5],'Substitutions')
+    tap(pages[5],'Confirm five');deliver()
+    tap(a,'Offense');deliver()
+    tap(a,'#1');tap(a,'Make 2 PT');deliver()
+    pages[4].get_by_role('button',name='Map last shot').tap()
+    pages[4].locator('.map35').tap(position={'x':180,'y':100})
+    tap(pages[4],'Save location');deliver()
+    tap(pages[3],'#2');tap(pages[3],'Assists')
+    tap(pages[6],'Personal fouls');deliver()
+    event(a,'2.lost');event(pages[2],'lost')
+    tap(pages[2],'Defensive rebounds')
+    tap(pages[7],'Make FT');deliver()
+    assert len(state(pages[2])['pending'])==1
+    expect(a.get_by_text('Next period',exact=True)).to_be_disabled()
+    event(pages[2],'connected');event(a,'2.connected');deliver()
+    g=state(a)['game']
+    assert len(g['events'])==6 and g['events'][1]['spot'] and g['events'][1]['mapSeat']==4
+    event(a,'receipt',json.dumps({'id':g['id'],'rev':str(g['rev'])}))
+    shot(a,'Lead');shot(pages[5],'Helper')
+    tap(a,'Coach');shot(a,'Board')
+    for n in range(2,9):
+        copy=state(pages[n])
+        assert copy['game']==g and 'private-id' not in json.dumps(copy) and 'data:image' not in json.dumps(copy)
+        tap(pages[n],'Ready for final');deliver()
+        if n<8:expect(a.get_by_text('Finish game',exact=True)).to_have_count(0)
+    expect(a.get_by_text('Finish game',exact=True)).to_be_visible()
+    tap(pages[2],'Ready · Resume entry');deliver()
+    expect(a.get_by_text('Finish game',exact=True)).to_have_count(0)
+    tap(a,'Game options');tap(a,'iPads & assignments');tap(a,'Remove iPad 5')
+    tap(a,'Save assignments');tap(a,'I checked the log');deliver()
+    expect(pages[5].locator('main')).to_contain_text('removed this iPad')
+    assert 5 not in state(a)['game']['crew']['seats']
+    for page in pages.values():page.context.close()
+    print('PASS · 8 offline pages · assignments · scoped photos · mapped shot · reconnect · final gate · removal')

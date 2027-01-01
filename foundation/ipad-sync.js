@@ -39,9 +39,16 @@ export function schoolEvents(g,uid){
   const id=e.id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
   if(result[id])conflict();
   const {time,period,side,player,kind,five,made,value}=e;
-  result[id]={id,by:uid,time,period,side,player,kind,void:!!e.void,
+  result[id]={id,by:uid,time:g.maps?time*2:time,period,side,player,kind,void:!!e.void,
     ...(e.edits?.length?{edits:e.edits.map(({side,player,made,value})=>({editor:uid,side,player,made,value}))}:{}),
     ...(kind==='sub'?{five}:{}),...(['fg','ft'].includes(kind)?{made,value}:{})};
+  // A mapped shot and its location share a deterministic link. Keep
+  // location metadata stable while correcting the shot credit or value.
+  if(g.maps&&e.spot){
+   const key='spot'+e.id;
+   result[key]={id:key,by:uid,time:time*2+1,period,side:e.edits?.[0]?.side??side,
+    player:'',kind:'spot',shot:id,x:Math.round(e.spot.x/5),y:Math.round(e.spot.y/4.2),void:!!e.void};
+  }
  }
  return result;
 }
@@ -54,7 +61,7 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
  const events=schoolEvents(g,uid),expected=Object.values(events);
  const ref=name=>doc(db,'programs',program,name,b.fixture);
  const match=ref('games'),board=ref('statBoards'),plan=ref('devicePlans');
- const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties),'sub']}];
+ const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties),'sub',...(g.maps?['spot']:[])]}];
  const check=()=>{if(!active())throw Error('Program closed');};
  for(let left=expected.reduce((n,e)=>n+1+(e.edits?.length||0),3);left>0;left--){
   check();

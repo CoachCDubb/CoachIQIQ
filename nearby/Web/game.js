@@ -1,3 +1,5 @@
+import {owner,seats,checkCrew,jobs} from './crew.js';
+import {verifySettings,validSpot,shotTimer} from './gameday.js';
 import {corrected} from '../../foundation/correction.js';
 import {summarize} from '../../foundation/shared-data.js';
 
@@ -20,6 +22,11 @@ export function validate(g){
      !(Object.hasOwn(duties,e.kind)||['period','sub'].includes(e.kind))||
      (e.kind==='sub'&&!unique(e.five))||typeof e.player!=='string'||e.player&&!number(e.player)||
      ![0,1,2,3].includes(e.value)||typeof e.made!=='boolean'))throw Error('Invalid game file.');
+ if(g.crew!==undefined){
+  checkCrew(g.crew);
+  if(g.solo!==!g.crew.seats.length)throw Error('Check iPad count.');
+ }
+ verifySettings(g);
  let period=1;
  const seen=new Set();
  for(const e of g.events){
@@ -46,31 +53,57 @@ export function request(g,id,play){
  return {game:g.id,id,plan:g.plan,period:g.period,line:g.line,play};
 }
 export function eventFor(g,req,manager){
+ const seat=manager===true?2:manager||1;
  if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game. Rejoin the original host.');
  if(g.final)throw Error('Game is final.');
  if(req.period!==g.period||req.line!==g.line||req.plan!==g.plan)throw Error('Period, five or duties changed. Check with the lead before recording this play.');
- const {kind,side=0,player='',made=false,value=0,five}=req.play||{};
+ const {kind,side=0,player='',made=false,value=0,five,spot}=req.play||{};
+ if(spot!==undefined&&(!['fg','spot'].includes(kind)||!validSpot(spot)))throw Error('Choose a spot on the court.');
  if(![0,1].includes(side)||player!==''&&!number(player))throw Error('Check team and jersey.');
- if(kind==='sub'&&!manager){
+ if(seat!==1&&!seats(g).includes(seat)||kind!=='period'&&owner(g,kind)!==seat)throw Error('This stat belongs to the other iPad.');
+ if(kind==='spot'){
+  if(!validSpot(spot)||!validId(req.play.shot))throw Error('Choose a shot and location.');
+  return {kind,shot:req.play.shot,spot:{x:spot.x,y:spot.y}};
+ }
+ if(kind==='fg'&&spot&&g.crew&&owner(g,'spot')!==seat)throw Error('Another iPad maps shots.');
+ if(kind==='sub'){
   if(side||!unique(five))throw Error('Select exactly five players.');
  }else if(kind==='period'&&!manager){
   if(g.period>=30)throw Error('Period limit reached.');
- }else if(!Object.hasOwn(duties,kind)||g.manager.includes(kind)!==manager)throw Error('This stat belongs to the other iPad.');
+ }else if(!Object.hasOwn(duties,kind))throw Error('This stat belongs to the other iPad.');
  if(typeof made!=='boolean'||(kind==='fg'?![2,3].includes(value):kind==='ft'?value!==1:made||value!==0))throw Error('Invalid stat.');
- return {id:req.id,by:manager?'manager':'lead',kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(kind==='sub'?{five:[...five]}:{})};
+ return {id:req.id,by:manager?'manager':'lead',...(g.crew?{seat}:{}),kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(spot?{spot:{x:spot.x,y:spot.y}}:{}),...(kind==='sub'?{five:[...five]}:{})};
 }
 // Only the lead assigns order. The original play ID survives retransmission,
 // including when the acknowledgment was lost just before a lineup change.
 export function apply(g,req,manager=false){
  if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game.');
+ const seat=manager===true?2:manager||1;
+ const mapped=g.events.find(e=>e.mapId===req.id);
+ if(mapped){
+  if(mapped.mapSeat!==seat||mapped.id!==req.play?.shot)throw Error('ID conflict.');
+  return g;
+ }
  const old=g.events.find(e=>e.id===req.id);
  if(old){
-  if(old.by!==(manager?'manager':'lead'))throw Error('ID conflict.');
+  if(old.seat&&old.seat!==seat||old.by!==(manager?'manager':'lead'))throw Error('ID conflict.');
   return g;
  }
  if(g.events.length>=8000)throw Error('Game full. Export the game.');
  const e=eventFor(g,req,manager);
- return {...g,rev:g.rev+1,period:e.period,line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
+ // Two different rebound assignments can answer the same prompt before
+ // either tablet gets the new board. Only the first answer can resolve it.
+ if(req.play.miss!==undefined){
+  const last=g.events.findLast(x=>!x.void&&['fg','ft','oreb','dreb','period','to','stl'].includes(x.kind));
+  if(!last||last.id!==req.play.miss||!['fg','ft'].includes(last.kind)||last.made||
+     e.kind!==(last.side===e.side?'oreb':'dreb'))throw Error('This miss is no longer waiting for a rebound. Check the play log.');
+ }
+ if(e.kind==='spot'){
+  const target=g.events.find(x=>x.id===e.shot&&x.kind==='fg'&&!x.void&&!x.spot);
+  if(!target)throw Error('Shot already mapped or removed. Check the play log.');
+  return {...g,rev:g.rev+1,events:g.events.map(x=>x===target?{...x,spot:e.spot,mapId:req.id,mapSeat:seat}:x)};
+ }
+ return {...g,rev:g.rev+1,period:e.period,...(e.kind==='period'&&g.clock?{clock:shotTimer(g.clock.length)}:{}),line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
 }
 export function undo(g,id){
  if(g.final)throw Error('Game is final.');
@@ -87,16 +120,17 @@ export function receiveBoard(local,game){
  // lead must never silently erase a newer manager log by scoring ahead.
  if(local.game?.events.some((e,i)=>game.events[i]?.id!==e.id||game.events[i].by!==e.by))throw Error('Different play history. Keep both copies and compare the play logs.');
  const known=new Set(game.events.filter(e=>e.by==='manager').map(e=>e.id));
+ for(const e of game.events)if(e.mapId)known.add(e.mapId);
  const pending=local.pending.filter(req=>!known.has(req.id));
  return {...local,game,pending,ready:local.ready===game.rev&&!pending.length?game.rev:null};
 }
 export function canFinish(g,online,ack){
- return !g.final&&online&&ack?.game===g.id&&ack.rev===g.rev&&ack.pending===0&&ack.ready===true;
+ return !g.final&&(g.solo===true&&g.manager.length===0||online&&ack?.game===g.id&&ack.rev===g.rev&&ack.pending===0&&ack.ready===true);
 }
 export function ownerChange(g,manager){
  create(g.id,g.team,g.opponent,g.roster,manager);
  if(g.final)throw Error('Game is final.');
- return {...g,manager,plan:g.plan+1,rev:g.rev+1};
+ return {...g,solo:false,manager,plan:g.plan+1,rev:g.rev+1};
 }
 
 // Validate the entire device record before enabling scoring or school sync.
@@ -115,9 +149,9 @@ export function readStation(text){
  if(s.ready!=null&&(s.role!=='manager'||s.ready!==g.rev||s.pending.length))throw Error('Check final status.');
  const seen=new Set(g.events.map(e=>e.id));
  for(const r of s.pending){
-  if(!r?.play||r.game!==g.id||!validId(r.id)||seen.has(r.id)||!Object.hasOwn(duties,r.play.kind)||
+  if(!r?.play||r.game!==g.id||!validId(r.id)||seen.has(r.id)||!Object.hasOwn(jobs,r.play.kind)||
    ![r.plan,r.line,r.period].every(Number.isSafeInteger))throw Error('Invalid waiting play.');
-  eventFor({...g,manager:[r.play.kind],period:r.period,plan:r.plan,line:r.line,final:false},r,true);
+  eventFor({...g,crew:{seats:[2],owners:{[r.play.kind]:2}},solo:false,manager:[r.play.kind],period:r.period,plan:r.plan,line:r.line,final:false},r,true);
   seen.add(r.id);
  }
  return s;

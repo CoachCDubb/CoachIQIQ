@@ -1309,7 +1309,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 34A')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 35F')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1329,7 +1329,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 34A\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 35F\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1960,7 +1960,7 @@ with sync_playwright() as pw:
     setup.get_by_text('Close',exact=True).tap()
     # A signed-in school screen starts a linked native game. Simulate
     # the protected native save and reconnect while the web app is open.
-    ipad=browser.new_page(has_touch=True,viewport={'width':1024,'height':768})
+    ipad=browser.new_page(user_agent='Mozilla/5.0 CoachSenseGameDay/35',has_touch=True,viewport={'width':1024,'height':768})
     ipad.add_init_script("""window.webkit={messageHandlers:{program:{postMessage:async msg=>{
       if(msg.op==='providers')return ['google','apple'];
       if(msg.op==='authenticate'){window.provider=msg.provider;return {error:'cancelled'};}
@@ -1978,14 +1978,15 @@ with sync_playwright() as pw:
     expect(ipad.locator('#keepCoach')).not_to_be_checked()
     provision(ipad,'ipad-test@example.org')
     ipad.tap('nav [data-id="Game Day"]')
+    expect(ipad.locator('[data-act=ipad-solo]').first).to_be_visible()
     ipad.tap('[data-act=ipad-game]')
     ipad.tap('#editor form button')
     ipad.wait_for_function('!!window.schedule',timeout=10000)
     ipad.context.set_offline(True)
     ipad.evaluate("""()=>{
       const {data,binding}=schedule;
-      window.saved={binding,role:'lead',game:{...data,id:'court',manager:['dreb'],rev:2,period:1,plan:1,line:0,final:true,
-       events:[{id:'1'.repeat(32),kind:'fg',time:1,period:1,side:0,player:'00',made:true,value:3,void:false,by:'lead'}]}};
+      window.saved={binding,role:'lead',game:{...data,id:'court',manager:['dreb'],maps:true,rev:2,period:1,plan:1,line:0,final:true,
+       events:[{id:'1'.repeat(32),kind:'fg',spot:{x:25,y:220},time:1,period:1,side:0,player:'00',made:true,value:3,void:false,by:'lead'}]}};
       window.dispatchEvent(new Event('coachSync'));
     }""")
     assert not ipad.evaluate('!!window.receipt')

@@ -20,10 +20,15 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     private var active = false
     private var connected = false
     var notify: ((String,String)->Void)?
-    init(host: Bool, code: String, football: Bool = false) {
+    init(host: Bool, code: String, football: Bool = false, occupied: Set<String> = []) {
         service = football ? "ciq-field" : "ciq-court"
         self.host = host
-        self.code = host ? String(Int.random(in:100000000...999999999)) : code
+        var room = code
+        if host {
+            repeat { room = String(Int.random(in:100000000...999999999)) }
+            while occupied.contains(String(room.prefix(3)))
+        }
+        self.code = room
         super.init()
     }
     func begin() {

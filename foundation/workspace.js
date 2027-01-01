@@ -77,12 +77,14 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const date=gameDate(g.day,today),days=daysOut(today,g.day);
  const first=gameAction(g,results);
  const ipad=!!globalThis.webkit?.messageHandlers?.program&&head&&results&&basketball&&open;
+ const nativeCourt=ipad&&globalThis.navigator?.userAgent?.includes("CoachSenseGameDay/35");
  const primary=ipad&&g.crew?.ipad?action('Resume on lead iPad','ipad-game',true):
-  ipad&&solo?action('One iPad','track',true)+action('Two iPads','ipad-game',true):first?action(...first,true):'';
+  ipad&&solo?action('One iPad',nativeCourt?'ipad-solo':'track',true)+action(nativeCourt?'2–8 iPads':'Two iPads','ipad-game',true):first?action(...first,true):'';
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   open&&basketball&&solo&&results?action('Tracker options','tracker-options'):'',
   action('Copy staff game link','staff-game'),
+  nativeCourt&&solo?action('Original tracker · Start / resume','track'):'',
   ipad&&solo?action('Online staff setup','devices'):'',
   open&&basketball&&solo&&results&&!ipad?action('Save for nearby iPads','nearby-file'):'',
   open&&solo&&results?action('Watch live','watch'):'',
