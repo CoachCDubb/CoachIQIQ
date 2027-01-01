@@ -4,6 +4,20 @@
 
 Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has three tabs. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
 
+## Phase 34B + 34C · 0.9.1
+
+Update both iPads in TestFlight between games. Check **?** on both for the same version and build. Leave the school iPad signed out when it serves as a manager. Keep Wi-Fi and Bluetooth on and allow Local Network access. No internet service is needed for the local rehearsal. Sign-in and school uploads still need internet.
+
+### Five-minute bench check
+
+1. Use a fictional matchup with no live games on either device. On the personal iPad tap **Basketball → Host local game**. On the school iPad tap **Basketball → Join game**. Type the nine digits, compare the second number in person and approve only if it matches.
+2. Set the starting five. Have the lead score a two and the manager record a rebound. Check **Sync details** on both. Verify one basket and one rebound.
+3. With the devices away from a router, leave both radios on. Background one app long enough to see a disconnect on the other. Record one more assigned stat. Reopen, unlock and wait for the same pair to reconnect. Compare both logs. Never enter a waiting play twice. After a restart or sport change use **Pair again** with a new code on the lead.
+4. Export both test copies before clearing. Rehearse **Football** separately. Start on the lead, tap **Devices → Pair iPads**, join on the assistant, compare numbers and assign a unit in **Staff**. Only the lead keeps entering plays during a disconnect. Check **Devices** and compare **Drives** before finishing. If an assistant cannot return, cancel pairing and check every play against the official book before confirming the manual check. A new edit invalidates that check.
+5. Tap the padlock on a personal iPad. Confirm the unlock method, try **Lock now**, then switch apps and reopen. Verify your previous tab and game return. Anyone with the iPad passcode can unlock. Use school-approved storage for exports.
+
+The approved pair is remembered only during the active session. A nearby sync confirms local copies only. For a scheduled basketball game check **Final saved to school** before clearing. Local football stays on the devices.
+
 ## Phase 33C + 33D · 0.8
 
 [Rehearse local football](FRIDAY.md) with one lead and one assistant. Use separate saves and pairing channels for each sport. Switching sports disconnects the current pair.

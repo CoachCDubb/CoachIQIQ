@@ -47,6 +47,23 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
             browser = b; b.delegate = self; b.startBrowsingForPeers()
         }
     }
+    // A silent session may never deliver .notConnected. Keep the approved
+    // peer and room in memory, but retire the old transport and its callbacks.
+    func reconnect() -> Bool {
+        guard active, trusted != nil else { return false }
+        if selected == nil { resumeDiscovery(); return true }
+        guard connected else { return true } // handshake already in progress
+        round += 1
+        connected = false
+        challenge = nil
+        selected = nil
+        session.delegate = nil
+        session.disconnect()
+        session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
+        resumeDiscovery()
+        return true
+    }
     func stop() {
         active = false
         advertiser?.stopAdvertisingPeer(); browser?.stopBrowsingForPeers()
@@ -92,14 +109,19 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
         }
     }
     func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
-    func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) { failure() }
-    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) { failure() }
-    private func failure() {
-        DispatchQueue.main.async { self.notify?("failed","Check Local Network permission and Wi-Fi, then pair again.") }
+    func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) { failure(browser) }
+    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) { failure(advertiser) }
+    private func failure(_ source: AnyObject) {
+        DispatchQueue.main.async {
+            guard self.active, self.selected == nil,
+                  source === self.browser || source === self.advertiser else { return }
+            self.stop()
+            self.notify?("failed","Check Local Network permission and Wi-Fi, then pair again.")
+        }
     }
     func session(_ session: MCSession, peer other: MCPeerID, didChange state: MCSessionState) {
         DispatchQueue.main.async {
-            guard self.active, self.selected == other else { return }
+            guard self.active, session === self.session, self.selected == other else { return }
             if state == .notConnected {
                 self.round += 1
                 self.connected = false; self.selected = nil; self.challenge = nil
@@ -123,7 +145,7 @@ final class Nearby: NSObject, MCSessionDelegate, MCNearbyServiceAdvertiserDelega
     func session(_ session: MCSession, didReceive data: Data, fromPeer other: MCPeerID) {
         guard data.count <= 4000010, let text = String(data:data,encoding:.utf8) else { return }
         DispatchQueue.main.async {
-            guard self.active, self.selected == other else { return }
+            guard self.active, session === self.session, self.selected == other else { return }
             if self.connected {
                 if text.hasPrefix("game:") { self.notify?("data",String(text.dropFirst(5))) }
                 return

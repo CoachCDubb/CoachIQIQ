@@ -1,3 +1,4 @@
+import {retryApproved,fresh,age} from './link.js';
 import {gridView} from '../../foundation/grid-view.js';
 import {replay,period,spot,series} from '../../foundation/gridiron.js';
 import {createBook,update,accept,follow,propose,readCopy,protocol} from './field-book.js';
@@ -9,7 +10,7 @@ const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 let copy,view,backup,blocked=true,single=false,chain=Promise.resolve(),message='',confirming=false;
 let code='',proof='',connected=false,paired=false,ack=-1,last=0,waiting=false;
 const lead=()=>copy?.role==='lead';
-let review=false;
+let review=false,checking=false,verifiedCopy=null;
 const conflict=()=>copy?.pending&&copy.book.version!==copy.pending.version;
 const encode=c=>JSON.stringify({format:protocol,...c});
 function run(fn){
@@ -25,16 +26,23 @@ async function persist(next){
  copy=next;
 }
 function reset(){
+ checking=false;verifiedCopy=null;
  connected=paired=review=false;ack=-1;last=0;proof='';
 }
 async function stop(){
  reset();waiting=false;code='';
  await native('stop');
 }
+async function reconnect(){
+ reset();
+ waiting=await retryApproved(native);
+ if(!waiting)code='';
+ message=waiting?'Reconnecting to the approved iPad. Keep both apps open.':'No reply. Pair again from Devices.';
+}
 async function send(payload){
  if(!connected)return;
  try{await native('send',JSON.stringify({protocol,...payload}));}
- catch{reset();message='Connection lost. Pair again from Devices.';}
+ catch{await reconnect();draw();}
 }
 // The lead sends full snapshots only while unacknowledged. Assistants send
 // one durable request at a time, based on the last confirmed revision.
@@ -55,7 +63,9 @@ async function packet(data){
   if(data.game&&(data.version>b.version||data.base!==b.trail[data.version-1])){
    await send({type:'diverged'});await stop();throw Error('Copies disagree. Compare exported logs before continuing.');
   }
-  const redraw=!paired||ack!==data.version||review!==!!data.request;
+  if(!copy.shared)await persist({...copy,shared:true});
+  const redraw=checking||!paired||ack!==data.version||review!==!!data.request;
+  checking=false;
   review=!!data.request;
   paired=true;ack=data.game===b.id?data.version:-1;last=Date.now();
   if(data.request&&data.request.version===b.version){
@@ -67,12 +77,13 @@ async function packet(data){
   const next=follow(copy,data.book);
   const entering=!paired;
   if(!copy||copy.book.version!==next.book.version)await persist(next);
-  last=Date.now();paired=true;waiting=false;
+  last=Date.now();paired=true;waiting=checking=false;
   message='';
   if(!view&&entering)openGame();
   await sync();draw();
  }else if(!lead()&&data.type==='current'&&copy&&copy.book.id===data.game&&copy.book.version===data.version){
-  last=Date.now();if(!paired){paired=true;waiting=false;draw();}
+  last=Date.now();
+  if(!paired||checking){paired=true;waiting=checking=false;draw();}
  }else if(data.type==='diverged'){await stop();throw Error('Copies disagree. Compare exported logs.');}
  else if(data.type==='wrong'){await stop();throw Error('Different game. Check the lead code.');}
 }
@@ -81,13 +92,16 @@ function status(){
  if(conflict())return 'Review play · Devices';
  if(copy.pending)return 'Waiting for lead';
  if(lead()&&review)return 'Check assistant play';
- if(!paired)return lead()?'Saved on lead':'Disconnected';
+ if(checking)return 'Checking both iPads…';
+ if(!paired||!fresh(last,15000))return lead()&&!copy.shared?'Saved on lead':'iPads disconnected';
  return lead()&&ack!==copy.book.version?'Sending to assistant…':'Both iPads synced';
 }
 function note(){
  if(single)return 'Saved. Recovery copy unavailable. Check iPad storage.';
  if(conflict())return 'Lead changed the game. Open Devices to compare your waiting play.';
+ if(message.startsWith('Save failed'))return message;
  if(copy?.pending)return 'Play saved on this iPad. Wait for the lead before recording another.';
+ if(lead()&&copy.shared&&!paired&&!message&&!copy.book.final)return verifiedCopy===copy.book?'Scorebook checked. You can finish on this iPad.':'Keep scoring here. Open Devices and reconnect before finishing.';
  if(copy&&!lead()&&!paired)return 'Entry paused. The lead can score. Open Devices to reconnect.';
  return message;
 }
@@ -99,6 +113,7 @@ function openGame(){
   onClose(){view.close();view=null;draw();},
   save:change=>run(async()=>{
    message='';
+   if(change.final&&copy.shared&&verifiedCopy!==copy.book&&(!paired||!fresh(last,15000)||checking))throw Error('Open Devices and reconnect or verify the scorebook before finishing.');
    if(change.final&&paired&&(review||ack!==copy.book.version))throw Error('Wait for both iPads to agree before finishing.');
    if(lead())await persist({...copy,book:update(copy.book,change)});
    else{
@@ -128,6 +143,12 @@ function draw(){
   root.innerHTML=html+'</section>';return;
  }
  html+='<section><b>'+status()+'</b><p role="status">'+esc(note())+'</p>';
+ if(copy){
+  const current=paired&&fresh(last,15000);
+  const agreed=current&&!copy.pending&&!review&&(!lead()||ack===b.version);
+  html+='<div class="link-state'+(agreed?' ok':lead()&&!copy.shared?' local':'')+'"><strong>'+(lead()?'Lead':'Assistant')+' · '+b.log.length+' plays saved here</strong><small>'+(current?'Last reply · '+age(last):'Local save')+'</small></div>';
+  if(current)html+=btn('check','Check sync');
+ }
  if(copy)html+=btn('open',b.final?'Open final report':'Open GameDay','go');
  if(!copy&&!waiting&&!connected){
   html+='<h2>Lead iPad</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label><button class="go">Start local game</button></form>';
@@ -142,6 +163,9 @@ function draw(){
  else if(code||waiting)html+=(lead()?'<p>Enter this code on the assistant iPad</p><output>'+esc(code)+'</output>':'Looking for the lead…')+btn('stop','Cancel pairing');
  else html+=lead()?btn('host','Pair iPads'):join;
  html+='</section>';
+ if(lead()&&copy.shared&&!paired&&!connected&&!code&&!copy.book.final&&copy.book.log.length&&verifiedCopy!==copy.book){
+  html+='<section><details><summary>Assistant unavailable at the final whistle?</summary><p>Check Drives and the score against the official book. Enter any missing plays once. Unsent assistant plays will stay on that iPad.</p>'+btn('verified','I checked every play and the score')+'</details></section>';
+ }
  if(copy){
   html+='<section><h2>Game file</h2>Export to approved storage before clearing. The file contains play details and notes.'+btn('export','Export game file');
   if(!copy.pending&&(!lead()||b.final||!b.log.length))html+=confirming?'<p>Delete this local copy? This cannot be undone.</p>'+btn('clear','Delete this copy')+btn('cancel','Cancel'):btn('remove','Clear local copy');
@@ -153,11 +177,12 @@ async function boot(){
  blocked=true;backup=null;
  try{
   const text=await native('load');
-  copy=text?readCopy(text):null;
- }catch{
-  try{backup=readCopy(await native('recovery'));}catch{}
-  draw();return;
- }
+  try{copy=text?readCopy(text):null;}
+  catch{
+   try{backup=readCopy(await native('recovery'));}catch{}
+   draw();return;
+  }
+ }catch{draw();return;}
  blocked=false;await native('ready');
  if(copy)openGame();else draw();
 }
@@ -181,6 +206,8 @@ root.onclick=e=>{
  if(!action)return;
  run(async()=>{
   message='';
+  if(action==='check'){checking=true;await checkLink(true);}
+  if(action==='verified'&&lead()&&!connected&&!code){verifiedCopy=copy.book;return openGame();}
   if(action==='retry')return boot();
   if(action==='restore'&&backup){await persist(backup);return boot();}
   if(action==='open')return openGame();
@@ -195,21 +222,22 @@ root.onclick=e=>{
  });
 };
 window.receive=(type,value)=>run(async()=>{
- if(blocked)return;
+ if(blocked){
+  if(type==='wake'&&!backup)await boot();
+  return;
+ }
  if(type==='approve'||type==='compare')proof=value;
- if(type==='connected'){connected=true;proof='';last=Date.now();message='';await sync();}
+ if(type==='connected'){verifiedCopy=null;connected=true;proof='';last=Date.now();message='';await sync();}
  if(type==='data')return packet(JSON.parse(value));
- if(type==='lost'){reset();message='Link lost. Keep scoring on the lead. Pair again if needed.';}
+ if(type==='lost'){reset();waiting=true;message='Reconnecting. Keep scoring on the lead only. To use a new code, cancel pairing.';}
  if(type==='failed'){await stop();message=value;}
- if(type==='wake'){if(!connected)return;await sync();}
+ if(type==='wake'){if(!connected)return;await checkLink(true);}
  draw();
 });
-setInterval(()=>{
+async function checkLink(force=false){
  if(!connected)return;
- run(async()=>{
-  if(!connected)return;
-  if(Date.now()-last>15000){await stop();message='No response. Pair again from Devices.';draw();}
-  else if(!lead()||ack!==copy.book.version)await sync();
- });
-},3000);
+ if(!fresh(last,15000)){await reconnect();draw();}
+ else if(force||!lead()||ack!==copy.book.version)await sync();
+}
+setInterval(()=>{if(connected)run(()=>checkLink());},3000);
 run(boot);

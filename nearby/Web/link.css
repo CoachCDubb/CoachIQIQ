@@ -1,0 +1,5 @@
+.link-state{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 16px;margin:12px 0;border-radius:14px;font-size:17px;font-weight:750;background:#fff1d6;color:#713807;border:1px solid #ecc583}
+.link-state.ok{background:#def9ee;color:#085443;border-color:#88dbc0}
+.link-state::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.link-state small{margin-left:auto;color:inherit;font-size:15px;font-weight:550}
+.link-state.local{background:#eaf2ff;color:#143e69;border-color:#adcaef}
