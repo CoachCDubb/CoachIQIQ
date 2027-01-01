@@ -27,6 +27,7 @@ struct BenchGuide: View {
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
                 Section("Basketball lead") {
+                    Text("Basketball → Start or resume game opens the school schedule. For a saved game, tap My games. Use Upload opponent roster before tip or find it in Game options. Tap a player card to credit a rebound.")
                     Text("For a school game, sign in online. Open Program → Basketball → Game Day and choose One iPad or 2–8 iPads. Set the count and check assignments. Give each helper their own code. Wait for Saved to school before going offline.")
                     Text("Tap the menu at the top to switch workspaces. For a practice run choose Basketball → Host local game. Local games stay on the iPad.")
                     Text("Tap Make or Miss, tap the court, then tap a jersey. If another iPad maps shots, choose the point value instead. Shot chart shows both teams. Coach opens your game plan and report.")

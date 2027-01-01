@@ -306,6 +306,8 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                     // portrait images are never needed by the publisher.
                     var current = station
                     current.removeValue(forKey:"paused")
+                    current.removeValue(forKey:"names")
+                    current.removeValue(forKey:"scout")
                     var roster = binding
                     for key in ["faces","ids","logos","brief","finals","layout"] { roster.removeValue(forKey:key) }
                     if let plan = binding["brief"] as? [String:Any], binding["coaching"] as? Bool == true {
@@ -369,6 +371,16 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 reply(try store.recovery(),nil); return
             case "save":
                 if try store.write(Data(value.utf8)) == false { reply("single",nil); return }
+            case "scheduleHome":
+                guard !football, security?.locked == false else { reply(nil,"Unlock the app first."); return }
+                selectWorkspace(0)
+                if let school = school, trusted(school.url) {
+                    school.evaluateJavaScript("""
+                    if (!document.querySelector('dialog[open]')) {
+                      document.querySelector('button[data-act="nav"][data-id="Game Day"]')?.click()
+                    }
+                    """, completionHandler:nil)
+                }
             case "season":
                 guard !football, let school = school, trusted(school.url), security?.locked == false,
                       let args = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String:String],
@@ -408,9 +420,13 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 try link.send(value)
             case "export", "report":
                 guard op != "report" || !football else { reply(nil,"Unavailable"); return }
-                let filename = op == "report" ? "CoachSense-Game.txt" : (football ? "CoachSense-Football.json" : "CoachIQ-Nearby.json")
+                let filename = op == "report" ? "CoachSense-Game.pdf" : (football ? "CoachSense-Football.json" : "CoachIQ-Nearby.json")
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
-                try Data(value.utf8).write(to: file, options: [.atomic,.completeFileProtection])
+                var contents = Data(value.utf8)
+                if op == "report" {
+                    contents = try JSONDecoder().decode(CourtReport.self, from:contents).pdf()
+                }
+                try contents.write(to: file, options: [.atomic,.completeFileProtection])
                 guard let view = web, let vc = view.window?.rootViewController else { reply(nil,"Unavailable"); return }
                 let share = UIActivityViewController(activityItems:[file], applicationActivities:nil)
                 share.popoverPresentationController?.sourceView = view

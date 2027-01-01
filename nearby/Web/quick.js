@@ -15,7 +15,7 @@ export function quickWindow(g,scope){
  return {state,trips};
 }
 const rate=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
-export function quickStats(g,goals,{sheet,row,add,button}){
+export function quickStats(g,goals,{sheet,row,add,button,playerName}){
  const d=sheet('Quick stats'),bar=row(d),pick=add(bar,'select');
  pick.setAttribute('aria-label','Time range');
  for(const [key,name] of [['all','Game to date'],['first','First half'],['second','Second half'],...Array.from({length:g.period},(_,i)=>[String(i+1),'Period '+(i+1)]),['last5','Last 5 possessions combined'],['last10','Last 10 possessions combined']]){
@@ -72,7 +72,7 @@ export function quickStats(g,goals,{sheet,row,add,button}){
   }else if(tab==='Players'){
    line(['Player','PTS','REB','AST','TO','PF','STL','BLK'],true);
    state.teams.forEach((t,i)=>{
-    for(const [n,x] of [...t.players].sort((a,b)=>b[1].pts-a[1].pts))line([names[i]+' #'+n,x.pts,x.oreb+x.dreb,x.ast,x.to,x.foul,x.stl,x.blk]);
+    for(const [n,x] of [...t.players].sort((a,b)=>b[1].pts-a[1].pts))line([names[i]+' #'+n+' '+playerName(i,n),x.pts,x.oreb+x.dreb,x.ast,x.to,x.foul,x.stl,x.blk]);
    });
   }else if(tab==='Situations'){
    line(['Team','Tag','Possessions','Points'],true);

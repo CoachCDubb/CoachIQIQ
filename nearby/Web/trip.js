@@ -15,7 +15,7 @@ export function freeThrows({station,team,previous,foul,floor,add,row,button,shee
     offender=n;
     for(const other of list.children)other.setAttribute('aria-pressed',String(b===other));
    });
-   if(n&&team)live.jersey(b,station,n);
+   if(n)live.jersey(b,station,n,1-team);
    b.setAttribute('aria-label','Foul · '+(n?'#'+n:'Team only'));
    b.setAttribute('aria-pressed',String(!n));
   }
@@ -28,7 +28,7 @@ export function freeThrows({station,team,previous,foul,floor,add,row,button,shee
   for(const n of ['',...numbers]){
    const pick=button(players,n?'#'+n:'Team only',()=>{player=n;draw();});
    pick.dataset.n=n;
-   if(n&&!team)live.jersey(pick,station,n);
+   if(n)live.jersey(pick,station,n,team);
    if(foul)pick.setAttribute('aria-label','Shooter · '+(n?'#'+n:'Team only'));
   }
  }

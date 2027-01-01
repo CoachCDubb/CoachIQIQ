@@ -3,18 +3,18 @@ import {draggable} from './drag.js';
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
 
-export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,record,current}){
+export function gameDay({playerName,owns,photos,leadRoster,add,button,row,sheet,change,record,current}){
  function image(root,src){
   if(typeof src==='string'&&/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src)){
    const img=add(root,'img');img.alt='';img.src=src;return true;
   }
  }
- function jersey(btn,station,n){
-  const info=leadRoster()?.roster?.find(p=>p.jersey===n);
-  const hasPhoto=image(btn,leadRoster()?.faces?.[n]||photos()[n]);
+ function jersey(btn,station,n,side=0){
+  const info=playerName(side,n);
+  const hasPhoto=!side&&image(btn,leadRoster()?.faces?.[n]||photos()[n]);
   if(!info&&!hasPhoto)return;
   btn.setAttribute('aria-label','#'+n);
-  if(info)add(btn,'small',info.name);
+  if(info)add(btn,'small',info,'playerName39');
  }
  function clockSettings(root,g){
   const details=add(root,'details',null,'splits35');
@@ -106,7 +106,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
       for(const el of picks.children)el.setAttribute('aria-pressed',String(el===pick));
      });
      pick.setAttribute('aria-pressed',String(n===shooter));
-     if(n&&!team)jersey(pick,station,n);
+     if(n)jersey(pick,station,n,team);
      if(n)drag.push([pick,n]);
     }
    }
@@ -216,12 +216,12 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
    for(const n of choices){
     if(kind==='ast'&&n===last.player)continue;
     const pick=button(list,'#'+n,()=>credit(n));
-    if(!side)jersey(pick,station,n);
+    jersey(pick,station,n,side);
    }
    const bar=row(d);
    button(bar,'Cancel',()=>d.close());
    button(bar,'Team only',()=>credit(''));
   },'extra35');
  }
- return {image,score,chart,jersey,coach,followUp,clockSettings};
+ return {playerName,image,score,chart,jersey,coach,followUp,clockSettings};
 }

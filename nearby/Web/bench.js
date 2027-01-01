@@ -1,4 +1,4 @@
-// Jersey numbers are shared with the crew. Names and scouting notes stay on the lead.
+// Jersey numbers are shared with the crew. Names require per-device approval. Scouting notes stay on the lead.
 export function visitors(g){
  return [...new Set([...g.visitors||[],...g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player)])];
 }
