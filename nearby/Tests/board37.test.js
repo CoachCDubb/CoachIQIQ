@@ -49,3 +49,10 @@ test('school manual grade metrics ignore skipped and undone answers and honor ha
  assert.equal(graded(g,goal('Execution %'),true)[0].value,100);
  assert.throws(()=>validate({...g,notes:[...g.notes,g.notes[0]]}));
 });
+test('consecutive grades between plays retain tap order after publication',()=>{
+ const g=add(game(),'fg',0,2,true);
+ g.notes=['Yes','No','Yes'].map((answer,i)=>({id:key(100-i),kind:'grade',index:0,answer,at:1,period:1}));
+ const next=add(g,'to',1);
+ const log=Object.values(schoolEvents(next,'owner')).sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id));
+ assert.deepEqual(log.map(e=>e.answer||e.kind),['fg','Yes','No','Yes','to']);
+});

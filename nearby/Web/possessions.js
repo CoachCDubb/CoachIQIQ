@@ -82,9 +82,9 @@ export function insight(g,view,goals){
  }
  const tags=[...counts].map(([k,v])=>k+' · '+v);
  if(tags.length)data.tags=[tags[0],'Tagged possessions',tags.slice(1)];
- if(lines.length)data.goals=[lines[0],lines.length+' game objectives',lines.slice(1)];
+ if(lines.length)data.goals=[lines[0],lines.length+(lines.length===1?' game objective':' game objectives'),lines.slice(1)];
  const teams=summarize(g.events.filter(e=>!half||e.period<=2)).teams;
- const fouls=teams.flatMap((t,i)=>[...t.players].filter(([,x])=>x.foul).map(([j,x])=>({n:x.foul,text:(i?'Their':'Our')+' #'+j+' · '+x.foul+' fouls'}))).sort((a,b)=>b.n-a.n);
+ const fouls=teams.flatMap((t,i)=>[...t.players].filter(([,x])=>x.foul).map(([j,x])=>({n:x.foul,text:(i?'Their':'Our')+' #'+j+' · '+x.foul+(x.foul===1?' foul':' fouls')}))).sort((a,b)=>b.n-a.n);
  if(fouls.length)data.fouls=[fouls[0].text,'Personal fouls',fouls.slice(1).map(x=>x.text)];
  if(!source.possessions.length)data.boards[1]='Game totals';
  data.boards[0]=teams.map((t,i)=>(i?'Opponent ':'Us ')+(t.total.oreb+t.total.dreb)).join(' · ');

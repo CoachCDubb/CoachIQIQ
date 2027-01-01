@@ -107,7 +107,7 @@ export function coaching({row,button,add,field,sheet,change,job,id,current,seaso
  }
  function board(root,station,lead){
   const g=station.game,goals=station.binding?.brief?.goals||g.localGoals;
-  read(g,goals);
+  if(g.id!==gameId)read(g,goals);
   const {data,config,flags,source}=read(g,goals,mode);
   const can=lead&&!g.final;
   const bar=add(root,'div');
@@ -126,7 +126,11 @@ export function coaching({row,button,add,field,sheet,change,job,id,current,seaso
       await change(now,{layout:clean(where==='inherit'?station.binding?.layout:value)});
      },true)},{view:mode});
     const d=document.querySelector('dialog.cb-editor');
-    const relabel=()=>{d.querySelector('.cb-bar:last-child b').textContent='This game · All iPads';};
+    const relabel=()=>{
+     d.querySelector('.cb-bar:last-child b').textContent='This game · All iPads';
+     const hint=d.querySelector('.cb-editor .cb-desc');
+     if(hint?.textContent.startsWith('Single tracker'))hint.textContent='Highlight marks matching cards and the Alerts list. Pop-up adds a brief notice. Off silences the rule.';
+    };
     relabel();d.addEventListener('click',relabel);
     d.addEventListener('click',e=>{
      if(e.target!==d)return;

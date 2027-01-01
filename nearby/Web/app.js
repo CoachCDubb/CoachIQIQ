@@ -1,5 +1,5 @@
 import {coaching} from './coach.js';
-import {activeTag} from './notes.js';
+import {activeTag,checkNotes} from './notes.js';
 import {draggable} from './drag.js';
 import {court,shotPoint,shotValue,signedDistance} from '../../offline-app/src/court.js';
 import {freeThrows} from './trip.js';
@@ -594,7 +594,9 @@ async function record(play,base,token=id()){
 async function change(g,patch){
  if(!host()||station.game!==g)throw Error('Game changed. Check both iPads and try again.');
  if(patch.ball&&g.pendingTags?.length&&patch.ball.side!==g.pendingTags[0].side)patch.pendingTags=[];
- await save({...station,game:liveSettings(g,patch)});
+ const updated=liveSettings(g,patch);
+ checkNotes(updated);
+ await save({...station,game:updated});
  if(patch.ball){side=ball(station.game).side;player='';reselect='';}
  await sync();render();
 }

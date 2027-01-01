@@ -37,26 +37,29 @@ export function pendingChange(old,target){
 export function schoolEvents(g,uid){
  validate(g);
  const result={};
+ // Reserve a stable range between plays for the location and ordered coaching
+ // entries. A streak must not depend on random UUID order after reconnect.
+ const stride=g.coaching?5000:g.maps?2:1;
  for(const e of g.events){
   if(!/^[0-9a-f]{32}$/.test(e.id))conflict();
   const id=e.id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
   if(result[id])conflict();
   const {time,period,side,player,kind,five,made,value}=e;
-  result[id]={id,by:uid,time:g.maps?time*2:time,period,side,player,kind,void:!!e.void,
+  result[id]={id,by:uid,time:time*stride,period,side,player,kind,void:!!e.void,
     ...(e.edits?.length?{edits:e.edits.map(({side,player,made,value})=>({editor:uid,side,player,made,value}))}:{}),
     ...(kind==='sub'?{five}:{}),...(['fg','ft'].includes(kind)?{made,value}:{})};
   // A mapped shot and its location share a deterministic link. Keep
   // location metadata stable while correcting the shot credit or value.
   if(g.maps&&e.spot){
    const key='spot'+e.id;
-   result[key]={id:key,by:uid,time:time*2+1,period,side:e.edits?.[0]?.side??side,
+   result[key]={id:key,by:uid,time:time*stride+1,period,side:e.edits?.[0]?.side??side,
     player:'',kind:'spot',shot:id,x:Math.round(e.spot.x/5),y:Math.round(e.spot.y/4.2),void:!!e.void};
   }
  }
- if(g.coaching)for(const n of g.notes||[]){
+ if(g.coaching)for(const [order,n] of (g.notes||[]).entries()){
   const id='note'+n.id;
   if(result[id])conflict();
-  const base={id,by:uid,time:n.at*2+1,period:n.period,side:0,player:'',void:!!n.void};
+  const base={id,by:uid,time:n.at*stride+2+order,period:n.period,side:0,player:'',void:!!n.void};
   if(n.kind==='tag'){
    const shot=g.events[n.at-1];
    if(shot?.id!==n.play)conflict();
