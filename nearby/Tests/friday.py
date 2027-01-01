@@ -22,6 +22,7 @@ with sync_playwright() as pw:
             if(window.mirrorFull)return 'single';
             localStorage.mirror=value;
           }
+          if(op==='reconnect'){window.retries=(window.retries||0)+1;return 'retrying';}
           if(op==='host')return '123456789';
           if(op==='send')sent.push(value);
           if(op==='export')window.report=JSON.parse(value);
@@ -129,6 +130,20 @@ with sync_playwright() as pw:
     play(a,'Field goal')
     play(a,'Kickoff')
     play(b,'Fumble lost')
+    # A silent transport after sleep should retain the approved room, never finalize stale data.
+    a.evaluate('window.realNow=Date.now; Date.now=()=>realNow()+25000')
+    emit(a,'wake')
+    assert a.evaluate('retries')==1 and read(a)['shared']
+    g(a,'finish')
+    a.tap('.gd-sheet form button.gd-main')
+    expect(a.locator('.gd-sheet [role=alert]')).to_contain_text('Open Devices')
+    g(a,'cancel')
+    assert not read(a)['book']['final']
+    a.evaluate('Date.now=realNow')
+    for page in [a,b]:
+        page.evaluate('sent=[]')
+        emit(page,'connected')
+    relay()
     play(a,'finish')
     for p in [a,b]:
         expect(p.locator('.gd-board')).to_contain_text('FINAL')
@@ -136,6 +151,14 @@ with sync_playwright() as pw:
         g(p,'close')
         do(p,'export')
         assert p.evaluate('report.book.final')
+    # An unreadable primary must not offer a stale mirror while protected.
+    a.evaluate("localStorage.locked='yes'")
+    a.reload()
+    expect(a.locator('[data-do=retry]')).to_be_visible()
+    expect(a.locator('[data-do=restore]')).to_have_count(0)
+    a.evaluate("delete localStorage.locked")
+    emit(a,'wake')
+    expect(a.locator('.gd-board')).to_contain_text('FINAL')
     a.evaluate("localStorage.station='bad'")
     a.reload()
     do(a,'restore')

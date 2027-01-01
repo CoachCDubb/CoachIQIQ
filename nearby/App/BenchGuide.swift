@@ -15,7 +15,7 @@ struct BenchGuide: View {
                 Section("Check both iPads") {
                     Label(release, systemImage: "ipad")
                     Text("Match this build on both devices. Update through TestFlight between games, after saving and syncing.")
-                    Text("Turn on Wi-Fi and Bluetooth. Allow Local Network access on both iPads. A router or hotspot is optional for nearby basketball scoring.")
+                    Text("Turn on Wi-Fi and Bluetooth. Allow Local Network access on both iPads. Nearby scoring works without a router, internet or hotspot.")
                     Button("Open CoachSense in Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
@@ -23,7 +23,7 @@ struct BenchGuide: View {
                     }
                 }
                 Section("Local football") {
-                    Text("Open Football on both iPads. Start a local game on the lead. Choose Pair iPads, enter the code on the assistant and compare both numbers. Use Staff to assign offense, defense and special teams.")
+                    Text("Open Football on both iPads. Start a local game on the lead. Tap Devices, then Pair iPads, enter the code on the assistant and compare both numbers. Use Staff to assign offense, defense and special teams.")
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
                 Section("Basketball lead") {
@@ -34,7 +34,9 @@ struct BenchGuide: View {
                     Text("Stay signed out of the school. Open Basketball → Join game. Type the nine digits from the lead. Compare the second number on both screens before the lead approves.")
                 }
                 Section("If the connection drops") {
-                    Text("Open Sync details. Waiting plays retry automatically. Never enter them twice. Use Pair again on both if needed. After a restart, use the lead’s new code.")
+                    Text("Keep both apps open. The same pair retries automatically. Never enter waiting plays again. After a restart, get a new code from the lead.")
+                    Text("Basketball · Open Sync details. Compare the score and waiting plays. If needed, tap Pair again on both.")
+                    Text("Football · Tap Devices. Only the lead keeps scoring. Compare Drives before dismissing a waiting play.")
                     Text("Switching sports pauses the link. Reopen the sport on both iPads and pair again.")
                 }
                 Section("Basketball final") {

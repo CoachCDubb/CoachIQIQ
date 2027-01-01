@@ -1,3 +1,4 @@
+import {retryApproved,fresh,age} from './link.js';
 import {gameBreak,paperCheck} from '../../foundation/game-break.js';
 let reselect='',periodOnly=true;
 import {lesson} from './rehearsal.js';
@@ -17,7 +18,7 @@ let station=null,online=false,ack=null,code='',message='',side=0,player='',view=
 let schoolNote="",wake,logFilter='All plays';
 let inFlight=null,received=false,lastContact=0,lastAttempt=0;
 let blocked=false,backup=null,booted=false,singleCopy=false;
-const matchedNow=()=>COURT_REHEARSAL||online&&station?.game&&Date.now()-lastContact<18000&&
+const matchedNow=()=>COURT_REHEARSAL||online&&station?.game&&fresh(lastContact,18000)&&
  (host()?ack?.rev===station.game.rev&&ack.pending===0:received&&!station.pending.length);
 
 let chain=Promise.resolve(),ui={open:true},activeSheet;
@@ -39,10 +40,16 @@ async function save(next){
 function offline(){
  online=false;received=false;ack=null;inFlight=null;approval=compare='';
 }
+async function reconnect(){
+ offline();
+ started=await retryApproved(native);
+ if(!started)code='';
+ message=started?'Reconnecting to the approved iPad. Keep both apps open. Saved plays will retry.':'No reply. Open Sync details on both iPads and choose Pair again.';
+}
 async function send(packet){
  if(!online)return;
  try{await native('send',JSON.stringify(packet));}
- catch{offline();started=false;code='';message='Connection lost. Keep both games open and pair again.';}
+ catch{await reconnect();}
 }
 async function sync(){
  const g=station?.game;
@@ -59,7 +66,7 @@ async function sync(){
  }
 }
 async function pair(role,pin=''){
- offline();message='';problem='';started=false;code='';
+ offline();message='';lastContact=0;started=false;code='';
  await native('stop');
  code=await native(role==='lead'?'host':'join',pin);
  started=true;
@@ -148,7 +155,7 @@ if(!COURT_REHEARSAL)window.receive=(type,value)=>job(async()=>{
  }
  if(!station)return;
  if(type==='connected'){
-  offline();online=true;lastContact=Date.now();lastAttempt=0;message='';problem='';
+  offline();online=true;lastContact=Date.now();lastAttempt=0;message='';
   if(host())await sync();
   else if(station.ready!=null)await save({...station,ready:null});
  }else if(type==='lost'||type==='failed'){
@@ -170,11 +177,8 @@ async function checkLink(wake=false){
  if(wake&&station.binding&&station.published!==station.game.rev)await native('sync');
  if(!online)return;
  const now=Date.now(),g=station.game;
- if(now-lastContact>=18000){
-  offline();started=false;code='';
-  await native('stop');
-  message='No reply from the other iPad. Keep scoring on this game. Pair again to send saved plays.';
-  render();return;
+ if(!fresh(lastContact,18000,now)){
+  await reconnect();render();return;
  }
  if(host()){
   if(ack?.rev!==g.rev)await sync();
@@ -652,7 +656,8 @@ function render(){
  const matched=COURT_REHEARSAL||matchedNow();
  if(COURT_REHEARSAL)guide(head,g);
  else {
-  add(head,'span',matched?'Synced · Both iPads':online?'Syncing iPads…':'iPads disconnected',matched?'':'warn');
+  const indicator=add(head,'span',matched?'Synced · Both iPads':online?'Syncing iPads…':'iPads disconnected',matched?'':'warn');
+  indicator.setAttribute('role','status');
   button(head,'Sync details',syncDetails);
   button(head,'Game options',manage);
  }
@@ -715,6 +720,9 @@ function syncDetails(){
    add(content,'strong',g.team+' vs '+g.opponent+' · Period '+g.period);
    add(content,'p','This iPad · '+g.events.filter(e=>!e.void).length+' active entries saved'+(singleCopy?' · Backup unavailable':''));
   }
+  const state=matchedNow()?'Both iPads synced':online?'Checking plays':'iPads disconnected';
+  add(content,'div',state,'link-state'+(matchedNow()?' ok':''));
+  if(online)add(content,'small','Last contact · '+age(lastContact));
   add(content,'p',matchedNow()?'Both iPads have the same score and play log.':online?'Checking both play logs. Keep both apps open.':'No connection. Keep Wi-Fi and Bluetooth on, then check Local Network in Settings.');
   const count=host()?(online&&ack?.rev===g.rev?ack.pending:null):station.pending.length;
   if(count!=null)add(content,'p',count?count+' waiting on the manager iPad. Do not enter these again.':'No manager plays waiting.');
@@ -726,7 +734,7 @@ function syncDetails(){
  d.addEventListener('close',()=>clearInterval(timer),{once:true});
  const bar=row(d);
  button(bar,'Back to game',()=>d.close(),'primary');
- button(bar,'Check again',async()=>{await checkLink(true);update();});
+ button(bar,'Check again',async()=>{if(!online&&started){await native('discover');}else await checkLink(true);update();});
  button(bar,'Pair again',()=>{d.close();return resume();});
 }
 function recoveryView(){

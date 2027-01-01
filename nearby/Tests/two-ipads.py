@@ -22,6 +22,7 @@ with sync_playwright() as pw:
             if(window.mirrorFull)return 'single';
             localStorage.mirror=value;
           }
+          if(op==='reconnect'){window.retries=(window.retries||0)+1;return 'retrying';}
           if(op==='host')return '123456789';
           if(op==='send')sent.push(value);
           if(op==='export')window.report=JSON.parse(value);
@@ -247,6 +248,10 @@ with sync_playwright() as pw:
     a.evaluate('''()=>{const now=Date.now();Date.now=()=>now+25000;}''')
     event(a,'wake')
     expect(a.locator('header')).to_contain_text('iPads disconnected')
+    assert a.evaluate('retries')==1
+    event(b,'connected');event(a,'connected');deliver()
+    expect(a.locator('header')).to_contain_text('Synced')
+    assert state(a)['game']==state(b)['game']
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

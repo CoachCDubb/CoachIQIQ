@@ -22,14 +22,14 @@ struct CoachIQ: App {
                     Button { confirmLock = true } label: {
                         Image(systemName: security.enabled ? "lock.fill" : "lock.open")
                             .font(.title3).frame(width:44, height:44)
-                    }.foregroundColor(.white).accessibilityLabel("App lock")
+                    }.foregroundColor(.white).accessibilityLabel("App lock").accessibilityValue(security.enabled ? "On" : "Off")
                     .confirmationDialog("App lock", isPresented:$confirmLock, titleVisibility:.visible) {
                         if security.enabled {
                             Button("Lock now") { security.secure() }
                         }
                         Button(security.enabled ? "Turn off app lock" : "Turn on app lock") { security.verify(change:true) }
                     } message: {
-                        Text("Protect all tabs with \(security.method). Anyone with the iPad passcode can also unlock. This does not sign you into a school account.")
+                        Text(security.explanation)
                     }
                     Button { showSetup = true } label: {
                         Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
@@ -57,7 +57,8 @@ struct CoachIQ: App {
                         Text("Choose Basketball or Football for local scoring. School games and uploads need a connection.")
                         HStack {
                             Button("Try again") { controller.retrySchool() }
-                            Button("Open local scoring") { controller.onCourt = true }.buttonStyle(.borderedProminent)
+                            Button("Basketball") { controller.selectWorkspace(1) }
+                            Button("Football") { controller.selectWorkspace(2) }
                         }.buttonStyle(.bordered)
                     }.padding()
                 }
@@ -79,14 +80,14 @@ struct CoachIQ: App {
                             Text("CoachSense").font(.largeTitle.bold()).foregroundColor(.white)
                             Button("Unlock with " + security.method) { security.verify() }
                                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(security.busy)
-                            Text("Your iPad passcode also works.").foregroundColor(.white)
+                            Text(security.method == "iPad passcode" ? "Use this iPad’s passcode." : "Your iPad passcode also works.").foregroundColor(.white)
                         }
                     }
                 }
             }
-            .alert("Set an iPad passcode in Settings to use app lock.", isPresented:$security.failure) {
+            .alert("App lock", isPresented:$security.showResult) {
                 Button("OK", role:.cancel) {}
-            }
+            } message: { Text(security.result) }
             .onAppear { UIApplication.shared.isIdleTimerDisabled = awake; controller.security = security }
              .onChange(of: security.locked) { locked in
                  if !locked { controller.wake() }
@@ -153,7 +154,7 @@ struct Court: UIViewRepresentable {
 final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     weak var security: DeviceLock?
     private let login = ProviderLogin()
-    @Published var onCourt = false
+    @Published var onCourt = UserDefaults.standard.bool(forKey:"openScoring")
     @Published var failed = false
     weak var school: WKWebView?
     private let home = URL(string:"https://coachiq-production-33346.web.app/")!
@@ -181,6 +182,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     @Published private var football = UserDefaults.standard.bool(forKey: "footballWorkspace")
     var workspace: Int { onCourt ? (football ? 2 : 1) : 0 }
     func selectWorkspace(_ value: Int) {
+        UserDefaults.standard.set(value != 0, forKey:"openScoring")
         if value == 0 { onCourt = false; return }
         onCourt = true
         if football != (value == 2) {
@@ -204,8 +206,8 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     func start() {
         courtReady = false
         web?.loadFileURL(page, allowingReadAccessTo: page)
-        if let data = try? store.load(), !data.isEmpty {
-            DispatchQueue.main.async { self.onCourt = true }
+        if UserDefaults.standard.object(forKey:"openScoring") == nil, let data = try? store.load(), !data.isEmpty {
+            DispatchQueue.main.async { if UserDefaults.standard.object(forKey:"openScoring") == nil { self.onCourt = true } }
         }
     }
     func stop() { link?.stop(); link = nil }
@@ -306,6 +308,9 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 nearby.begin()
                 reply(nearby.code,nil); return
             case "approve": link?.approve(value)
+            case "discover": link?.resumeDiscovery()
+            case "reconnect":
+                reply(link?.reconnect() == true ? "retrying" : "",nil); return
             case "reject": link?.disconnect()
             case "stop": stop()
             case "send":
