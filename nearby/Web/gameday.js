@@ -1,13 +1,16 @@
 // Possession is independent of the stat recipient and the alternating arrow.
 // Replaying from the latest decisive play also handles edits, undo and late receipts.
 export function ball(g){
- const play=g.events.findLast(e=>!e.void&&['fg','to','oreb','dreb','stl','period'].includes(e.kind));
+ const play=g.events.findLast(e=>!e.void&&(e.endTrip||['fg','to','oreb','dreb','stl','period'].includes(e.kind)));
  const key=play?.id||'tip';
  if(g.ball?.key===key)return {key,side:g.ball.side};
  if(!play||play.kind==='period')return {key,side:null};
- return {key,side:play.kind==='to'||play.kind==='fg'&&play.made?1-play.side:play.side};
+ return {key,side:play.kind==='to'||(play.kind==='fg'||play.endTrip)&&play.made?1-play.side:play.side};
 }
 export const measures={
+ pts:['Points',t=>t.pts],
+ dreb:['Defensive rebounds',t=>t.dreb],
+ blk:['Blocks',t=>t.blk],
  to:['Turnovers',t=>t.to,true],
  reb:['Rebounds',t=>t.oreb+t.dreb],
  oreb:['Offensive rebounds',t=>t.oreb],
@@ -30,8 +33,8 @@ export function verifySettings(g){
     g.arrow!==undefined&&![0,1,null].includes(g.arrow)||
     g.ball!==undefined&&(!g.ball||![0,1].includes(g.ball.side)||typeof g.ball.key!=='string')||
     g.goals!==undefined&&(!g.goals||typeof g.goals!=='object'||Array.isArray(g.goals)||Object.entries(g.goals).some(([k,v])=>!Object.hasOwn(measures,k)||!Number.isInteger(v)||v<0||v>199))||
-    g.cards!==undefined&&(!Array.isArray(g.cards)||g.cards.length>8||g.cards.some(k=>typeof k!=='string'||!Object.hasOwn(measures,k)))||
-    g.events.some(e=>e.spot!==undefined&&(e.kind!=='fg'||!validSpot(e.spot))))throw Error('Check GameDay settings or shot location.');
+    g.cards!==undefined&&(!Array.isArray(g.cards)||g.cards.length>Object.keys(measures).length||new Set(g.cards).size!==g.cards.length||g.cards.some(k=>typeof k!=='string'||!Object.hasOwn(measures,k)))||
+    g.events.some(e=>e.endTrip!==undefined&&(e.endTrip!==true||e.kind!=='ft')||e.spot!==undefined&&(e.kind!=='fg'||!validSpot(e.spot))))throw Error('Check GameDay settings or shot location.');
 }
 
 // Optional bench aid. Time comes from the lead's deadline, so a background

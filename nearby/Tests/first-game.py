@@ -64,6 +64,13 @@ with sync_playwright() as pw:
         expect(court.locator('.guide')).to_contain_text('Final · 3–2')
         expect(court.get_by_text('Save game file')).to_have_count(0)
         tap('Restart');tap('Start over');step(1)
+        tap('Explore GameDay');tap('Explore')
+        tap('Offense');tap('Make')
+        court.locator('.map35').tap(position={'x':15,'y':20})
+        tap('#00',court.locator('dialog'))
+        tap('Shot chart')
+        expect(court.locator('.shot-areas')).to_contain_text('1 of 1')
+        assert court.locator('body').evaluate('b=>b.scrollWidth<=innerWidth')
         assert not errors,errors
         print('PASS · guided sample',w,h)
     browser.close()

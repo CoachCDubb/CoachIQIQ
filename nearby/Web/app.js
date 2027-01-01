@@ -1,3 +1,6 @@
+import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
+import {freeThrows} from './trip.js';
+import {reviewTools} from './review.js';
 import {assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
 import {gameDay} from './live.js';
 import {ball,liveSettings} from './gameday.js';
@@ -5,7 +8,8 @@ import {retryApproved,fresh,age} from './link.js';
 import {gameBreak,paperCheck} from '../../foundation/game-break.js';
 let reselect='',periodOnly=true;
 import {lesson} from './rehearsal.js';
-let training;
+let training,explore=false;
+const guided=()=>COURT_REHEARSAL&&!explore;
 import {gameCheck} from '../../foundation/game-check.js';
 import {editPlay,editable} from '../../foundation/correction.js';
 import {describe as statName,counters} from '../../foundation/shared-data.js';
@@ -584,6 +588,7 @@ const live=gameDay({owns,photos:()=>portraits,leadRoster,add,button,row,sheet,re
  if(patch.ball){side=ball(station.game).side;player='';reselect='';}
  await sync();render();
 }});
+const desk=reviewTools({add,row,button,sheet,live,leadRoster,native});
 function lineup(g,floor){
  const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
  const hint=add(d,'p','');
@@ -629,10 +634,10 @@ function floorCards(root,state){
  }
 }
 function classic(){
- return !COURT_REHEARSAL&&host()&&owns('fg')&&!station.quick;
+ return !guided()&&host()&&owns('fg')&&!station.quick;
 }
 function layoutSwitch(root){
- if(COURT_REHEARSAL||!host()||!owns('fg'))return;
+ if(guided()||!host()||!owns('fg'))return;
  button(root,classic()?'Quick Entry':'Classic GameDay',async()=>{
   await save({...station,quick:classic()});
   side=ball(station.game).side??side;player=reselect='';render();
@@ -655,20 +660,18 @@ function classicPanel(root,g,state,floor){
  }
  const tools=row(root,'row tools35');
  layoutSwitch(tools);
- button(tools,'Alerts',()=>{
+ const notes=desk.alerts(g,state);
+ button(tools,'Alerts'+(notes.length?' · '+notes.length:''),()=>{
   const d=sheet('Game alerts');
-  const notes=[];
-  for(const [i,t] of state.teams.entries())for(const [n,v] of t.players)
-   if(v.foul>=4)notes.push((i?g.opponent:g.team)+' #'+n+' has '+v.foul+' fouls.');
   for(const note of notes)add(d,'p',note);
-  if(!notes.length)add(d,'p','No player has four or more fouls.');
+  if(!notes.length)add(d,'p','No active scoring run of 6 or more. No player has 4 fouls. No team limits exceeded.');
   live.coach(d,g,state,false);
   button(row(d),'Close',()=>d.close());
  });
  button(tools,'Help',()=>{
   const d=sheet('Track a possession');
   add(d,'p','Choose Offense when your team has the ball. Choose Defense when the opponent has it. Switch sides corrects the team with the ball.');
-  add(d,'p','Tap Make or Miss, select the shot value and credit a jersey or Team only. Use Quick Entry for other stats. Check the team after free throws.');
+  add(d,'p','Tap Make or Miss, then tap the court or choose 2 PT or 3 PT. Tap a jersey or Team only to save. Use Free throws for a trip to the line and Quick Entry for individual stats.');
   add(d,'p','The arrows track the next alternating possession separately.');
   button(row(d),'Close',()=>d.close());
  });
@@ -679,8 +682,9 @@ function classicPanel(root,g,state,floor){
   let choice;
   function select(play){
    choice=play;
+   d.querySelector('.map35')?.remove();
    for(const [i,b] of [...options.children].entries())b.setAttribute('aria-pressed',String(plays[i]===choice));
-   hint.textContent='Who gets the stat? Tap once to save.';
+   hint.textContent=(play.spot?play.value+' PT · ':'')+'Who gets the stat? Tap once to save.';
    picks.replaceChildren();
    const numbers=team?[...new Set(g.events.filter(e=>e.side&&!e.void&&e.player).map(e=>e.player))]:floor.length?floor:g.roster;
    async function savePlay(n){
@@ -709,6 +713,28 @@ function classicPanel(root,g,state,floor){
   }
   if(plays.length>1){
    hint.textContent='Choose the shot value.';
+   if(owns('spot')){
+    hint.textContent='Tap the court to record a location, or choose a value above to skip it.';
+    const surface=add(d,'div',null,'map35 pick');
+    surface.innerHTML=court([]);
+    let point;
+    const dot=add(surface,'i');
+    function locate(e){
+     point=shotPoint(surface.getBoundingClientRect(),e.clientX,e.clientY);
+     point.x=Math.min(500,Math.max(0,point.x));point.y=Math.min(420,Math.max(0,point.y));
+     dot.style.cssText='display:block;left:'+point.x/5+'%;top:'+point.y/4.2+'%';
+    }
+    // Avoid a synthetic tap landing on a jersey when the court disappears on release.
+    surface.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+    surface.onpointerdown=e=>{if(e.isPrimary){surface.setPointerCapture(e.pointerId);locate(e);}};
+    surface.onpointermove=e=>{if(surface.hasPointerCapture(e.pointerId))locate(e);};
+    surface.onpointercancel=()=>{dot.style.display='none';};
+    surface.onpointerup=e=>{
+     if(!surface.hasPointerCapture(e.pointerId))return;
+     locate(e);
+     select({...plays[0],value:shotValue(point),spot:point});
+    };
+   }
    for(const play of plays)button(options,play.value+' PT',()=>select(play));
   }else select(plays[0]);
   button(row(d),'Cancel',()=>d.close());
@@ -719,6 +745,27 @@ function classicPanel(root,g,state,floor){
  key('1 pt',[{kind:'ft',made:true,value:1}],'free35');
  key('Turnover',[{kind:'to'}],'danger35');
  const extra=row(root,'row secondary35');
+ if(owns('ft')){
+  function trip(shooting,previous){
+   freeThrows({station,team:shooting,previous,floor,add,row,button,sheet,live,commit:async plays=>{
+    const now=station.game;
+    if(!host()||now.id!==g.id||now.plan!==g.plan||now.period!==g.period||now.line!==g.line||
+       ball(now).key!==ball(g).key||ball(now).side!==ball(g).side||
+       now.events.findLast(e=>!e.void&&e.kind==='ft')!==g.events.findLast(e=>!e.void&&e.kind==='ft'))
+     throw Error('Play changed. Check the log before adding free throws.');
+    let game=now;
+    for(const play of plays)game=apply(game,request(game,id(),play));
+    const last=game.events.at(-1);
+    // Only the last attempt ends a trip. Undo or a correction replays possession.
+    last.endTrip=true;
+    await save({...station,game});
+    side=ball(game).side;player='';message='';await sync();render();
+   }});
+  }
+  button(extra,'Free throws',()=>withBall(()=>trip(team)));
+  const basket=g.events.findLast(e=>!e.void&&['fg','ft','period','to','oreb','dreb','stl'].includes(e.kind));
+  if(basket?.kind==='fg'&&basket.made)button(extra,'And-one · '+(basket.side?g.opponent:g.team),()=>trip(basket.side,basket));
+ }
  if(owns('ft'))button(extra,'Miss FT',()=>withBall(()=>result('Miss FT',[{kind:'ft',value:1}])));
  if(owns('foul'))for(const i of [0,1])button(extra,(i?g.opponent:g.team)+' foul',()=>{
   const d=sheet((i?g.opponent:g.team)+' · Personal foul'),bar=row(d,'row jerseys');
@@ -728,7 +775,7 @@ function classicPanel(root,g,state,floor){
   }
   button(row(d),'Cancel',()=>d.close());
  });
- if(owns('spot'))button(extra,'Map shot',()=>withBall(()=>live.chart(g,team,'',true)));
+ if(owns('spot'))button(extra,'Map shot',()=>withBall(()=>live.chart(g,team,'',null,station)),'mapAction36');
  if(floor.length){
   const strip=row(root,'row courtFive35');
   add(strip,'strong','Our five');
@@ -753,7 +800,7 @@ function entry(root,g,state){
   const waiting=g.events.filter(e=>e.kind==='fg'&&!e.void&&!e.spot&&!station.pending.some(r=>r.play.shot===e.id));
   const shot=waiting.at(-1);
   if(shot&&!owns('fg')){
-   button(row(root),'Map last shot · '+describe(shot),()=>live.chart(g,shot.side,shot.player,true,shot),'primary');
+   button(row(root),'Map last shot · '+describe(shot),()=>live.chart(g,shot.side,shot.player,shot),'primary');
   }
  }
  if(!Object.keys(duties).some(owns)){
@@ -816,11 +863,11 @@ function entry(root,g,state){
   add(credit,'small','  ·  '+(stats?.pts||0)+' points  ·  '+(stats?.foul||0)+' fouls');
   if(off)add(root,'div','#'+player+' is outside the recorded five. Check Change five on the lead iPad.','notice');
  }
- if(!COURT_REHEARSAL){
+ if(!guided()){
   credit.className='credit35';
   layoutSwitch(credit);
   const canShoot=owns('fg')&&(!g.crew||owns('spot'))&&!reselect;
-  button(credit,canShoot?'Map shot':'Shot chart',()=>live.chart(g,side,player,canShoot));
+  if(canShoot)button(credit,'Map shot',()=>live.chart(g,side,player,null,station),'mapAction36');
  }
  const grid=row(root,'grid');
  function stat(label,play){
@@ -870,7 +917,7 @@ function log(root,g){
   const line=row(root,'log'),info=add(line,'div');
   add(info,'strong','P'+e.period+' · '+describe(e)+(e.void?' · Removed':''));
   if(!station.released&&station.ready!==g.rev&&owns('spot')&&e.kind==='fg'&&!e.void&&!e.spot&&!g.final&&!station.pending.some(r=>r.play.shot===e.id))
-   button(line,'Add location',()=>live.chart(g,e.side,e.player,true,e));
+   button(line,'Add location',()=>live.chart(g,e.side,e.player,e));
   if(e.edits?.length){
    const history=add(info,'details');
    add(history,'summary','Previous credit');
@@ -956,6 +1003,7 @@ function finalReview(g,state){
  checkPaper(d,g,audit.sides.map(t=>t.score),finish,finish.disabled);
 }
 function stats(root,g,state){
+ if(!guided())desk.report(row(root),g,state,host()&&!COURT_REHEARSAL);
  review(root,g,state);
  state.teams.forEach((t,i)=>{
   add(root,'h2',i?g.opponent:g.team);
@@ -1044,6 +1092,8 @@ function guide(head,g){
  head.firstChild.textContent='CoachSense  /  Practice only';
  add(head,'span','No school records change');
  button(head,'Restart',()=>decision('Restart practice?','This clears only your sample plays.','Start over',()=>startSample()));
+ button(head,explore?'Guided lesson':'Explore GameDay',()=>decision('Start a fresh sample?','Only sample plays will be cleared.',explore?'Start lesson':'Explore',()=>{explore=!explore;return startSample();}));
+ if(explore)return;
  const step=training.update(g,view);
  const box=row(main,'guide');box.setAttribute('aria-live','polite');
  if(step.done){
@@ -1065,7 +1115,7 @@ function guide(head,g){
 }
 function render(){
  main.replaceChildren();
- main.className=station?.game&&!COURT_REHEARSAL?'live35':'';
+ main.className=station?.game&&!guided()?'live35':'';
  const head=add(main,'header');add(head,'strong','CoachSense  /  Game Day');
  if(message)add(main,'div',message,'notice');
  if(blocked)return recoveryView();
@@ -1099,7 +1149,7 @@ function render(){
   button(head,'Game options',manage);
  }
  const state=g&&board(g);
- if(g&&!COURT_REHEARSAL)live.score(main,station,state);
+ if(g&&!guided())live.score(main,station,state);
  else if(g){
   const scores=row(main,'score');
   for(const i of [0,1]){
@@ -1130,7 +1180,7 @@ function render(){
   });
  }
  const nav=add(main,'nav');
- for(const name of [...(g.final||observer?[]:['Entry']),'Coach','Box score','Play log'])
+ for(const name of [...(g.final||observer?[]:['Entry']),'Coach',...(guided()?[]:['Shot chart']),'Box score','Play log'])
   button(nav,name,()=>{logFilter='All plays';view=name;render();}).setAttribute('aria-pressed',String(view===name));
  const panel=add(main,'section');
 
@@ -1142,21 +1192,24 @@ function render(){
    if(last){
     const line=row(panel,'log');
     add(line,'span','Last play · P'+last.period+' · '+describe(last));
-    if(!COURT_REHEARSAL)live.followUp(line,station,state);
+    if(!guided()&&owns('spot')&&owns('fg')&&last.kind==='fg'&&!last.spot&&!station.pending.some(p=>p.play.shot===last.id))
+     button(line,'Add location',()=>live.chart(g,last.side,last.player,last));
+    if(!guided())live.followUp(line,station,state);
     if(host()&&last.kind!=='period')button(line,'Undo',()=>removePlay(last));
     if(host()&&editable(last))button(line,'Correct',()=>correctPlay(g,last));
    }
   }
+ }else if(view==='Shot chart'){
+  desk.chart(panel,g,state);
  }else if(view==='Coach'){
   let splits=panel;
-  if(!COURT_REHEARSAL){
+  if(!guided()){
    live.coach(panel,g,state,host());
+   desk.report(panel.querySelector('.board-tools'),g,state,host()&&!COURT_REHEARSAL);
+   if(host()&&station.binding?.brief)desk.plan(panel,station.binding.brief,state);
+   for(const note of desk.alerts(g,state))add(panel,'p',note,'notice');
    splits=add(panel,'details',null,'splits35');
    add(splits,'summary','Period and game totals');
-   for(const [i,t] of state.teams.entries()){
-    const watch=[...t.players].filter(([,v])=>v.foul>=4).map(([n,v])=>'#'+n+' · '+v.foul+' fouls');
-    if(watch.length)add(panel,'p',(i?g.opponent:g.team)+' · '+watch.join(' / '),'notice');
-   }
   }
   gameBreak(splits,state,[g.team,g.opponent],add,periodOnly,period=>{periodOnly=period;});
   const faces=leadRoster()?.faces||portraits;
@@ -1177,7 +1230,7 @@ function render(){
  }
  else if(view==='Box score')stats(panel,g,state);
  else log(panel,g);
- if(!COURT_REHEARSAL){
+ if(!guided()){
   const end=strip.querySelector('.period-actions');
   if(end)main.append(end);
  }

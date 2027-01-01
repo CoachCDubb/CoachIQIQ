@@ -1,3 +1,4 @@
+import {publicGoals} from './objectives.js';
 import {faceReader} from './faces.js';
 import {openFootball} from './grid-store.js';
 import {openHub} from './hub.js';
@@ -1108,6 +1109,7 @@ function workspace(user){
      (one?'<p>Track all stats on this iPad. Add a manager later from Game options.</p>':
      '<p>Use this iPad as the lead. On each helper iPad, tap Join game. All devices need Wi-Fi and Bluetooth turned on. No internet is needed during play.</p>')+
      (modern?'<p>Roster photos load automatically on the lead iPad. Helpers see jersey numbers unless you allow photos.</p>':'')+
+     (navigator.userAgent.includes('CoachSenseCourt/36F')?'<p>The lead saves the game plan on this iPad for offline use. Open Coach to see it.</p>':'')+
      '<p>CoachSense will save plays to this school game when connected. Start before leaving for the gym. Use one tracker for this game.</p>',async values=>{
       const directory=await readDirectory(db,ref.id,p.teams);
       if(closed||active?.id!==ref.id||!dialog.open||!games.some(x=>x.id===id&&!x.crew&&x.us==null))throw Error('Open the scheduled game again.');
@@ -1122,6 +1124,13 @@ function workspace(user){
        binding.maps=true;binding.ids=players.map(x=>x.playerId);
        binding.logos=[asset(media,'logo',g.team)||brand(p).logo,asset(media,'opponent',g.team,g.opponent)];
        binding.faces=await courtPhotos(ref,players);
+       if(navigator.userAgent.includes('CoachSenseCourt/36F')){
+        const scout=(await getDocFromServer(doc(ref,'scouts',id))).data()?.data;
+        if(scout){
+         const {focus,offense,defense,transition,special}=scout;
+         binding.brief={focus,offense,defense,transition,special,goals:publicGoals(scout.goals)};
+        }
+       }
       }
       if(closed||active?.id!==ref.id||!dialog.open||auth.currentUser?.uid!==uid)throw Error('Reopen this game.');
       await nativeProgram('start',{value:JSON.stringify({data,binding,one,color:brand(p).primary})});

@@ -35,11 +35,19 @@ struct CoachIQ: App {
                         Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
                     }.foregroundColor(.white).accessibilityLabel("Setup and build number")
                      .sheet(isPresented: $showSetup) { BenchGuide() }
-                    Picker("Workspace", selection: Binding(get: { controller.workspace }, set: { controller.selectWorkspace($0) })) {
-                        Text("Program").tag(0)
-                        Text("Basketball").tag(1)
-                        Text("Football").tag(2)
-                    }.pickerStyle(.segmented).frame(maxWidth: 420).colorScheme(.dark)
+                    Menu {
+                        Button("Program · Schedule & reports") { controller.selectWorkspace(0) }
+                        Button("Basketball · GameDay") { controller.selectWorkspace(1) }
+                        Button("Football · GameDay") { controller.selectWorkspace(2) }
+                    } label: {
+                        Label(controller.workspace == 0 ? "Program" : controller.workspace == 1 ? "Basketball" : "Football", systemImage: "chevron.down.circle")
+                            .font(.headline).padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(Color.white.opacity(0.12), in: Capsule())
+                    }.foregroundColor(.white).accessibilityHint("Switch between your program and GameDay")
+                    if controller.onCourt {
+                        Button("Program") { controller.selectWorkspace(0) }
+                            .frame(minHeight: 44).foregroundColor(.mint)
+                    }
                     Button { awake.toggle() } label: {
                         ViewThatFits {
                             Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
@@ -118,7 +126,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.applicationNameForUserAgent = "CoachSenseGameDay/35H"
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35H CoachSenseCourt/36F"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
@@ -299,7 +307,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                     var current = station
                     current.removeValue(forKey:"paused")
                     var roster = binding
-                    for key in ["faces","ids","logos"] { roster.removeValue(forKey:key) }
+                    for key in ["faces","ids","logos","brief"] { roster.removeValue(forKey:key) }
                     current["binding"] = roster
                     if let copy = try? JSONSerialization.data(withJSONObject:current) {
                         reply(String(decoding:copy,as:UTF8.self),nil); return
@@ -381,8 +389,10 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             case "send":
                 guard let link = link else { reply(nil,"Disconnected"); return }
                 try link.send(value)
-            case "export":
-                let file = FileManager.default.temporaryDirectory.appendingPathComponent(football ? "CoachSense-Football.json" : "CoachIQ-Nearby.json")
+            case "export", "report":
+                guard op != "report" || !football else { reply(nil,"Unavailable"); return }
+                let filename = op == "report" ? "CoachSense-Game.txt" : (football ? "CoachSense-Football.json" : "CoachIQ-Nearby.json")
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
                 try Data(value.utf8).write(to: file, options: [.atomic,.completeFileProtection])
                 guard let view = web, let vc = view.window?.rootViewController else { reply(nil,"Unavailable"); return }
                 let share = UIActivityViewController(activityItems:[file], applicationActivities:nil)
