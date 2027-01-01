@@ -56,6 +56,8 @@ def courtside(pad,tap,event,state,shot):
     tap(a,'Customize')
     tap(a,'Fast-Paced')
     tap(a,'Save board')
+    # The editor preview and live board coexist until the asynchronous save completes.
+    expect(a.locator('dialog.cb-editor')).to_be_hidden()
     expect(a.locator('[data-card=transition]')).to_contain_text('Us 2')
     tap(a,'Mark timeout')
     tap(a,'Season reports')
