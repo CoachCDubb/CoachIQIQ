@@ -19,7 +19,7 @@ export function goalLine(o){
 // Derive the website's possession view from the single authoritative log.
 // Rebounds extend or end a trip. An assist, block or steal never adds a trip.
 export function tracker(g){
- const possessions=[],linked=new Map(),reportCheckpoints=[];
+ const technicalFreeThrows=[],possessions=[],linked=new Map(),reportCheckpoints=[];
  for(const n of g.notes||[])if(!n.void&&n.kind==='tag'){
   if(!linked.has(n.play))linked.set(n.play,[]);
   linked.get(n.play).push(n);
@@ -27,6 +27,7 @@ export function tracker(g){
  let lineup=[],p,paint=false,prior;
  for(const e of g.events){
   if(e.void)continue;
+  if(e.technical){technicalFreeThrows.push({side:e.side?'opponent':'our',jersey:e.player,made:e.made,period:e.period,time:e.time,boundarySequence:possessions.length});continue;}
   if(e.kind==='sub'){lineup=e.five;continue;}
   if(e.kind==='period'){prior=p=null;paint=false;continue;}
   if(e.kind==='paint'){paint=e.side;continue;}
@@ -45,7 +46,7 @@ export function tracker(g){
   const continuation=p&&e.side===p.side&&(p.playEvents.at(-1)?.type==='offensiveRebound'||
    e.kind==='ft'&&prior&&!prior.endTrip&&(prior.kind==='ft'||prior.kind==='fg'&&prior.made));
   if(!continuation){
-   p={teamSide:e.side?'defense':'offense',side:e.side,sequence:possessions.length+1,period:e.period,lineup,points:0,playEvents:[],situations:[],offensiveRebounds:0};
+   p={start:e.time,teamSide:e.side?'defense':'offense',side:e.side,sequence:possessions.length+1,period:e.period,lineup,points:0,playEvents:[],situations:[],offensiveRebounds:0};
    possessions.push(p);
   }
   p.time=e.time;
@@ -62,14 +63,14 @@ export function tracker(g){
   p.playEvents.push({type,jersey:e.player,spot:e.spot});
   prior=e;
  }
- for(const n of g.notes||[])if(!n.void&&n.kind==='timeout')reportCheckpoints.push({kind:'timeout',boundarySequence:possessions.filter(x=>x.time<=n.at).length,snapshot:{technicalEventCount:0}});
+ for(const n of g.notes||[])if(!n.void&&n.kind==='timeout')reportCheckpoints.push({kind:'timeout',boundarySequence:possessions.filter(x=>x.time<=n.at).length,snapshot:{technicalEventCount:technicalFreeThrows.filter(t=>t.time<=n.at).length}});
  const draft={playEvents:[]};
  for(const e of g.events)if(!e.void&&e.kind==='foul'){
   const side=e.side?'offense':'defense';
   const trip=possessions.find(x=>x.period===e.period&&x.teamSide===side&&x.time>=e.time)||possessions.findLast(x=>x.period===e.period&&x.teamSide===side);
   if(trip)trip.playEvents.push({type:'foulRetained',jersey:e.player});
  }
- return {team:g.team,opponent:g.opponent,period:g.period,possessions,lineup,draft,gameFormat:'Quarters',objectives:[],technicalFreeThrows:[],trackingGaps:[],scoreAdjustments:[],reportCheckpoints,tracking:{manualBoard:true},status:g.final?'final':'live',layout:clean(g.layout)};
+ return {team:g.team,opponent:g.opponent,period:g.period,possessions,lineup,draft,gameFormat:'Quarters',objectives:[],technicalFreeThrows,trackingGaps:(g.marks||[]).filter(m=>m.kind==='gap').map(m=>({...m,boundarySequence:possessions.filter(p=>p.time<=m.at).length})),scoreAdjustments:[],reportCheckpoints,tracking:{manualBoard:true},status:g.final?'final':'live',layout:clean(g.layout)};
 }
 boardReader(g=>g.layout);
 export function insight(g,view,goals){

@@ -19,6 +19,41 @@ export function coaching({row,button,add,field,sheet,change,job,id,current,seaso
  function remove(g,n){
   return change(g,{notes:g.notes.map(x=>x===n?{...x,void:true}:x)});
  }
+ function shortcuts(root,g){
+  button(root,'Tracking buttons',()=>{
+   const d=sheet('Tracking buttons');
+   add(d,'p','Pin up to six possession tags for each side. Tap a pinned tag on Entry to add or remove it before the next shot or turnover.');
+   const draft=(g.shortcuts||[[],[]]).map(list=>new Set(list));
+   for(const [i,name] of ['Offense','Defense'].entries()){
+    add(d,'h3',name);
+    const group=row(d),warn=add(d,'small');
+    const custom=field(d,'Custom '+name.toLowerCase()+' tag');custom.maxLength=40;
+    function draw(){
+     group.replaceChildren();
+     for(const label of new Set([...labels,...draft[i]])){
+      const b=button(group,label,()=>{
+       if(draft[i].has(label))draft[i].delete(label);
+       else if(draft[i].size<6)draft[i].add(label);
+       else {warn.textContent='Unpin a tag first.';return;}
+       draw();
+      });
+      b.setAttribute('aria-pressed',String(draft[i].has(label)));
+     }
+     warn.textContent=draft[i].size+' of 6 pinned';
+    }
+    button(row(d),'Pin '+name.toLowerCase()+' tag',()=>{
+     if(!custom.value.trim())return;
+     if(draft[i].size>=6){warn.textContent='Unpin a tag first.';return;}
+     draft[i].add(custom.value.trim());custom.value='';draw();
+    });
+    draw();
+   }
+   button(row(d),'Save tracking buttons',async()=>{
+    d.close();await change(g,{shortcuts:draft.map(group=>[...group])});
+   },'primary');
+   button(row(d),'Cancel',()=>d.close());
+  });
+ }
  function tags(root,g){
   const last=g.events.findLast(e=>!e.void&&e.period===g.period&&outcome(e));
   const side=ball(g).side;
@@ -65,6 +100,16 @@ export function coaching({row,button,add,field,sheet,change,job,id,current,seaso
    draw();
   });
 
+  if(side!=null&&g.shortcuts?.[side]?.length){
+   const pinned=row(root,'row pinned38');
+   for(const label of g.shortcuts[side]){
+    const active=queued.some(t=>t.label===label&&t.side===side);
+    button(pinned,label,()=>{
+     if(!active&&queued.length>=6)throw Error('Remove a pending tag first.');
+     return change(g,{pendingTags:active?queued.filter(t=>t.label!==label):[...queued,{label,side,id:id()}]});
+    }).setAttribute('aria-pressed',String(active));
+   }
+  }
   if(queued.length)button(bar,'Clear tags',()=>change(g,{pendingTags:[]}));
  }
  function objectives(root,g,goals){
@@ -167,5 +212,5 @@ export function coaching({row,button,add,field,sheet,change,job,id,current,seaso
    if(result?.n===5)add(root,'p',result.label+' · Before '+result.a+' · After '+result.b);
   }
  }
- return {board,tags,notices,inbox,notify};
+ return {shortcuts,board,tags,notices,inbox,notify};
 }

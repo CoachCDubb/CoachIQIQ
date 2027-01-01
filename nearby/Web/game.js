@@ -1,3 +1,4 @@
+import {checkBench} from './bench.js';
 import {attach,checkNotes} from './notes.js';
 import {owner,seats,checkCrew,jobs,effort,available} from './crew.js';
 import {verifySettings,validSpot,shotTimer} from './gameday.js';
@@ -28,6 +29,7 @@ export function validate(g){
   if(g.solo!==!g.crew.seats.length)throw Error('Check iPad count.');
  }
  if(g.effort!==undefined&&g.effort!==true||g.events.some(e=>!available(g,e.kind))||Object.keys(g.crew?.owners||{}).some(k=>!available(g,k)))throw Error('Check game version.');
+ checkBench(g);
  checkNotes(g);
  verifySettings(g);
  let period=1;
@@ -64,7 +66,8 @@ export function eventFor(g,req,manager){
  if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game. Rejoin the original host.');
  if(g.final)throw Error('Game is final.');
  if(req.period!==g.period||req.line!==g.line||req.plan!==g.plan)throw Error('Period, five or duties changed. Check with the lead before recording this play.');
- const {kind,side=0,player='',made=false,value=0,five,spot}=req.play||{};
+ const {technical,kind,side=0,player='',made=false,value=0,five,spot}=req.play||{};
+ if(technical!==undefined&&(technical!==true||kind!=='ft'))throw Error('Check technical free throw.');
  if(!available(g,kind))throw Error('This stat needs a new GameDay game.');
  if(spot!==undefined&&(!['fg','spot'].includes(kind)||!validSpot(spot)))throw Error('Choose a spot on the court.');
  if(![0,1].includes(side)||player!==''&&!number(player))throw Error('Check team and jersey.');
@@ -80,7 +83,7 @@ export function eventFor(g,req,manager){
   if(g.period>=30)throw Error('Period limit reached.');
  }else if(!Object.hasOwn(duties,kind))throw Error('This stat belongs to the other iPad.');
  if(typeof made!=='boolean'||(kind==='fg'?![2,3].includes(value):kind==='ft'?value!==1:made||value!==0))throw Error('Invalid stat.');
- return {id:req.id,by:manager?'manager':'lead',...(g.crew?{seat}:{}),kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(spot?{spot:{x:spot.x,y:spot.y}}:{}),...(kind==='sub'?{five:[...five]}:{})};
+ return {id:req.id,...(technical?{technical:true}:{}),by:manager?'manager':'lead',...(g.crew?{seat}:{}),kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(spot?{spot:{x:spot.x,y:spot.y}}:{}),...(kind==='sub'?{five:[...five]}:{})};
 }
 // Only the lead assigns order. The original play ID survives retransmission,
 // including when the acknowledgment was lost just before a lineup change.
@@ -103,7 +106,7 @@ export function apply(g,req,manager=false){
  // either tablet gets the new board. Only the first answer can resolve it.
  if(req.play.miss!==undefined){
   const last=g.events.findLast(x=>!x.void&&['fg','ft','oreb','dreb','period','to','stl'].includes(x.kind));
-  if(!last||last.id!==req.play.miss||!['fg','ft'].includes(last.kind)||last.made||
+  if(!last||last.technical||last.id!==req.play.miss||!['fg','ft'].includes(last.kind)||last.made||
      e.kind!==(last.side===e.side?'oreb':'dreb'))throw Error('This miss is no longer waiting for a rebound. Check the play log.');
  }
  if(e.kind==='spot'){

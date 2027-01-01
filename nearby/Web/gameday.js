@@ -3,6 +3,7 @@
 export function ball(g){
  const play=g.events.findLast(e=>!e.void&&(e.endTrip||['fg','to','oreb','dreb','stl','period'].includes(e.kind)));
  const key=play?.id||'tip';
+ if(g.manualSide!=null)return {key,side:g.manualSide};
  if(g.ball?.key===key)return {key,side:g.ball.side};
  if(!play||play.kind==='period')return {key,side:null};
  return {key,side:play.kind==='to'||(play.kind==='fg'||play.endTrip)&&play.made?1-play.side:play.side};
@@ -34,7 +35,7 @@ export function verifySettings(g){
     g.ball!==undefined&&(!g.ball||![0,1].includes(g.ball.side)||typeof g.ball.key!=='string')||
     g.goals!==undefined&&(!g.goals||typeof g.goals!=='object'||Array.isArray(g.goals)||Object.entries(g.goals).some(([k,v])=>!Object.hasOwn(measures,k)||!Number.isInteger(v)||v<0||v>199))||
     g.cards!==undefined&&(!Array.isArray(g.cards)||g.cards.length>Object.keys(measures).length||new Set(g.cards).size!==g.cards.length||g.cards.some(k=>typeof k!=='string'||!Object.hasOwn(measures,k)))||
-    g.events.some(e=>e.endTrip!==undefined&&(e.endTrip!==true||e.kind!=='ft')||e.spot!==undefined&&(e.kind!=='fg'||!validSpot(e.spot))))throw Error('Check GameDay settings or shot location.');
+    g.events.some(e=>e.technical!==undefined&&(e.kind!=='ft'||e.technical!==true||e.endTrip)||e.endTrip!==undefined&&(e.endTrip!==true||e.kind!=='ft')||e.spot!==undefined&&(e.kind!=='fg'||!validSpot(e.spot))))throw Error('Check GameDay settings or shot location.');
 }
 
 // Optional bench aid. Time comes from the lead's deadline, so a background

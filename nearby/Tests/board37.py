@@ -67,5 +67,7 @@ def courtside(pad,tap,event,state,shot):
     expect(a.locator('.goals37')).to_contain_text('Now 100%')
     expect(a.locator('main details[data-card=transition]')).to_contain_text('Us 2')
     shot(a,'Coach37')
+    from parity38 import parity
+    parity(a,tap,state,shot)
     a.context.close()
     print('PASS · drag, outside drop, tags, expansion through sync, manual grading, season, persisted Coach layout')

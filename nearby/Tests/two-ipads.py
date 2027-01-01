@@ -166,7 +166,7 @@ with sync_playwright() as pw:
     a.get_by_label('Flintvale points').fill('15')
     tap(a,'Start period 2');deliver()
     expect(a.locator('.break-card tr').nth(1)).to_have_text('Points00')
-    a.locator('.splits35 summary').tap()
+    a.get_by_text('Period and game totals',exact=True).tap()
     tap(a,'Whole game')
     expect(a.locator('.break-card tr').nth(1)).to_have_text('Points1515')
     tap(a,'Play log')

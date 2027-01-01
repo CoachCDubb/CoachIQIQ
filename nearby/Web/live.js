@@ -1,3 +1,4 @@
+import {visitors} from './bench.js';
 import {draggable} from './drag.js';
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
@@ -77,7 +78,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
   if(g.final)return;
   const live=ball(g),strip=row(root,'phase '+(live.side===null?'tip':live.side?'defense':'offense'));
   const title=add(strip,'div');
-  add(title,'small',g.team);
+  add(title,'small',g.team+(g.manualSide!=null?' · Manual switching':''));
   add(title,'strong',live.side===null?'Who has the ball?':live.side?'DEFENSE':'OFFENSE');
   if(g.clock)timer(strip,g,lead);
   if(lead){
@@ -97,7 +98,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
    const drag=[];
    if(!target&&station){
     const floor=g.events.findLast(e=>!e.void&&e.kind==='sub')?.five;
-    const numbers=team?[...new Set(g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player))]:floor||g.roster;
+    const numbers=team?visitors(g):floor||g.roster;
     const picks=row(d,'row jerseys');
     for(const n of new Set(['',...numbers,player])){
      const pick=button(picks,n?'#'+n:'Team only',()=>{
@@ -206,7 +207,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
    const d=sheet(label+' · '+team);
    add(d,'p','Only add this if it happened on the last play.');
    const list=row(d,'row jerseys');
-   const choices=side?[...new Set(g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player))]:
+   const choices=side?visitors(g):
     state.teams[0].five.size?[...state.teams[0].five]:g.roster;
    async function credit(player){
     if(current()!==g||!d.open){d.close();throw Error('The game changed. Review the last play.');}
