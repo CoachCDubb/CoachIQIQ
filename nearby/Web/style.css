@@ -386,3 +386,70 @@ dialog.sheet39{width:min(980px,97vw);max-width:97vw;padding:0 18px 22px;backgrou
 @media(max-width:620px){.hero39 div{flex-direction:column;align-items:start;font-size:17px}.report39 section{padding:10px}}
 .scout39{font:inherit;width:100%;min-height:150px;border:1px solid #91abc4;border-radius:12px;padding:12px;margin:12px 0;background:#f3f8fc;color:#0b2137}
 .rebound-panel button small{display:block;font-weight:500;font-size:13px;color:inherit}
+
+/* Basketball • courtside */
+:root{--ink40:#091e34;--mint40:#4ce8c3;--line40:#d4e0eb}
+body:has(.live35,.launch40){background:linear-gradient(145deg,#e3edf6,#f4f7fb 58%,#e5edf6);min-height:100vh}
+.home .launch40{padding:clamp(18px,3vw,30px);border-radius:24px;background:white;box-shadow:0 20px 58px #10305214;overflow:hidden}
+.home .launch40>small:first-child{display:block;color:#087164;font-size:14px}
+.launch40 h1{font-size:clamp(36px,5vw,52px);line-height:1}
+.launch40 .row button{min-height:56px}
+.launch40 .row:first-of-type button,.launch40 .row:nth-of-type(3) button{background:var(--ink40);color:white;border-color:transparent}
+.launch40 .row:first-of-type button{background:#69efd0;color:#062c29;font-size:21px}
+.home .launch40>small:last-of-type{font-weight:500;letter-spacing:0;color:#425771}
+.live35 header{background:#081b2f}
+.live35 .arena{isolation:isolate;overflow:hidden;box-shadow:0 8px 18px #0b1f3517;background:linear-gradient(100deg,#081c33e6,#061932f5 54%,#112c4a),var(--school,#102943)}
+.live35 .arena:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 60% 160% at 0 115%,var(--school,#24599e),transparent 82%);opacity:.6}
+.live35 .arena .team strong{font-weight:850;text-shadow:0 3px 9px #03122052}
+.live35 .phase{border:1px solid #0a233018;box-shadow:inset 5px 0 0 #7496b6}
+.live35 .phase.offense{box-shadow:inset 6px 0 0 #007658}
+.live35 .phase.defense{box-shadow:inset 6px 0 0 #b65600}
+.live35 nav:has(.timeoutKey40){grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.live35 nav button.timeoutKey40{background:#105552;color:white;min-height:48px}
+.live35 section[data-view]{border:1px solid var(--line40);box-shadow:0 6px 20px #0a223609}
+.live35 .tools35 button{font-size:16px;padding:7px;min-width:min(104px,100%);font-weight:700}
+.live35 .classic35{grid-template-columns:repeat(4,minmax(0,1fr))}
+.live35 .classic35 button{border:0;box-shadow:inset 0 -3px 0 #0c26381c;line-height:1.15;padding:9px 4px}
+.live35 .classic35 .make{background:linear-gradient(140deg,#087864,#006152)}
+.live35 .classic35 .miss{background:#163752}
+.live35 .classic35 .danger35{background:#ffebe6;color:#892514}
+.live35 .last40{background:#f0f6fa;border:1px solid #d1e2ee;border-radius:13px;padding:7px 10px;margin-bottom:8px;font-weight:650;font-size:15px}
+.live35 .last40 button{min-height:46px;padding:6px 12px;background:white}
+.live35 .last40 button.extra35{background:#9df1d1;color:#09382d}
+.live35 .floor35>button{background:linear-gradient(#f7faff,#edf4fc);border-color:var(--line40);box-shadow:0 3px 5px #16334f09}
+.live35 .floor35 strong{font-size:20px;letter-spacing:-.04em}
+.live35 .floor35>button img{border:2px solid white;box-shadow:0 1px 7px #03203e32}
+.live35 .board-tools{background:var(--ink40);border-radius:16px;padding:12px;color:white}
+.live35 .board-tools button{background:#183550;color:#fff;border-color:#55718b}
+.live35 .board-tools strong{color:#88eed6}
+.live35 section[data-view="Box score"] .scroll-box{border:1px solid var(--line40);border-radius:13px}
+.live35 section[data-view="Box score"] th{background:#102c47;color:white}
+.live35 section[data-view="Box score"] td:first-child{font-weight:750}
+dialog.timeout40{width:min(94vw,760px);max-width:94vw;padding:0 18px 18px;background:#f0f5fa}
+.timeout40 h2{font-size:26px;letter-spacing:-.04em}
+.timeout40 .scope40{position:sticky;top:0;background:#f0f5fa;padding:6px 0;z-index:1}
+.timeout40 .scope40 button,.timeout40 .metrics40 button{min-height:46px;padding:8px;flex:1 1 auto}
+.timeout40 .breakScore{display:grid;grid-template-columns:1fr 1fr;background:#0c223a;color:white;border-radius:14px 14px 0 0}
+.breakScore>div{display:grid;text-align:center;font-size:18px;font-weight:750;overflow-wrap:anywhere;padding:12px 5px}
+.breakScore>div:first-child{background:#114242;border-radius:14px 0 0}
+.breakScore strong{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.timeout40 .streak40{margin:0;text-align:center;background:#aaf6df;color:#06382e;padding:8px;font-weight:750}
+.compare40,.group40{background:white;border:1px solid var(--line40);border-radius:0 0 14px 14px;overflow:hidden}
+.compare40>div{display:grid;grid-template-columns:1fr 1.2fr 1fr;text-align:center;padding:8px 5px;align-items:center;overflow-wrap:anywhere}
+.compare40>div:nth-child(even){background:#e1edf6}
+.compare40 span{font-size:15px;font-weight:600}
+.group40{border-radius:14px;padding:13px}
+.group40 strong{font-size:21px}
+.group40 p{margin:4px 0}
+.fine40{display:block;color:#486079;margin-top:8px}
+@media(max-width:700px){
+ .live35 nav:has(.timeoutKey40){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .live35 .classic35{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .timeout40 .compare40>div{font-size:15px}
+}
+@media(min-width:950px) and (max-height:850px){
+ .live35 .status:has(.period-actions){float:none;max-width:none}
+ .live35 .period-actions{margin-left:auto}
+ .live35 .classic35 button{min-height:56px}
+ .live35 section[data-view="Entry"]{margin-top:4px}
+}

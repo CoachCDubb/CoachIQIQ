@@ -1,3 +1,4 @@
+import {timeoutView} from './timeout.js';
 import {recoverGame} from './recover.js';
 import {rosterInput} from './rosters.js';
 import {quickStats} from './quick.js';
@@ -758,6 +759,7 @@ const desk=reviewTools({add,row,button,sheet,live,leadRoster,native,crewPhotos:(
 function lineup(g,floor){
  const d=sheet('Set our five'),picked=new Set(floor),numbers=new Set([...g.roster,...g.events.flatMap(e=>e.five||[]),...floor]);
  const hint=add(d,'p','');
+ const original=new Set(floor);
  const grid=row(d,'row jerseys'),bar=row(d),extra=field(bar,'Add jersey','',true);
  extra.maxLength=3;
  button(bar,'Add',()=>{
@@ -773,6 +775,11 @@ function lineup(g,floor){
  },'primary');
  function draw(){
   hint.textContent=picked.size===5?'To substitute, tap the player coming out, then the player going in.':'Choose '+(5-picked.size)+' more. Highlighted jerseys are on the floor.';
+  if(original.size===5){
+   const label=n=>['#'+n,playerName(0,n)].filter(Boolean).join(' ');
+   const off=[...original].filter(n=>!picked.has(n)),on=[...picked].filter(n=>!original.has(n));
+   if(off.length)hint.textContent='Out · '+off.map(label).join(', ')+'   /   In · '+(on.map(label).join(', ')||'Choose a player');
+  }
   grid.replaceChildren();
   for(const n of numbers){
    const pick=button(grid,'#'+n,()=>{if(picked.has(n))picked.delete(n);else if(picked.size<5)picked.add(n);draw();});
@@ -809,6 +816,35 @@ function floorCards(root,state){
   add(item,'small',(stats?.pts||0)+' pts · '+(stats?.foul||0)+' fouls');
  }
 }
+function openTimeout(){
+ const gameId=station.game.id,d=sheet('Timeout view');
+ d.classList.add('timeout40');
+ const top=row(d,'row scope40'),body=add(d,'div');
+ let period=false,metric='margin';
+ const all=button(top,'Whole game',()=>{period=false;draw();});
+ const part=button(top,'This period',()=>{period=true;draw();});
+ button(top,'Close',()=>d.close(),'primary');
+ function draw(){
+  if(!d.open)return;
+  if(!station?.game||station.game.id!==gameId||station.released||blocked){d.close();return;}
+  const g=station.game;
+  all.setAttribute('aria-pressed',String(!period));
+  part.setAttribute('aria-pressed',String(period));
+  part.textContent='Period '+g.period+' only';
+  body.replaceChildren();
+  if(station.pending.length||!matchedNow())add(body,'p','Showing confirmed plays on this iPad. Check sync before comparing totals.','notice');
+  timeoutView(body,g,board(g),period,metric,{add,playerName});
+  const group=body.querySelector('.group40'),controls=row(body,'row metrics40');
+  body.insertBefore(controls,group);
+  const heading=add(body,'h3','Our best five');
+  controls.before(heading);
+  for(const [key,label] of [['margin','Scoring margin'],['offense','Offense'],['defense','Defense'],['rebounds','Rebounds']]){
+   button(controls,label,()=>{metric=key;draw();}).setAttribute('aria-pressed',String(metric===key));
+  }
+  add(body,'small','Confirmed plays only. Lineups use recorded substitutions. Offense and defense compare points per field goal attempt.','fine40');
+ }
+ d.refreshTimeout=draw;draw();
+}
 function classic(){
  return !guided()&&host()&&owns('fg')&&!station.quick;
 }
@@ -837,6 +873,10 @@ function classicPanel(root,g,state,floor){
  const tools=row(root,'row tools35');
  button(tools,'Quick stats',()=>quickStats(g,station.binding?.brief?.goals||g.localGoals,{sheet,row,add,button,playerName}));
  layoutSwitch(tools);
+ button(tools,'Fast shots',async()=>{
+  if(station.game.id!==g.id)return;
+  await save({...station,fastShots:!station.fastShots});render();
+ }).setAttribute('aria-pressed',String(!!station.fastShots));
  const goals=station.binding?.brief?.goals||g.localGoals;
  const notes=coach.notices(g,goals);
  button(tools,'Alerts'+(notes.length?' · '+notes.length:''),()=>{
@@ -848,6 +888,7 @@ function classicPanel(root,g,state,floor){
   const d=sheet('Track a possession');
   add(d,'p','Choose Offense when your team has the ball. Choose Defense when the opponent has it. Switch sides corrects the team with the ball.');
   add(d,'p','Tap Make or Miss, then tap the court or choose 2 PT or 3 PT. Tap a jersey or Team only to save. Use Free throws for a trip to the line and Quick Entry for individual stats.');
+  add(d,'p','Fast shots turns on four make and miss buttons. Tap a result, then the shooter. Use Add location on the last play if needed. Tap Fast shots again to return to the court. Timeout view compares both teams without recording a timeout.');
   add(d,'p','The arrows track the next alternating possession separately.');
   button(row(d),'Close',()=>d.close());
  });
@@ -949,10 +990,15 @@ function classicPanel(root,g,state,floor){
  }
  const actions=row(root,'grid classic35');
  const key=(label,plays,style)=>{if(owns(plays[0].kind))button(actions,label,()=>withBall(()=>result(label,plays)),style);};
- for(const made of [true,false])key(made?'Make':'Miss',[2,3].map(value=>({kind:'fg',made,value})),made?'make':'miss');
+ if(station.fastShots){
+  actions.classList.add('fast40');
+  for(const value of [2,3])for(const made of [true,false])
+   key((made?'Make ':'Miss ')+value+' PT',[{kind:'fg',made,value}],made?'make':'miss');
+ }else for(const made of [true,false])key(made?'Make':'Miss',[2,3].map(value=>({kind:'fg',made,value})),made?'make':'miss');
  key('1 pt',[{kind:'ft',made:true,value:1}],'free35');
  key('Turnover',[{kind:'to'}],'danger35');
  const extra=row(root,'row secondary35');
+ if(station.fastShots)for(const b of [...actions.children].slice(4))extra.append(b);
  if(owns('ft')){
   function trip(shooting,previous,foul=false){
    freeThrows({station,team:shooting,previous,foul,floor,add,row,button,sheet,live,commit:async plays=>{
@@ -1412,6 +1458,7 @@ function render(){
  }else opened.clear();
  screen=key;
  drawScreen();
+ activeSheet?.refreshTimeout?.();
  if(scroll.length)main.querySelectorAll('.scroll-box').forEach((el,i)=>{el.scrollLeft=scroll[i]||0;});
  if(view==='Coach')for(const d of main.querySelectorAll('section details'))if(opened.has(identity(d)))d.open=true;
 }
@@ -1428,21 +1475,22 @@ function drawScreen(){
  if(!station){
   const home=row(main,'home');
   const panel=add(home,'section');
+  panel.className='launch40';
   add(panel,'small','COACHSENSE   /   BASKETBALL');
   add(panel,'h1','GameDay');
   add(panel,'p','Choose a scheduled game to save stats to school.');
   button(row(panel),'Start or resume game',()=>native('scheduleHome'),'primary');
-  add(panel,'h2','Local game');
+  add(panel,'h2','Score without a schedule');
   const local=row(panel);
   button(local,'One iPad · Local game',()=>setup(true));
   button(local,'Host local game',setup);
   add(panel,'small','Choose Host local game for 2–8 iPads.');
-  add(panel,'p','Turn on Wi-Fi and Bluetooth. No router or internet needed. Allow Local Network access on both iPads.');
+  add(panel,'p','For nearby iPads, turn on Wi-Fi and Bluetooth and allow Local Network access. No internet needed.');
   add(panel,'h2','Manager · Track assigned stats');
-  add(panel,'p','Use the nine-digit code from the lead iPad.');
+  add(panel,'p','Enter the nine-digit code from the lead iPad.');
   button(row(panel),'Join game',join,'primary');
 
-  add(panel,'p','Local games stay on this iPad. Only scheduled games started from Program sync to school.');
+  add(panel,'small','Only games started from your school schedule sync to school.');
   button(row(panel),'Restore game file',restoreFile);return;
  }
  head.firstChild.textContent=solo()?'GameDay':host()?'Lead iPad':gTitle();
@@ -1496,7 +1544,12 @@ function drawScreen(){
  const nav=add(main,'nav');
  for(const name of [...(g.final||observer?[]:['Entry']),'Coach',...(guided()?[]:['Shot chart']),'Box score','Play log'])
   button(nav,name,()=>{logFilter='All plays';view=name;render();}).setAttribute('aria-pressed',String(view===name));
+ if(!guided()&&!g.final){
+  const b=button(nav,'Timeout view',openTimeout,'timeoutKey40');
+  b.setAttribute('aria-haspopup','dialog');
+ }
  const panel=add(main,'section');
+ if(!guided())panel.dataset.view=view;
 
  if(view==='Entry'){
   if(!guided()&&host()&&!g.final&&(!g.visitors?.length||!station.binding&&!station.test&&!station.names?.[0])&&!g.events.some(e=>!e.void&&['ft','fg','to'].includes(e.kind))){
@@ -1521,6 +1574,8 @@ function drawScreen(){
     if(!guided())live.followUp(line,station,state);
     if(host()&&last.kind!=='period')button(line,'Undo',()=>removePlay(last));
     if(host()&&editable(last))button(line,'Correct',()=>correctPlay(g,last));
+    const grid=panel.querySelector('.classic35');
+    if(grid){line.classList.add('last40');grid.after(line);}
    }
   }
  }else if(view==='Shot chart'){
