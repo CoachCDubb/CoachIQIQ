@@ -1,3 +1,4 @@
+import {nativeScoring,launchLabels} from './court-launch.js';
 import {allowed,grants} from './pilot-data.js';
 import {stations,missingDuties} from './competition-data.js';
 
@@ -34,6 +35,10 @@ export function destinations(p,uid,basketball){
 
 export function assignmentSummary(p,game,uid){
  const crew=game.crew;
+ if(nativeScoring()&&game.us==null&&p.owner===uid&&allowed(p,uid,'results')&&(p.sport??'basketball')==='basketball'){
+  if(crew?.ipad)return {title:'Game in progress',detail:'Tap Resume game on the lead iPad to keep scoring.'};
+  if(!crew)return {title:'How many iPads?',detail:'Scoring alone? Tap '+launchLabels.solo+'. With helpers, tap '+launchLabels.crew+' on the lead iPad.'};
+ }
  if(!crew)return {title:'Single tracker',detail:allowed(p,uid,'results')?(p.owner===uid?'One iPad? Tap Start / resume. Using two or more? Tap Assign stats first.':'Tap Start / resume to score on this iPad. For multiple iPads, ask the head coach to assign stats.'):'Tap Watch live to follow the game. Ask your coach to assign you stats.'};
  const rows=stations(p,crew),mine=rows.find(r=>r.user===uid);
  const errors=missingDuties(crew);
@@ -46,7 +51,7 @@ export function assignmentSummary(p,game,uid){
 
 export function pregame(p,g,uid,btn,safe){
  const r=assignmentSummary(p,g,uid);
- const plan=g.crew?'Plan '+g.crew.version+' · '+(g.crew.roster?.length?g.crew.roster.length+' players':'Check roster'):'Game setup';
+ const plan=g.crew?.ipad&&nativeScoring()?'Game setup':g.crew?'Plan '+g.crew.version+' · '+(g.crew.roster?.length?g.crew.roster.length+' players':'Check roster'):'Game setup';
  return '<div class="tipoff'+(r.review?' review':'')+'"><div><small>'+safe(plan)+'</small><strong>'+safe(r.title)+'</strong><p>'+safe(r.detail)+'</p></div>'+btn('Pregame check','pregame',g.id)+'</div>';
 }
 
@@ -90,6 +95,6 @@ export function staffGuide(p,uid,upcoming,btn,safe){
  return '<div class="staff-start"><div><small>'+(head?'GAME STAFF':'YOUR NEXT GAME')+'</small><h2>'+title+'</h2>'+
  (match?'<p>'+safe(assignmentSummary(p,match,uid).detail)+'</p>'+btn('Open matchup','tour-game',match.id)+btn('Pregame check','pregame',match.id):btn('View schedule','schedule-list'))+
  '</div><div><h3>'+(head?'Pair a manager':'Your access')+'</h3><p>'+
- (head?'Helping for one game? The manager stays signed out and taps Pair iPad. The coach enters that code under Assign stats.':safe(accessLine(p,uid))+'. Use your own sign-in. If a duty is missing, ask the head coach to republish assignments.')+'</p>'+
+ (head&&nativeScoring()?'On each helper iPad, open Basketball and tap Join game. Enter the code from the lead iPad.':head?'Helping for one game? The manager stays signed out and taps Pair iPad. The coach enters that code under Assign stats.':safe(accessLine(p,uid))+'. Use your own sign-in. If a duty is missing, ask the head coach to republish assignments.')+'</p>'+
  (head&&match?btn('Set up game iPads','assign',match.id):'')+'</div></div>';
 }

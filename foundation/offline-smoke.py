@@ -43,7 +43,7 @@ def open_options(page):
     if not menu.evaluate('node=>node.open'):menu.locator('summary').tap()
     card.locator('[data-act=tracker-options]').tap()
 
-def provision(page,email='owner@example.org'):
+def provision(page,email='owner@example.org',day='2026-12-01'):
     register(page,email)
     def tap(name):
         page.click('[data-act='+name+']')
@@ -71,7 +71,7 @@ def provision(page,email='owner@example.org'):
     save()
     page.click('[data-id=Home]')
     tap('game')
-    page.fill('[name=day]','2026-12-01')
+    page.fill('[name=day]',day)
     page.fill('[name=opponent]','East')
     save()
 
@@ -1309,7 +1309,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 37')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 40')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1329,7 +1329,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 37\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 40\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))
@@ -1976,7 +1976,8 @@ with sync_playwright() as pw:
         expect(ipad.locator('#status')).to_contain_text('cancelled')
         assert ipad.evaluate('window.provider')==provider
     expect(ipad.locator('#keepCoach')).not_to_be_checked()
-    provision(ipad,'ipad-test@example.org')
+    ipad.set_viewport_size({'width':889,'height':1186})
+    provision(ipad,'ipad-test@example.org',ipad.evaluate("new Date(Date.now()+86400000).toISOString().slice(0,10)"))
     ipad.tap('[data-id=Players]')
     roster=ipad.locator('.directory')
     roster.get_by_text('Add player',exact=True).tap()
@@ -1989,12 +1990,19 @@ with sync_playwright() as pw:
     roster.get_by_text('Save player card',exact=True).tap()
     expect(roster.locator('.player-portrait img')).to_have_count(1)
     roster.get_by_text('Close',exact=True).tap()
+    ipad.tap('nav [data-id=Home]')
+    hero=ipad.locator('.fixture.featured')
+    expect(ipad.locator('.tipoff')).to_contain_text('Start game · 1 iPad')
+    hero.get_by_role('button',name='Start game · 1 iPad',exact=True).tap()
+    ipad.locator('#editor form').get_by_role('button',name='Start game',exact=True).tap()
+    ipad.wait_for_function('window.schedule?.one===true',timeout=10000)
+    assert ipad.evaluate("schedule.data.opponent==='East' && schedule.binding.faces['00']?.startsWith('data:image/png;base64,')")
+    ipad.evaluate("window.schedule=null")
     ipad.tap('nav [data-id="Game Day"]')
-    expect(ipad.locator('[data-act=ipad-solo]').first).to_be_visible()
-    ipad.tap('[data-act=ipad-game]')
+    hero.get_by_role('button',name='Start game · 2–8 iPads',exact=True).tap()
     ipad.tap('#editor form button')
     ipad.wait_for_function('!!window.schedule',timeout=10000)
-    assert ipad.evaluate('schedule.binding.coaching && Array.isArray(schedule.binding.finals)')
+    assert ipad.evaluate('schedule.one===false && schedule.binding.coaching && Array.isArray(schedule.binding.finals)')
     assert ipad.evaluate("window.schedule.binding.faces['00']?.startsWith('data:image/png;base64,')")
     ipad.context.set_offline(True)
     ipad.evaluate("""()=>{
