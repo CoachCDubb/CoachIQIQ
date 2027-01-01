@@ -245,7 +245,7 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .count35{grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}
 .count35 button{padding:5px}
 .seats35,.roles35{grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr))}
-.seats35>div,.floor35>div{background:#edf5ff;border:1px solid #cbdbee;padding:12px;border-radius:15px;display:grid;gap:6px;align-content:start}
+.seats35>div,.floor35>button{background:#edf5ff;border:1px solid #cbdbee;padding:12px;border-radius:15px;display:grid;gap:6px;align-content:start}
 .seats35>div:first-child{border-color:#1d9e93}
 .seats35 small{color:#34506a}
 .seats35 button{min-height:44px;padding:6px}
@@ -255,7 +255,7 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .jerseys button:has(img){display:grid;justify-items:center;align-content:center;gap:3px;padding:7px;font-size:19px}
 .jerseys button img,.floor35 img{width:clamp(54px,7vw,76px);height:clamp(54px,7vw,76px);border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #fff}
 .floor35{grid-template-columns:repeat(5,minmax(0,1fr))}
-.floor35>div{text-align:center;justify-items:center;padding:9px 3px}
+.floor35>button{text-align:center;justify-items:center;padding:9px 3px}
 .floor35 small{font-size:14px}
 .live35 .five-row strong img{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-left:5px}
 @media(max-width:550px){.floor35 img{width:36px;height:36px}}
@@ -269,7 +269,7 @@ header button:focus-visible,.home button:focus-visible,dialog button:focus-visib
 .live35 .courtFive35{align-items:center;justify-content:space-between;margin-bottom:0;padding:4px 8px 4px 14px;background:#e9f4ff;border-radius:12px}
 .live35 .courtFive35 button{background:#13578c;color:white;min-height:44px;padding:6px 16px}
 .live35 .floor35{margin:6px 0}
-.live35 .floor35>div{gap:2px;min-width:0}
+.live35 .floor35>button{gap:2px;min-width:0}
 .live35 .floor35 small{line-height:1.2}
 .live35 .invite35{margin:0}
 .live35 .invite35>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 13px}
@@ -327,3 +327,19 @@ dialog:has(.drag37) .jerseys small{font-size:12px}
 .direct37 button.drag37 img{width:40px;height:40px}
 .direct37 button.drag37 small{display:none}
 .analysis36 .shot-map{margin-top:8px}
+
+/* Courtside reading and player review */
+.special38:empty{display:none}
+.player38,.record38{background:#ecf4fe;color:#102940;border-left:4px solid #1266b6;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.player38 img,.playerLink38 img{width:54px;height:54px;object-fit:cover;border-radius:50%;vertical-align:middle}
+.playerLink38 img{width:34px;height:34px;margin-left:7px}
+.player38>div{flex:1 1 220px}
+button.playerLink38{padding:5px 10px;color:#123f84;background:#e4efff;border-color:#b9d3f6;min-width:66px}
+body.large38 button,body.large38 .live35 button,body.large38 input,body.large38 summary{min-height:60px;font-size:19px;white-space:normal;overflow-wrap:anywhere}
+body.large38 .shot-map button[data-area]{min-height:34px;font-size:14px}
+body.large38 small,body.large38 .live35 small{font-size:16px}
+body.contrast38{background:#ced9e4;color:#081728}
+body.contrast38 button,body.contrast38 summary,body.contrast38 input{outline:2px solid currentColor;outline-offset:-3px}
+body.contrast38 :focus-visible{outline:4px solid #e7870a;outline-offset:1px}
+body.contrast38 .live35 small{opacity:1;font-weight:700}
+.quick38 button{min-width:105px}.quick38{margin:12px 0}dialog select{max-width:100%}

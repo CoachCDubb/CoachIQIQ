@@ -1,5 +1,10 @@
 # CoachSense · Basketball GameDay for 1–8 iPads
 
+## Phase 38 · Basketball controls
+
+See [the screen and button comparison](PHASE-38.md). With LIVE 37 already deployed, install version 0.12.0 together between games. No new Firebase deployment or Apple credentials are required.
+
+
 ## Phases 35A through 36F
 
 Finish active games and verify school saves before updating. Publish Hosting **LIVE 37** from the merged branch and install **0.11.0** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.

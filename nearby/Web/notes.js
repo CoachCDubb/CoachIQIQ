@@ -1,5 +1,5 @@
 export const labels=['Transition','Cut','Drive & kick','Set play','ATO','Putback','Pick & roll','Post-up','Isolation','Right-hand drive'];
-export const outcome=e=>['fg','ft','to'].includes(e.kind);
+export const outcome=e=>!e.technical&&['fg','ft','to'].includes(e.kind);
 const validLabel=v=>typeof v==='string'&&!!v.trim()&&v.length<=40&&!/[\x00-\x1f]/.test(v);
 export function checkNotes(g){
  const ids=new Set(),index=new Map(g.events.map(e=>[e.id,e]));
@@ -21,7 +21,7 @@ export function activeTag(n,e){
  return !n.void&&e&&!e.void&&n.side===e.side&&n.points===(e.made?e.value:0);
 }
 export function attach(g,event){
- if(!g.pendingTags?.length)return g;
+ if(event.technical||!g.pendingTags?.length)return g;
  if(event.kind==='period')return {...g,pendingTags:[]};
  if(!outcome(event))return g;
  const notes=g.pendingTags.filter(t=>t.side===event.side).map(t=>tag(event,t.label,t.id));
