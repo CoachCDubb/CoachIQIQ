@@ -3406,3 +3406,17 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
 #view .welcome:has(.ipad-login) #tryScoring{max-width:none;margin:8px 0 0;width:100%}
 #view .ipad-login #reveal,#view .ipad-login #switch{width:49%;padding-inline:4px;font-size:15px}
 #view .ipad-login #reset{min-height:46px;font-size:16px}
+
+/* Keep the scoring choices together, ahead of other matchup tools. */
+#view .fixture .match-actions button:is([data-act=ipad-solo],[data-act=ipad-game]){
+ min-height:54px;font-size:16px;font-weight:800;line-height:1.25
+}
+.school-theme #view .featured .match-actions button.primary:is([data-act=ipad-solo],[data-act=ipad-game]){
+ background:#96f5d5;color:#062c26;border:1px solid transparent
+}
+.school-theme #view .featured .match-actions button[data-act=ipad-solo]+button[data-act=ipad-game]{
+ background:#10253e;color:#fff;border-color:#b9d9f8
+}
+@media(max-width:620px){
+ #view .fixture .match-actions button:is([data-act=ipad-solo],[data-act=ipad-game]){flex:1 1 100%}
+}

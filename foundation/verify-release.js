@@ -23,7 +23,7 @@ export function inspectRelease(project,root){
   const bytes=assets.get(file);
   if(bytes.length>3000000||bytes.length<1024||bytes.toString('ascii',4,8)!=='ftyp')throw Error('Check coach video '+file);
  }
- const label=live?'LIVE 37':'PILOT 37';
+ const label=live?'LIVE 40':'PILOT 40';
  for(const name of ['index.html','ipad-check.html'])if(!assets.get(name).includes(label))throw Error('Wrong build label in '+name);
  if(!assets.get('app.js').includes(project+'.firebaseapp.com')||!assets.get('ipad-check.html').includes('https://'+project+'.web.app/')||
    live&&[...assets.values()].some(bytes=>bytes.includes(pilot.projectId)))throw Error('Firebase project mismatch.');

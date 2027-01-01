@@ -1,3 +1,4 @@
+import {nativeScoring,launchLabels} from './court-launch.js';
 import {tip} from './tip.js';
 import {daysOut} from './identity.js';
 import {headToHead,icon} from './dashboard.js';
@@ -77,9 +78,11 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
  const date=gameDate(g.day,today),days=daysOut(today,g.day);
  const first=gameAction(g,results);
  const ipad=!!globalThis.webkit?.messageHandlers?.program&&head&&results&&basketball&&open;
- const nativeCourt=ipad&&globalThis.navigator?.userAgent?.includes("CoachSenseGameDay/35");
- const primary=ipad&&g.crew?.ipad?action('Resume on lead iPad','ipad-game',true):
-  ipad&&solo?action('One iPad',nativeCourt?'ipad-solo':'track',true)+action(nativeCourt?'2–8 iPads':'Two iPads','ipad-game',true):first?action(...first,true):'';
+ const nativeCourt=ipad&&nativeScoring();
+ const primary=ipad&&g.crew?.ipad?action(nativeCourt?launchLabels.resume:'Resume on lead iPad','ipad-game',true):
+  ipad&&solo?action(nativeCourt?launchLabels.solo:'One iPad',nativeCourt?'ipad-solo':'track',true)+action(nativeCourt?launchLabels.crew:'Two iPads','ipad-game',true):first?action(...first,true):'';
+ const remove=head?action('Remove game','delete'):'';
+ const tuckRemove=nativeCourt&&!history;
  const extras=history?'':[
   open&&basketball&&!featured?action('Pregame check','pregame'):'',
   open&&basketball&&solo&&results?action('Tracker options','tracker-options'):'',
@@ -90,9 +93,9 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
   open&&solo&&results?action('Watch live','watch'):'',
   !open&&solo&&results?action('Open tracker','track'):'',
   solo&&results?action('Cloud recovery','recover'):'',
-  solo&&results?action(open?'Enter score':'Edit score','score'):''
+  solo&&results?action(open?'Enter score':'Edit score','score'):'',
+  tuckRemove?remove:''
  ].join('');
- const remove=head?action('Remove game','delete'):'';
  const actions=primary+(!open&&results&&basketball?action('Film Room','film'):'')+(!open&&results&&basketball?action('Score graphic','graphic'):'')+(open&&basketball&&!ipad&&!g.crew?.ipad?action(head?'Assign stats':'My iPad','devices'):'')+
   (can('scout')?action('Game plan','scout'):'');
  const result=g.us>g.them?'W':g.us===g.them?'T':'L';
@@ -109,7 +112,7 @@ export function fixture(g,{page,can,head,basketball,today,btn,safe,opponentLogo}
    </div>
    ${open?'':'<strong class="final-score"><i class="mark-'+result+'">'+result+'</i> '+g.us+'–'+g.them+'</strong>'}
   </div>
-  ${actions||extras||remove?'<div class="match-actions">'+actions+(extras?'<details class="match-more"><summary aria-label="More options for '+safe(g.opponent)+'">More</summary><div>'+extras+'</div></details>':'')+remove+'</div>':''}
+  ${actions||extras||remove?'<div class="match-actions">'+actions+(extras?'<details class="match-more"><summary aria-label="More options for '+safe(g.opponent)+'">More</summary><div>'+extras+'</div></details>':'')+(tuckRemove?'':remove)+'</div>':''}
  </div>`;
 }
 
