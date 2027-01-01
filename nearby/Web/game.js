@@ -1,3 +1,4 @@
+import {verifySettings,validSpot,shotTimer} from './gameday.js';
 import {corrected} from '../../foundation/correction.js';
 import {summarize} from '../../foundation/shared-data.js';
 
@@ -20,6 +21,7 @@ export function validate(g){
      !(Object.hasOwn(duties,e.kind)||['period','sub'].includes(e.kind))||
      (e.kind==='sub'&&!unique(e.five))||typeof e.player!=='string'||e.player&&!number(e.player)||
      ![0,1,2,3].includes(e.value)||typeof e.made!=='boolean'))throw Error('Invalid game file.');
+ verifySettings(g);
  let period=1;
  const seen=new Set();
  for(const e of g.events){
@@ -49,7 +51,8 @@ export function eventFor(g,req,manager){
  if(!req||req.game!==g.id||!validId(req.id))throw Error('Different game. Rejoin the original host.');
  if(g.final)throw Error('Game is final.');
  if(req.period!==g.period||req.line!==g.line||req.plan!==g.plan)throw Error('Period, five or duties changed. Check with the lead before recording this play.');
- const {kind,side=0,player='',made=false,value=0,five}=req.play||{};
+ const {kind,side=0,player='',made=false,value=0,five,spot}=req.play||{};
+ if(spot!==undefined&&(kind!=='fg'||!validSpot(spot)))throw Error('Choose a spot on the court.');
  if(![0,1].includes(side)||player!==''&&!number(player))throw Error('Check team and jersey.');
  if(kind==='sub'&&!manager){
   if(side||!unique(five))throw Error('Select exactly five players.');
@@ -57,7 +60,7 @@ export function eventFor(g,req,manager){
   if(g.period>=30)throw Error('Period limit reached.');
  }else if(!Object.hasOwn(duties,kind)||g.manager.includes(kind)!==manager)throw Error('This stat belongs to the other iPad.');
  if(typeof made!=='boolean'||(kind==='fg'?![2,3].includes(value):kind==='ft'?value!==1:made||value!==0))throw Error('Invalid stat.');
- return {id:req.id,by:manager?'manager':'lead',kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(kind==='sub'?{five:[...five]}:{})};
+ return {id:req.id,by:manager?'manager':'lead',kind,side,player,made,value,period:g.period+(kind==='period'?1:0),time:g.events.length+1,void:false,...(spot?{spot:{x:spot.x,y:spot.y}}:{}),...(kind==='sub'?{five:[...five]}:{})};
 }
 // Only the lead assigns order. The original play ID survives retransmission,
 // including when the acknowledgment was lost just before a lineup change.
@@ -70,7 +73,7 @@ export function apply(g,req,manager=false){
  }
  if(g.events.length>=8000)throw Error('Game full. Export the game.');
  const e=eventFor(g,req,manager);
- return {...g,rev:g.rev+1,period:e.period,line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
+ return {...g,rev:g.rev+1,period:e.period,...(e.kind==='period'&&g.clock?{clock:shotTimer(g.clock.length)}:{}),line:e.kind==='sub'?g.line+1:g.line,events:[...g.events,e]};
 }
 export function undo(g,id){
  if(g.final)throw Error('Game is final.');
@@ -91,12 +94,12 @@ export function receiveBoard(local,game){
  return {...local,game,pending,ready:local.ready===game.rev&&!pending.length?game.rev:null};
 }
 export function canFinish(g,online,ack){
- return !g.final&&online&&ack?.game===g.id&&ack.rev===g.rev&&ack.pending===0&&ack.ready===true;
+ return !g.final&&(g.solo===true&&g.manager.length===0||online&&ack?.game===g.id&&ack.rev===g.rev&&ack.pending===0&&ack.ready===true);
 }
 export function ownerChange(g,manager){
  create(g.id,g.team,g.opponent,g.roster,manager);
  if(g.final)throw Error('Game is final.');
- return {...g,manager,plan:g.plan+1,rev:g.rev+1};
+ return {...g,solo:false,manager,plan:g.plan+1,rev:g.rev+1};
 }
 
 // Validate the entire device record before enabling scoring or school sync.

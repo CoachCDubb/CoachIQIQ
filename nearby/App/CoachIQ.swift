@@ -118,6 +118,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
@@ -252,7 +253,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 }
                 return
             case "start":
-                guard let value = input["value"], value.utf8.count < 32000 else { reply(nil,"Check the roster"); return }
+                guard let value = input["value"], value.utf8.count < 700000 else { reply(nil,"Check the roster"); return }
                 selectWorkspace(1)
                 if courtReady { event("schedule",value) }
                 else { pendingStart = value }

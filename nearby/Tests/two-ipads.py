@@ -165,6 +165,7 @@ with sync_playwright() as pw:
     a.get_by_label('Flintvale points').fill('15')
     tap(a,'Start period 2');deliver()
     expect(a.locator('.break-card tr').nth(1)).to_have_text('Points00')
+    a.locator('.splits35 summary').tap()
     tap(a,'Whole game')
     expect(a.locator('.break-card tr').nth(1)).to_have_text('Points1515')
     tap(a,'Play log')
@@ -252,6 +253,8 @@ with sync_playwright() as pw:
     event(b,'connected');event(a,'connected');deliver()
     expect(a.locator('header')).to_contain_text('Synced')
     assert state(a)['game']==state(b)['game']
+    from gameday35 import gameday
+    gameday(a,b,tap,event,deliver,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
     browser.close()

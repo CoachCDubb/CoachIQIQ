@@ -1,0 +1,67 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {create,request,apply,readStation,ownerChange,repair,undo,canFinish,receiveBoard} from '../Web/game.js';
+import {ball,liveSettings} from '../Web/gameday.js';
+import {schoolEvents,pendingChange} from '../../foundation/ipad-sync.js';
+
+const game=()=>({...create('local','Emberbay','Flintvale',['00','2'],[]),solo:true,maps:true});
+const add=(g,play,n=g.events.length+1)=>apply(g,request(g,String(n).padStart(32,'0'),play));
+test('possession follows plays, corrections and undo, independently of the arrow',()=>{
+ let g=game();
+ assert.equal(ball(g).side,null);
+ g=liveSettings(g,{arrow:1,ball:{key:'tip',side:0}});
+ g=add(g,{kind:'fg',value:3,made:true});
+ assert.equal(ball(g).side,1);
+ g=add(g,{kind:'ast'});
+ assert.equal(ball(g).side,1);
+ g=repair(g,g.events[0],{side:0,player:'2',made:false,value:3});
+ assert.equal(ball(g).side,0);
+ g=add(g,{kind:'dreb',side:1});
+ assert.equal(ball(g).side,1);
+ g=add(g,{kind:'to',side:1});
+ assert.equal(ball(g).side,0);
+ g=undo(g,g.events.at(-1).id);
+ assert.equal(ball(g).side,1);
+ assert.equal(ball(add(g,{kind:'period'})).side,null);
+ assert.equal(g.arrow,1);
+});
+test('solo can finish, joining a second iPad requires its approval and invalidates stale assignments',()=>{
+ let g=game();
+ assert.ok(canFinish(g,false,null));
+ const stale=request(g,'one',{kind:'dreb'});
+ g=ownerChange(g,['dreb']);
+ assert.ok(!canFinish(g,true,null));
+ assert.throws(()=>apply(g,stale,true));
+ const receipt={game:g.id,rev:g.rev,pending:0,ready:true};
+ assert.ok(canFinish(g,true,receipt));
+ assert.ok(!canFinish(liveSettings(g,{arrow:1}),true,receipt));
+});
+test('mapped shot survives retransmission, edits, school upload and undo without another basket',()=>{
+ const g=ownerChange(game(),['fg']);
+ const r=request(g,'a'.repeat(32),{kind:'fg',value:2,made:true,spot:{x:250,y:84}});
+ const sent=apply(g,r,true);
+ assert.equal(apply(sent,r,true),sent);
+ const manager=receiveBoard({game:g,pending:[r]},sent);
+ assert.equal(manager.pending.length,0);
+ const [shot,spot]=Object.values(schoolEvents(sent,'lead'));
+ assert.equal(spot.shot,shot.id);assert.equal(spot.x,50);assert.equal(spot.y,20);
+ assert.notEqual(shot.id,spot.id);
+ const fixed=repair(sent,sent.events[0],{side:1,player:'2',made:false,value:2});
+ const corrected=schoolEvents(fixed,'lead');
+ assert.equal(pendingChange(spot,corrected[spot.id]),null);
+ const gone=schoolEvents(undo(fixed,r.id),'lead');
+ assert.ok(gone[shot.id].void&&gone[spot.id].void);
+ assert.throws(()=>apply(g,{...r,play:{...r.play,spot:{x:0,y:-1}}},true));
+ assert.throws(()=>readStation(JSON.stringify({game:{...sent,solo:true},pending:[],role:'lead'})));
+});
+import {remaining,shotTimer} from '../Web/gameday.js';
+test('timer handles sleep, pause and period changes without creating a stat',()=>{
+ const clock={...shotTimer(30),until:45000};
+ assert.equal(remaining(clock,20000),25);
+ assert.equal(remaining(clock,60000),0);
+ assert.equal(remaining({...clock,left:10,until:null},60000),10);
+ const g=add({...game(),clock},{kind:'period'});
+ assert.deepEqual(g.clock,shotTimer(30));
+ assert.equal(g.events.length,1);
+ assert.throws(()=>shotTimer(100));
+});

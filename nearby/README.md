@@ -1,5 +1,16 @@
 # CoachSense · One app for two iPads
 
+## 35A + 35B · GameDay for one or two iPads
+
+Finish active games and verify school saves before updating. Publish Hosting **LIVE 35B** from the merged branch and install **0.9.2** on both devices via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
+
+- **School game** — The owner opens Program → Game Day and selects One iPad or Two iPads on an unused matchup while online. Wait for Saved to school. If you started in the original tracker, continue there through More → Original tracker. A local game cannot be attached to a scheduled game afterward.
+- **Offline test** — Tap Basketball → One iPad · Local game or Host local game. A solo lead can finish alone or add a manager midgame using Game options → Add a second iPad. Only do this when both tablets are available. After switching to paired scoring the manager must confirm the final. The manager joins without signing in.
+- **Possession** — Use Offense or Defense for your team. Made field goals, turnovers, steals and rebounds update the banner. Use Switch sides to correct it or set possession after free throws. The alternating arrow is independent. Tap its selected direction again to clear it. Check the Credit to line for stat ownership, especially on the second iPad.
+- **Shots** — Use Map shot to tap or drag on the high-school court. Confirm the value with Make or Miss. Quick buttons skip mapping. Coach → Shot chart filters both teams by jersey and period. Optional assists, blocks and steals require a tap. A rebound prompt appears on the assigned device.
+- **Coach** — Customize game totals and optional numeric targets. These settings, the arrow and optional Game options → Shot clock are shared within the local game. Use automatic time on both iPads. Zero never records a turnover.
+- **Privacy** — Names, optional roster portraits and logo images stay with the lead when using school setup. Only jersey numbers, team color and game information travel to the manager. The scorebook and mapped shots from new scheduled games publish to school. Local files and nearby games still need the same privacy safeguards as the scorebook.
+
 [Phase 34A · Native sign-in and app lock](SIGNIN.md)
 
 Use a fictional program and a paper scorebook for the first scrimmage. CoachSense has three tabs. **Program** opens the school account. **Basketball** and **Football** open local scoring. Keep the app open on both iPads.
