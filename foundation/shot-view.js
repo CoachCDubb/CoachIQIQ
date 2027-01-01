@@ -45,6 +45,7 @@ export function mountShots(body,shots,rows,people,name,player,openProfile,live){
    '<p>Tap a mark or step through attempts. Makes and misses filter marks only. Zone selection changes the numbers above. All areas includes unlocated shots.</p>'+
    (live?'':'<p>'+rows.filter(g=>g.teams).length+' of '+rows.length+' finals with complete scoring. Reference arc only. Shot value follows the log. Period numbers can span different formats.</p>');
   const map=body.querySelector('.shot-map svg'),review=body.querySelector('.shot-review');
+  live?.entry?.(map,state);
   const ring=document.createElementNS(map.namespaceURI,'circle');
   ring.setAttribute('r','15');ring.setAttribute('class','shot-ring');
   function inspect(i){

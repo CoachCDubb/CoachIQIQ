@@ -1,3 +1,5 @@
+import {activeTag} from '../nearby/Web/notes.js';
+import {publicGoals,manual} from './objectives.js';
 import {available} from '../nearby/Web/crew.js';
 import {doc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {grantMap,summarize} from './shared-data.js';
@@ -35,21 +37,35 @@ export function pendingChange(old,target){
 export function schoolEvents(g,uid){
  validate(g);
  const result={};
+ // Reserve a stable range between plays for the location and ordered coaching
+ // entries. A streak must not depend on random UUID order after reconnect.
+ const stride=g.coaching?5000:g.maps?2:1;
  for(const e of g.events){
   if(!/^[0-9a-f]{32}$/.test(e.id))conflict();
   const id=e.id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
   if(result[id])conflict();
   const {time,period,side,player,kind,five,made,value}=e;
-  result[id]={id,by:uid,time:g.maps?time*2:time,period,side,player,kind,void:!!e.void,
+  result[id]={id,by:uid,time:time*stride,period,side,player,kind,void:!!e.void,
     ...(e.edits?.length?{edits:e.edits.map(({side,player,made,value})=>({editor:uid,side,player,made,value}))}:{}),
     ...(kind==='sub'?{five}:{}),...(['fg','ft'].includes(kind)?{made,value}:{})};
   // A mapped shot and its location share a deterministic link. Keep
   // location metadata stable while correcting the shot credit or value.
   if(g.maps&&e.spot){
    const key='spot'+e.id;
-   result[key]={id:key,by:uid,time:time*2+1,period,side:e.edits?.[0]?.side??side,
+   result[key]={id:key,by:uid,time:time*stride+1,period,side:e.edits?.[0]?.side??side,
     player:'',kind:'spot',shot:id,x:Math.round(e.spot.x/5),y:Math.round(e.spot.y/4.2),void:!!e.void};
   }
+ }
+ if(g.coaching)for(const [order,n] of (g.notes||[]).entries()){
+  const id='note'+n.id;
+  if(result[id])conflict();
+  const base={id,by:uid,time:n.at*stride+2+order,period:n.period,side:0,player:'',void:!!n.void};
+  if(n.kind==='tag'){
+   const shot=g.events[n.at-1];
+   if(shot?.id!==n.play)conflict();
+   result[id]={...base,side:n.side,kind:n.side?'coverage':'call',label:n.label,points:n.points,void:!activeTag(n,shot)};
+  }else if(n.kind==='grade')result[id]={...base,kind:'goal'+n.index,answer:n.answer};
+  else result[id]={...base,kind:'timeout',label:'Other'};
  }
  return result;
 }
@@ -63,6 +79,12 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
  const ref=name=>doc(db,'programs',program,name,b.fixture);
  const match=ref('games'),board=ref('statBoards'),plan=ref('devicePlans');
  const rows=[{name:'Lead iPad',user:uid,role:'scorer',stats:[...Object.keys(duties).filter(k=>available(g,k)),'sub',...(g.maps?['spot']:[])]}];
+ const goals=g.coaching?publicGoals(b.objectives):[];
+ if(g.coaching){
+  rows[0].stats.push('call','coverage');
+  goals.forEach((goal,i)=>{if(manual(goal))rows[0].stats.push('goal'+i);});
+  for(const n of g.notes||[])if(n.kind==='grade'&&(!goals[n.index]||!manual(goals[n.index])))conflict();
+ }
  const check=()=>{if(!active())throw Error('Program closed');};
  for(let left=expected.reduce((n,e)=>n+1+(e.edits?.length||0),3);left>0;left--){
   check();
@@ -75,7 +97,7 @@ export async function publishCourt(db,uid,program,station,active=()=>true){
     check();
     tx.set(plan,{version:1,payload:JSON.stringify(rows),at:serverTimestamp()});
     tx.set(board,{revision:0,version:1,events:{}});
-    tx.update(match,{crew:{...grantMap(rows,1),ipad:g.id,roster:b.roster}});
+    tx.update(match,{crew:{...grantMap(rows,1),ipad:g.id,roster:b.roster,...(goals.length?{goals}:{})}});
     return false;
    }
    if(m.crew.ipad!==g.id||m.crew.period!==uid||m.crew.version!==1)conflict();

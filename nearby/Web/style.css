@@ -303,3 +303,27 @@ dialog:has(.map35){width:min(96%,650px)}
 dialog:has(.map35) .map35{width:min(100%,54vh)}
 dialog:has(.map35) .row:last-child{position:sticky;bottom:0;background:white}
 .splits35>strong{display:block;margin-top:10px}
+.drag37{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.drag37 img{pointer-events:none}
+.ghost37{pointer-events:none;position:fixed;transform:translate(-50%,-100%);padding:10px;border-radius:15px;background:#09233f;color:#84ffe1;font-weight:800;box-shadow:0 4px 10px #112b4650}
+dialog:has(.drag37){width:min(96%,760px);padding:12px}
+dialog:has(.drag37) .jerseys{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+dialog:has(.drag37) .jerseys button{flex:1 1 64px;min-width:56px;padding:4px;font-size:16px}
+dialog:has(.drag37) .jerseys img{width:44px;height:44px}
+dialog:has(.drag37) .jerseys small{font-size:12px}
+@media(max-height:810px) and (min-width:700px){
+ dialog:has(.drag37) .map35{width:min(92%,49vh)}
+ dialog:has(.drag37) h2,dialog:has(.drag37) p{margin:3px}
+ dialog:has(.drag37) .jerseys small{display:none}
+ dialog:has(.drag37) .jerseys img{width:36px;height:36px}
+}
+.goals37{background:#edf5ff;border-radius:14px;padding:10px 15px;margin:10px 0}
+.goals37 h3,.goals37 p{margin:4px 0}
+.goals37 button{min-height:44px}
+.tag37 button{background:#ecf5ff;color:#153d61;min-height:44px}
+.cb-grid .cb-tile summary{min-height:92px}
+.direct37{justify-content:center;margin:0 auto 5px}
+.direct37 button.drag37{flex:1 1 48px;min-width:42px;max-width:90px;font-size:16px;padding:5px}
+.direct37 button.drag37 img{width:40px;height:40px}
+.direct37 button.drag37 small{display:none}
+.analysis36 .shot-map{margin-top:8px}

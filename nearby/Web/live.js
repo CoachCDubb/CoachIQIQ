@@ -1,3 +1,4 @@
+import {draggable} from './drag.js';
 import {court,shotPoint,shotValue} from '../../offline-app/src/court.js';
 import {ball,measures,defaults,remaining,shotTimer} from './gameday.js';
 
@@ -85,14 +86,15 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
   }else add(strip,'span',live.side===null?'Lead sets possession':'Lead controls possession');
  }
 
- function chart(g,team,player,target,station){
+ function chart(g,team,player,target,station,initial){
   const d=sheet(target?'Add location · '+(target.made?'Made ':'Missed ')+target.value+' PT':'Record a shot');
   d.classList.add('chart35');
   let selected=null,shooter=player;
   function draw(){
    const who=add(d,'p');
-   function hint(){who.textContent=(team?g.opponent:g.team)+' · '+(shooter?'#'+shooter:'Team only')+' · Tap or drag to the shot.';}
+   function hint(){who.textContent=(team?g.opponent:g.team)+' · '+(shooter?'#'+shooter:'Team only')+' · Tap a spot or drag a jersey to it.';}
    hint();
+   const drag=[];
    if(!target&&station){
     const floor=g.events.findLast(e=>!e.void&&e.kind==='sub')?.five;
     const numbers=team?[...new Set(g.events.filter(e=>!e.void&&e.side&&e.player).map(e=>e.player))]:floor||g.roster;
@@ -104,6 +106,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
      });
      pick.setAttribute('aria-pressed',String(n===shooter));
      if(n&&!team)jersey(pick,station,n);
+     if(n)drag.push([pick,n]);
     }
    }
    function paint(){
@@ -127,12 +130,21 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
     },made?'make':'miss');
     btn.disabled=true;return btn;
    });
+   for(const [pick,n] of drag)draggable(pick,surface,spot=>{
+    shooter=n;hint();paint();surface.append(dot);
+    for(const child of pick.parentElement.children)child.setAttribute('aria-pressed',String(child===pick));
+    mark(spot);
+   });
    function locate(e){
     const p=shotPoint(surface.getBoundingClientRect(),e.clientX,e.clientY);
+    mark(p);
+   }
+   function mark(p){
     selected={x:Math.max(0,Math.min(500,p.x)),y:Math.max(0,Math.min(420,p.y))};
     dot.style.cssText='display:block;left:'+selected.x/5+'%;top:'+selected.y/4.2+'%';
     outcomes.forEach((btn,i)=>{btn.disabled=false;btn.textContent=target?'Save location':(choices[i]?'Make ':'Miss ')+shotValue(selected)+' PT';});
    }
+   if(initial)mark(initial);
    surface.onpointercancel=()=>{selected=null;dot.style.display='none';for(const b of outcomes)b.disabled=true;};
    surface.onpointerdown=e=>{if(e.isPrimary){surface.setPointerCapture(e.pointerId);locate(e);}};
    surface.onpointermove=surface.onpointerup=e=>{if(surface.hasPointerCapture(e.pointerId))locate(e);};
@@ -143,7 +155,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
   const cards=g.cards||defaults,goals=g.goals||{};
   const tools=row(root,'board-tools');
   add(tools,'strong','Coach Board');
-  if(lead&&!g.final)button(tools,'Customize',()=>{
+  if(lead&&!g.final)button(tools,'Stat targets',()=>{
    const d=sheet('Coach Board');
    add(d,'p','Choose game totals to show. Add an optional target for '+g.team+'. Every connected iPad sees the board.');
    const settings=Object.entries(measures).map(([key,[title,,limit]])=>{
@@ -166,6 +178,7 @@ export function gameDay({owns,photos,leadRoster,add,button,row,sheet,change,reco
     d.close();await change(g,{cards,goals});
    },'primary');
   });
+  if(!g.cards&&!Object.keys(goals).length)return;
   const grid=row(root,'cards35');
   for(const key of cards){
    const [title,read,limit]=measures[key], [us,them]=state.teams.map(t=>read(t.total)),target=goals[key];

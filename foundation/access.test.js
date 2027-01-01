@@ -658,6 +658,8 @@ test('one app syncs a live iPad, correction and offline catch-up into one school
  await setDoc(m,game);
  const station={role:'lead',binding:{uid:'lead',program:'ipads',fixture:'one',site:'Home',roster:[{name:'A. Test',jersey:'00'}]},
   game:{...newCourt('native','West','East',['00','1','2','3','4'],['dreb']),day:game.day,effort:true,maps:true}};
+ station.binding.objectives=[{label:'Back in transition',metric:'Execution %',target:80,direction:'At least'}];
+ station.game.coaching=true;
  const sync=()=>publishCourt(db,'lead','ipads',station);
  let serial=0;
  const add=play=>station.game=playCourt(station.game,playRequest(station.game,String(++serial).padStart(32,'0'),play),play.kind==='dreb');
@@ -680,10 +682,22 @@ test('one app syncs a live iPad, correction and offline catch-up into one school
  add({kind:'dreb',player:'00'});add({kind:'ft',side:1,value:1,made:true});
  add({kind:'spot',shot:station.game.events[3].id,spot:{x:250,y:42}});
  for(const kind of ['paint','charge','deflection','loose'])add({kind,player:'00'});
+ station.game.notes=[
+  {kind:'grade',index:0,answer:'No',period:2,id:'a'.repeat(32),at:4},
+  {kind:'tag',label:'Cut',side:0,points:2,play:station.game.events[3].id,period:2,id:'b'.repeat(32),at:4},
+  {kind:'timeout',period:2,id:'c'.repeat(32),at:6}
+ ];
+ await sync();
+ station.game.notes[0].void=true;
+ station.game.notes.push({kind:'grade',index:0,answer:'Yes',period:2,id:'d'.repeat(32),at:6});
  station.game.final=true;
  await sync();await sync();
  const saved=(await getDoc(m)).data(),board=(await getDoc(b)).data();
- assert.deepEqual([saved.us,saved.them,board.revision],[2,1,14]);
+ assert.deepEqual([saved.us,saved.them,board.revision],[2,1,19]);
+ assert.equal(saved.crew.goals[0].metric,'Execution %');
+ assert.equal(board.events['note'+'a'.repeat(32)].void,true);
+ assert.equal(board.events['note'+'b'.repeat(32)].label,'Cut');
+ assert.equal(board.events['note'+'d'.repeat(32)].answer,'Yes');
  assert.equal(Object.values(board.events).find(e=>e.kind==='spot').x,50);
  assert.equal(finalStats(saved,board).people[0].dreb,1);
  station.game.id='different';

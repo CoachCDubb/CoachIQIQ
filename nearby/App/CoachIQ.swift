@@ -126,7 +126,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.applicationNameForUserAgent = "CoachSenseGameDay/35H CoachSenseCourt/36F"
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35H CoachSenseCourt/36F CoachSenseBoard/37"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
@@ -307,7 +307,10 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                     var current = station
                     current.removeValue(forKey:"paused")
                     var roster = binding
-                    for key in ["faces","ids","logos","brief"] { roster.removeValue(forKey:key) }
+                    for key in ["faces","ids","logos","brief","finals","layout"] { roster.removeValue(forKey:key) }
+                    if let plan = binding["brief"] as? [String:Any], binding["coaching"] as? Bool == true {
+                        roster["objectives"] = plan["goals"]
+                    }
                     current["binding"] = roster
                     if let copy = try? JSONSerialization.data(withJSONObject:current) {
                         reply(String(decoding:copy,as:UTF8.self),nil); return
@@ -366,6 +369,20 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 reply(try store.recovery(),nil); return
             case "save":
                 if try store.write(Data(value.utf8)) == false { reply("single",nil); return }
+            case "season":
+                guard !football, let school = school, trusted(school.url), security?.locked == false,
+                      let args = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String:String],
+                      let program = args["program"], let team = args["team"] else {
+                    reply(nil,"Open Program and sign in to this school first."); return
+                }
+                school.callAsyncJavaScript("return !window.dispatchEvent(new CustomEvent('courtSeason',{detail:{program,team},cancelable:true}))",
+                    arguments: ["program":program,"team":team], in: nil, in: .page) { [weak self] result in
+                    if case .success(let opened) = result, opened as? Bool == true {
+                        self?.selectWorkspace(0)
+                        reply("",nil)
+                    } else { reply(nil,"Connect to the internet and open this team in Program first.") }
+                }
+                return
             case "rosterCheck":
                 if !football { school?.evaluateJavaScript("window.dispatchEvent(new Event('courtRoster'))",completionHandler:nil) }
             case "sync":

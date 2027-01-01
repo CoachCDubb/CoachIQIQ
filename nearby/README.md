@@ -2,7 +2,7 @@
 
 ## Phases 35A through 36F
 
-Finish active games and verify school saves before updating. Publish Hosting **LIVE 36F** from the merged branch and install **0.10.0** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
+Finish active games and verify school saves before updating. Publish Hosting **LIVE 37** from the merged branch and install **0.11.0** on every iPad via TestFlight. No rules changes. Older builds and regular browsers retain the previous solo entry route.
 
 - **Classic GameDay** — When the lead tracks field goals, select Offense or Defense, then Make or Miss, a spot on the court or the shot value, then a jersey. Use 1 pt for a made free throw. Switch sides after free throws if needed. Quick Entry opens individual stats. Classic GameDay switches back. The choice stays on this device for the game.
 - **Existing game** — Resume the matchup from Program → Game Day online on the original lead. Approved headshots load automatically. Older saves match the original jersey and abbreviated name. New games also check player IDs. Helper sharing remains optional. No reimport is needed.
@@ -130,3 +130,13 @@ Compare groups that actually played together. Set the five before tipoff and upd
 ### Physical acceptance check
 
 Use fictional teams, with both iPads on the same build. Start a local two-device game. Leave Wi-Fi and Bluetooth on with no internet connection. Assign shot locations to iPad 2. Make a two on the lead and add its location on the helper. Both charts must show one attempt and the score must stay 2–0. Disconnect the helper, queue one assigned rebound, reconnect, then compare both logs before continuing. Verify a full restart and re-pair. Compare a saved final and the exported report to the paper book. Repeat on a disposable scheduled fixture with school access restored and verify History before relying on school sync. Rehearse the actual number of iPads intended for competition.
+
+## 37 · Coach Board and scoring
+
+- On Entry, choose Make or Miss. Drag the jersey or headshot onto the court. Release inside the court to save. Near the arc confirm the value. When another helper maps, the scorer enters the value and the helper maps that existing attempt.
+- On Shot chart select the team in possession and the current period or all periods. Drag a jersey onto the chart and choose Make or Miss. Only the assigned scorer who owns locations can do this. Off-court drops cancel.
+- On the lead, Tag possession adds the website action tags and a custom call or coverage. Choose next or last. Use stat controls for offensive rebounds, deflections and paint touches. A tag follows a shot, free throw or turnover. Correcting the scoring team or points retires affected tags. Recheck the log before retagging.
+- Coach → Customize uses the website presets, card order, thresholds and previews. Lead changes apply to the current game across the crew. Program defaults are copied during setup. Each device can switch between Live, Timeout and Halftime independently. Mark timeout sets the comparison boundary. Stat targets keeps prior numeric goals accessible.
+- The board estimates possessions from the shared play log. Offensive rebounds extend a trip. A recorded turnover counts once even when the steal is also credited. Free throws after a make by the same team are treated as a continuation. Technical shots, missing rebounds or out-of-order credits can affect possession-based cards. Compare against the book.
+- Grade scheduled manual objectives on the lead using Yes, No or N/A. Undo removes the latest answer. Coach tracked counts Yes, Execution % excludes N/A and Best streak counts consecutive Yes answers separated by No. New scheduled games on LIVE 37 and 0.11.0 publish grades and tactical tags. Earlier games retain the previous permissions. Objective labels and choices appear in school reports. Keep labels appropriate for the crew. Private scouting notes remain on the lead.
+- Season reports on the lead shows up to 100 previous team finals saved at setup. Open season analytics connects to the full website report for the signed-in school. Local games have no school season. Rehearse on the intended devices before using this build in competition.
