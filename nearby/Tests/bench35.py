@@ -131,7 +131,7 @@ def bench(pad,tap,event,state,shot):
     lead.locator('[data-shot=who]').select_option(label='Emberbay #1 · M. Adams')
     expect(lead.locator('.shot-areas')).to_contain_text('2 of 2')
     tap(lead,'View player profile →')
-    expect(lead.locator('dialog')).to_contain_text('4 pts')
+    expect(lead.locator('dialog')).to_contain_text('4 points')
     tap(lead,'Close');tap(lead,'Reset filters')
     tap(lead,'Zones')
     assert lead.locator('.shot-map [data-area]').count()>=2
