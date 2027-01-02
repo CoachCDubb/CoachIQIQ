@@ -253,3 +253,42 @@ with sync_playwright() as pw:
     expect(c.locator('[data-do=mirror]')).to_have_count(0)
     assert c.evaluate('localStorage.station===localStorage.mirror')
     assert not errors,errors
+    # Real bundled entry, bridge stubs only. A wrong receipt must never
+    # authorize clearing a local final, even after a process restart.
+    d=pad(834,1112)
+    d.set_default_timeout(15000)
+    binding=dict(uid='coach43',program='school43',fixture='week1',team='Varsity',opponent='Summit Ridge',day='2027-09-03',site='Away',time='')
+    roster=[dict(name='J. Lake',number='7',id='d'*36)]
+    library=[dict(name='Inside zone',unit='Offense',version=1,set='Spread',code='Z',personnel='11',id='zone',folder='',concept='Zone')]
+    emit(d,'fieldStart',json.dumps(dict(binding=binding,players=roster,library=library)))
+    g(d,'Start')
+    d.uncheck('[name=kick]')
+    save(d)
+    g(d,'Run')
+    d.tap('[data-move=TD]')
+    d.fill('[name=runner]','7')
+    d.select_option('[name=gaPlay]','zone')
+    save(d)
+    g(d,'PAT good')
+    save(d)
+    g(d,'finish')
+    save(d)
+    d.reload()
+    expect(d.locator('.gd-board')).to_contain_text('FINAL')
+    g(d,'close')
+    result=read(d)
+    assert result['book']['log'][1]['credit']['runner']=='7@'+'d'*36
+    assert result['calls'][result['book']['log'][1]['call']]['name']=='Inside zone'
+    receipt=dict(binding,game=result['book']['id'])
+    emit(d,'fieldReceipt',json.dumps(dict(receipt,fixture='week2')))
+    expect(d.locator('[data-do=remove]')).to_have_count(0)
+    do(d,'export')
+    assert not set(d.evaluate('Object.keys(report)')).intersection({'binding','library','players','calls'})
+    shot(d,'Waiting')
+    emit(d,'fieldReceipt',json.dumps(receipt))
+    expect(d.locator('#field')).to_contain_text('Final saved to school')
+    expect(d.locator('[data-do=remove]')).to_be_visible()
+    assert read(d)['published']
+    shot(d,'School')
+    assert not errors,errors
+    print('PASS · school kickoff, player identity, playbook, final, restart, export privacy and scoped receipt')

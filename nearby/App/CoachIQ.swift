@@ -102,7 +102,10 @@ struct CoachIQ: App {
              }
              .onChange(of: awake) { UIApplication.shared.isIdleTimerDisabled = $0 }
              .onChange(of: controller.onCourt) { court in
-                 if !court { controller.retrySchool() }
+                 if !court {
+                    controller.retrySchool()
+                    controller.school?.evaluateJavaScript("window.dispatchEvent(new Event('fieldStatus'))",completionHandler:nil)
+                }
                  else { controller.event("wake") }
              }
              .onChange(of: phase) { state in
@@ -126,7 +129,7 @@ struct Program: UIViewRepresentable {
     let controller: Controller
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.applicationNameForUserAgent = "CoachSenseGameDay/35H CoachSenseCourt/36F CoachSenseBoard/37"
+        config.applicationNameForUserAgent = "CoachSenseGameDay/35H CoachSenseCourt/36F CoachSenseBoard/37 CoachSenseField/43"
         config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: "program")
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = controller
@@ -209,6 +212,7 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     private var store: StationStore { StationStore(directory: football ? directory.appendingPathComponent("Football", isDirectory: true) : directory) }
     private var courtReady = false
     private var pendingStart: String?
+    private var pendingField: String?
     func wake() {
         retrySchool()
         link?.resumeDiscovery()
@@ -268,6 +272,46 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                     reply(result,nil)
                 }
                 return
+            case "fieldStart":
+                guard security?.locked == false, let value = input["value"], value.utf8.count < 700000 else {
+                    reply(nil,"Unlock the iPad and check the team download."); return
+                }
+                selectWorkspace(2)
+                if courtReady { event("fieldStart",value) }
+                else { pendingField = value }
+            case "fieldStatus":
+                let field = StationStore(directory:directory.appendingPathComponent("Football",isDirectory:true))
+                guard security?.locked == false, let data = try? field.load(),
+                      let station = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+                      station["role"] as? String == "lead",
+                      let binding = station["binding"] as? [String:Any],
+                      let uid = input["uid"], let program = input["program"],
+                      binding["uid"] as? String == uid, binding["program"] as? String == program,
+                      let fixture = binding["fixture"] as? String else { reply("",nil); return }
+                reply(fixture,nil); return
+            case "fieldResume":
+                guard security?.locked == false else { reply(nil,"Unlock CoachSense."); return }
+                selectWorkspace(2)
+            case "fieldFinal":
+                guard football, courtReady, security?.locked == false,
+                      let data = try? store.load(),
+                      let station = try? JSONSerialization.jsonObject(with: data) as? [String:Any],
+                      station["role"] as? String == "lead", station["published"] as? Bool != true,
+                      let binding = station["binding"] as? [String:Any],
+                      let uid = input["uid"], let program = input["program"],
+                      binding["uid"] as? String == uid, binding["program"] as? String == program,
+                      let book = station["book"] as? [String:Any], book["final"] as? Bool == true else {
+                    reply("",nil); return
+                }
+                var result: [String:Any] = ["binding":binding,"book":book]
+                result["calls"] = station["calls"]
+                if let payload = try? JSONSerialization.data(withJSONObject:result) {
+                    reply(String(decoding:payload,as:UTF8.self),nil); return
+                }
+            case "fieldReceipt","fieldNotice":
+                if football, courtReady, let data = try? JSONSerialization.data(withJSONObject:input) {
+                    event(command,String(decoding:data,as:UTF8.self))
+                }
             case "start":
                 guard let value = input["value"], value.utf8.count < 700000 else { reply(nil,"Check the roster"); return }
                 selectWorkspace(1)
@@ -359,6 +403,10 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
             switch op {
             case "ready":
                 courtReady = true
+                if football, let value = pendingField {
+                    pendingField = nil
+                    event("fieldStart",value)
+                }
                 if !football, let value = pendingStart {
                     pendingStart = nil
                     event("schedule", value)
@@ -371,6 +419,9 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
                 reply(try store.recovery(),nil); return
             case "save":
                 if try store.write(Data(value.utf8)) == false { reply("single",nil); return }
+            case "fieldHome":
+                guard football, security?.locked == false else { reply(nil,"Unlock the app first."); return }
+                selectWorkspace(0)
             case "scheduleHome":
                 guard !football, security?.locked == false else { reply(nil,"Unlock the app first."); return }
                 selectWorkspace(0)

@@ -1,3 +1,4 @@
+import {schoolCopy,belongs,creditRoster,awaiting,schoolStatus} from './field-school.js';
 import {fieldBrief} from './field-huddle.js';
 import {fieldRooms,wire,linked,duties} from './field-rooms.js';
 import {seats,operator} from './field-book.js';
@@ -80,6 +81,8 @@ function status(){
  if(!copy)return 'Local football';
  if(conflict())return 'Review play · Devices';
  if(copy.pending)return 'Waiting for lead';
+ if(copy.published)return '✓ Saved to school';
+ if(awaiting(copy))return 'School save pending';
  if(lead())return rooms.status();
  if(checking)return 'Checking both iPads…';
  if(!paired||!fresh(last,15000))return 'Lead disconnected';
@@ -92,6 +95,7 @@ function note(){
  if(copy?.pending)return 'Play saved on this iPad. Wait for the lead before recording another.';
  if(lead()&&!rooms.ready()&&!message&&!copy.book.final)return verifiedCopy===copy.book?'Scorebook checked. You can finish on this iPad.':'Keep scoring here. Open Devices and reconnect before finishing.';
  if(copy&&!lead()&&!paired)return 'Entry paused. The lead can score. Open Devices to reconnect.';
+ if(copy?.binding&&!message)return schoolStatus(copy);
  if(copy&&!lead()&&!message)return 'iPad '+mySeat()+' · '+duties(copy.book,mySeat());
  return message;
 }
@@ -100,12 +104,23 @@ function openGame(){
  const staff=Object.fromEntries(seats.map(n=>[operator(n),{name:'iPad '+n,role:'Assistant coach'}]));
  const p={owner:'lead',name:'Local football',members:['lead',...Object.keys(staff)],staff};
  const {team,opponent,day,id}=copy.book;
- view=gridView({roster:lead()?localPlayers(copy.directory||''):[],uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{status,note,brief:fieldBrief},program:'local-football',
+ view=gridView({library:copy.library??null,calls:copy.calls||{},roster:copy.players??(lead()?localPlayers(copy.directory||''):[]),uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{status,note,brief:fieldBrief,school:!!copy.binding},program:'local-football',
   onClose(){view.close();view=null;draw();},
   save:change=>run(async()=>{
    message='';
    if(change.final&&verifiedCopy!==copy.book&&!rooms.ready())throw Error('Open Devices and check iPad '+rooms.missing().join(', ')+' before finishing.');
-   if(lead())await persist({...copy,book:update(copy.book,change)});
+   if(lead()){
+    if(copy.binding&&change.final)change={...change,log:creditRoster(change.log,copy.players)};
+    const next={...copy,book:update(copy.book,change)};
+    if(copy.binding){
+     const calls={...copy.calls};
+     if(change.link&&change.value)calls[change.link]=change.value;
+     next.calls=Object.fromEntries(next.book.log.filter(e=>e.call).map(e=>[e.call,calls[e.call]]));
+    }
+    await persist(next);
+    if(next.binding)view.setCalls(next.calls);
+    if(awaiting(next))native('sync').catch(()=>{});
+   }
    else{
     if(checking||!paired||!fresh(last,15000)||copy.pending)throw Error('Reconnect to the lead first.');
     await persist({...copy,pending:propose(copy.book,change,newId(),mySeat())});
@@ -123,7 +138,7 @@ function draw(){
  const title=b?esc(b.team)+' '+(s?.scores[0]??0)+' – '+(s?.scores[1]??0)+' '+esc(b.opponent):'Friday night';
  let html='<header><small>COACHSENSE &nbsp; / &nbsp; FOOTBALL</small><h1>'+title+'</h1>'+
   (s?'<p>'+(b.final?'Final':period(s.q)+' · '+esc(s.side?b.opponent:b.team)+' · '+(s.phase==='Play'?series(s)+' · '+spot(s.ball):s.phase))+'</p>':'')+
-  '<p>Local game · No school upload</p></header>';
+  '<p>'+(copy?.binding?'School game · '+esc(b.day):lead()||!copy?'Local game · No school upload':'Helper · The lead handles the final')+'</p></header>';
  if(blocked){
   html+='<section><h2>Check your saved game</h2>Unlock this iPad and try again. Your files have not been cleared.'+btn('retry','Try again');
   if(backup){
@@ -139,30 +154,35 @@ function draw(){
   html+='<div class="link-state'+(agreed?' ok':lead()&&!copy.shared?' local':'')+'"><strong>'+(lead()?'Lead':'iPad '+mySeat()+' · '+duties(b,mySeat()))+' · '+b.log.length+' plays saved here</strong><small>'+(lead()?'Revision '+b.version:current?'Last reply · '+age(last):'Local save')+'</small></div>';
   if(current)html+=btn('check','Check sync');
  }
+ if(copy?.binding)html+='<aside class="school43"><b>'+(copy.published?'School report ready':b.final?'Keep this copy until the school confirms':'Ready for offline scoring')+'</b><p>'+esc(b.team)+' · '+esc(b.day)+' · '+esc(copy.binding.site)+'</p>'+btn('program',copy.published?'Open Program for reports':'Open Program')+'</aside>';
+ if(awaiting(copy))html+=btn('sendFinal','Retry school save','go');
  if(single&&copy)html+=btn('mirror','Retry recovery copy');
  if(copy)html+=btn('open',b.final?'Open final report':b.log.length?'Resume game':'Start game','go');
  const directory='<details class="fb41-list"><summary>Our roster · '+localPlayers(copy?.directory||'').length+' names</summary><label>Load a two-column roster<input type="file" accept=".csv,.txt,.tsv" data-roster41></label><small role="alert"></small><label>Review or paste jersey numbers and names<textarea name="directory" rows="5" maxlength="24000" placeholder="7 Jordan Lane&#10;12 Morgan Hale">'+esc(rosterDraft??copy?.directory??'')+'</textarea></label><p>One player per line. Names stay on this lead iPad. Credits follow the number, including earlier plays.</p></details>';
- if(lead()&&!b.final)html+='<form id="names">'+directory+'<button>Save roster</button></form>';
+ if(lead()&&!copy.binding&&!b.final)html+='<form id="names">'+directory+'<button>Save roster</button></form>';
  if(!copy&&!waiting&&!connected){
-  html+='<h2>Lead iPad</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label>'+directory+'<button class="go">Start local game</button></form>';
+  html+='<h2>School game</h2><p>Open Program → Football → Schedule and tap Start on iPad to bring your roster and playbook.</p>'+btn('program','Open Program')+'<h2>Local game only</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label>'+directory+'<button class="go">Start local game</button></form>';
  }
  if(conflict()){
   const e=copy.pending.play;
   html+='<h2>Waiting play</h2><p>'+esc(e.type+' '+(e.yards!=null?e.yards+' yd':e.spot?spot(e.spot):'')+' '+(e.note||''))+'</p><p>Compare Drives on the lead. If missing, have the lead correct the log before dismissing this request.</p>'+btn('resolve','I checked with the lead');
  }
- html+='</section><section><h2>'+(lead()?'Pair iPads':'Assistant iPad')+'</h2><p>Turn on Wi-Fi and Bluetooth. Allow Local Network on both. No internet or hotspot required.</p>';
+ html+='</section>';
+ if(!b?.final||!lead()||rooms.active()||linked(copy).length){
+ html+='<section><h2>'+(lead()?'Pair iPads':'Assistant iPad')+'</h2><p>Turn on Wi-Fi and Bluetooth. Allow Local Network on both. No internet or hotspot required.</p>';
  if(lead())html+=rooms.cards(btn,esc);
  else if(proof)html+='<h3>Compare on both screens</h3><output>'+esc(proof)+'</output>Wait for the lead to approve.'+btn('stop','Cancel');
  else if(paired)html+='<p>Keep the app open during play.</p>'+btn('stop','Disconnect');
  else if(waiting)html+='Looking for the lead…'+btn('stop','Cancel pairing');
  else html+=join;
  html+='</section>';
+ }
  if(lead()&&!rooms.ready()&&!rooms.active()&&!copy.book.final&&copy.book.log.length&&verifiedCopy!==copy.book){
   html+='<section><details><summary>Assistant unavailable at the final whistle?</summary><p>Check Drives and the score against the official book. Enter any missing plays once. Unsent assistant plays will stay on that iPad.</p>'+btn('verified','I checked every play and the score')+'</details></section>';
  }
  if(copy){
   html+='<section><h2>Game file</h2>Export to approved storage before clearing. The file contains play details and notes.'+btn('export','Export game file');
-  if(!copy.pending&&(!lead()||b.final||!b.log.length))html+=confirming?'<p>Delete this local copy? This cannot be undone.</p>'+btn('clear','Delete this copy')+btn('cancel','Cancel'):btn('remove','Clear local copy');
+  if(!awaiting(copy)&&!copy.pending&&(!lead()||b.final||!b.log.length))html+=confirming?'<p>Delete this local copy? This cannot be undone.</p>'+btn('clear','Delete this copy')+btn('cancel','Cancel'):btn('remove','Clear local copy');
   html+='</section>';
  }
  root.innerHTML=html;
@@ -232,6 +252,8 @@ root.onclick=e=>{
  if(!action)return;
  run(async()=>{
   message='';
+  if(action==='program')await native('fieldHome');
+  if(action==='sendFinal'&&awaiting(copy)){message='Checking school save. Open the same program online.';await native('sync');}
   if(action==='check'){checking=true;await checkLink(true);}
   if(action==='verified'&&lead()&&!rooms.active()&&!rooms.ready()){verifiedCopy=copy.book;return openGame();}
   if(action==='retry')return boot();
@@ -250,9 +272,9 @@ root.onclick=e=>{
    if(choice[1]==='stop')await rooms.close(n);
   }
   if(action==='stop')await stop();
-  if(action==='export'){const {directory,...file}=copy;await native('export',encode(file));}
+  if(action==='export'){const {directory,binding,players,library,calls,published,...file}=copy;await native('export',encode(file));}
   if(action==='resolve'&&conflict())await persist({...copy,pending:null});
-  if(action==='clear'&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);rosterDraft=null;}
+  if(action==='clear'&&!awaiting(copy)&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);rosterDraft=null;}
   confirming=action==='remove';
   draw();
  });
@@ -261,6 +283,22 @@ window.receive=(type,value)=>run(async()=>{
  if(blocked){
   if(type==='wake'&&!backup)await boot();
   return;
+ }
+ if(type==='fieldStart'){
+  const packet=JSON.parse(value);
+  if(copy||waiting||connected){
+   if(belongs(copy,packet.binding)){message='';openGame();draw();return;}
+   throw Error('Another game is on this iPad. Finish it and clear its copy in Devices before downloading a new game.');
+  }
+  await persist(schoolCopy(packet,newId()));
+  message='';return openGame();
+ }
+ if(type==='fieldReceipt'||type==='fieldNotice'){
+  const result=JSON.parse(value);
+  if(!awaiting(copy)||!belongs(copy,result)||copy.book.id!==result.game)return;
+  if(type==='fieldReceipt'){await persist({...copy,published:true});message='';}
+  else message=result.message;
+  draw();return;
  }
  if(lead()){
   if(type==='wake'){await checkLink(true);draw();return;}

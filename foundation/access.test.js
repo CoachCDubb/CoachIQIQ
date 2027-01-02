@@ -931,3 +931,65 @@ test('GameDay grants one scorer at a time, blocks stale saves and locks the fina
  clean.delete(board(a));clean.delete(calls(a));clean.delete(game);
  await assertSucceeds(clean.commit());
 });
+
+test('football season · scheduled handoff, offline finals, private calls and safe retries',async t=>{
+ const {prepareField,publishField}=await import('./grid-transfer.js');
+ const {schoolCopy,creditRoster}=await import('../nearby/Web/field-school.js');
+ const {update,readCopy,protocol}=await import('../nearby/Web/field-book.js');
+ const {trackedFinal,metrics}=await import('./grid-analysis.js');
+ const env=await initializeTestEnvironment({projectId:'demo-coachiq',firestore:{rules:readFileSync('firestore.rules','utf8')}});
+ t.after(()=>env.cleanup());
+ const school=uid=>doc(env.authenticatedContext(uid,{email_verified:true}).firestore(),'programs','season43');
+ const uid='owner43',ref=school(uid),helper=school('viewer43'),team='Varsity';
+ const stamp={by:uid,at:serverTimestamp()};
+ await setDoc(ref,{name:'Harbor Point',teams:[team],owner:uid,members:[uid],sport:'football',ruleset:'High school'});
+ await updateDoc(ref,{members:[uid,'viewer43'],staff:{viewer43:{role:'Read only'}}});
+ const player={id:crypto.randomUUID(),name:'Morgan Hale',number:'7'};
+ await setDoc(doc(ref,'footballRosters','team-Varsity'),{team,version:1,players:[player],...stamp});
+ const season=[];
+ for(let week=1;week<=12;week++){
+  const id='week'+week,match=doc(ref,'games',id),live=doc(ref,'footballLive',id),calls=doc(ref,'footballCalls',id);
+  const game={team,opponent:'Summit '+week,day:new Date(Date.UTC(2027,7,27+7*week)).toISOString().slice(0,10),site:week%2?'Home':'Away',us:null,them:null};
+  await setDoc(match,{...game,...stamp});
+  const packet=await prepareField(ref,uid,{id,...game});
+  assert.equal(packet.players[0].id,player.id);
+  const copy=schoolCopy(packet,crypto.randomUUID().replaceAll('-',''));
+  const log=[{type:'Start',side:0,spot:25}];
+  for(let q=1;q<=4;q++){
+   if(q>1)log.push({type:'Period',reset:q===3,side:0});
+   if(q===3)log.push({type:'Kickoff',spot:25});
+   for(let drive=0;drive<4;drive++){
+    const call=crypto.randomUUID();
+    copy.calls[call]={id:'',version:0,unit:drive%2?'Defense':'Offense',name:'',code:'',concept:'',set:'Spread',personnel:'11',folder:''};
+    log.push({type:'Run',yards:4,credit:{runner:'7'},call},{type:'Incomplete'},{type:'Complete',yards:8},{type:'Run',yards:20},
+     {type:'Complete',yards:43},{type:drive%2===week%2?'PAT good':'PAT missed'},{type:'Kickoff',spot:25});
+   }
+  }
+  copy.book=update(copy.book,{...copy.book,log:creditRoster(log,copy.players),final:true});
+  const restored=readCopy(JSON.stringify({...copy,format:protocol}));
+  if(week===1){
+   await assert.rejects(publishField(ref,uid,restored,()=>false));
+   await assert.rejects(publishField(helper,'viewer43',restored));
+   await updateDoc(match,{...stamp,site:'Neutral'});
+   await assert.rejects(publishField(ref,uid,restored),/matchup changed/);
+   await updateDoc(match,{...stamp,site:game.site});
+   assert.equal((await getDoc(live)).exists(),false);
+  }
+  await publishField(ref,uid,restored);
+  await publishField(ref,uid,restored);
+  const final=(await getDoc(match)).data(),board=(await getDoc(live)).data(),entries=(await getDoc(calls)).data().entries;
+  assert.deepEqual([final.us,final.them],week%2?[48,56]:[56,48]);
+  assert.equal(board.version,1);
+  assert.equal(board.plays[1].credit.runner,'7@'+player.id);
+  assert.equal(board.plays[8].credit.runner,'7');
+  assert.equal(Object.keys(entries).length,16);
+  season.push(...trackedFinal({id,...final},board,entries));
+  if(week===1){
+   await assertFails(getDoc(doc(helper,'footballCalls',id)));
+   restored.book.log[1].note='Different play log';
+   await assert.rejects(publishField(ref,uid,restored),/Nothing was replaced/);
+  }
+ }
+ assert.equal(metrics(season).n,960);
+ assert.equal(season.filter(r=>r.call).length,192);
+});

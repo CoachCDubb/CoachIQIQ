@@ -22,7 +22,8 @@ struct BenchGuide: View {
                         }
                     }
                 }
-                Section("Local football") {
+                Section("Football") {
+                    Text("School game? Open Program → Football → Schedule → Start on iPad as head coach while online. Resume in Football. Lock the final and reconnect with the same program open. Wait for Final saved to school before clearing.")
                     Text("Start a local Football game on the lead. In Devices, pair each helper separately with its own code. Check the comparison numbers. Use Staff to assign offense, defense and special teams. Unassigned iPads can follow Coach. After a restart, pair using the original iPad number.")
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
