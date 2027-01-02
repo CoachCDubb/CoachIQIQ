@@ -349,6 +349,8 @@ with sync_playwright() as pw:
     partner.tap('.fb-tabs [data-id=Schedule]')
     for tablet in (football,partner):
         tablet.locator('.fb-game').filter(has_text='Silver Bay').locator('[data-act=fb-live]').tap()
+    expect(football.locator('[data-g=home45]')).to_be_visible()
+    expect(football).to_have_title('CoachSense · Football')
     football.tap('[data-g=Start]')
     grid=football.locator('.gd-sheet')
     grid.locator('summary').tap()
@@ -382,6 +384,29 @@ with sync_playwright() as pw:
     grid.locator('form button.gd-main').tap()
     expect(partner.locator('.gd-board')).to_contain_text('Own 35')
     expect(partner.locator('[data-g=Run]')).to_have_count(0)
+    expect(partner.locator('[data-fast]')).to_have_count(0)
+    # Drag a four-yard run on the website and verify the actual Firestore
+    # listener on the other coach's page before undoing it for the next series.
+    source=football.locator('[data-fast=Run]')
+    target=football.locator('[data-spot]')
+    expect(grid).to_have_count(0)
+    expect(football.locator('.gd-score')).to_contain_text('Own 35')
+    expect(football.locator('.gd-bar')).to_contain_text('Synced')
+    # Wait for the local transaction to settle too. Its final render can
+    # replace the source node after the partner sees the write.
+    source.hover()
+    football.mouse.down()
+    x,y=target.evaluate('''el=>{
+        const r=el.getBoundingClientRect();
+        return [r.left+r.width*.45,r.top+r.height*.65];
+    }''')
+    football.mouse.move(x,y,steps=5)
+    expect(football.locator('.bubble45')).to_contain_text('Own 39')
+    football.mouse.up()
+    expect(partner.locator('.gd-score')).to_contain_text('Own 39')
+    football.tap('[data-g=undo45]')
+    grid.locator('form button.gd-main').tap()
+    expect(partner.locator('.gd-score')).to_contain_text('Own 35')
     partner.context.set_offline(True)
     expect(partner.locator('.gd-bar')).to_contain_text('Offline')
     football.tap('[data-g=Punt]')
@@ -1309,7 +1334,7 @@ with sync_playwright() as pw:
     expect(checks.get_by_text('Run checks',exact=True)).to_be_enabled(timeout=15000)
     expect(checks.locator('article',has_text='Server access')).to_contain_text('Passed')
     expect(checks.locator('article',has_text='Local saving')).to_contain_text('Passed')
-    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 44')
+    expect(checks.locator('.release-status')).to_contain_text('Hosting · PILOT 45')
     expect(checks.locator('article',has_text='Offline files')).to_contain_text('Passed')
     with page.expect_popup() as popup:
         checks.get_by_text('Open two-iPad gym check',exact=False).tap()
@@ -1329,7 +1354,7 @@ with sync_playwright() as pw:
     inputs=guide.locator('#pair input')
     def sample_stamp(seconds,revision,browser='a',board='c',display='d'):
         time=guide.evaluate('(s)=>new Date(Date.now()-s*1000).toISOString()',seconds)
-        text=f'CoachIQ · Device check\n{time}\nPILOT 44\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
+        text=f'CoachIQ · Device check\n{time}\nPILOT 45\nPlan 2 · Revision {revision}\nPending entries · 0\nNetwork · Online\nLocal saving · Passed\nServer · Server confirmed · 12:01'
         text+=f'\nBoard · {board*32}\nBrowser · {browser*32}\nDisplay · {display*32}'
         return dict(name='CoachIQ-station.txt',mimeType='text/plain',buffer=text.encode())
     inputs.first.set_input_files(sample_stamp(10,12))

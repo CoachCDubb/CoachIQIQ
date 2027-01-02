@@ -34,7 +34,7 @@ export function finalsView(ref,team,finals,access,viewRoster){
   const directory=await roster;
   if(generation!==current)return;
   const players=directory?.team===team&&Array.isArray(directory.players)?directory.players.filter(p=>typeof p?.name==='string'&&typeof p.id==='string'):[];
-  const notes=[!finals.length?'Complete a game in GameDay to see your team report.':null,
+  const notes=[!finals.length?'Finish a tracked football game to see your team report.':null,
    manual?manual+' score-only finals excluded.':null,
    failed?failed+' finals unavailable or inconsistent. Check the scores and refresh.':null,
    missing?'Some play links could not be loaded. Refresh to retry.':null];

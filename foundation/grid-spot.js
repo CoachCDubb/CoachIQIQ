@@ -7,10 +7,12 @@ export function destination(half,number){
  if(!/^\d{1,2}$/.test(number)||+number>50)throw Error('Type a yard line from 0 to 50.');
  return half==='opp'?100-Number(number):Number(number);
 }
-export function spotPreview(s,end){
- const gain=end-s.ball;
- const next=end===100?'Touchdown':end===0?'Safety':end>=s.line?series({down:1,line:Math.min(100,end+10),ball:end}):
+export function resultAt(s,end){
+ return end===100?'Touchdown':end===0?'Safety':end>=s.line?series({down:1,line:Math.min(100,end+10),ball:end}):
   s.down===4?'Turnover on downs · '+spot(100-end):series({...s,down:s.down+1,ball:end});
+}
+export function spotPreview(s,end){
+ const gain=end-s.ball,next=resultAt(s,end);
  return (gain>0?'+':'')+gain+' yd · '+next;
 }
 export const spotInput='<div class="gd-place"><div class="gd-row"><button type="button" data-half="own">Own</button><button type="button" data-half="opp">Opponent</button>'+

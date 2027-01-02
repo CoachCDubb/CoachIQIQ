@@ -157,7 +157,7 @@ def bench(pad,tap,event,state,shot):
         event(a,str(n)+'.connected')
     deliver()
     expect(a.locator('header')).to_contain_text('Synced · 8 iPads')
-    tap(a,'Game options');tap(a,'iPads & assignments')
+    tap(a,'Add iPads')
     a.get_by_label('Allow photos on iPad 5').check()
     a.locator('dialog summary').tap()
     a.get_by_label('Turnovers',exact=True).select_option('7')

@@ -73,7 +73,7 @@ export function analysisView({title,access,onClose,host=null}){
   const situation=Object.fromEntries(Object.entries(cuts).map(([k,[v]])=>[k,v]));
   const chips=filters.map((f,i)=>btn('drop'+i,dim[f.key]+' · '+f.label+' ×',true)).join('');
   const recordCount=new Set(rows.map(r=>r.game.id)).size;
-  const subhead=modal?'GameDay':ui.page!=='compare'?'Team analytics':recordCount+' tracked '+(recordCount===1?'game':'games');
+  const subhead=modal?'Football':ui.page!=='compare'?'Team analytics':recordCount+' tracked '+(recordCount===1?'game':'games');
   const comp=groups.slice(0,root.classList.contains('ga-printing')?groups.length:more).map(({m:g,label},i)=>{
    const pct=percent(g.won,g.n);
    return `<button class="ga-bar" data-ga="group${i}"><div><strong>${esc(label)}</strong>

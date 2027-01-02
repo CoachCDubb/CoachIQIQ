@@ -90,7 +90,7 @@ export function footballOffice({db,uid,dialog,edit,select,field,btn,safe}){
   async function change(callback){
    await runTransaction(db,async tx=>{
     const target=doc(ref,'games',id),snap=await tx.get(target);
-    if(act!=='fb-remove'&&(await tx.get(doc(ref,'footballLive',id))).exists())throw Error('This game has play tracking. Open GameDay to review or finish it.');
+    if(act!=='fb-remove'&&(await tx.get(doc(ref,'footballLive',id))).exists())throw Error('This game has play tracking. Open football scoring to review or finish it.');
     current();
     if(!snap.exists()||!snap.data().at?.isEqual(g.at))throw Error('This game changed. Reopen the schedule.');
     callback(tx,target);

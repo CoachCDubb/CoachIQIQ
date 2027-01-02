@@ -70,16 +70,18 @@ with sync_playwright() as pw:
     a.fill('[name=opponent]','Silver Bay')
     shot(a,'Setup')
     a.tap('#new button')
-    g(a,'Start')
-    a.tap('.gd-sheet summary')
-    a.select_option('[name=crew1]','assistant')
-    save(a)
-    g(a,'close')
+    g(a,'close45')
     do(a,'host')
     b.fill('[name=pin]','123456789')
     b.tap('#join button')
     connect()
-    do(a,'open')
+    do(a,'return45')
+    g(a,'Start')
+    expect(a.locator('[name=crew1]')).to_be_visible()
+    a.select_option('[name=crew1]','assistant')
+    save(a)
+    relay()
+    assert read(a)['book']==read(b)['book']
     play(a,'Kickoff')
     play(a,'Run','[data-end="30"]')
     play(a,'Complete','[data-move=TD]')
@@ -302,4 +304,7 @@ with sync_playwright() as pw:
     assert not errors,errors
     from check44 import football
     football(pad(834,1112),shot)
+    assert not errors,errors
+    from staff45 import pilot
+    pilot(pad,shot)
     assert not errors,errors
