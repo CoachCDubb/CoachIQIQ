@@ -1,5 +1,5 @@
 import {prepareField,fieldPublisher} from './grid-transfer.js';
-import {nativeScoring,launchLabels} from './court-launch.js';
+import {nativeScoring,launchLabels,nativeMatch} from './court-launch.js';
 import {publicGoals} from './objectives.js';
 import {faceReader} from './faces.js';
 import {openFootball} from './grid-store.js';
@@ -428,28 +428,26 @@ function workspace(user){
   const programId=active.id;
   function primary(g){
    const p=active?.data();
-   return g&&active?.id===programId&&p?.members.includes(uid)&&sportOf(p)==='basketball'&&gameAction(g,allowed(p,uid,'results'));
+   if(!g||active?.id!==programId||!p?.members.includes(uid))return null;
+   const football=p.sport==='football';
+   if(football!==footballSearch)return null;
+   const native=football?fieldApp:nativeScoring();
+   if(native&&p.owner===uid&&allowed(p,uid,'results')){
+    const action=nativeMatch(g,football?'football':'basketball',fieldFixture);
+    if(action)return action;
+   }
+   return football?[g.us==null?'GameDay':'Game report','fb-live']:gameAction(g,allowed(p,uid,'results'));
   }
   findPanel=finder(active.data().name,()=>games,today(),showGame,links,(act,id)=>{
    if(active?.id===programId&&links().some(([,a,k])=>a===act&&k===id))perform({act,id});
   },g=>{
-   if(footballSearch){
-    const label=g.us==null?'GameDay':'Game report';
-    return {label,run(){
-     const p=active?.data();
-     if(active?.id!==programId||p?.sport!=='football'||!p.members.includes(uid))return;
-     const next=games.find(row=>row.id===g.id);
-     if(!next||['team','opponent','day','time','us','them'].some(k=>next[k]!==g[k]))return showGame(g.id);
-     perform({act:'fb-live',id:g.id});
-    }};
-   }
    const item=primary(g);
    if(!item)return null;
    const [label,act]=item;
    return {label,run(){
     const latest=games.find(row=>row.id===g.id);
     const next=primary(latest);
-    if(next&&next[0]===label&&next[1]===act&&latest.team===g.team&&latest.opponent===g.opponent&&latest.day===g.day&&latest.time===g.time)return perform({act,id:g.id});
+    if(next&&next[0]===label&&next[1]===act&&latest.team===g.team&&latest.opponent===g.opponent&&latest.day===g.day&&latest.time===g.time&&latest.site===g.site)return act==='show-game'?showGame(g.id):perform({act,id:g.id});
     if(active?.id===programId&&latest)showGame(g.id);
    }};
   });

@@ -300,3 +300,6 @@ with sync_playwright() as pw:
     emit(d,'fieldReceipt',json.dumps(receipt))
     assert not read(d)['published']
     assert not errors,errors
+    from check44 import football
+    football(pad(834,1112),shot)
+    assert not errors,errors

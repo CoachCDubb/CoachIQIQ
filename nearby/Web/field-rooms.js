@@ -89,7 +89,9 @@ export function fieldRooms({current,persist,channel,draw}){
   }
  }
  function cards(btn,esc){
-  const shown=list(),next=seats.find(n=>!shown.includes(n));
+  const shown=list();
+  const available=seats.filter(n=>!shown.includes(n));
+  const next=available.find(n=>current().book.crew.includes(operator(n)))||available[0];
   const cards=shown.map(n=>{
    const r=rooms.get(n);
    const text=r?.proof?'Compare both screens':r?.code?'Enter this code on the helper':r?.review?'Waiting play · compare both logs':synced(n)?'Synced · '+age(r.at):r?.online?'Syncing…':r?'Reconnecting…':'Disconnected';
@@ -99,7 +101,9 @@ export function fieldRooms({current,persist,channel,draw}){
     (r?.proof?btn(key,'Numbers match','go'):'')+
     (r?btn('stop'+n,r.online?'Disconnect':'Cancel pairing'):btn('host'+n,'Pair iPad '+n,'go'))+'</div>';
   }).join('');
-  return cards+(next?btn(next===2?'host':'host'+next,next===2?'Pair iPads':'Pair iPad '+next,'go'):'')+
+  const other=available.filter(n=>n!==next);
+  const choose=other.length?'<details><summary>Pair a different iPad</summary>'+other.map(n=>btn('host'+n,'Pair iPad '+n+' · '+duties(current().book,n))).join('')+'</details>':'';
+  return cards+(next?btn(next===2?'host':'host'+next,next===2?'Pair iPads':'Pair iPad '+next,'go'):'')+choose+
    '<p>Open Staff to assign units. Each code is for one iPad. After restarting, pair each helper to its original number.</p>';
  }
  return {receive,check,broadcast,ready,missing,status,cards,host,close,

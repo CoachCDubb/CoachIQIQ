@@ -69,7 +69,9 @@ def exercise(pad, read, shot):
     expect(pads[3].locator('.brief42').last).to_contain_text('Opponent')
     shot(pads[3], 'Coordinator')
     tap(3, 'Track')
+    tap(1, 'check44')
     emit(1, '8.lost')
+    expect(lead.locator('.check44')).to_contain_text('Check iPad 8')
     emit(8, 'lost')
     play(3, 'Incomplete')
     assert read(pads[8])['book'] != read(lead)['book']
@@ -77,6 +79,8 @@ def exercise(pad, read, shot):
     emit(1, '8.connected')
     emit(8, 'connected')
     relay()
+    expect(lead.locator('.check44')).to_contain_text('8 iPads synced')
+    tap(1, 'cancel')
     for p in pads.values():
         assert read(p)['book'] == read(lead)['book']
     expect(lead.locator('.gd-bar')).to_contain_text('8 iPads synced')

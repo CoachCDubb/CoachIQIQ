@@ -38,3 +38,12 @@ body{background:#edf3f9;color:#102941}
 #field .school43{background:linear-gradient(115deg,#092238,#13475b);border-radius:16px;color:#9af5d8;padding:18px;margin:12px 0}
 #field .school43 p{margin:5px 0;color:#fff}
 #field .school43 button{margin:12px 0 0;border:0;background:#85f4d6;color:#07283a;font-weight:800}
+#field section:has(#new) .school43{margin:0 0 20px}
+#field section:has(#new) .school43 b{font-size:22px}
+#field #new,#field #join{display:grid;align-items:end;gap:0 14px}
+#field #join button{background:#092238;color:white}
+@media(min-width:720px){
+ #field #new{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #field #new :is(details,button){grid-column:1/-1}
+ #field #join{grid-template-columns:3fr 2fr}
+}

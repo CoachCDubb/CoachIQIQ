@@ -270,4 +270,7 @@ with sync_playwright() as pw:
     rehearse(pad,tap,event,state,shot)
     assert not errors,errors
     print('PASS · 2 offline pages · 20 jerseys · dropped acknowledgment · restart · duplicate protection · final')
+    from check44 import basketball
+    basketball(pad(768,1024),tap,shot)
+    assert not errors,errors
     browser.close()

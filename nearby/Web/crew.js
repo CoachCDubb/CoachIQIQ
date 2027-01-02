@@ -24,6 +24,15 @@ export function assign(g,crew){
 }
 export function confirmations(g,peers,now=Date.now()){
  const rows=seats(g).map(n=>peers.get(n));
- if(!rows.length||rows.some(p=>!p?.online||now<p.at||now-p.at>=18000||p.ack?.game!==g.id||p.ack.rev!==g.rev))return null;
+ if(!rows.length||rows.some(p=>!p?.online||!Number.isFinite(p.at)||now<p.at||now-p.at>=18000||p.ack?.game!==g.id||p.ack.rev!==g.rev))return null;
  return {game:g.id,rev:g.rev,pending:rows.reduce((sum,p)=>sum+p.ack.pending,0),ready:rows.every(p=>p.ack.ready===true)};
+}
+
+// Use identical freshness and game checks in the header and the device list.
+export function seatStatus(g,p,now=Date.now()){
+ if(!p?.online)return p?.proof?'Compare numbers':p?.code&&!p.at?'Waiting to join':'Disconnected';
+ if(!Number.isFinite(p.at)||p.at>now||now-p.at>=18000)return 'No recent reply';
+ if(p.ack?.game!==g.id||p.ack.rev!==g.rev)return 'Syncing';
+ if(p.ack.pending!==0)return p.ack.pending>0?p.ack.pending+' waiting':'Checking plays';
+ return p.ack.ready?'Ready for final':'Synced';
 }
