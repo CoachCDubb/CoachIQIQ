@@ -389,12 +389,18 @@ with sync_playwright() as pw:
     # listener on the other coach's page before undoing it for the next series.
     source=football.locator('[data-fast=Run]')
     target=football.locator('[data-spot]')
-    source.scroll_into_view_if_needed()
-    key=source.bounding_box()
-    turf=target.bounding_box()
-    football.mouse.move(key['x']+key['width']/2,key['y']+20)
+    expect(grid).to_have_count(0)
+    expect(football.locator('.gd-score')).to_contain_text('Own 35')
+    expect(football.locator('.gd-bar')).to_contain_text('Synced')
+    # Wait for the local transaction to settle too. Its final render can
+    # replace the source node after the partner sees the write.
+    source.hover()
     football.mouse.down()
-    football.mouse.move(turf['x']+turf['width']*.45,turf['y']+85,steps=5)
+    x,y=target.evaluate('''el=>{
+        const r=el.getBoundingClientRect();
+        return [r.left+r.width*.45,r.top+r.height*.65];
+    }''')
+    football.mouse.move(x,y,steps=5)
     expect(football.locator('.bubble45')).to_contain_text('Own 39')
     football.mouse.up()
     expect(partner.locator('.gd-score')).to_contain_text('Own 39')
