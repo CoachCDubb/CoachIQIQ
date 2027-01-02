@@ -16,3 +16,5 @@ The website receives the locked final. Nearby iPads see live updates during the 
 ## Automated checks
 
 The Firestore suite in foundation/access.test.js exercises 12 fixtures, four quarters each, 960 scrimmage snaps, 192 private call links, duplicate deliveries and a schedule conflict. The bundled offline suite in nearby/Tests/friday.py covers the on-device handoff, play selection, storage, scoped receipts and separate eight-page crew rehearsal. Browser tests substitute the Swift transport. Physical iPads still need the field check above.
+
+On the same lead iPad you can also download the next game after confirmation. Compare the prior final with the helpers and confirm **Start the new game**. If a schedule conflict cannot be reconciled, export the waiting final, check the file, then use **School record conflict** to keep the local copy without sending. This never replaces the school result.

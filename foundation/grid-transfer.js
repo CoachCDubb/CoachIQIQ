@@ -75,7 +75,7 @@ export function fieldPublisher(uid,active,bridge){
    try{
     await publishField(ref,uid,payload,()=>!closed&&active()?.id===ref.id);
    }catch(e){
-    if(!closed)await bridge('fieldNotice',{...receipt,message:e.code?'Check your connection, school access and published rules.':e.message});
+    if(!closed)await bridge('fieldNotice',{...receipt,review:[change,conflict].includes(e.message)?'yes':'no',message:e.code?'Check your connection, school access and published rules.':e.message});
     return;
    }
    if(!closed)await bridge('fieldReceipt',receipt);

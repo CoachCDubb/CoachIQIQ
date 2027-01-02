@@ -13,6 +13,7 @@ const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toStr
 const root=document.querySelector('#field');
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let copy,view,backup,blocked=true,single=false,chain=Promise.resolve(),message='',confirming=false;
+let replacement=null,reviewGame='',exportedGame='';
 let proof='',connected=false,paired=false,last=0,waiting=false;
 const lead=()=>copy?.role==='lead';
 let checking=false,verifiedCopy=null,rosterDraft=null;
@@ -154,6 +155,10 @@ function draw(){
   html+='<div class="link-state'+(agreed?' ok':lead()&&!copy.shared?' local':'')+'"><strong>'+(lead()?'Lead':'iPad '+mySeat()+' · '+duties(b,mySeat()))+' · '+b.log.length+' plays saved here</strong><small>'+(lead()?'Revision '+b.version:current?'Last reply · '+age(last):'Local save')+'</small></div>';
   if(current)html+=btn('check','Check sync');
  }
+ if(replacement){
+  const g=replacement.binding;
+  html+='<aside class="school43"><b>Start '+esc(g.team)+' vs '+esc(g.opponent)+'?</b><p>'+esc(g.day)+' · This replaces the iPad copy above. Its final is saved at school. Check that every helper has the final before switching.</p>'+btn('nextGame','Start the new game')+btn('keepGame','Keep this game')+'</aside>';
+ }
  if(copy?.binding)html+='<aside class="school43"><b>'+(copy.published?'School report ready':b.final?'Keep this copy until the school confirms':'Ready for offline scoring')+'</b><p>'+esc(b.team)+' · '+esc(b.day)+' · '+esc(copy.binding.site)+'</p>'+btn('program',copy.published?'Open Program for reports':'Open Program')+'</aside>';
  if(awaiting(copy))html+=btn('sendFinal','Retry school save','go');
  if(single&&copy)html+=btn('mirror','Retry recovery copy');
@@ -182,6 +187,10 @@ function draw(){
  }
  if(copy){
   html+='<section><h2>Game file</h2>Export to approved storage before clearing. The file contains play details and notes.'+btn('export','Export game file');
+  if(awaiting(copy)&&reviewGame===b.id){
+   html+='<details><summary>School record conflict</summary><p>Check the school score and log. If you need to keep the other result, export this game first and verify the file in approved storage.</p>'+
+    (exportedGame===b.id?btn('keepLocal','I verified my export · stop sending this final'):'')+'</details>';
+  }
   if(!awaiting(copy)&&!copy.pending&&(!lead()||b.final||!b.log.length))html+=confirming?'<p>Delete this local copy? This cannot be undone.</p>'+btn('clear','Delete this copy')+btn('cancel','Cancel'):btn('remove','Clear local copy');
   html+='</section>';
  }
@@ -252,6 +261,18 @@ root.onclick=e=>{
  if(!action)return;
  run(async()=>{
   message='';
+  if(action==='keepGame')replacement=null;
+  if(action==='nextGame'&&replacement&&copy?.published){
+   await stop();
+   await persist(replacement);
+   replacement=null;rosterDraft=null;return openGame();
+  }
+  if(action==='keepLocal'&&awaiting(copy)&&reviewGame===copy.book.id&&exportedGame===reviewGame){
+   // Explicit conflict resolution retains the final and never edits the school.
+   const {binding,players,library,calls,published,...local}=copy;
+   await persist(local);
+   message='Kept on this iPad only. The school record was not changed.';
+  }
   if(action==='program')await native('fieldHome');
   if(action==='sendFinal'&&awaiting(copy)){message='Checking school save. Open the same program online.';await native('sync');}
   if(action==='check'){checking=true;await checkLink(true);}
@@ -272,9 +293,9 @@ root.onclick=e=>{
    if(choice[1]==='stop')await rooms.close(n);
   }
   if(action==='stop')await stop();
-  if(action==='export'){const {directory,binding,players,library,calls,published,...file}=copy;await native('export',encode(file));}
+  if(action==='export'){const {directory,binding,players,library,calls,published,...file}=copy;await native('export',encode(file));exportedGame=copy.book.id;}
   if(action==='resolve'&&conflict())await persist({...copy,pending:null});
-  if(action==='clear'&&!awaiting(copy)&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);rosterDraft=null;}
+  if(action==='clear'&&!awaiting(copy)&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);rosterDraft=replacement=null;}
   confirming=action==='remove';
   draw();
  });
@@ -286,6 +307,11 @@ window.receive=(type,value)=>run(async()=>{
  }
  if(type==='fieldStart'){
   const packet=JSON.parse(value);
+  if(copy?.published&&copy.binding?.uid===packet.binding.uid&&copy.binding.program===packet.binding.program&&!belongs(copy,packet.binding)){
+   replacement=schoolCopy(packet,newId());
+   view?.close();view=null;message='';draw();return;
+  }
+  replacement=null;
   if(copy||waiting||connected){
    if(belongs(copy,packet.binding)){message='';openGame();draw();return;}
    throw Error('Another game is on this iPad. Finish it and clear its copy in Devices before downloading a new game.');
@@ -297,7 +323,7 @@ window.receive=(type,value)=>run(async()=>{
   const result=JSON.parse(value);
   if(!awaiting(copy)||!belongs(copy,result)||copy.book.id!==result.game)return;
   if(type==='fieldReceipt'){await persist({...copy,published:true});message='';}
-  else message=result.message;
+  else {reviewGame=result.review==='yes'?result.game:'';message=result.message;}
   draw();return;
  }
  if(lead()){

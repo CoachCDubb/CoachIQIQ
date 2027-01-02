@@ -292,3 +292,11 @@ with sync_playwright() as pw:
     shot(d,'School')
     assert not errors,errors
     print('PASS · school kickoff, player identity, playbook, final, restart, export privacy and scoped receipt')
+    upcoming=dict(binding,fixture='week2',opponent='North Bay',day='2027-09-10')
+    emit(d,'fieldStart',json.dumps(dict(binding=upcoming,players=roster,library=library)))
+    assert read(d)['binding']==binding
+    do(d,'nextGame')
+    assert read(d)['binding']==upcoming and not read(d)['book']['log']
+    emit(d,'fieldReceipt',json.dumps(receipt))
+    assert not read(d)['published']
+    assert not errors,errors

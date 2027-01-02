@@ -965,6 +965,7 @@ test('football season · scheduled handoff, offline finals, private calls and sa
      {type:'Complete',yards:43},{type:drive%2===week%2?'PAT good':'PAT missed'},{type:'Kickoff',spot:25});
    }
   }
+  for(const play of log)copy.book=update(copy.book,{...copy.book,log:[...copy.book.log,play]});
   copy.book=update(copy.book,{...copy.book,log:creditRoster(log,copy.players),final:true});
   const restored=readCopy(JSON.stringify({...copy,format:protocol}));
   if(week===1){
