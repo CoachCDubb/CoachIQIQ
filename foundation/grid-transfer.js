@@ -20,7 +20,7 @@ export async function prepareField(ref,uid,game){
  check(matches(match.data(),game),change);
  check(!live.exists()&&match.data().us===null,conflict);
  const binding={program:ref.id,uid,fixture:game.id,team:game.team,opponent:game.opponent,day:game.day,site:game.site,time:game.time||''};
- const players=(roster.data()?.players||[]).filter(p=>/^\d{1,3}$/.test(p.number)&&/^[a-f0-9-]{36}$/i.test(p.id)).map(({number,name,id})=>({number,name,id}));
+ const players=(roster.data()?.players||[]).filter(p=>/^\d{1,3}$/.test(p.number)&&/^[a-f0-9-]{36}$/i.test(p.id)).map(({number,name,id,offense,defense})=>({number,name,id,offense:offense||'',defense:defense||''}));
  const library=[];
  for(const item of plays.docs){
   if(item.id.startsWith('formation-'))continue;
@@ -85,4 +85,31 @@ export function fieldPublisher(uid,active,bridge){
  const timer=setInterval(tick,30000);
  window.addEventListener('online',tick);window.addEventListener('coachSync',tick);
  return ()=>{closed=true;clearInterval(timer);window.removeEventListener('online',tick);window.removeEventListener('coachSync',tick);};
+}
+
+// Optional, bounded preview images for the lead's current session only.
+// The bridge caps the entire JSON packet at 700 KB. Never delay scoring for media.
+export async function fieldPhotos(ref,packet){
+ const {faceReader}=await import('./faces.js');
+ const read=faceReader(doc(ref,'footballRosters','team-'+encodeURIComponent(packet.binding.team)),'faces');
+ let budget=690000-new TextEncoder().encode(JSON.stringify(packet)).length;
+ const photos={},queue=packet.players.slice();
+ let done=false;
+ async function worker(){
+  while(!done&&budget>6000&&queue.length){
+   const {id}=queue.shift();
+   try{
+    const src=await read(id);
+    if(!src||done)continue;
+    const image=new Image();image.src=src;await image.decode();
+    const frame=document.createElement('canvas');frame.width=frame.height=88;
+    frame.getContext('2d').drawImage(image,0,0,88,88);
+    const jpeg=frame.toDataURL('image/jpeg',.72);
+    if(!done&&jpeg.length+48<=budget){photos[id]=jpeg;budget-=jpeg.length+48;}
+   }catch{/* A missing portrait never blocks the roster. */}
+  }
+ }
+ await Promise.race([Promise.all(Array.from({length:6},worker)),new Promise(resolve=>setTimeout(resolve,3500))]);
+ done=true;
+ return photos;
 }

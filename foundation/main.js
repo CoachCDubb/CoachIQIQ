@@ -1,4 +1,4 @@
-import {prepareField,fieldPublisher} from './grid-transfer.js';
+import {fieldPhotos,prepareField,fieldPublisher} from './grid-transfer.js';
 import {nativeScoring,launchLabels,nativeMatch} from './court-launch.js';
 import {publicGoals} from './objectives.js';
 import {faceReader} from './faces.js';
@@ -954,8 +954,9 @@ function workspace(user){
     if(act==='fb-field'&&fieldApp&&currentField()){
      const game=games.find(g=>g.id===id&&g.us==null);
      if(!game)return;
-     edit('Start on this iPad', '<h3>'+safe(game.team)+' vs '+safe(game.opponent)+'</h3><p>'+safe(game.day)+' · '+safe(game.site)+'</p><p>Connect now to save your roster and playbook choices on this lead iPad. Tap Add iPads to pair helpers before kickoff. Only score in Football for this game.</p><p>Lock the final to send the score, plays, player credits, calls and notes to this program when online. Only use a school-approved iPad.</p>',async()=>{
+     edit('Start on this iPad', '<h3>'+safe(game.team)+' vs '+safe(game.opponent)+'</h3><p>'+safe(game.day)+' · '+safe(game.site)+'</p><p>Download your roster and playbook. Approved headshots appear on the lead for this session only. Tap Add iPads to pair helpers before kickoff. Only score in Football for this game.</p><p>Lock the final to send the score, plays, player credits, calls and notes to this program when online. Only use a school-approved iPad.</p>',async()=>{
       const packet=await prepareField(ref,uid,game);
+      packet.photos=await fieldPhotos(ref,packet);
       if(!dialog.open||currentField()?.id!==ref.id)throw Error('Reopen the football program.');
       await nativeProgram('fieldStart',{value:JSON.stringify(packet)});
      },'Download and open Football');

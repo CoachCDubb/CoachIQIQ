@@ -1,3 +1,4 @@
+import {faceReader} from './faces.js';
 import {allowed} from './pilot-data.js';
 import {decode} from './play-design.js';
 import {snapshot} from './grid-analysis.js';
@@ -11,7 +12,7 @@ export function openFootball({db,uid,ref,game,p,onHome}){
  const privateCalls=doc(ref,'footballCalls',game.id);
  const access=allowed(p,uid,'viewPlan')&&allowed(p,uid,'viewRoster');
  const watches=[];
- const view=gridView({library:access?[]:null,uid,game,p,program:ref.id,save,onHome:()=>{close();onHome?.();},onClose:close});
+ const view=gridView({readFace:allowed(p,uid,'viewRoster')?faceReader(doc(ref,'footballRosters','team-'+encodeURIComponent(game.team)),'faces'):null,library:access?[]:null,uid,game,p,program:ref.id,save,onHome:()=>{close();onHome?.();},onClose:close});
  if(access){
   watches.push(onSnapshot(query(collection(ref,'footballPlays'),where('team','==',game.team)),{includeMetadataChanges:true},s=>{
    if(closed||s.metadata.hasPendingWrites||s.metadata.fromCache)return;

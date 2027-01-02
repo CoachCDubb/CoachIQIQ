@@ -55,6 +55,7 @@ def exercise(pad, read, shot):
     lead.tap('[data-do=open]')
 
     def play(n, key, spot=None):
+        if key in ('Run','Complete','Incomplete','Sack'):pads[n].tap('.detail46 summary')
         tap(n, key)
         if spot:
             pads[n].tap('[data-end="'+spot+'"]')

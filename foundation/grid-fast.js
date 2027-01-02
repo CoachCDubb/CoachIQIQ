@@ -12,7 +12,15 @@ export function quickPlay(s,type,n){
  if(incomplete?n!==0:!['Run','Complete'].includes(type)||s.ball+n<0||s.ball+n>100)return null;
  return {type,...(incomplete?{}:{yards:n}),credit:{},tags:{},note:'',clock:''};
 }
-export const touchField=`
+export const touchField=qb=>`
+ <div class="head46"><strong class="title46">What happened?</strong>${qb}</div>
+ <div class="plays45">
+  <button type="button" data-fast="Run">Run <svg viewBox="0 0 90 58"><circle cx="9" cy="47" r="6"/><path d="M16 47H30Q44 47 44 30T63 12H80M70 3L81 12 70 21"/></svg></button>
+  <button type="button" data-fast="Complete">Pass <svg viewBox="0 0 90 58"><circle cx="9" cy="47" r="6"/><path stroke-dasharray="6 5" d="M16 44L80 9"/><path d="M65 6L81 8 75 23"/></svg></button>
+  <button type="button" data-fast="Incomplete">Incomplete</button>
+ </div>
+ <div class="pass46" hidden>For a catch, tap the end spot. <button type="button" data-g="passSack">Sack</button><button type="button" data-g="passInterception">Interception</button></div>
+ <div class="who46"></div>
  <div class="field45" data-spot role="slider" tabindex="0" aria-label="End spot, relative to the offense" aria-valuemin="0" aria-valuemax="100">
   <div class="marks45"></div><div class="target45" hidden></div>
   <div class="bubble45" hidden><strong></strong><span></span><small></small></div>
@@ -22,13 +30,9 @@ export const touchField=`
   <div role="status"></div>
   <button type="button" aria-label="Pan right five yards">5 yd ›</button>
  </div>
- <div class="plays45">
-  <button type="button" data-fast="Run">Run</button>
-  <button type="button" data-fast="Complete">Catch</button>
-  <button type="button" data-fast="Incomplete">Incomplete</button>
- </div>`;
+`;
 
-export function bindField(root,s,save){
+export function bindField(root,s,save,onPick=()=>{}){
  const field=root.querySelector('.field45'),marks=field.querySelector('.marks45');
  const bubble=field.querySelector('.bubble45'),target=field.querySelector('.target45');
  const [left,hint,right]=root.querySelector('.range45').children;
@@ -63,7 +67,7 @@ export function bindField(root,s,save){
   target.hidden=mark==null;
   if(mark!=null)target.style.left=pos(mark)+'%';
   hint.textContent=mark!=null?spot(mark)+' · '+spotPreview(s,mark):
-   pick?'Tap where the '+name(pick).toLowerCase()+' ended': 'Drag Run or Catch to the end spot';
+   pick?'Tap where the '+name(pick).toLowerCase()+' ended': 'Tap Run or Pass, or drag either to the end spot';
  }
  function pan(step){
   if(gesture)return;
@@ -75,11 +79,12 @@ export function bindField(root,s,save){
   if(gesture)return;
   if(type==='Incomplete')return save(type,0);
   if(mark!=null)return save(type,mark-s.ball);
-  pick=pick===type?null:type;update();
+  pick=pick===type?null:type;onPick(pick);update();
  }
  field.onkeydown=e=>{
   if(gesture)return;
-  if(e.key==='Escape'){e.preventDefault();pick=mark=null;start=initial;paint();return;}
+  if(e.key==='Enter'&&pick&&mark!=null){e.preventDefault();choose(pick);return;}
+  if(e.key==='Escape'){e.preventDefault();pick=mark=null;onPick(null);start=initial;paint();return;}
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();
   const delta={ArrowRight:dir,ArrowLeft:-dir,ArrowUp:1,ArrowDown:-1}[e.key];

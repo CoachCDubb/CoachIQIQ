@@ -3566,3 +3566,50 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
 @media(max-height:780px){.gd .fast45{gap:6px;padding:8px 12px}.gd .field45{height:clamp(135px,22dvh,170px)}}
 @media(max-width:560px){.gd .plays45{gap:5px}.gd .plays45 button{font-size:14px}.gd .range45 button{padding:6px}.gd .receipt45{font-size:13px}.gd .bubble45 small{font-size:11px}}
 @media print{.gd .fast45{display:none}}
+
+/* Football · guided entry and player assignment */
+.gd .head46,.gd .pass46:not([hidden]),.gd .crew46 form{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.gd .head46 strong{font-size:clamp(18px,2.2vw,26px);color:white;letter-spacing:-.035em}
+.gd .head46 button{max-width:46%;overflow-wrap:anywhere;color:#a7ffea}
+.gd .plays45{grid-template-columns:1fr 1fr .72fr}
+.gd .plays45 button{display:flex;align-items:center;justify-content:space-around;letter-spacing:-.035em}
+.gd .plays45 button svg{width:29%;max-height:50px;stroke:currentColor;stroke-width:4;fill:none;pointer-events:none}
+.gd .plays45 [data-fast=Complete]{color:white;background:linear-gradient(120deg,#245df6,#173aa9);border-color:#668bfc}
+.gd .plays45 [data-fast=Incomplete]{font-size:clamp(15px,2vw,22px)}
+.gd .who46:empty,.gd .pass46[hidden]{display:none}
+.gd .pass46{color:#c7e2fd;font-size:15px}
+.gd .pass46 button:first-child{margin-left:auto}
+.gd .strip46,.qb46 .strip46{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px}
+.gd .strip46 button,.qb46 .strip46 button{display:flex;align-items:center;justify-content:center;gap:9px;padding:5px 12px;border-radius:12px;background:#173951;border:1px solid #47637c;color:white;font-size:18px;min-height:60px;flex:none;max-width:205px;overflow-wrap:anywhere}
+.gd .strip46 button[aria-pressed=true],.qb46 .strip46 button[aria-pressed=true]{background:#97f9da;border-color:#64ffce;color:#082b31}
+.gd .strip46 small,.qb46 .strip46 small{display:block;font-size:14px;letter-spacing:0;text-transform:none;color:inherit}
+.gd .strip46 img,.qb46 .strip46 img{width:50px;height:50px;object-fit:cover;border-radius:10px}
+.qb46 .strip46{flex-wrap:wrap}
+.gd .crew46{background:#e3f8f4;color:#083348;border:1px solid #7ec4b6;padding:16px;border-radius:16px;margin:8px 0}
+.gd .crew46 form{justify-content:start;flex-wrap:wrap}
+.gd .crew46 input{font-size:20px;padding:10px;width:130px}
+.gd .crew46 h2{margin:5px 0}
+@media(max-height:800px) and (min-width:720px){
+ .gd .fast45:has(.strip46){gap:4px}
+ .gd .fast45:has(.strip46) .field45{height:128px}
+ .gd .gd-board:has(+.gd-nav [data-g=Track].gd-active){padding-block:6px}
+}
+@media(max-width:640px){
+ .gd .plays45 button svg{display:none}
+ .gd .plays45{grid-template-columns:1fr 1fr 1.15fr}
+ .gd .pass46:not([hidden]){flex-wrap:wrap}
+}
+.gd .detail46 summary{cursor:pointer;padding:14px 12px;font-weight:750}
+.gd .picks46{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;align-items:center}
+.gd .picks46 input{box-sizing:border-box;width:100%;min-height:54px;border-radius:12px;padding:6px;font-size:17px;color:#09243c;background:#fff;text-align:center}
+.gd .strip46 button[hidden]{display:none}
+.gd .fast45 .strip46 button span,.gd-sheet.qb46 .strip46 button span{color:inherit}
+.gd .keys46{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:12px 0}
+.gd .keys46 button{font-size:22px;min-height:56px;background:white;color:#0a2a46;border:1px solid #99b9c6}
+.gd .keys46 button:last-child{grid-column:span 2;font-size:17px}
+@media(max-width:600px){.gd .keys46{grid-template-columns:repeat(4,1fr)}}
+@media(max-height:800px) and (min-width:720px){
+ .gd .gd-body:has(.strip46) .notice44:not(.attention){display:none}
+ .gd .fast45:has(.strip46) .plays45 button{min-height:48px}
+ .gd .fast45:has(.strip46) .plays45 svg{max-height:34px}
+}
