@@ -12,3 +12,14 @@ body{background:#edf3f9;color:#102941}
 /* WKWebView has no browser print dialog. Export from Devices instead. */
 [data-g="print"],[data-ga="print"]{display:none!important}
 .gd .gd-bar button[data-g=close]{background:#a3f6d7;color:#062f2c}
+#field header{background:repeating-linear-gradient(100deg,transparent 0 8%,#ffffff0a 8% 8.25%),linear-gradient(120deg,#08192e,#0b364a 68%,#066252);border-bottom:4px solid #40eac5}
+#field h1{letter-spacing:-.045em;font-size:clamp(30px,5vw,48px)}
+#field h2{letter-spacing:-.035em;margin:4px 0 10px}
+#field button.go{background:#79f0ce;color:#042922;border-color:#49e2b9;font-weight:800}
+#field #join button{background:#0a233e;color:white}
+#field .fb41-list{margin:6px 0;border:0;padding:0}
+#field .fb41-list summary{padding:14px;background:#edf4fa;border-radius:12px;font-weight:750}
+#field textarea{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #b4cada;border-radius:12px}
+#field section>p:empty{display:none}
+#field form#names{margin-top:14px}
+#field .fb41-list [role=alert]{color:#754310;display:block;letter-spacing:0;font-size:16px}

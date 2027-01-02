@@ -48,7 +48,7 @@ export function bindSpot(d,s,type,preset){
  }
  for(const b of halves)b.onclick=()=>{half=b.dataset.half;draw();};
  number.onfocus=()=>number.select();number.oninput=draw;
- function move(n){set(Math.max(0,Math.min(100,destination(half,number.value)+n)));}
+ function move(n){set(Math.max(0,Math.min(100,(number.value===''?s.ball:destination(half,number.value))+n)));}
  for(const b of d.querySelectorAll('[data-move]'))b.onclick=()=>{
   if(b.dataset.move==='TD')set(100);
   else try{move(+b.dataset.move);}catch(e){msg.textContent=e.message;}
