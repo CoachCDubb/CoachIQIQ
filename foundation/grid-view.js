@@ -24,7 +24,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
  function updateReport(){
   if(analysis&&record&&state)analysis.update(ledger(game,record.log,calls,state),roster);
  }
- const coach=coachBoard({uid,program,role:p.staff?.[uid]?.role,names,game,school:p.name,button});
+ const coach=coachBoard({uid,program,role:p.staff?.[uid]?.role,names,game,school:p.name,button,brief:local?.brief});
  const eligible=p.members.filter(id=>id===p.owner||footballRoles.slice(0,-1).includes(p.staff?.[id]?.role));
  const person=id=>!eligible.includes(id)?'Reassign staff':id===uid?'You':id===p.owner?'Head coach':p.staff?.[id]?.name||'Staff '+id.slice(-5);
  const sides=(side,label='Possession')=>select('side',label,names.map((n,i)=>[i,n]),side);
@@ -56,6 +56,10 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
    dismiss();
   }
   const previousPlayer=playerBox?.teams[selectedSide][focus];
+  if(local&&!owner){
+   const assigned=data.crew.indexOf(uid);
+   if(assigned>=0&&record?.crew.indexOf(uid)!==assigned)coach.change('unit',assigned);
+  }
   record=data;offline=disconnected;
   state=data.log.length?replay(data.log):null;
   box=state?boxScore(data.log,state):null;updateReport();
@@ -159,7 +163,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
   const top=tab==='Coach'?'<div class="gi-score">'+team(0)+' '+state.scores[0]+' · '+(record.final?'Final':period(state.q))+' · '+state.scores[1]+' '+team(1)+'</div>':board();
   root.innerHTML=top+'<div class="gd-row gd-nav">'+nav+'</div>'+note+
    (tab==='Coach'?button('analysis','Play effectiveness','gd-active')+coach.html(record.log,state,roster,record.final,calls):tab==='Track'?track():tab==='Stats'?report():tab==='Drives'?drives():tab==='Players'?players():
-    roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+(local?'<p>The lead can always score. Only the paired assistant can enter assigned plays.</p>':'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>'))+
+    roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+(local?'<p>The lead can always score. Assign each unit to one iPad. Other iPads can follow the game.</p>':'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>'))+
    (tab==='Stats'||tab==='Drives'||tab==='Players'?(local?'':button('print','Print or save PDF')):'');
   root.querySelector('.gd-nav .gd-active')?.setAttribute('aria-current','page');
   for(const el of root.querySelectorAll('[data-fold]'))el.open=expanded.has(el.dataset.fold);

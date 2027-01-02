@@ -188,8 +188,8 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     }
     weak var web: WKWebView?
     var link: Nearby?
-    // Each basketball seat has its own encrypted pair and comparison number.
-    // A disconnect or re-pair only retires that seat. Football uses link.
+    // Each scoring seat has its own encrypted pair and comparison number.
+    // A disconnect or re-pair only retires that seat. Helpers use link.
     private var courts: [Int: Nearby] = [:]
     @Published private var football = UserDefaults.standard.bool(forKey: "footballWorkspace")
     var workspace: Int { onCourt ? (football ? 2 : 1) : 0 }
@@ -331,12 +331,12 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
         let value = body["value"] ?? ""
         do {
             if let raw = body["seat"] {
-                guard !football, let seat = Int(raw), (2...8).contains(seat) else { reply(nil,"Invalid iPad"); return }
+                guard let seat = Int(raw), (2...8).contains(seat) else { reply(nil,"Invalid iPad"); return }
                 switch op {
                 case "host":
                     courts.removeValue(forKey: seat)?.stop()
                     let occupied = Set(courts.values.map { String($0.code.prefix(3)) })
-                    let room = Nearby(host: true, code: "", occupied: occupied)
+                    let room = Nearby(host: true, code: "", football: football, occupied: occupied)
                     courts[seat] = room
                     room.notify = { [weak self, weak room] type, text in
                         guard let self = self, let room = room, self.courts[seat] === room else { return }

@@ -23,7 +23,7 @@ struct BenchGuide: View {
                     }
                 }
                 Section("Local football") {
-                    Text("Open Football on both iPads. Start a local game on the lead. Tap Devices, then Pair iPads, enter the code on the assistant and compare both numbers. Use Staff to assign offense, defense and special teams.")
+                    Text("Start a local Football game on the lead. In Devices, pair each helper separately with its own code. Check the comparison numbers. Use Staff to assign offense, defense and special teams. Unassigned iPads can follow Coach. After a restart, pair using the original iPad number.")
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
                 Section("Basketball lead") {

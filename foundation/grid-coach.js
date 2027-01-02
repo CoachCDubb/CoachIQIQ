@@ -117,7 +117,7 @@ function halftime(log,state,names,school,game,rows,focus){
    (a.big.length?'<p>Longest explosive play · '+esc(playLabel(a.big.slice().sort((x,y)=>y.gain-x.gain)[0]))+'</p>':''))).join('')+
   '<p>Pressure includes sacks, credited hurries and tagged pressure. Explosive plays gain 10+ on runs or 20+ on passes. Success requires 50% of yards needed on first down, 70% on second and a conversion on later downs. Q1 and Q2 only.</p></article>';
 }
-export function coachBoard({uid,program,role,names,game,school,button}){
+export function coachBoard({uid,program,role,names,game,school,button,brief}){
  const focus=['third','big'];
  const pref='football.coach.v1.'+JSON.stringify([uid,program]);
  let unit=Math.max(0,['Offensive coordinator','Defensive coordinator','Special teams coordinator'].indexOf(role));
@@ -144,11 +144,12 @@ export function coachBoard({uid,program,role,names,game,school,button}){
  function html(log,state,roster,final,calls){
   const snaps=ledger(game,log,calls,state);
   const nav='<div class="gd-row gi-units">'+unitNames.map((n,i)=>button('gi:unit:'+i,n,i===unit?'gd-active':'')).join('')+'</div>';
-  if(unit===3)return nav+halftime(log,state,names,school,game,snaps,focus)+button('print','Print halftime report');
+  const quick=brief?.(log,state,snaps,unit,range)||'';
+  if(unit===3)return nav+quick+halftime(log,state,names,school,game,snaps,focus)+(brief?'':button('print','Print halftime report'));
   const rows=sample(snaps,unit,range);
   const subject=unit===2?'Kicking & returns':unit===1?'Our defense vs '+esc(names[1]):esc(names[0])+' offense';
   const customize=unit<2?button('gi:settings:',settings?'Done':'Customize'):'';
-  return nav+'<div class="gi-options"><h3>'+subject+'</h3>'+options('range',unit===2?windows.filter(w=>w!=='Last 10'):windows,range,'Show')+customize+'</div>'+
+  return nav+'<div class="gi-options"><h3>'+subject+'</h3>'+options('range',unit===2?windows.filter(w=>w!=='Last 10'):windows,range,'Show')+customize+'</div>'+quick+
    (settings?strip('Show on this device',modules.map((m,i)=>'<label><input type="checkbox" data-gi="toggle" value="'+i+'" '+(hidden.includes(i)?'':'checked')+'> '+m+'</label>').join('')+button('gi:reset:','Show all')):'')+warning+
    (unit===2?special(log,state,names,range):rows.length?dashboard(rows,state,unit,range,hidden,roster,final,down,band):
     '<p>No scrimmage plays for this team in this time range.</p>');
