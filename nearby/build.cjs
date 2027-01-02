@@ -6,7 +6,9 @@ const parser=require('../foundation/node_modules/esbuild').buildSync({absWorking
 const site=fs.readFileSync(__dirname+'/../foundation/public/style.css','utf8');
 const chart=site.match(/\.shot-layout\{[\s\S]*?(?=\.shot-areas p\{)/);
 if(!chart)throw Error('Missing website shot chart styles');
-const css=fs.readFileSync(__dirname+'/Web/link.css','utf8')+chart[0]+fs.readFileSync(__dirname+'/Web/style.css','utf8')+fs.readFileSync(__dirname+'/../offline-app/src/style.css','utf8').split('\n.best-five{').slice(-1).map(t=>'\n.best-five{'+t).join('');
+const scorebook=site.match(/\/\* GameDay scorebook \*\/[\s\S]*?\/\* End GameDay scorebook \*\//);
+if(!scorebook)throw Error('Missing scorebook styles');
+const css=fs.readFileSync(__dirname+'/Web/link.css','utf8')+scorebook[0]+chart[0]+fs.readFileSync(__dirname+'/Web/style.css','utf8')+fs.readFileSync(__dirname+'/../offline-app/src/style.css','utf8').split('\n.best-five{').slice(-1).map(t=>'\n.best-five{'+t).join('');
 const hash=require('node:crypto').createHash('sha256').update(js).digest('base64');
 return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'"><title>CoachSense Game Day</title><style>${css}</style><main></main><script id="reader39" type="text/plain">${parser.replace(/<\/script/gi,t=>t.replace("/", "\\/"))}</script><script>${js}</script></html>`;
 }

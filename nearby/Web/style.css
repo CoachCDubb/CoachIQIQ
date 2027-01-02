@@ -391,7 +391,10 @@ dialog.sheet39{width:min(980px,97vw);max-width:97vw;padding:0 18px 22px;backgrou
 :root{--ink40:#091e34;--mint40:#4ce8c3;--line40:#d4e0eb}
 body:has(.live35,.launch40){background:linear-gradient(145deg,#e3edf6,#f4f7fb 58%,#e5edf6);min-height:100vh}
 .home .launch40{padding:clamp(18px,3vw,30px);border-radius:24px;background:white;box-shadow:0 20px 58px #10305214;overflow:hidden}
-.home .launch40>small:first-child{display:block;color:#087164;font-size:14px}
+.home .school44{padding:20px;background:linear-gradient(122deg,#06192e,#104757);border-radius:18px}
+.home .school44 small{display:block;color:#8bffdc;font-size:14px;letter-spacing:.12em}
+.home .school44 :is(h1,p){color:white}
+@media(min-width:700px){.home .launch40>.row:nth-of-type(2){display:grid;grid-template-columns:1fr 1fr;gap:12px}}
 .launch40 h1{font-size:clamp(36px,5vw,52px);line-height:1}
 .launch40 .row button{min-height:56px}
 .launch40 .row:first-of-type button,.launch40 .row:nth-of-type(3) button{background:var(--ink40);color:white;border-color:transparent}
@@ -453,3 +456,11 @@ dialog.timeout40{width:min(94vw,760px);max-width:94vw;padding:0 18px 18px;backgr
  .live35 .classic35 button{min-height:56px}
  .live35 section[data-view="Entry"]{margin-top:4px}
 }
+.live35 header .checkKey44{color:#92f6dc;background:#0c363f;border:1px solid #25796d}
+.live35 .dock44:not([hidden]){display:flex;gap:8px;align-items:center;position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#081c30;color:white;box-shadow:0 6px 24px #00152c45;padding:6px 10px;border:1px solid #315268;border-radius:18px;z-index:6;max-width:96vw;width:max-content}
+.live35 .dock44 strong{font-size:17px;font-variant-numeric:tabular-nums;padding:0 6px}
+.live35 .dock44 button{width:auto;margin:0;min-height:46px;font-size:16px}
+.live35 .dock44 button.primary{background:#8cf4da;color:#072735}
+.live35:has(.dock44){padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+@media(max-width:560px){.dock44 strong{display:none}}
+@media print{.live35 .dock44{display:none!important}}

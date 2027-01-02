@@ -3464,3 +3464,39 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
 }
 .gd .gd-lens41 button{flex:1 1 68px;min-height:46px;padding:6px}
 .gd .gd-lens41 button:first-child{flex-basis:125px}
+
+/* GameDay scorebook */
+.book44{overflow:auto;border-radius:16px;background:linear-gradient(115deg,#071c30,#123d51);margin:12px 0;overscroll-behavior-x:contain}
+.book44 table{border:0;border-collapse:separate;border-spacing:0;width:100%;font:650 17px/1.25 system-ui;font-variant-numeric:tabular-nums;color:white;margin:0;min-width:0}
+.book44 table :is(td,th){border:0;border-bottom:1px solid #ffffff23;color:white;text-align:center;background:transparent;min-width:42px;padding:10px 6px;white-space:nowrap}
+.book44 table :is(td,th):first-child{text-align:left;padding-left:14px;white-space:normal;min-width:88px;max-width:32vw;overflow-wrap:anywhere}
+.book44 table :is(td,th):last-child{position:sticky;right:0;background:#12435a;color:#91f8d7;padding-inline:12px}
+.book44 table td:last-child{font-size:24px;font-weight:850}
+.book44 table thead th{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#b3d3e4}
+.check44 .item44{background:#edf4fa;color:#16334b;border-radius:12px;padding:13px 15px;margin:8px 0;overflow-wrap:anywhere}
+.check44 .item44 b{display:block;font-size:17px;margin-bottom:3px}
+.check44 .item44.attention{background:#fff2d8;color:#723b05;border-left:4px solid #d67c16}
+.check44 .jump44{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:12px 0}
+.check44 .jump44 button{margin:0;min-height:50px;width:100%;background:#113855;color:white;border-color:#113855}
+.check44 .jump44 button:first-child{background:#0b6858;border-color:#0b6858}
+@media print{.book44,.book44 table :is(td,th){background:white!important;color:black!important}}
+/* End GameDay scorebook */
+.gd .gd-bar button[data-g=check44],.gd .gd-bar button[data-g=return44]{background:#123953;color:#a1fce6;border:1px solid #377384}
+.gd .gd-bar button[data-g=return44]{background:#8ef2d3;color:#082637}
+.gd .gd-bar button[hidden]{display:none}
+.gd .notice44:not(:empty),.gd-sheet .tie44{padding:9px 12px;border-radius:10px;margin:8px 0;color:#14436a;background:#e4f0fb;font-size:16px;line-height:1.4;font-weight:650}
+.gd .notice44.attention:not(:empty),.gd-sheet .tie44{background:#ffedcb;color:#6a3805}
+.check44 .points44{list-style:none;padding:0;margin:8px 0}
+.check44 .points44 li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 2px;border-bottom:1px solid #ccdce9;font-variant-numeric:tabular-nums}
+.check44 .points44 span{color:#355777}
+.gd-sheet.check44 summary{padding:12px;cursor:pointer;font-weight:750}
+@media screen and (max-width:900px){
+ .gd .gd-bar{gap:6px}
+ .gd .gd-bar button[data-g]{min-height:44px;font-size:15px;padding:8px 10px}
+ .gd .gd-bar strong{font-size:17px}
+ .gd .gd-bar small{font-size:14px}
+}
+@media screen and (max-width:670px){.gd .gd-bar strong{display:none}}
+@media print{.gd .gd-bar button{display:none}}
+.check-periods{grid-template-columns:minmax(0,1fr)}
+.check-periods>.book44{display:block;padding:0}

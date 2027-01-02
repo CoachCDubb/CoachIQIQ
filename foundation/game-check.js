@@ -1,3 +1,4 @@
+import {courtStrip} from './score-strip.js';
 import {needsLocation} from './bench.js';
 import {rotation} from './rotation.js';
 import {describe} from './shared-data.js';
@@ -88,10 +89,7 @@ export function checkPanel(parent,add){
   status.textContent=source.failed?'Review sync on this device':source.pending.length?source.pending.length+' pending on this device':
    source.cached||!navigator.onLine?'Offline on this device':source.busy?'Confirming uploads':issues.length?'Review totals':'Totals agree · check the official book';
   lines.replaceChildren();review.replaceChildren();
-  for(const [i,s] of sides.entries()){
-   const row=add(lines,'div');
-   add(row,'b',names[i]);add(row,'span',s.periods.map((v,j)=>'P'+(j+1)+'  '+v).join('   /   '));
-  }
+  lines.append(courtStrip(names,{sides}));
   for(const text of [...issues,...notes,...(running?['Pause the game clock before posting.']:[])])add(review,'div',text);
  };
 }

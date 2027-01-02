@@ -1,3 +1,4 @@
+import {courtStrip} from '../../foundation/score-strip.js';
 import {timeoutView} from './timeout.js';
 import {recoverGame} from './recover.js';
 import {rosterInput} from './rosters.js';
@@ -10,7 +11,7 @@ import {draggable} from './drag.js';
 import {court,shotPoint,shotValue,signedDistance} from '../../offline-app/src/court.js';
 import {freeThrows} from './trip.js';
 import {reviewTools} from './review.js';
-import {available,assign,suggested,owner,seats,confirmations,jobs} from './crew.js';
+import {available,assign,suggested,owner,seats,seatStatus,confirmations,jobs} from './crew.js';
 import {gameDay} from './live.js';
 import {ball,liveSettings} from './gameday.js';
 import {retryApproved,fresh,age} from './link.js';
@@ -1306,7 +1307,7 @@ function endPeriod(g,state){
  button(bar,'Cancel',()=>d.close());
  const start=button(bar,'Start period '+(g.period+1),async()=>{
   d.close();
-  if(!matchedNow()||station.game.rev!==g.rev)throw Error('Score or sync changed. Check both iPads again.');
+  if(!matchedNow()||station.game.rev!==g.rev)throw Error('Score or sync changed. Check all iPads again.');
   await record({kind:'period'},g);
  },'primary');
  checkPaper(d,g,values,start);
@@ -1315,12 +1316,12 @@ function finalReview(g,state){
  const d=sheet('Confirm final score');
  const audit=review(d,g,state);
  if(audit.sides[0].score===audit.sides[1].score)add(d,'p','Tie game. Go back and start the next period if you need overtime.','notice');
- add(d,'p',COURT_REHEARSAL?'Check the score. This ends the sample game only.':solo()?'Compare the score with the official book. Saving ends this game.':'Compare both teams with the official book. Saving closes scoring on both iPads.');
+ add(d,'p',COURT_REHEARSAL?'Check the score. This ends the sample game only.':solo()?'Compare the score with the official book. Saving ends this game.':'Compare both teams with the official book. Saving closes scoring on all iPads.');
  const bar=row(d);
  button(bar,'Back',()=>d.close());
  const finish=button(bar,'Save final',async()=>{
   d.close();
-  if(!canFinish(station.game,matchedNow(),COURT_REHEARSAL?ack:confirmations(station.game,peers))||station.game.rev!==g.rev)throw Error('Check both iPads again.');
+  if(!canFinish(station.game,matchedNow(),COURT_REHEARSAL?ack:confirmations(station.game,peers))||station.game.rev!==g.rev)throw Error('Check all iPads again.');
   await save({...station,game:{...g,rev:g.rev+1,final:true}});await sync();render();
  },'primary');
  finish.disabled=!!audit.issues.length;
@@ -1402,10 +1403,10 @@ function status(root){
    }));
   }
  }
- if(g&&!g.final&&online&&received&&!host()&&!station.pending.length){
+ if(g&&!g.final&&online&&received&&!host()&&matchedNow()){
   const ready=station.ready===g.rev;
   button(row(root,'row period-actions'),ready?'Ready · Resume entry':'Ready for final',async()=>{
-   if(station.game.rev!==g.rev||station.pending.length)return;
+   if(station.game.rev!==g.rev||station.pending.length||!matchedNow())return;
    if(ready)return send({type:'resume',game:g.id,rev:g.rev});
    await save({...station,ready:g.rev});await sync();render();
   });
@@ -1449,6 +1450,11 @@ function guide(head,g){
 // Status receipts, reconnects and new plays rebuild the DOM. Remember disclosure
 // state by game, tab and section identity, including reordered Coach cards.
 let screen='',opened=new Set();
+function showDock(){
+ const dock=main.querySelector('.dock44');
+ if(dock)dock.hidden=window.scrollY<Math.max(250,window.innerHeight*.55);
+}
+window.addEventListener('scroll',showDock,{passive:true});
 function render(){
  const key=station?.game?.id+'-'+view;
  const identity=d=>d.dataset.card||d.querySelector('summary')?.textContent;
@@ -1459,6 +1465,7 @@ function render(){
  screen=key;
  drawScreen();
  activeSheet?.refreshTimeout?.();
+ activeSheet?.refreshCheck?.();
  if(scroll.length)main.querySelectorAll('.scroll-box').forEach((el,i)=>{el.scrollLeft=scroll[i]||0;});
  if(view==='Coach')for(const d of main.querySelectorAll('section details'))if(opened.has(identity(d)))d.open=true;
 }
@@ -1476,10 +1483,11 @@ function drawScreen(){
   const home=row(main,'home');
   const panel=add(home,'section');
   panel.className='launch40';
-  add(panel,'small','COACHSENSE   /   BASKETBALL');
-  add(panel,'h1','GameDay');
-  add(panel,'p','Choose a scheduled game to save stats to school.');
-  button(row(panel),'Start or resume game',()=>native('scheduleHome'),'primary');
+  const school=add(panel,'div',null,'school44');
+  add(school,'small','COACHSENSE   /   BASKETBALL');
+  add(school,'h1','GameDay');
+  add(school,'p','Choose a scheduled game to save stats to school.');
+  button(row(school),'Start or resume game',()=>native('scheduleHome'),'primary');
   add(panel,'h2','Score without a schedule');
   const local=row(panel);
   button(local,'One iPad · Local game',()=>setup(true));
@@ -1502,6 +1510,7 @@ function drawScreen(){
   const waiting=host()&&started&&[...peers.values()].some(p=>!p.online&&!p.at&&p.code);
   const indicator=add(head,'span',waiting?'Waiting to join':solo()?'One iPad':matched?(g&&seats(g).length>1?(host()?'Synced · '+(seats(g).length+1)+' iPads':'Synced with lead'):'Synced · Both iPads'):host()&&[...peers.values()].some(p=>p.online)?'Syncing iPads…':online?'Syncing iPads…':'iPads disconnected',matched?'':'warn');
   indicator.setAttribute('role','status');
+  if(g&&!station.released)button(head,'Game check',courtCheck,'checkKey44');
   if(!solo())button(head,'Sync details',syncDetails);
   if(host()){
    if(view!=='Entry'&&g&&!g.final)button(head,'Resume game',()=>{view='Entry';render();window.scrollTo(0,0);},'make');
@@ -1543,7 +1552,7 @@ function drawScreen(){
  }
  const nav=add(main,'nav');
  for(const name of [...(g.final||observer?[]:['Entry']),'Coach',...(guided()?[]:['Shot chart']),'Box score','Play log'])
-  button(nav,name,()=>{logFilter='All plays';view=name;render();}).setAttribute('aria-pressed',String(view===name));
+  button(nav,name,()=>{logFilter='All plays';view=name;render();window.scrollTo(0,0);}).setAttribute('aria-pressed',String(view===name));
  if(!guided()&&!g.final){
   const b=button(nav,'Timeout view',openTimeout,'timeoutKey40');
   b.setAttribute('aria-haspopup','dialog');
@@ -1617,7 +1626,65 @@ function drawScreen(){
   const end=strip.querySelector('.period-actions');
   if(end)main.append(end);
  }
+ if(!guided()){
+  const dock=row(main,'dock44');
+  const label=add(dock,'strong');
+  label.textContent=(g.final?'Final':'P'+g.period)+' · '+state.teams.map(t=>t.total.pts).join(' – ');
+  button(dock,g.final||observer?'Back to top':'Back to entry',()=>{
+   if(!g.final&&!observer){view='Entry';render();}
+   window.scrollTo(0,0);
+  },'primary');
+  button(dock,'Game check',courtCheck);
+  showDock();
+ }
  if(!COURT_REHEARSAL&&g.final)button(row(panel),'Save game file',exportGame,'primary');
+}
+function courtCheck(){
+ const id=station.game.id,d=sheet('Game check');
+ d.classList.add('check44');
+ const body=add(d,'div');
+ const jump=(bar,text,fn)=>button(bar,text,()=>{
+  if(!d.open||station?.game?.id!==id)return;
+  d.close();return fn();
+ });
+ function draw(){
+  if(!d.open)return;
+  if(blocked||station?.game?.id!==id||station.released){d.close();return;}
+  const g=station.game,state=board(g),audit=gameCheck(state,{}),current=matchedNow();
+  const x=body.querySelector('.book44')?.scrollLeft||0;
+  body.replaceChildren();
+  const strip=courtStrip([g.team,g.opponent],audit);
+  body.append(strip);strip.scrollLeft=x;
+  function item(title,text,warn=false){
+   const el=row(body,'item44'+(warn?' attention':''));
+   add(el,'b',title);add(el,'div',text);
+  }
+  const school=station.binding,posted=school&&station.published===g.rev;
+  item(singleCopy?'Recovery copy unavailable':posted?'Saved to school':school?'School save pending':host()?'Local game':'Helper iPad',
+   singleCopy?'Free up iPad storage. Check your last play.':posted?'This revision is saved on this iPad and at school.':school?'Keep this game. Reconnect and open your school program.':host()?'Export your game file before clearing this iPad.':'The lead handles the final score.',singleCopy||school&&!posted);
+  if(host()&&!solo()){
+   const missing=seats(g).map(n=>[n,seatStatus(g,peers.get(n))]).filter(([,s])=>s!=='Ready for final');
+   item(current?'All iPads synced':'Check connections',missing.length?missing.map(([n,s])=>seatName(n)+' · '+s).join(' / ')+(current&&!g.final?' · Helpers tap Ready for final when done.':''):'Every helper confirmed this revision.',!current);
+  }else if(!host())item(current?'Synced with lead':'Check sync',station.pending.length?station.pending.length+' waiting. Check the lead’s log before entering again.':tasks(g,seat()),!current);
+  const active=g.events.filter(e=>!e.void);
+  const unassigned=active.filter(e=>editable(e)&&!e.player).length;
+  const unplaced=active.filter(e=>e.kind==='fg'&&!e.spot).length;
+  const issues=[...audit.issues,...audit.notes];
+  if(issues.length)item('Review with the scorekeeper',issues.join(' · '),true);
+  else item('Score totals agree','Compare the periods above with the official book.');
+  const actions=row(body,'jump44');
+  jump(actions,'Back to game',()=>{});
+  const go=filter=>{logFilter=filter;view='Play log';render();window.scrollTo(0,0);};
+  if(unassigned)jump(actions,'No jersey · '+unassigned,()=>go('No jersey'));
+  if(unplaced)jump(actions,'Unmapped · '+unplaced,()=>go('Unmapped'));
+  if(!solo()&&!COURT_REHEARSAL)jump(actions,'Check devices',syncDetails);
+  if(host()&&!g.final&&current){
+   if(g.period<30)jump(actions,'Review period',()=>endPeriod(g,state));
+   if(canFinish(g,current,confirmations(g,peers)))jump(actions,'Review final',()=>finalReview(g,state));
+  }
+  if(school&&!posted)jump(actions,'Retry school save',()=>native('sync'));
+ }
+ d.refreshCheck=draw;draw();
 }
 function syncDetails(){
  const d=sheet('Sync details');
@@ -1630,8 +1697,7 @@ function syncDetails(){
   }
   if(host()){
    for(const n of seats(g)){
-    const p=peers.get(n),current=p?.ack?.rev===g.rev;
-    add(content,'strong',seatName(n)+' · '+(!p?.online?'Disconnected':!current?'Syncing':p.ack.pending?p.ack.pending+' waiting':p.ack.ready?'Ready for final':'Synced'));
+    add(content,'strong',seatName(n)+' · '+seatStatus(g,peers.get(n)));
     add(content,'p',tasks(g,n));
    }
    return;

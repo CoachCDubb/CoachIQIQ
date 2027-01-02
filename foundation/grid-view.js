@@ -1,3 +1,5 @@
+import {scoreStrip} from './score-strip.js';
+import {footballCheck} from './grid-check.js';
 import {bindCall,callForm} from './grid-call.js';
 import {ledger,callName,resolveCall} from './grid-analysis.js';
 import {analysisView} from './grid-analysis-view.js';
@@ -33,13 +35,21 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
  panel.innerHTML='<div class="gd-bar"><strong>CoachSense <span>GameDay</span></strong><small></small>'+button('close',local?'Devices':'Close')+'</div><div class="gd-body">Connecting to the game…</div>';
  document.body.append(panel);panel.showModal();
  const root=panel.querySelector('.gd-body'),status=panel.querySelector('small');
+ status.insertAdjacentHTML('afterend',button('return44','Back to play')+button('check44','Game check'));
+ const back=panel.querySelector('[data-g=return44]'),check=panel.querySelector('[data-g=check44]');
+ back.hidden=check.hidden=true;
+ function shortcuts(){
+  check.hidden=!state||!record;
+  back.hidden=check.hidden||record.final||tab==='Track'&&panel.scrollTop<280;
+ }
+ panel.addEventListener('scroll',shortcuts,{passive:true});
  root.onchange=e=>{
   const el=e.target;
   if(!busy&&tab==='Coach'&&el.dataset.gi){coach.change(el.dataset.gi,el.value);render();}
  };
  function dismiss(){sheet?.remove();sheet=null;}
  function close(){closed=true;analysis?.close();dismiss();panel.remove();}
- function fail(msg){analysis?.close();dismiss();record=null;root.textContent=msg;status.textContent='Unavailable';}
+ function fail(msg){analysis?.close();dismiss();record=null;shortcuts();root.textContent=msg;status.textContent='Unavailable';}
  panel.oncancel=e=>{e.preventDefault();if(!busy)onClose();};
  panel.onclick=e=>{
   if(busy)return;
@@ -51,8 +61,11 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
   if(closed)return;
   if(record&&record.version>data.version)return;
   const changed=record&&record.version!==data.version;
-  if(disconnected||changed){
-   notice=sheet&&!busy?'Entry closed without saving. Check the last play before trying again.':'';
+  const inspecting=sheet?.classList.contains('check44');
+  const logOpen=inspecting&&sheet.querySelector('details')?.open;
+  const offset=inspecting&&sheet.scrollTop;
+  if(!inspecting&&(disconnected||changed)){
+   if(sheet&&!busy)notice='Entry closed without saving. Check the last play before trying again.';
    dismiss();
   }
   const previousPlayer=playerBox?.teams[selectedSide][focus];
@@ -71,6 +84,13 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
    if(focus<0)focus=null;
   }
   render();
+  if(inspecting){
+   if(!state)return dismiss();
+   checkGame();
+   const details=sheet.querySelector('details');
+   if(details)details.open=!!logOpen;
+   sheet.scrollTop=offset;
+  }
  }
  const locked=()=>offline||record.final||game.us!=null;
  const canTrack=()=>!locked()&&(owner||eligible.includes(uid)&&record.crew[state?.turn]===uid);
@@ -111,10 +131,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
    row(flips.map(t=>button(t)).join(''))+row(button('Field goal','Field goal +3')+button('Safety')+button('Penalty')+button('Timeout')):
    s.phase==='Try'?row(tries.map(t=>button(t,t,'gd-main')).join('')):
    row(button(s.phase,s.phase==='Kickoff'?'Record kick return':'Start OT possession','gd-main'));
-  const missing=box.missing.filter(({roles,index})=>{
-   const h=s.history[index];
-   return roles.some(role=>slots(h.type,h.before.side)[0].includes(role));
-  });
+  const {missing}=footballCheck(s,box);
   const queue=owner&&!locked()&&missing.length?button('credit'+missing[0].index,'Add our players · '+missing.length+' '+(missing.length===1?'play':'plays'),'gd-queue41'):'';
   const halftime=s.q===3&&last.type==='Period'?button('half','Open halftime report','gd-active'):'';
   return halftime+'<div class="gd-turn"><b>'+roles[s.turn]+' · '+esc(person(record.crew[s.turn]))+'</b>'+
@@ -151,9 +168,11 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
  }
  function render(){
   if(closed||!record)return;
+  shortcuts();
   status.textContent=busy?'Saving…':local?local.status():offline?'Offline · entry paused':record.final?'Final':record.version?'Synced':'Connected';
   const intro='<p>'+esc(game.day)+' · '+team(0)+' vs '+team(1)+'</p>';
-  const note='<div role="status">'+esc(local?.note()||(offline?'Reconnect to enter plays. Showing the last confirmed game.':notice))+'</div>';
+  const info=local?.note()||(offline?'Reconnect to enter plays. Showing the last confirmed game.':'');
+  const note='<div class="notice44'+(offline||notice?' attention':'')+'" role="status">'+esc([notice,info].filter(Boolean).join(' '))+'</div>';
   if(!state){
    root.innerHTML=intro+note+(game.us!=null?'<h2>Final · '+game.us+' – '+game.them+'</h2><p>Manual score. No plays tracked.</p>':owner&&!offline?'<h2>Who gets the ball?</h2><p>Start at kickoff or enter the first spot after the return. '+(local?'Saved on this iPad.':'Keep this device online.')+'</p>'+row(button('Start','Start game','gd-main')):'<p>Waiting for the head coach to start GameDay.</p>');return;
   }
@@ -234,9 +253,50 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
    if(sheet)sheet.querySelector('[role=alert]').textContent=msg;else notice=msg;
   }finally{busy=false;if(sheet)sheet.inert=false;render();}
  }
+ function checkGame(){
+  const s=state,{changes,missing,balanced,adjusted}=footballCheck(s,box);
+  const item=(title,text,warn=false)=>'<div class="item44'+(warn?' attention':'')+'"><b>'+esc(title)+'</b>'+esc(text)+'</div>';
+  const card=scoreStrip(names,s.scores,s.quarters,period).outerHTML;
+  const sync=local?.readiness?.();
+  const used=timeoutsUsed(s);
+  const current=record.final?'Final':period(s.q)+' · '+summary(s);
+  const description=record.final?'Compare each period with the official book.':roles[s.turn]+' · '+(record.crew[s.turn]===uid?'You record the next play.':person(record.crew[s.turn])+' records the next play.');
+  const stats=names.map((n,i)=>n+' '+used[i]).join(' · ');
+  const jumps=[button('Drives','Review plays')];
+  if(!record.final&&owner&&!locked()&&missing.length)jumps.push(button('credit'+missing[0].index,'Add our players · '+missing.length));
+  if(!record.final&&owner&&!locked()){
+   jumps.push(button('Correction','Correct game'),button('assign','Change assignments'));
+   if(s.phase!=='Try')jumps.push(button('Period','End period'),button('finish','Review final'));
+  }
+  if(local)jumps.push(button('close','Open devices'));
+  const scoring=changes.slice().reverse().map(c=>{
+   const detail=c.delta.map((n,i)=>n?team(i)+' '+(n>0?'+':'')+n:'').filter(Boolean).join(' · ');
+   return '<li><b>'+period(c.q)+' · '+detail+'</b><span>'+esc(c.type)+' · '+c.scores.join('–')+'</span></li>';
+  }).join('');
+  const content=card+item(current,description)+
+   (sync?item(sync.title,sync.text,sync.warn):item(offline?'Entry paused':'School game',offline?'Reconnect to see the latest plays.':'Only confirmed plays are shown.',offline))+
+   (!record.final?item('Timeouts used '+(s.q>4?'this overtime':'this half'),stats):'')+
+   (!balanced?item('Totals disagree','Check the score with the official book.',true):'')+
+   (s.phase==='Try'?item('Conversion pending','Record the try or choose No try before ending the period.',true):'')+
+   (adjusted?item('Score adjusted','Corrections count in the period they were entered. Compare the scoring log below.',true):'')+
+   '<div class="jump44">'+jumps.join('')+'</div>'+
+   (scoring?'<details><summary>Scoring log · latest first</summary><ol class="points44">'+scoring+'</ol></details>':'');
+  const d=sheet?.classList.contains('check44')?sheet:form('Game check','<div class="checkBody44"></div>',null);
+  const body=d.querySelector('.checkBody44');
+  if(body.innerHTML!==content)body.innerHTML=content;
+  d.classList.add('check44');
+  d.querySelector('[data-g=cancel]').textContent='Back to game';
+  d.querySelector('.jump44').onclick=e=>{
+   const target=e.target.closest('[data-g]');
+   if(!target||busy||sheet!==d)return;
+   dismiss();action(target.dataset.g);
+  };
+ }
  function action(t,preset){
   if(t==='close')return onClose();
   if(!record)return;
+  if(t==='check44'&&state)return checkGame();
+  if(t==='return44'){if(!record.final)return action('Track');return;}
   if(t==='analysis'){
    analysis=analysisView({title:game.team+' vs '+game.opponent,access:library!==null,onClose:()=>{analysis=null;}});
    updateReport();return;
@@ -254,7 +314,7 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
   }
   if(t==='team0'||t==='team1'){selectedSide=Number(t.at(-1));focus=null;render();return;}
   if(t.startsWith('focus')){focus=Number(t.slice(5));render();panel.scrollTop=0;return;}
-  if(tabs.includes(t)){if(tab!=='Players'){quarter=0;playerBox=box;}tab=t;focus=null;notice='';render();panel.scrollTop=0;return;}
+  if(tabs.includes(t)){if(t!=='Players'){quarter=0;playerBox=box;}tab=t;focus=null;notice='';render();panel.scrollTop=0;return;}
   if(t==='print'){window.print();return;}
   if(t.startsWith('review')){
    const h=state.history[+t.slice(6)];
@@ -305,7 +365,8 @@ export function gridView({uid,p,game,save,onClose,roster=[],program='preview',lo
   }
   if(t==='undo')return form('Undo last entry?',line(s.history.at(-1),false),()=>commit(log.slice(0,-1)),'Undo');
   if((t==='finish'||t==='Period')&&s.phase==='Try'){notice='Record the try first, or choose No try.';render();return;}
-  if(t==='finish')return form('Confirm final score','<div class="gd-final">'+team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'</div><div class="gd-splits">'+s.quarters.map(([a,b],i)=>'<span>'+period(i+1)+'<b>'+a+' – '+b+'</b></span>').join('')+'</div>'+(s.q<4?'<p><strong>Still in '+period(s.q)+'.</strong> If play continues, cancel and choose End period.</p>':'')+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+(local?.school?'<p>Lock this game and send its plays, credits, calls and notes to the school when online. Wait for Final saved to school before clearing.</p>':local?'<p>This locks the local game. Check both iPads for waiting plays. Export from Devices after finishing.</p>':'<p>This locks the play log and updates your schedule. Review both scores first.</p>'),()=>commit(log,record.crew,true),'Lock final');
+  if(t==='finish'&&!footballCheck(s,box).balanced){notice='Check the scoring totals before finishing.';render();return;}
+  if(t==='finish')return form('Confirm final score',(s.scores[0]===s.scores[1]?'<p class="tie44">Tie game. If overtime is required, cancel and choose End period.</p>':'')+'<div class="gd-final">'+team(0)+' '+s.scores[0]+' – '+s.scores[1]+' '+team(1)+'</div><div class="gd-splits">'+s.quarters.map(([a,b],i)=>'<span>'+period(i+1)+'<b>'+a+' – '+b+'</b></span>').join('')+'</div>'+(s.q<4?'<p><strong>Still in '+period(s.q)+'.</strong> If play continues, cancel and choose End period.</p>':'')+(box.missing.length?'<p>'+box.missing.length+' plays have missing credits across both teams. To fill them in, cancel and open Players.</p>':'')+(local?.school?'<p>Lock this game and send its plays, credits, calls and notes to the school when online. Wait for Final saved to school before clearing.</p>':local?'<p>This locks the local game. Check both iPads for waiting plays. Export from Devices after finishing.</p>':'<p>This locks the play log and updates your schedule. Review both scores first.</p>'),()=>commit(log,record.crew,true),'Lock final');
   const opt=callForm(t,s.side,library,calls,{},log)+'<div class="gd-credit"></div>'+tagsForm(t)+'<details><summary>Note or clock</summary><label>Play note<input maxlength="100" name="note"></label><label>Time left (optional)<input name="clock" placeholder="8:42" maxlength="5"></label></details>';
   let credits=()=>({});
   let attachment=()=>({});
