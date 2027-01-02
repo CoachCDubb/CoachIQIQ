@@ -5,13 +5,13 @@ import {collection,query,where,doc,getDocFromServer,onSnapshot,runTransaction,se
 import {gridView} from './grid-view.js';
 import {replay} from './gridiron.js';
 
-export function openFootball({db,uid,ref,game,p}){
+export function openFootball({db,uid,ref,game,p,onHome}){
  const target=doc(ref,'footballLive',game.id),match=doc(ref,'games',game.id);
  let closed=false,stop,latest,cached=true;
  const privateCalls=doc(ref,'footballCalls',game.id);
  const access=allowed(p,uid,'viewPlan')&&allowed(p,uid,'viewRoster');
  const watches=[];
- const view=gridView({library:access?[]:null,uid,game,p,program:ref.id,save,onClose:close});
+ const view=gridView({library:access?[]:null,uid,game,p,program:ref.id,save,onHome:()=>{close();onHome?.();},onClose:close});
  if(access){
   watches.push(onSnapshot(query(collection(ref,'footballPlays'),where('team','==',game.team)),{includeMetadataChanges:true},s=>{
    if(closed||s.metadata.hasPendingWrites||s.metadata.fromCache)return;
@@ -42,7 +42,7 @@ export function openFootball({db,uid,ref,game,p}){
  function pause(){
   cached=true;
   if(latest)draw();
-  else view.fail('Connect to the internet to load GameDay.');
+  else view.fail('Connect to the internet to load football.');
  }
  window.addEventListener('offline',pause);
  window.addEventListener('online',listen);
@@ -70,7 +70,7 @@ export function openFootball({db,uid,ref,game,p}){
     if(state.turn!==d.turn||state.scores[0]!==d.us||state.scores[1]!==d.them)throw Error();
    }
    draw();
-  }catch{latest=null;view.fail('Play log needs review. Close GameDay and contact the head coach.');}
+  }catch{latest=null;view.fail('Play log needs review. Close football and contact the head coach.');}
  }
  async function save({log,crew,version,final,link,value}){
   const state=replay(log),plays=log;

@@ -16,7 +16,7 @@ export function footballView({fieldFixture,fieldApp,p,role,head,can,page,menu,te
   const native=fieldApp&&head&&g.us==null;
   if(native&&fieldFixture===g.id)return btn('Resume on iPad','fb-resume',g.id,'primary');
   let actions=native?btn('Start on iPad','fb-field',g.id,'primary'):'';
-  actions+=btn(g.us!=null?'Game report':native?'Online GameDay':'GameDay','fb-live',g.id,g.us==null&&!native?'primary':'');
+  actions+=btn(g.us!=null?'Game report':native?'Track online':'Track football','fb-live',g.id,g.us==null&&!native?'primary':'');
   if(page==='Schedule'){
    if(can('results'))actions+=btn(g.us==null?'Enter final':'Edit score','fb-score',g.id);
    if(can('schedule')&&g.us==null)actions+=btn('Edit game','fb-edit',g.id);
@@ -34,9 +34,16 @@ export function footballView({fieldFixture,fieldApp,p,role,head,can,page,menu,te
  <div class="fb-body"><div class="fb-switch"><h2>${page==='Home'?'Team overview':page}</h2>${team&&['Home','Schedule','Roster','Depth chart','Playbook','Analytics','Coordinator'].includes(page)?teamFilter:''}</div>
  ${error?'<p role="status">'+safe(error)+'</p>':''}`;
  if(!team&&['Home','Roster','Depth chart','Playbook','Analytics','Coordinator','Schedule'].includes(page))return html+'<h3>Start with a team level</h3>'+(head?btn('Add team','team','','primary'):'Ask your head coach to add a team.');
+ if(page==='Home'||page==='Schedule'){
+  html+='<details class="pairGuide45"><summary>Set up iPads · 1–8 devices</summary>'+
+   '<p><b>Lead iPad</b> · In the CoachSense app, the head coach opens Schedule → Start on iPad while online. For one iPad, choose Start game and keep all units.</p>'+
+   '<p><b>More iPads</b> · Tap Add iPads on the lead. Each helper opens Football → Assistant iPad and enters their own nine-digit code. Compare the second number before approving. Keep Wi-Fi and Bluetooth on and allow Local Network.</p>'+
+   '<p><b>Assignments</b> · In Start game, assign offense, defense and special teams. Everyone else can follow Coach. Change roles during the game under Staff.</p>'+
+   '<p>Browser scoring requires internet and uses signed-in staff. Use one scoring method per game.</p></details>';
+ }
  if(page==='Home'){
   html+='<div class="fb-grid"><div class="fb-card fb-next"><small>'+(activeGame?'ON THIS IPAD':upcoming?.day===date?'GAME DAY':'NEXT GAME')+'</small>'+(upcoming?game(upcoming):'<h3>No upcoming games</h3>')+(can('schedule')&&!upcoming?btn('Add game','fb-game','','primary'):tab('Schedule','View schedule'))+'</div><div class="fb-card"><small>'+safe(filter||'All teams')+' · WINS / LOSSES / TIES</small><h2 class="fb-record">'+record.join(' – ')+'</h2>'+(finals.length?'Last final · '+safe(finals.at(-1).opponent)+' · '+safe(finals.at(-1).us)+'–'+safe(finals.at(-1).them):'Record updates after each final.')+'</div></div>';
-  if(pending.length)html+='<details class="fb-pending" '+(!upcoming?'open':'')+'><summary>Past games without a final score ('+pending.length+')</summary>Open GameDay to review or continue a game.'+pending.map(game).join('')+'</details>';
+  if(pending.length)html+='<details class="fb-pending" '+(!upcoming?'open':'')+'><summary>Past games without a final score ('+pending.length+')</summary>Open Track football to review or continue a game.'+pending.map(game).join('')+'</details>';
   if(head&&!error&&!shown.length)html+='<div class="coach-steps"><h3>Get ready for your first game</h3><p>Start with your players. Set starters and backups in Depth chart, then use Playbook to draw your first play.</p>'+tab('Roster','1 · Roster')+tab('Depth chart','2 · Depth chart')+tab('Playbook','3 · Playbook')+'</div>';
   html+='<h3>Quick actions</h3><div class="fb-actions">'+tab('Analytics','Play effectiveness')+(can('viewRoster')&&!(head&&!error&&!shown.length)?tab('Roster','Open roster')+tab('Depth chart'):'')+(can('schedule')?btn('Import schedule','fb-schedule'):'')+tab('Staff',head?'Invite staff':'View staff')+(head?btn('Photos & logos','media'):'')+'</div>';
  }

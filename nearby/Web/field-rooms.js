@@ -103,8 +103,8 @@ export function fieldRooms({current,persist,channel,draw}){
   }).join('');
   const other=available.filter(n=>n!==next);
   const choose=other.length?'<details><summary>Pair a different iPad</summary>'+other.map(n=>btn('host'+n,'Pair iPad '+n+' · '+duties(current().book,n))).join('')+'</details>':'';
-  return cards+(next?btn(next===2?'host':'host'+next,next===2?'Pair iPads':'Pair iPad '+next,'go'):'')+choose+
-   '<p>Open Staff to assign units. Each code is for one iPad. After restarting, pair each helper to its original number.</p>';
+  return cards+(next?btn(next===2?'host':'host'+next,'Pair iPad '+next,'go'):'')+choose+
+   '<p>After a restart, pair each helper to its original number.</p>';
  }
  return {receive,check,broadcast,ready,missing,status,cards,host,close,
   approve:n=>rooms.get(n)?.proof&&channel(n,'approve',rooms.get(n).proof),

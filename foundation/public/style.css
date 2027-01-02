@@ -3500,3 +3500,46 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
 @media print{.gd .gd-bar button{display:none}}
 .check-periods{grid-template-columns:minmax(0,1fr)}
 .check-periods>.book44{display:block;padding:0}
+
+/* Football scoring fills the available browser or app workspace. */
+@media screen {
+ dialog.gd[open]{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;overflow:auto}
+ .gd .gd-body{padding:12px clamp(10px,1.5vw,26px) max(36px,env(safe-area-inset-bottom))}
+ .gd .gd-bar [data-g=close]{background:#a2f8dc;color:#082939}
+ .gd .pilot45{max-width:680px;background:#09263e;color:white;border-radius:20px;padding:22px;margin:20px auto}
+ .gd .pilot45 b{font-size:24px;color:#96f6d7}
+ .gd .pilot45 p{color:white}
+ .gd .pilot45 button{background:#92f4d3;color:#07243b;width:100%}
+ .gd .fast45{padding:10px 14px;margin:10px 0;display:grid;gap:7px;border-radius:16px;background:linear-gradient(120deg,#071b33,#0e3951);color:white;font-variant-numeric:tabular-nums}
+ .gd .fast45>div{display:flex;gap:8px;align-items:center}
+ .gd .fast45>div:first-child b{color:#9bfbdc;font-size:19px}
+ .gd .fast45>div:first-child span{font-size:15px;color:#d5e8f5}
+ .gd .fast45 button{font-size:18px;min-height:48px;padding:5px 2px;background:#a2f8d9;color:#09283a;border:0}
+ .gd .fast45 button:disabled{opacity:.35}
+ .gd .fast45 button:active{background:#ffdd91}
+ .gd .fast45 div.gain45{display:grid;grid-template-columns:58px repeat(12,minmax(0,1fr));gap:6px}
+ .gd .fast45 div.gain45:nth-child(3) button{background:#c9e4ff}
+ .gd .fast45 div:not(.gain45) button{margin-left:auto;padding:7px 14px;background:#173d5b;border:1px solid #92b6d1;color:white;font-size:16px}
+ .gd .receipt45{min-height:44px;font-size:15px;overflow-wrap:anywhere}
+ .gd .receipt45 button{flex-shrink:0}
+}
+@media screen and (max-width:720px){
+ .gd .fast45 div.gain45{grid-template-columns:52px repeat(6,minmax(0,1fr))}
+ .gd .gain45 b{grid-row:span 2}
+ .gd .fast45>div:first-child span{display:none}
+}
+@media screen and (max-height:820px) and (min-width:720px){
+ .gd .gd-body{padding-top:6px}
+ .gd .gd-board .gd-game{display:none}
+ .gd .gd-board .gd-field{height:44px;margin-top:5px}
+ .gd .gd-body .gd-turn,.gd .gd-nav{margin:5px 0;padding-block:3px}
+ .gd .fast45{padding:6px 10px;gap:5px;margin:6px 0}
+ .gd .fast45 button{min-height:44px}
+}
+@media screen{
+ .gd .fast45 .receipt45 b,.gd .fast45 .gain45 b{color:#fff}
+ .fb .pairGuide45{padding:0 16px;margin:8px 0 14px;border-radius:14px;background:linear-gradient(115deg,#0b233b,#10445a);color:white}
+ .fb .pairGuide45 summary{cursor:pointer;color:#95f8dc;padding:15px 0;font-size:17px;font-weight:800}
+ .fb .pairGuide45 p{color:white;margin:0;padding:0 0 15px;line-height:1.5}
+ .fb .pairGuide45 b{color:#95f8dc}
+}

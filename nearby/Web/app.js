@@ -462,6 +462,7 @@ function planner(root,g,extended=g?!!g.effort:true){
 }
 function editCrew(){
  const g=station.game,d=sheet('iPads & assignments');
+ add(d,'p','Choose the total, including this iPad. Save assignments. On each helper open Basketball → Join game and enter its own code.');
  add(d,'p','Removing an iPad returns its stats to the lead. Check waiting plays first. Only share player names and photos with approved staff. Helpers lose them on disconnect.');
  const read=planner(d,g),bar=row(d);
  button(bar,'Cancel',()=>d.close());
@@ -1513,6 +1514,7 @@ function drawScreen(){
   if(g&&!station.released)button(head,'Game check',courtCheck,'checkKey44');
   if(!solo())button(head,'Sync details',syncDetails);
   if(host()){
+   if(g&&!g.final&&!station.test)button(head,'Add iPads',editCrew);
    if(view!=='Entry'&&g&&!g.final)button(head,'Resume game',()=>{view='Entry';render();window.scrollTo(0,0);},'make');
    button(head,'My games',gamesHome);
   }

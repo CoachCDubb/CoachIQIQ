@@ -326,7 +326,7 @@ function workspace(user){
  help.onclick=()=>openHelp();
  function openHelp(tab){
   const program=active?.data(),key=active?.id;
-  if(program?.sport==='football')return edit('Football essentials','<p>Choose your level above the roster. Add one player or download the template and import a team.</p><p>Under Schedule, add matchups. In the updated app the head coach can choose Start on iPad while online, then score offline. Open Football to resume. Lock the final and reconnect with this program open. Use online GameDay for web scoring instead if you have a reliable connection. Staff is where the head coach approves access. Connect to the internet to make changes.</p>',()=>{},'Got it');
+  if(program?.sport==='football')return edit('Football essentials','<p>Choose your level above the roster. Add one player or download the template and import a team.</p><p>Under Schedule, add matchups. In the updated app the head coach can choose Start on iPad while online, then score offline. Open Football to resume. Lock the final and reconnect with this program open. Choose Track online for web scoring with a reliable connection.</p><p>In the app tap Add iPads. On each helper, open Football and enter the code under Assistant iPad. Compare the numbers before approving. Open Staff to assign each unit. Only one person should enter each play. Staff is where the head coach approves access. Connect to the internet to make changes.</p>',()=>{},'Got it');
   const current=program&&sportOf(program)==='basketball'&&program.members.includes(uid);
   return coachHelp({member:!!current,owner:program?.owner===uid,teams:!!program?.teams?.length,games:!!games.length},action=>{
    if(closed||!current||active?.id!==key||!active.data().members.includes(uid))return;
@@ -436,7 +436,7 @@ function workspace(user){
     const action=nativeMatch(g,football?'football':'basketball',fieldFixture);
     if(action)return action;
    }
-   return football?[g.us==null?'GameDay':'Game report','fb-live']:gameAction(g,allowed(p,uid,'results'));
+   return football?[g.us==null?'Track football':'Game report','fb-live']:gameAction(g,allowed(p,uid,'results'));
   }
   findPanel=finder(active.data().name,()=>games,today(),showGame,links,(act,id)=>{
    if(active?.id===programId&&links().some(([,a,k])=>a===act&&k===id))perform({act,id});
@@ -670,6 +670,7 @@ function workspace(user){
   const menu=all.map(d=>`<option value="${safe(d.id)}" ${active?.id===d.id?'selected':''}>${safe(d.data().name)} · ${d.data().sport==='football'?'Football':'Basketball'}</option>`).join('');
   let bindHistory;
   const date=today();
+  document.title=p?.sport==='football'?'CoachSense · Football':'CoachSense · GameDay';
   view.classList.toggle('signed',!!p);
   const welcome=!p&&!all.length&&!status.programs&&(!join||joined);
   let html=p||welcome||!menu?'':`<div class="bar">${menu?`<select aria-label="Switch program" id="program">${menu}</select>`:'<h1>My programs</h1>'}${btn('+ Program','new')}</div>`;
@@ -953,7 +954,7 @@ function workspace(user){
     if(act==='fb-field'&&fieldApp&&currentField()){
      const game=games.find(g=>g.id===id&&g.us==null);
      if(!game)return;
-     edit('Start on this iPad', '<h3>'+safe(game.team)+' vs '+safe(game.opponent)+'</h3><p>'+safe(game.day)+' · '+safe(game.site)+'</p><p>Connect now to save your roster and playbook choices on this lead iPad. Pair helpers under Devices. Only score in Football for this game.</p><p>Lock the final to send the score, plays, player credits, calls and notes to this program when online. Only use a school-approved iPad.</p>',async()=>{
+     edit('Start on this iPad', '<h3>'+safe(game.team)+' vs '+safe(game.opponent)+'</h3><p>'+safe(game.day)+' · '+safe(game.site)+'</p><p>Connect now to save your roster and playbook choices on this lead iPad. Tap Add iPads to pair helpers before kickoff. Only score in Football for this game.</p><p>Lock the final to send the score, plays, player credits, calls and notes to this program when online. Only use a school-approved iPad.</p>',async()=>{
       const packet=await prepareField(ref,uid,game);
       if(!dialog.open||currentField()?.id!==ref.id)throw Error('Reopen the football program.');
       await nativeProgram('fieldStart',{value:JSON.stringify(packet)});
@@ -962,7 +963,7 @@ function workspace(user){
     }
     if(act==='fb-live'){
      const game=games.find(g=>g.id===id);
-     if(game){closeGrid?.();closeGrid=openFootball({db,uid,ref,game,p});}
+     if(game){closeGrid?.();closeGrid=openFootball({db,uid,ref,game,p,onHome:()=>perform({act:'fb-tab',id:'Home'})});}
      return;
     }
     if(act==='fb-default'){

@@ -8,6 +8,7 @@ struct CoachIQ: App {
     @StateObject private var security = DeviceLock()
     @State private var confirmLock = false
     @State private var showSetup = false
+    @StateObject private var pilot = StaffPilot()
     @Environment(\.scenePhase) private var phase
     @AppStorage("keepCourtAwake") private var awake = true
     var body: some Scene {
@@ -32,22 +33,27 @@ struct CoachIQ: App {
                         Text(security.explanation)
                     }
                     Button { showSetup = true } label: {
-                        Image(systemName: "questionmark.circle").font(.title2).frame(width: 44, height: 44)
-                    }.foregroundColor(.white).accessibilityLabel("Setup and build number")
-                     .sheet(isPresented: $showSetup) { BenchGuide() }
+                        ViewThatFits {
+                            Label("Help", systemImage: "questionmark.circle").fixedSize()
+                            Image(systemName: "questionmark.circle").font(.title2)
+                        }.frame(minWidth: 44, minHeight: 44)
+                    }.foregroundColor(.white).accessibilityLabel("Help, staff pilot and build number")
+                     .sheet(isPresented: $showSetup) { BenchGuide(pilot: pilot) }
                     Menu {
                         Button("Program · Schedule & reports") { controller.selectWorkspace(0) }
                         Button("Basketball · GameDay") { controller.selectWorkspace(1) }
-                        Button("Football · GameDay") { controller.selectWorkspace(2) }
+                        Button("Football · Live scoring") { controller.selectWorkspace(2) }
                     } label: {
                         Label(controller.workspace == 0 ? "Program" : controller.workspace == 1 ? "Basketball" : "Football", systemImage: "chevron.down.circle")
                             .font(.headline).padding(.horizontal, 12).frame(minHeight: 44)
                             .background(Color.white.opacity(0.12), in: Capsule())
-                    }.foregroundColor(.white).accessibilityHint("Switch between your program and GameDay")
-                    if controller.onCourt {
-                        Button("Program") { controller.selectWorkspace(0) }
-                            .frame(minHeight: 44).foregroundColor(.mint)
-                    }
+                    }.foregroundColor(.white).accessibilityHint("Switch between your program and live scoring")
+                    Button { controller.goHome() } label: {
+                        ViewThatFits {
+                            Label("Home", systemImage: "house.fill").fixedSize()
+                            Image(systemName: "house.fill")
+                        }.frame(minWidth: 44, minHeight: 44)
+                    }.foregroundColor(.mint).accessibilityLabel("Home")
                     Button { awake.toggle() } label: {
                         ViewThatFits {
                             Label(awake ? "Stay awake" : "Auto-lock", systemImage: awake ? "sun.max.fill" : "moon.fill")
@@ -196,6 +202,19 @@ final class Controller: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     private var courts: [Int: Nearby] = [:]
     @Published private var football = UserDefaults.standard.bool(forKey: "footballWorkspace")
     var workspace: Int { onCourt ? (football ? 2 : 1) : 0 }
+    func goHome() {
+        guard security?.locked == false else { return }
+        selectWorkspace(0)
+        guard let school = school, trusted(school.url) else { return }
+        school.evaluateJavaScript("""
+        { const gameHome = document.querySelector('dialog.gd[open] button[data-g="home45"]')
+        if (gameHome && !document.querySelector('dialog[open]:not(.gd)')) {
+          gameHome.click()
+        } else if (!document.querySelector('dialog[open]')) {
+          document.querySelector('button[data-act="fb-tab"][data-id="Home"], button[data-act="nav"][data-id="Home"]')?.click()
+        } }
+        """, completionHandler:nil)
+    }
     func selectWorkspace(_ value: Int) {
         UserDefaults.standard.set(value != 0, forKey:"openScoring")
         if value == 0 { onCourt = false; return }

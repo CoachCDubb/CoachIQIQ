@@ -112,8 +112,11 @@ function openGame(){
  const staff=Object.fromEntries(seats.map(n=>[operator(n),{name:'iPad '+n,role:'Assistant coach'}]));
  const p={owner:'lead',name:'Local football',members:['lead',...Object.keys(staff)],staff};
  const {team,opponent,day,id}=copy.book;
- view=gridView({library:copy.library??null,calls:copy.calls||{},roster:copy.players??(lead()?localPlayers(copy.directory||''):[]),uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{status,note,readiness,brief:fieldBrief,school:!!copy.binding},program:'local-football',
-  onClose(){view.close();view=null;draw();},
+ view=gridView({library:copy.library??null,calls:copy.calls||{},roster:copy.players??(lead()?localPlayers(copy.directory||''):[]),uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{paired:()=>linked(copy).length>0,status,note,readiness,brief:fieldBrief,school:!!copy.binding},program:'local-football',
+  onClose(pair){view.close();view=null;draw();
+   if(pair)root.querySelector('#pair45')?.scrollIntoView({block:'start'});
+   else window.scrollTo(0,0);
+  },
   save:change=>run(async()=>{
    message='';
    if(change.final&&verifiedCopy!==copy.book&&!rooms.ready())throw Error('Open Devices and check iPad '+rooms.missing().join(', ')+' before finishing.');
@@ -181,8 +184,9 @@ function draw(){
  }
  html+='</section>';
  if(!b?.final||!lead()||rooms.active()||linked(copy).length){
- html+='<section><h2>'+(lead()?'Pair iPads':'Assistant iPad')+'</h2><p>Turn on Wi-Fi and Bluetooth. Allow Local Network on both. No internet or hotspot required.</p>';
- if(lead())html+=rooms.cards(btn,esc);
+ html+='<section id="pair45"><h2>'+(lead()?'Add iPads · Up to 8 total':'Assistant iPad')+'</h2><p>Turn on Wi-Fi and Bluetooth. Allow Local Network on both. No internet or hotspot required.</p>';
+ if(lead()&&!b.final)html+='<p>On each helper, open Football → Assistant iPad. Enter its own code. Compare both screens before tapping Numbers match.</p>'+rooms.cards(btn,esc)+'<p>After pairing, open the game. Assign offense, defense and special teams under Staff. Other iPads can follow Coach.</p>'+btn('return45',b.log.length?'Return to game':'Continue to kickoff','go');
+ else if(lead())html+=rooms.cards(btn,esc);
  else if(proof)html+='<h3>Compare on both screens</h3><output>'+esc(proof)+'</output>Wait for the lead to approve.'+btn('stop','Cancel');
  else if(paired)html+='<p>Keep the app open during play.</p>'+btn('stop','Disconnect');
  else if(waiting)html+='Looking for the lead…'+btn('stop','Cancel pairing');
@@ -290,7 +294,7 @@ root.onclick=e=>{
    await persist(copy);
    if(!single)message='Recovery copy saved.';
   }
-  if(action==='open')return openGame();
+  if(action==='open'||action==='return45')return openGame();
   const choice=/^(host|match|stop)([2-8]?)$/.exec(action);
   if(choice&&lead()){
    const n=Number(choice[2]||2);
