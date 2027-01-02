@@ -38,17 +38,18 @@ export function validateCredits(e,before){
  if(e.onside&&c.returner)throw Error('Clear the returner on a kick recovered by the kicking team.');
 }
 export const categories=[
- ['Passing','passer',[['cmp','Comp'],['att','Attempts'],['pct','Comp %'],['passing','Yards'],['passTD','TD'],['int','INT'],['taken','Sacked'],['passLong','Long']]],
- ['Rushing','carries',[['carries','Carries'],['rush','Yards'],['avg','Avg'],['rushTD','TD'],['rushLong','Long']]],
- ['Receiving','targets',[['targets','Targets'],['rec','Catches'],['receiving','Yards'],['perCatch','Avg'],['recTD','TD'],['recLong','Long']]],
- ['Defense','defense',[['solo','Solo'],['assists','Assists'],['tfl','TFL'],['sacks','Sacks'],['picks','INT'],['breakups','Breakups'],['hurries','Hurries'],['forced','Forced'],['recovered','Recovered'],['defTD','TD']]],
+ ['Passing','passer',[['cmp','Comp'],['att','Attempts'],['pct','Comp %'],['passing','Yards'],['passTD','TD'],['int','INT'],['taken','Sacked'],['passLong','Long'],['ypa','Yd / attempt'],['passFirst','1st downs'],['passConversions','3rd + 4th made']]],
+ ['Rushing','carries',[['carries','Carries'],['rush','Yards'],['avg','Avg'],['rushTD','TD'],['rushLong','Long'],['rushFirst','1st downs'],['rushConversions','3rd + 4th made']]],
+ ['Receiving','targets',[['targets','Targets'],['rec','Catches'],['receiving','Yards'],['perCatch','Avg'],['recTD','TD'],['recLong','Long'],['catchRate','Catch %'],['recFirst','1st downs'],['recConversions','3rd + 4th made']]],
+ ['Defense','defense',[['tackles','Tackles'],['solo','Solo'],['assists','Assists'],['tfl','TFL'],['sacks','Sacks'],['picks','INT'],['breakups','Breakups'],['hurries','Hurries'],['forced','Forced'],['recovered','Recovered'],['defTD','TD']]],
  ['Special teams','special',[['fg','FG made'],['fga','FG tries'],['pat','PAT made'],['pata','PAT tries'],['punts','Punts'],['kickoffs','Kickoffs'],['returns','Returns'],['returnTD','TD']]],
  ['Ball security','lost',[['lost','Fumbles lost']]]
 ];
-export function boxScore(log,state){
+export function boxScore(log,state,quarter=0){
  const teams=[new Map(),new Map()],missing=[];
  for(const [index,e] of log.entries()){
   const h=state.history[index],s=h.before,side=s.side,t=e.type,c=e.credit||{};
+  if(quarter&&s.q!==quarter)continue;
   const byTeam=slots(t,side);
   const main={Run:['runner'],Complete:['qb','target'],Incomplete:['qb'],Sack:['qb','sack'],Interception:['qb','pick'],'Fumble lost':['lost','recovery']}[t]||[];
   if(main.some(k=>!c[k]))missing.push({index,roles:main.filter(k=>!c[k])});
@@ -96,6 +97,9 @@ export function boxScore(log,state){
   if(['PAT good','PAT missed'].includes(t))add('kicker',{pat:t==='PAT good',pata:1},'special');
  }
  for(const table of teams)for(const a of table.values()){
+  a.tackles=(a.solo||0)+(a.assists||0);
+  a.ypa=a.att?(a.passing/a.att).toFixed(1):'—';
+  a.catchRate=a.targets?(100*a.rec/a.targets).toFixed(1):'—';
   a.pct=a.att?(100*a.cmp/a.att).toFixed(1):'—';
   a.avg=a.carries?(a.rush/a.carries).toFixed(1):'—';
   a.perCatch=a.rec?(a.receiving/a.rec).toFixed(1):'—';

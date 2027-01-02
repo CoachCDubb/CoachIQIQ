@@ -1,12 +1,13 @@
 import {categories,labels,slots,jersey,identity} from './grid-players.js';
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const keyFor=p=>p.number+'@'+p.id;
+const keyFor=p=>p.local?p.number:p.number+'@'+p.id;
 function playerName(key,roster){
- const p=roster.find(p=>p.id===identity(key));
+ const p=roster.find(p=>p.local?p.number===key:p.id===identity(key));
  return '#'+jersey(key)+(p?' '+p.name:key.includes('@')?' · '+identity(key).slice(-4):'');
 }
-export function creditsText(e,roster){
- return Object.entries(e.credit||{}).map(([k,v])=>labels[k]+' '+playerName(v,roster)).join(' · ');
+export function creditsText(e,roster,side){
+ const ours=slots(e.type,side)[0];
+ return Object.entries(e.credit||{}).map(([k,v])=>labels[k]+' '+playerName(v,ours.includes(k)?roster:[])).join(' · ');
 }
 export function bindPlayers(d,type,side,roster,names,log,state,prior={}){
  const groups=slots(type,side),values=[];
@@ -17,7 +18,9 @@ export function bindPlayers(d,type,side,roster,names,log,state,prior={}){
   const e=log[i],ours=slots(e.type,state.history[i].before.side)[0];
   for(const [k,v] of Object.entries(e.credit||{})){
    const key=(ours.includes(k)?0:1)+k;
-   if(!recent.has(key))recent.set(key,v);
+   if(!recent.has(key))recent.set(key,[]);
+   const list=recent.get(key);
+   if(list.length<3&&!list.includes(v))list.push(v);
   }
  }
  for(const team of [0,1]){
@@ -27,7 +30,7 @@ export function bindPlayers(d,type,side,roster,names,log,state,prior={}){
   block.innerHTML=team===0?'<b>'+esc(names[team])+' · optional</b>':'<summary>'+esc(names[team])+' · optional</summary>';
   host.append(block);
   for(const role of groups[team]){
-   const rec=recent.get(team+role);
+   const picks=recent.get(team+role)||[];
    const line=document.createElement('div');line.className='gd-credit-line';
    line.innerHTML='<label>'+labels[role]+'<input type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" placeholder="#" name="'+role+'"></label><div></div>';
    const input=line.querySelector('input'),sideBox=line.querySelector('div');
@@ -41,16 +44,20 @@ export function bindPlayers(d,type,side,roster,names,log,state,prior={}){
     if(list.length){
      const options=matches.length>1?matches:list;
      const sel=document.createElement('select');sel.setAttribute('aria-label',labels[role]+' roster');
-     const text=selected.includes('@')?'Clear player':matches.length>1?'Choose player':input.value?'Number only':'Choose player';
+     const text=selected&&(selected.includes('@')||list[0]?.local)?'Clear player':matches.length>1?'Choose player':input.value?'Number only':'Choose player';
      sel.add(new Option(text,''));
-     for(const p of options)sel.add(new Option('#'+p.number+' '+p.name+' · '+[p.offense,p.defense,p.special].filter(Boolean).join('/'),keyFor(p)));
+     for(const p of options)sel.add(new Option('#'+p.number+' '+p.name+(p.local?'':' · '+[p.offense,p.defense,p.special].filter(Boolean).join('/')),keyFor(p)));
      if(selected.includes('@')&&!options.some(p=>keyFor(p)===selected))sel.add(new Option(playerName(selected,list),selected));
-     sel.value=selected.includes('@')?selected:'';
+     sel.value=selected.includes('@')||list[0]?.local?selected:'';
      sel.onchange=()=>{selected=sel.value;input.value=jersey(selected);show();};
      sideBox.append(sel);
     }
-    if(rec&&!input.value){
-     const b=document.createElement('button');b.type='button';b.textContent='Last · '+playerName(rec,list);
+    if(input.value){
+     const clear=document.createElement('button');clear.type='button';
+     clear.textContent='Clear '+playerName(selected||input.value,list);
+     clear.onclick=()=>{selected='';input.value='';show();};sideBox.append(clear);
+    }else for(const [i,rec] of picks.entries()){
+     const b=document.createElement('button');b.type='button';b.textContent=(i?'':'Last · ')+playerName(rec,list);
      b.onclick=()=>{selected=rec;input.value=jersey(selected);show();};sideBox.append(b);
     }
    }
@@ -68,7 +75,15 @@ export function bindPlayers(d,type,side,roster,names,log,state,prior={}){
 export function boxView(box,side,names,roster,line,history,button,canEdit){
  const rows=box.teams[side];
  const controls='<div class="gd-row">'+names.map((name,i)=>button('team'+i,name,i===side?'gd-active':'')).join('')+'</div>';
- const summary='<h3>'+esc(names[side])+' · Player stats</h3><p>Totals include credited plays only. Tap a player to review their plays.</p>';
+ const leaders=[
+  ['Passing','passing','att','yd'],['Rushing','rush','carries','yd'],['Receiving','receiving','rec','yd'],['Tackles','tackles','tackles','total']
+ ].map(([title,key,flag,unit])=>{
+  const qualified=rows.filter(a=>a[flag]).sort((a,b)=>(b[key]||0)-(a[key]||0));
+  if(!qualified.length)return '';
+  const best=qualified[0],tied=qualified.filter(a=>a[key]===best[key]).length;
+  return button('focus'+rows.indexOf(best),title+' · '+(best[key]||0)+' '+unit+'\n'+playerName(best.key,roster)+(tied>1?' · tied':''),'gd-star41');
+ }).join('');
+ const summary='<div class="gd-stars41">'+leaders+'</div><h3>'+esc(names[side])+' · Player stats</h3><p>Totals include credited plays only. Tap a player to review their plays.</p>';
  const tables=categories.map(([title,flag,cols])=>{
   const active=rows.filter(a=>a[flag]).sort((a,b)=>(b[cols[0][0]]||0)-(a[cols[0][0]]||0)||jersey(a.key).localeCompare(jersey(b.key)));
   if(!active.length)return '';
@@ -77,7 +92,7 @@ export function boxView(box,side,names,roster,line,history,button,canEdit){
  }).join('')||'<p>No player credits for this team yet.</p>';
  const missing=box.missing.filter(({roles,index})=>roles.some(role=>slots(history[index].type,history[index].before.side)[side].includes(role)));
  const missingLabel=missing.length+(missing.length===1?' play needs a player':' plays need a player');
- const review=missing.length?'<details class="gd-missing"><summary>'+missingLabel+' · '+esc(names[side])+'</summary>'+missing.map(({index})=>line(history[index])).join('')+'</details>':'';
+ const review=missing.length?'<details class="gd-missing"><summary>'+missingLabel+' · '+esc(names[side])+'</summary>'+missing.map(({index,roles})=>'<b class="gd-needs41">Missing · '+roles.filter(r=>slots(history[index].type,history[index].before.side)[side].includes(r)).map(r=>labels[r]).join(' · ')+'</b>'+line(history[index])).join('')+'</details>':'';
  const gaps=missing.length&&!canEdit?'<p>'+missingLabel+' for this team.</p>':'';
  return controls+summary+(canEdit?review:gaps)+tables+'<p>TFL = tackles for loss. Two tacklers each get an assist and split any loss. Shared sacks count as half each. Sacks are separate from passing attempts.</p>';
 }

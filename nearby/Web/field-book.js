@@ -1,3 +1,4 @@
+import {localPlayers} from './field-roster.js';
 import {replay,snaps,flips,tries} from '../../foundation/gridiron.js';
 
 export const protocol='CoachSense Football 1';
@@ -61,6 +62,10 @@ export function readCopy(text){
  const data=JSON.parse(text);
  check(data.format===protocol&&['lead','assistant'].includes(data.role));
  validate(data.book);
+ if(data.directory!==undefined){
+  check(data.role==='lead'&&typeof data.directory==='string');
+  localPlayers(data.directory);
+ }
  if(data.pending){
   check(data.role==='assistant');
   validRequest(data.pending,data.book);

@@ -82,7 +82,7 @@ function dashboard(rows,state,side,range,hidden,roster,final,down,band){
  const usage=['runner','target'].map(k=>{
   const pool=group(rows,r=>r.credit[k]&&identity(r.credit[k])).sort((a,b)=>b[1].length-a[1].length);
   return pool.slice(0,3).map(([id,list])=>{
-   const name=!side&&roster.find(p=>p.id===id)?.name;
+   const name=!side&&roster.find(p=>(p.local?p.number:p.id)===id)?.name;
    return detail('#'+jersey(list[0].credit[k])+(name?' '+name:'')+' · '+list.length+(k==='runner'?' carries':' targets'),list,k+id);
   }).join('');
  }).join('');

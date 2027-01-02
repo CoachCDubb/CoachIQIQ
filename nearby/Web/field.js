@@ -1,3 +1,4 @@
+import {localPlayers} from './field-roster.js';
 import {retryApproved,fresh,age} from './link.js';
 import {gridView} from '../../foundation/grid-view.js';
 import {replay,period,spot,series} from '../../foundation/gridiron.js';
@@ -109,7 +110,7 @@ function openGame(){
  if(view||!copy)return;
  const p={owner:'lead',name:'Local football',members:['lead','assistant'],staff:{assistant:{name:'Assistant iPad',role:'Assistant coach'}}};
  const {team,opponent,day,id}=copy.book;
- view=gridView({uid:copy.role,game:{id,team,opponent,day},p,local:{status,note},program:'local-football',
+ view=gridView({roster:lead()?localPlayers(copy.directory||''):[],uid:copy.role,game:{id,team,opponent,day},p,local:{status,note},program:'local-football',
   onClose(){view.close();view=null;draw();},
   save:change=>run(async()=>{
    message='';
@@ -149,9 +150,11 @@ function draw(){
   html+='<div class="link-state'+(agreed?' ok':lead()&&!copy.shared?' local':'')+'"><strong>'+(lead()?'Lead':'Assistant')+' · '+b.log.length+' plays saved here</strong><small>'+(current?'Last reply · '+age(last):'Local save')+'</small></div>';
   if(current)html+=btn('check','Check sync');
  }
- if(copy)html+=btn('open',b.final?'Open final report':'Open GameDay','go');
+ if(copy)html+=btn('open',b.final?'Open final report':b.log.length?'Resume game':'Start game','go');
+ const directory='<details class="fb41-list"><summary>Our roster · '+localPlayers(copy?.directory||'').length+' names</summary><label>Load a two-column roster<input type="file" accept=".csv,.txt,.tsv" data-roster41></label><small role="alert"></small><label>Review or paste jersey numbers and names<textarea name="directory" rows="5" maxlength="24000" placeholder="7 Jordan Lane&#10;12 Morgan Hale">'+esc(copy?.directory||'')+'</textarea></label><p>One player per line. Names stay on this lead iPad. Credits follow the number, including earlier plays.</p></details>';
+ if(lead()&&!b.final)html+='<form id="names">'+directory+'<button>Save roster</button></form>';
  if(!copy&&!waiting&&!connected){
-  html+='<h2>Lead iPad</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label><button class="go">Start local game</button></form>';
+  html+='<h2>Lead iPad</h2><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label>'+directory+'<button class="go">Start local game</button></form>';
  }
  if(conflict()){
   const e=copy.pending.play;
@@ -186,15 +189,40 @@ async function boot(){
  blocked=false;await native('ready');
  if(copy)openGame();else draw();
 }
+root.onchange=async e=>{
+ const field=e.target;
+ if(!field.matches('[data-roster41]')||!field.files.length)return;
+ const file=field.files[0],form=field.form,info=form.querySelector('[role=alert]'),text=form.elements.directory;
+ const before=text.value;
+ try{
+  if(file.size>96000)throw Error('Choose one team under 96 KB.');
+  const players=localPlayers(await file.text());
+  if(!players.length)throw Error('No players found.');
+  if(field.files[0]!==file||!form.isConnected)return;
+  if(text.value!==before)throw Error('Your edits were kept. Choose the file again to replace them.');
+  text.value=players.map(r=>r.number+' '+r.name).join('\n');
+  info.textContent=players.length+' players found. Check the list below before saving.';
+ }catch(err){info.textContent=err.message;}
+};
 root.onsubmit=e=>{
  e.preventDefault();
  const data=Object.fromEntries(new FormData(e.target));
+ if(data.directory!==undefined){
+  try{localPlayers(data.directory);}
+  catch(err){
+   const block=e.target.querySelector('.fb41-list');block.open=true;
+   block.querySelector('[role=alert]').textContent=err.message;return;
+  }
+ }
  run(async()=>{
   message='';
-  if(e.target.id==='new'&&!copy&&!waiting){
+  if(e.target.id==='names'&&lead()&&!copy.book.final){
+   await persist({...copy,directory:data.directory});
+   message='Roster saved on this iPad.';draw();
+  }else if(e.target.id==='new'&&!copy&&!waiting){
    if(!data.team.trim()||!data.opponent.trim())throw Error('Enter both teams.');
    const now=new Date(),day=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-   await persist({role:'lead',book:createBook(newId(),data.team.trim(),data.opponent.trim(),day)});
+   await persist({role:'lead',directory:data.directory,book:createBook(newId(),data.team.trim(),data.opponent.trim(),day)});
    openGame();
   }else if(e.target.id==='join'&&!lead()){
    await stop();await native('join',data.pin);waiting=true;draw();
@@ -214,7 +242,7 @@ root.onclick=e=>{
   if(action==='host'&&lead()){await stop();code=await native('host');}
   if(action==='match'&&proof)await native('approve',proof);
   if(action==='stop')await stop();
-  if(action==='export')await native('export',encode(copy));
+  if(action==='export'){const {directory,...file}=copy;await native('export',encode(file));}
   if(action==='resolve'&&conflict())await persist({...copy,pending:null});
   if(action==='clear'&&confirming&&!copy.pending&&(!lead()||copy.book.final||!copy.book.log.length)){await stop();await persist(null);}
   confirming=action==='remove';
