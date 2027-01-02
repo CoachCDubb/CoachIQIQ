@@ -208,7 +208,17 @@ service cloud.firestore {
               && d.entries[d.key].unit==['Offense','Defense'][prior.turn]));
         }
         allow get: if callReader();
-        allow create: if linked() && request.resource.data.entries.size()==1;
+        function offlineCalls() {
+          let d=request.resource.data;
+          let path=gridPath(game);
+          let board=getAfter(path).data;
+          return callReader() && request.auth.uid==parent().owner && !exists(path)
+            && board.final && board.version==1 && board.by==request.auth.uid
+            && d.keys().hasOnly(['entries','key','by','at']) && d.by==request.auth.uid && d.at==request.time
+            && d.entries is map && d.entries.size()<=board.plays.size()
+            && d.key.matches('[a-f0-9-]{36}') && shape(d.entries[d.key]);
+        }
+        allow create: if offlineCalls() || (linked() && request.resource.data.entries.size()==1);
         allow update: if linked() && !(request.resource.data.key in resource.data.entries)
           && request.resource.data.entries.diff(resource.data.entries).affectedKeys().hasOnly([request.resource.data.key]);
         allow delete: if callReader() && request.auth.uid==parent().owner &&
@@ -267,7 +277,10 @@ service cloud.firestore {
             && d.plays.size()==prev.plays.size()+1 && d.plays==prev.plays.concat([d.plays[prev.plays.size()]]);
         }
         allow get: if staff();
-        allow create: if validBoard() && head() && request.resource.data.version==1 && request.resource.data.final==false;
+        allow create: if validBoard() && head() && request.resource.data.version==1
+          && (request.resource.data.final==false || (get(scheduled()).data.us==null
+            && request.resource.data.crew==[request.auth.uid,request.auth.uid,request.auth.uid]
+            && request.resource.data.plays[0].type=='Start'));
         allow update: if validBoard() && resource.data.final==false
           && request.resource.data.version==resource.data.version+1 && (head() || assignedPlay());
         allow delete: if staff() && head() && !existsAfter(scheduled());

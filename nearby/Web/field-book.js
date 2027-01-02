@@ -11,7 +11,7 @@ export function createBook(id,team,opponent,day){
  return validate({id,team,opponent,day,version:0,crew:['lead','lead','lead'],log:[],trail:[],final:false,receipts:[]});
 }
 export function validate(b){
- check(key(b.id)&&[b.team,b.opponent].every(t=>typeof t==='string'&&t.trim()&&t.length<=45)&&typeof b.day==='string'&&/^\d{4}-\d\d-\d\d$/.test(b.day));
+ check(key(b.id)&&[b.team,b.opponent].every(t=>typeof t==='string'&&t.trim()&&t.length<=80)&&typeof b.day==='string'&&/^\d{4}-\d\d-\d\d$/.test(b.day));
  check(Number.isSafeInteger(b.version)&&b.version>=0&&Array.isArray(b.log)&&b.log.length<=1200&&b.log.length<=b.version);
  check(Array.isArray(b.trail)&&b.trail.length===b.version&&b.trail.every(key));
  check(Array.isArray(b.crew)&&b.crew.length===3&&b.crew.every(x=>['lead',...seats.map(operator)].includes(x)));
@@ -31,7 +31,7 @@ export function update(b,{log,crew,version,final=false}){
 }
 function validRequest(r,b){
  check(r.base===(b.trail[r.version-1]??b.id)&&key(r.id)&&r.game===b.id&&Number.isSafeInteger(r.version)&&r.version>=0&&r.version<=b.version);
- check(r.play&&[...snaps,...flips,...tries,'Penalty','Timeout','Field goal','Safety','Kickoff','OT possession'].includes(r.play.type));
+ check(r.play&&!r.play.call&&[...snaps,...flips,...tries,'Penalty','Timeout','Field goal','Safety','Kickoff','OT possession'].includes(r.play.type));
 }
 export function propose(b,change,id,seat=2){
  check(!change.final&&same(change.crew,b.crew)&&change.log.length===b.log.length+1&&same(change.log.slice(0,-1),b.log));
@@ -67,6 +67,10 @@ export function readCopy(text){
  validate(data.book);
  if(data.seat!==undefined)check(data.role==='assistant'&&seats.includes(data.seat));
  if(data.linked!==undefined)check(data.role==='lead'&&Array.isArray(data.linked)&&data.linked.every(n=>seats.includes(n))&&new Set(data.linked).size===data.linked.length);
+ if(data.binding){
+  check(data.role==='lead'&&data.binding.uid&&data.binding.program&&data.binding.fixture&&Array.isArray(data.players)&&Array.isArray(data.library)&&typeof data.published==='boolean'&&(!data.published||data.book.final));
+  check(['team','opponent','day'].every(k=>data.binding[k]===data.book[k]));
+ }
  if(data.directory!==undefined){
   check(data.role==='lead'&&typeof data.directory==='string');
   localPlayers(data.directory);

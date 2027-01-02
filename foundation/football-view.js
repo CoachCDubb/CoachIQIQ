@@ -3,7 +3,7 @@ import {footballIcon,ballArt} from './football-art.js';
 import {rulesets,duplicates,availability,positions} from './football.js';
 
 export const tabs=['Home','Roster','Depth chart','Playbook','Analytics','Coordinator','Schedule','Staff','Settings'];
-export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,badge,shown,date,btn,safe,error,preferred}){
+export function footballView({fieldFixture,fieldApp,p,role,head,can,page,menu,teamFilter,filter,cover,badge,shown,date,btn,safe,error,preferred}){
  const tab=(name,text=name)=>btn(text,'fb-tab',name,name===page?'primary':'');
  const team=filter||p.teams[0];
  const future=shown.filter(g=>g.us==null&&g.day>=date);
@@ -11,9 +11,21 @@ export function footballView({p,role,head,can,page,menu,teamFilter,filter,cover,
  const upcoming=future[0],finals=shown.filter(g=>g.us!=null);
  const record=[finals.filter(g=>g.us>g.them).length,finals.filter(g=>g.us<g.them).length,finals.filter(g=>g.us===g.them).length];
  const dateText=g=>new Date(g.day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ function gameActions(g){
+  const native=fieldApp&&head&&g.us==null;
+  if(native&&fieldFixture===g.id)return btn('Resume on iPad','fb-resume',g.id,'primary');
+  let actions=native?btn('Start on iPad','fb-field',g.id,'primary'):'';
+  actions+=btn(g.us!=null?'Game report':native?'Online GameDay':'GameDay','fb-live',g.id,g.us==null&&!native?'primary':'');
+  if(page==='Schedule'){
+   if(can('results'))actions+=btn(g.us==null?'Enter final':'Edit score','fb-score',g.id);
+   if(can('schedule')&&g.us==null)actions+=btn('Edit game','fb-edit',g.id);
+   if(head)actions+=btn('Remove','fb-remove',g.id);
+  }
+  return actions;
+ }
  const game=g=>`<div class="fb-game" data-match-id="${safe(g.id)}"><div><small>${safe(g.team)} · ${safe(g.site)}</small><h3>${safe(g.opponent)}</h3>${safe(dateText(g))} · ${g.time?safe(new Date(g.day+'T'+g.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'Kickoff TBD'}</div>
  ${g.us!=null?'<strong>Final · '+(g.us===g.them?'Tie':g.us>g.them?'Won':'Lost')+' '+safe(g.us)+'–'+safe(g.them)+'</strong>':''}
- <div class="fb-actions">${btn(g.us==null?'GameDay':'Game report','fb-live',g.id,g.us==null?'primary':'')}${page==='Schedule'?(can('results')?btn(g.us==null?'Enter final':'Edit score','fb-score',g.id):'')+(can('schedule')&&g.us==null?btn('Edit game','fb-edit',g.id):'')+(head?btn('Remove','fb-remove',g.id):''):''}</div></div>`;
+ <div class="fb-actions">${gameActions(g)}</div></div>`;
  let html=`<div class="fb">${programBar(menu,btn)}
  <div class="fb-banner ${page==='Home'?'stadium':''}">${cover?'<button type="button" class="show-photo team-frame" aria-label="View full team photo"><img class="fb-photo" src="'+cover+'" alt=""></button>':''}
  ${page==='Home'&&!cover?ballArt:''}<div class="fb-mark">${badge}</div><div><small>FOOTBALL &nbsp; / &nbsp; ${safe(p.season)}</small><h1>${safe(p.name)}</h1>${safe(role)} · ${safe(p.ruleset)}</div></div>

@@ -1,3 +1,4 @@
+import {prepareField,fieldPublisher} from './grid-transfer.js';
 import {nativeScoring,launchLabels} from './court-launch.js';
 import {publicGoals} from './objectives.js';
 import {faceReader} from './faces.js';
@@ -325,7 +326,7 @@ function workspace(user){
  help.onclick=()=>openHelp();
  function openHelp(tab){
   const program=active?.data(),key=active?.id;
-  if(program?.sport==='football')return edit('Football essentials','<p>Choose your level above the roster. Add one player or download the template and import a team.</p><p>Under Schedule, add matchups and enter final scores. Staff is where the head coach approves access. Connect to the internet to make changes.</p>',()=>{},'Got it');
+  if(program?.sport==='football')return edit('Football essentials','<p>Choose your level above the roster. Add one player or download the template and import a team.</p><p>Under Schedule, add matchups. In the updated app the head coach can choose Start on iPad while online, then score offline. Open Football to resume. Lock the final and reconnect with this program open. Use online GameDay for web scoring instead if you have a reliable connection. Staff is where the head coach approves access. Connect to the internet to make changes.</p>',()=>{},'Got it');
   const current=program&&sportOf(program)==='basketball'&&program.members.includes(uid);
   return coachHelp({member:!!current,owner:program?.owner===uid,teams:!!program?.teams?.length,games:!!games.length},action=>{
    if(closed||!current||active?.id!==key||!active.data().members.includes(uid))return;
@@ -336,6 +337,19 @@ function workspace(user){
  const uid=user.uid,programs=collection(db,'programs');
  let requested=false,joined=false,all=[],active,page='Home',filter='',games=[],requests=[],subs=[],closed=false;
  const football=footballOffice({db,uid,dialog,edit,select,field,btn,safe});
+ const fieldApp=inApp()&&navigator.userAgent.includes('CoachSenseField/43');
+ const currentField=()=>!closed&&auth.currentUser?.uid===uid&&active?.data().sport==='football'&&active.data().owner===uid?active.ref:null;
+ let fieldFixture='';
+ async function refreshField(){
+  const ref=currentField();
+  if(!fieldApp||!ref)return;
+  const fixture=await nativeProgram('fieldStatus',{program:ref.id,uid}).catch(()=>'');
+  if(currentField()?.id!==ref.id)return;
+  if(fieldFixture!==fixture){fieldFixture=fixture;draw();}
+  window.dispatchEvent(new Event('coachSync'));
+ }
+ if(fieldApp)window.addEventListener('fieldStatus',refreshField);
+ const stopField=fieldApp?fieldPublisher(uid,currentField,nativeProgram):()=>{};
  const autoCourt=navigator.userAgent.includes('CoachSenseGameDay/35H')&&inApp();
  let photoCheck='',photoBusy=false;
  async function refreshCourt(force=false){
@@ -556,7 +570,7 @@ function workspace(user){
   pilotPanel?.close();
   scoutPanel?.close();practicePanel?.close();playersPanel?.close();seasonPanel?.close();filmPanel?.close();report?.close();search='';
   subs.forEach(fn=>fn());
-  subs=[];games=[];requests=[];filter='';page='Home';formWindow='all';
+  fieldFixture='';subs=[];games=[];requests=[];filter='';page='Home';formWindow='all';
   dialog.close();
   delete status.games;delete status.requests;
  }
@@ -567,6 +581,7 @@ function workspace(user){
    closeGrid?.();football.reset();dialog.close();
   }
   active=next;
+  if(fieldApp&&currentField())refreshField();
   // Membership rules read the committed parent. Listening during a local
   // create can permanently fail both child listeners with permission-denied.
   if(next&&!subs.length&&!next.metadata.hasPendingWrites){
@@ -692,7 +707,7 @@ function workspace(user){
    if(!options.basketball){
     if(['Playbook','Analytics','Coordinator','Depth chart','Roster'].includes(page)&&!filter)filter=teams[0]||'';
     const picker=['Playbook','Analytics','Coordinator','Depth chart','Roster'].includes(page)?teamFilter.replace('<option value="">All teams</option>',''):teamFilter;
-    html+=footballView({p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
+    html+=footballView({fieldFixture,fieldApp,p,role,head,can,page,menu,teamFilter:picker,filter,cover,badge,shown,date,btn,safe,preferred:preferred()===active.id,error:status.games});
     html+='<div id="network-note" class="launch-note" hidden><strong></strong> <span></span>'+btn('Retry','retry-list')+'</div>';
    }else{
    html+=programBar(menu,btn)+`<div class="program-bar${page==='Home'?' team-page':''}${cover?' has-photo':''}">
@@ -934,6 +949,19 @@ function workspace(user){
    const isFootball=p?.sport==='football';
    if(act==='find')return find();
    if(isFootball){
+    if(act==='fb-resume'&&fieldApp&&currentField()&&fieldFixture===id){
+     await nativeProgram('fieldResume');return;
+    }
+    if(act==='fb-field'&&fieldApp&&currentField()){
+     const game=games.find(g=>g.id===id&&g.us==null);
+     if(!game)return;
+     edit('Start on this iPad', '<h3>'+safe(game.team)+' vs '+safe(game.opponent)+'</h3><p>'+safe(game.day)+' · '+safe(game.site)+'</p><p>Connect now to save your roster and playbook choices on this lead iPad. Pair helpers under Devices. Only score in Football for this game.</p><p>Lock the final to send the score, plays, player credits, calls and notes to this program when online. Only use a school-approved iPad.</p>',async()=>{
+      const packet=await prepareField(ref,uid,game);
+      if(!dialog.open||currentField()?.id!==ref.id)throw Error('Reopen the football program.');
+      await nativeProgram('fieldStart',{value:JSON.stringify(packet)});
+     },'Download and open Football');
+     return;
+    }
     if(act==='fb-live'){
      const game=games.find(g=>g.id===id);
      if(game){closeGrid?.();closeGrid=openFootball({db,uid,ref,game,p});}
@@ -1434,7 +1462,7 @@ function workspace(user){
   document.removeEventListener('close',afterBoard,true);
   window.removeEventListener('storage',refreshPending);
   help.hidden=true;help.onclick=()=>coachHelp();
-  hub?.close();closed=true;window.removeEventListener('online',retryPhotos);window.removeEventListener('courtRoster',retryPhotos);window.removeEventListener('courtSeason',showCourtSeason);stopPublishing();unsubscribe();clear();view.onclick=null;
+  hub?.close();closed=true;window.removeEventListener('online',retryPhotos);window.removeEventListener('courtRoster',retryPhotos);window.removeEventListener('courtSeason',showCourtSeason);window.removeEventListener('fieldStatus',refreshField);stopField();stopPublishing();unsubscribe();clear();view.onclick=null;
   window.removeEventListener('offline',draw);window.removeEventListener('online',draw);
  };
 }
