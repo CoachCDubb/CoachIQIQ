@@ -48,6 +48,7 @@ def football(page, shot):
     go('Start')
     page.uncheck('[name=kick]')
     submit()
+    page.tap('.detail46 summary')
     go('Run')
     page.tap('[data-move=TD]')
     submit()

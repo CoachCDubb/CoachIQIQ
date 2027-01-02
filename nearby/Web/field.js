@@ -6,13 +6,13 @@ import {localPlayers} from './field-roster.js';
 import {retryApproved,fresh,age} from './link.js';
 import {gridView} from '../../foundation/grid-view.js';
 import {replay,period,spot,series} from '../../foundation/gridiron.js';
-import {createBook,update,follow,propose,readCopy,protocol} from './field-book.js';
+import {afterFills,createBook,update,follow,propose,readCopy,protocol} from './field-book.js';
 
 const native=(op,value='')=>window.webkit.messageHandlers.court.postMessage({op,value});
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 const root=document.querySelector('#field');
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-let copy,view,backup,blocked=true,single=false,chain=Promise.resolve(),message='',confirming=false;
+let faces={},copy,view,backup,blocked=true,single=false,chain=Promise.resolve(),message='',confirming=false;
 let replacement=null,reviewGame='',exportedGame='';
 let proof='',connected=false,paired=false,last=0,waiting=false;
 const lead=()=>copy?.role==='lead';
@@ -93,6 +93,7 @@ function note(){
  if(single)return 'Game saved. Open Devices to retry the recovery copy.';
  if(conflict())return 'Lead changed the game. Open Devices to compare your waiting play.';
  if(message.startsWith('Save failed'))return message;
+ if(copy?.pending?.kind==='credit')return 'Player credit waiting for the lead. Check Devices if the game changed.';
  if(copy?.pending)return 'Play saved on this iPad. Wait for the lead before recording another.';
  if(lead()&&!rooms.ready()&&!message&&!copy.book.final)return verifiedCopy===copy.book?'Scorebook checked. You can finish on this iPad.':'Keep scoring here. Open Devices and reconnect before finishing.';
  if(copy&&!lead()&&(!paired||checking||!fresh(last,15000)))return 'Entry paused. The lead can score. Open Devices to reconnect.';
@@ -102,7 +103,7 @@ function note(){
 }
 function readiness(){
  if(!lead())return {title:status(),text:note(),warn:!paired||checking||!fresh(last,15000)||!!copy.pending||single};
- const unpaired=seats.filter(n=>copy.book.crew.includes(operator(n))&&!linked(copy).includes(n));
+ const unpaired=seats.filter(n=>[...copy.book.crew,copy.book.creditSeat].includes(operator(n))&&!linked(copy).includes(n));
  const missing=[...new Set([...rooms.missing(),...unpaired])];
  if(!copy.book.final&&missing.length)return {title:'Check iPad '+missing.join(', '),text:'Keep scoring on the lead. Open Devices to pair or reconnect, or change who records each unit.',warn:true};
  return {title:status(),text:note()||'Local game. Export the final in Devices. No school upload.',warn:single||awaiting(copy)||!!message};
@@ -112,13 +113,14 @@ function openGame(){
  const staff=Object.fromEntries(seats.map(n=>[operator(n),{name:'iPad '+n,role:'Assistant coach'}]));
  const p={owner:'lead',name:'Local football',members:['lead',...Object.keys(staff)],staff};
  const {team,opponent,day,id}=copy.book;
- view=gridView({library:copy.library??null,calls:copy.calls||{},roster:copy.players??(lead()?localPlayers(copy.directory||''):[]),uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{paired:()=>linked(copy).length>0,status,note,readiness,brief:fieldBrief,school:!!copy.binding},program:'local-football',
+ view=gridView({library:copy.library??null,calls:copy.calls||{},roster:copy.players??(lead()?localPlayers(copy.directory||''):[]),uid:lead()?'lead':operator(mySeat()),game:{id,team,opponent,day},p,local:{photos:faces,paired:()=>linked(copy).length>0,status,note,readiness,brief:fieldBrief,school:!!copy.binding},program:'local-football',
   onClose(pair){view.close();view=null;draw();
    if(pair)root.querySelector('#pair45')?.scrollIntoView({block:'start'});
    else window.scrollTo(0,0);
   },
   save:change=>run(async()=>{
    message='';
+   change=afterFills(copy.book,change);
    if(change.final&&verifiedCopy!==copy.book&&!rooms.ready())throw Error('Open Devices and check iPad '+rooms.missing().join(', ')+' before finishing.');
    if(lead()){
     if(copy.binding&&change.final)change={...change,log:creditRoster(change.log,copy.players)};
@@ -179,7 +181,7 @@ function draw(){
   html+='<div class="school43"><b>School game</b><p>In Football → Schedule, tap Start on iPad. Your roster and playbook come with you. The final saves to school when online.</p>'+btn('program','Open Program')+'</div><h2>Local game only</h2><p>Keep the game on this iPad and export the final. No school upload.</p><form id="new"><label>Our team<input name="team" required maxlength="45" placeholder="Team name"></label><label>Opponent<input name="opponent" required maxlength="45" placeholder="Opponent name"></label>'+directory+'<button class="go">Start local game</button></form>';
  }
  if(conflict()){
-  const e=copy.pending.play;
+  const e=copy.pending.play||{type:'Player credit · '+copy.pending.role+' #'+copy.pending.number+' · entry '+(copy.pending.index+1)};
   html+='<h2>Waiting play</h2><p>'+esc(e.type+' '+(e.yards!=null?e.yards+' yd':e.spot?spot(e.spot):'')+' '+(e.note||''))+'</p><p>Compare Drives on the lead. If missing, have the lead correct the log before dismissing this request.</p>'+btn('resolve','I checked with the lead');
  }
  html+='</section>';
@@ -319,15 +321,15 @@ window.receive=(type,value)=>run(async()=>{
  if(type==='fieldStart'){
   const packet=JSON.parse(value);
   if(copy?.published&&copy.binding?.uid===packet.binding.uid&&copy.binding.program===packet.binding.program&&!belongs(copy,packet.binding)){
-   replacement=schoolCopy(packet,newId());
+   replacement=schoolCopy(packet,newId());faces=packet.photos||{};
    view?.close();view=null;message='';draw();return;
   }
   replacement=null;
   if(copy||waiting||connected){
-   if(belongs(copy,packet.binding)){message='';openGame();draw();return;}
+   if(belongs(copy,packet.binding)){faces=packet.photos||{};message='';openGame();draw();return;}
    throw Error('Another game is on this iPad. Finish it and clear its copy in Devices before downloading a new game.');
   }
-  await persist(schoolCopy(packet,newId()));
+  await persist(schoolCopy(packet,newId()));faces=packet.photos||{};
   message='';return openGame();
  }
  if(type==='fieldReceipt'||type==='fieldNotice'){

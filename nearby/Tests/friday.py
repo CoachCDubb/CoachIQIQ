@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     a,b=pad(1024,768),pad(768,1024)
     def read(p):return p.evaluate('JSON.parse(localStorage.station)')
     def emit(p,t,v=''):
-        if p==a and t!='wake':t='2.'+t
+        if p==a and t not in ('wake','fieldStart'):t='2.'+t
         p.evaluate('([t,v])=>window.receive(t,v)',[t,v])
     def relay():
         for i in range(14):
@@ -46,7 +46,9 @@ with sync_playwright() as pw:
                     emit(y,'data',msg)
             if not sent:return
         raise AssertionError('Transport did not settle')
-    def g(p,t):p.tap('[data-g="'+t+'"]')
+    def g(p,t):
+        if t in ('Run','Complete','Incomplete','Sack'):p.tap('.detail46 summary')
+        p.tap('[data-g="'+t+'"]')
     def do(p,t):p.tap('[data-do="'+t+'"]')
     def shot(p,name):
         if out:p.screenshot(path=str(Path(out)/(name+'.png')))
@@ -308,3 +310,53 @@ with sync_playwright() as pw:
     from staff45 import pilot
     pilot(pad,shot)
     assert not errors,errors
+
+    # Shared crew, one lead for spotting and one jersey-only helper.
+    a,b=pad(1024,768),pad(768,1024)
+    for page in (a,b):page.set_default_timeout(15000)
+    binding=dict(uid='coach46',program='school46',fixture='week1',team='Pine Harbor',opponent='Lake Union',day='2027-09-03',site='Away',time='')
+    roster=[dict(name=n,number=k,id=str(i+1)*36) for i,(k,n) in enumerate([('12','J. Hayes'),('4','D. Brooks'),('8','A. Vega'),('11','M. King'),('85','C. Stone'),('2','T. Reed'),('52','B. Shaw'),('31','I. Bell'),('7','R. Cole')])]
+    jpeg=a.evaluate("document.createElement('canvas').toDataURL('image/jpeg')")
+    photos={roster[1]['id']:jpeg}
+    emit(a,'fieldStart',json.dumps(dict(binding=binding,players=roster,library=[],photos=photos)))
+    g(a,'close45')
+    do(a,'host')
+    b.fill('[name=pin]','123456789')
+    b.tap('#join button')
+    connect()
+    do(a,'return45')
+    g(a,'Start')
+    a.uncheck('[name=kick]')
+    a.select_option('[name=creditSeat]','assistant')
+    save(a);relay()
+    g(a,'qb46')
+    a.tap('.qb46 [data-pick^="12@"]')
+    a.tap('[data-fast=Run]')
+    a.tap('.who46 [data-pick^="4@"]')
+    expect(a.locator('.who46 img')).to_be_visible()
+    assert 'D. Brooks' not in json.dumps(read(b))
+    shot(a,'Guided')
+    def spot(f):
+        el=a.locator('[data-spot]')
+        el.tap(position=dict(x=el.bounding_box()['width']*f,y=75))
+        a.wait_for_timeout(500)
+        relay()
+    spot(.45)
+    assert read(a)['book']['log'][1]['credit']['runner'].startswith('4@')
+    a.tap('[data-fast=Complete]')
+    shot(a,'Pass')
+    spot(.75)
+    shot(b,'Helper')
+    assert not errors,errors
+    assert 'data:image' not in json.dumps(read(a))
+    b.tap('[data-digit="8"]')
+    a.tap('[data-fast=Run]')
+    spot(.65)
+    assert b.input_value('[data-queue] input')=='8'
+    b.tap('[data-queue] .gd-main')
+    relay()
+    assert read(a)['book']==read(b)['book']
+    assert read(a)['book']['log'][2]['credit']['target']=='8@'+roster[2]['id']
+    assert not errors,errors
+    shot(a,'Lead')
+    print('PASS · nearby player credit')

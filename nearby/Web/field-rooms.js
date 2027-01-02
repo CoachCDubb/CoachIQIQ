@@ -3,10 +3,10 @@ import {fresh,age,retryApproved} from './link.js';
 
 // Storage format stays compatible. A seat-aware wire version prevents old
 // clients from treating every connection as iPad 2.
-export const wire=protocol+' / seats 1';
+export const wire=protocol+' / seats 2';
 export const linked=c=>c.linked??(c.shared?[2]:[]);
 export function duties(book,n){
- return ['Offense','Defense','Special teams'].filter((_,i)=>book.crew[i]===operator(n)).join(' · ')||'View only';
+ return [...(book.creditSeat===operator(n)?['Player credit']:[]),...['Offense','Defense','Special teams'].filter((_,i)=>book.crew[i]===operator(n))].join(' · ')||'View only';
 }
 export function fieldRooms({current,persist,channel,draw}){
  const rooms=new Map();
@@ -71,8 +71,13 @@ export function fieldRooms({current,persist,channel,draw}){
    if(data.request)r.review=true;
    let next=c;
    if(!linked(c).includes(n))next={...c,shared:true,linked:[...linked(c),n]};
-   if(data.request&&data.request.version===b.version)
-    next={...next,book:accept(b,data.request,n)};
+   if(data.request&&(data.request.version>=(b.snapEpoch??b.version)||data.request.kind==='credit')){
+    try{next={...next,book:accept(b,data.request,n,c.players)};}
+    catch(err){
+     // Deliver the newer book so the helper can review a stale, unfilled request.
+     if(data.request.version===b.version)throw err;
+    }
+   }
    if(next!==c)await persist(next);
    Object.assign(r,{at:Date.now(),ack,review:!!data.request,checking:false});
    if(next.book!==b)await broadcast();else await push(n);

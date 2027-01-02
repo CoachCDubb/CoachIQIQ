@@ -1,3 +1,4 @@
+import {bindLive,keyOf,tasks,creditQueue,playerStrip} from './grid-live.js';
 import {quickPlay,bindField,touchField} from './grid-fast.js';
 import {scoreStrip} from './score-strip.js';
 import {footballCheck} from './grid-check.js';
@@ -20,10 +21,10 @@ const num=(key,label,value,min=0,max=99)=>'<label>'+label+'<input name="'+key+'"
 const yards=(v=25)=>row(select('half','Side of field',[['own','Own'],['opp','Opponent']],v>50?'opp':'own')+num('yard','Yard line',Math.min(v,100-v),1,50));
 const tabs=['Track','Coach','Drives','Stats','Players','Staff'];
 const summary=s=>s.phase==='Play'?series(s)+' · '+spot(s.ball):s.phase;
-export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='preview',local=null,library=null,calls={}}){
+export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='preview',local=null,readFace=null,library=null,calls={}}){
  const panel=document.createElement('dialog');panel.className='gd';
  const owner=p.owner===uid,names=[game.team,game.opponent],team=i=>esc(names[i]);
- let analysis;
+ let analysis,qb='',offset46=0;
  function updateReport(){
   if(analysis&&record&&state)analysis.update(ledger(game,record.log,calls,state),roster);
  }
@@ -65,6 +66,10 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
   if(closed)return;
   if(record&&record.version>data.version)return;
   const changed=record&&record.version!==data.version;
+  const sameTurn=local&&changed&&state&&!data.final&&record.log.length===data.log.length&&data.snapEpoch!=null&&data.snapEpoch===(record.snapEpoch??record.version)&&
+   (record.editEpoch||0)===(data.editEpoch||0)&&record.creditSeat===data.creditSeat&&record.crew.every((v,i)=>v===data.crew[i]);
+  if(sameTurn&&entry?.pending()&&!busy&&!sheet)entry.version=data.version;
+  const draft=root.querySelector('[data-queue]'),number=draft?.querySelector('input')?.value;
   const inspecting=sheet?.classList.contains('check44');
   const logOpen=inspecting&&sheet.querySelector('details')?.open;
   const offset=inspecting&&sheet.scrollTop;
@@ -87,7 +92,16 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
    focus=playerBox?.teams[selectedSide].findIndex(a=>a.key===key)??-1;
    if(focus<0)focus=null;
   }
+  const focused=draft?.querySelector('input')===document.activeElement;
+  if(draft&&!changed&&!disconnected&&!busy&&!notice&&record.creditSeat===uid&&tab==='Track'&&!inspecting){
+   status.textContent=local.status();return;
+  }
   render();
+  const current=root.querySelector('[data-queue]');
+  if(current&&number&&current.dataset.queue===draft.dataset.queue&&current.dataset.role===draft.dataset.role&&record.creditSeat===uid){
+   current.querySelector('input').value=number;
+   if(focused)current.querySelector('input').focus({preventScroll:true});
+  }
   if(inspecting){
    if(!state)return dismiss();
    checkGame();
@@ -101,6 +115,7 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
  function crewForm(){
   return '<p>Keep all three on one device or split the work. Staff take over when possession changes. Only the head coach can undo, correct or finish.</p>'+
    roles.map((role,i)=>select('crew'+i,role,eligible.map(id=>[id,person(id)]),record.crew[i])).join('')+
+   (local?select('creditSeat','Player credit · optional',[['','Lead handles players'],...eligible.filter(id=>id!==p.owner).map(id=>[id,person(id)])],record.creditSeat||'')+'<p>Give a helper jersey entry while you keep spotting plays. Names and photos stay on the lead.</p>':'')+
    '<p>Special teams records kickoffs and conversions. The active offense or defense scorer records punts and field goals.</p>';
  }
  function board(){
@@ -130,8 +145,10 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
   }).join('')+'</div>';
  }
  function fastBar(last){
-  return '<section class="fast45" aria-label="Quick team plays">'+touchField+
-   '<div class="receipt45" role="status">'+(last.index?'<b>Last · '+team(last.before.side)+' · '+esc(last.type)+' '+esc(last.detail)+'</b>'+(owner?button('undo45','Undo last play'):''):'Team stats · Add players later or use detailed entry below.')+'</div></section>';
+  const q=roster.find(p=>keyOf(p)===qb);
+  const field=touchField(state.side?'<small>OUR DEFENSE</small>':button('qb46',q?'QB · #'+q.number+' '+q.name:qb?'QB · #'+qb:'Set QB'));
+  return '<section class="fast45" aria-label="Quick team plays">'+field+
+   '<div class="receipt45" role="status">'+(last.index?'<b>Last · '+team(last.before.side)+' · '+esc(last.type)+' '+esc(last.detail)+esc(Object.keys(record.log[last.index].credit||{}).length?' · '+creditsText(record.log[last.index],roster,last.before.side):'')+'</b>'+(owner?button('undo45','Undo last play'):''):'Choose a player after Run or Pass. Drag directly for team stats.')+'</div></section>';
  }
  let nextTap=0,entry;
  const cancelDrag=()=>entry?.cancel();
@@ -139,14 +156,17 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
  window.addEventListener('resize',cancelDrag);
  function track(){
   const s=state,last=s.history.at(-1),drive=s.drives.at(-1);
-  const controls=s.phase==='Play'?row(snaps.map(t=>button(t,t,'gd-main')).join(''))+
+  const controls=s.phase==='Play'?'<details class="detail46"><summary>Detailed play · Players, playbook & tags</summary>'+row(snaps.map(t=>button(t,t,'gd-main')).join(''))+'</details>'+
    row(flips.map(t=>button(t)).join(''))+row(button('Field goal','Field goal +3')+button('Safety')+button('Penalty')+button('Timeout')):
    s.phase==='Try'?row(tries.map(t=>button(t,t,'gd-main')).join('')):
    row(button(s.phase,s.phase==='Kickoff'?'Record kick return':'Start OT possession','gd-main'));
   const {missing}=footballCheck(s,box);
   const queue=owner&&!locked()&&missing.length?button('credit'+missing[0].index,'Add our players · '+missing.length+' '+(missing.length===1?'play':'plays'),'gd-queue41'):'';
   const halftime=s.q===3&&last.type==='Period'?button('half','Open halftime report','gd-active'):'';
-  return halftime+'<div class="gd-turn"><b>'+roles[s.turn]+' · '+esc(person(record.crew[s.turn]))+'</b>'+
+  const credit=local&&record.creditSeat===uid&&!locked(),items=credit?tasks(record.log,s):[];
+  const helper=credit?(items.length?creditQueue(items,offset46):'<div class="crew46">Player credit · All caught up</div>'):'';
+  const work=local&&owner&&record.creditSeat?' · '+esc(person(record.creditSeat))+' · '+tasks(record.log,s).length+' player credits left':'';
+  return helper+halftime+'<div class="gd-turn"><b>'+roles[s.turn]+' · '+esc(person(record.crew[s.turn]))+work+'</b>'+
    (s.phase==='Play'?'Drive '+drive.index+' · '+drive.plays+(drive.plays===1?' play':' plays')+' · '+drive.yards+' yd':s.phase==='Try'?'Choose the conversion result':s.phase==='Kickoff'?'Enter the spot after the kick':'Choose the starting spot')+'</div>'+
    (offline?'':canTrack()?(s.phase==='Play'?fastBar(last)+button('fast41','Quick spot · enter yard line','gd-fast41'):'')+controls:'<p>Following live. '+esc(person(record.crew[s.turn]))+' enters this play.</p>')+
    (owner&&!locked()&&['Run','Complete','Sack'].includes(last.type)?button('respot','Fix last spot','gd-respot41'):'')+
@@ -198,19 +218,35 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
   const top=tab==='Coach'?'<div class="gi-score">'+team(0)+' '+state.scores[0]+' · '+(record.final?'Final':period(state.q))+' · '+state.scores[1]+' '+team(1)+'</div>':board();
   root.innerHTML=top+'<div class="gd-row gd-nav">'+nav+'</div>'+note+
    (tab==='Coach'?button('analysis','Play effectiveness','gd-active')+coach.html(record.log,state,roster,record.final,calls):tab==='Track'?track():tab==='Stats'?report():tab==='Drives'?drives():tab==='Players'?players():
-    roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+(local?(owner?button('close45','Add iPads'):'')+'<p>The lead can always score. Assign each unit to one iPad. Other iPads can follow the game.</p>':'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>'))+
+    (local?'<p>Player credit · <b>'+esc(person(record.creditSeat||p.owner))+'</b></p>':'')+roles.map((t,i)=>'<p>'+t+' · <b>'+esc(person(record.crew[i]))+'</b></p>').join('')+(owner&&!locked()?button('assign','Change assignments','gd-main'):'')+(local?(owner?button('close45','Add iPads'):'')+'<p>Assign offense, defense and kicks. Choose Player credit for a helper who enters jersey numbers while you keep spotting plays.</p>':'<p>Anyone on program staff can follow this game. Assignments apply to this matchup only.</p>'))+
    (tab==='Stats'||tab==='Drives'||tab==='Players'?(local?'':button('print','Print or save PDF')):'');
   root.querySelector('.gd-nav .gd-active')?.setAttribute('aria-current','page');
   for(const el of root.querySelectorAll('[data-fold]'))el.open=expanded.has(el.dataset.fold);
+  const queue=root.querySelector('[data-queue]');
+  if(queue)root.querySelector('.keys46').onclick=e=>{
+   const digit=e.target.closest('button')?.dataset.digit;
+   if(!digit||busy)return;
+   const input=queue.querySelector('input');
+   input.value=digit==='Clear'?'':(input.value+digit).slice(0,3);
+  };
+  if(queue)queue.onsubmit=e=>{
+   e.preventDefault();
+   if(busy||locked()||!queue.isConnected||record.creditSeat!==uid)return;
+   const fill={index:Number(queue.dataset.queue),role:queue.dataset.role,number:queue.querySelector('input').value};
+   commit(record.log,record.crew,false,{fill});
+  };
   if(root.querySelector('[data-spot]')){
+   const live=bindLive(root,{roster,photos:local?.photos,readFace,log:record.log,state,qb});
    const version=record.version;
-   entry=bindField(root,state,(type,gain)=>{
-    if(busy||sheet||closed||!record||version!==record.version||tab!=='Track'||!canTrack()||performance.now()<nextTap)return;
+   const bound=bindField(root,state,(type,gain)=>{
+    if(busy||sheet||closed||!record||bound!==entry||bound.version!==record.version||tab!=='Track'||!canTrack()||performance.now()<nextTap)return;
     const play=quickPlay(state,type,gain);
     if(!play)return;
+    play.credit=live.credit(type,state.ball+gain);
     nextTap=performance.now()+450;
     commit([...record.log,play]);
-   });
+   },live.show);
+   entry=bound;
    entry.version=version;
   }
  }
@@ -311,6 +347,7 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
   };
  }
  function action(t,preset){
+  if(t==="passSack"||t==="passInterception")t=t.slice(4);
   if(t==='home45')return onHome?.();
   if(t==='close'||t==='close45')return onClose(t==='close45'||!!(local&&owner&&!record?.final));
   if(!record)return;
@@ -346,9 +383,9 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
   if(locked())return;
   const s=state,log=record.log,crew=d=>roles.map((_,i)=>d['crew'+i]);
   const yard=d=>d.half==='opp'?100-Number(d.yard):Number(d.yard);
-  if(t==='assign'&&owner)return form('Assign this game',crewForm(),d=>commit(log,crew(d)),'Save staff');
+  if(t==='assign'&&owner)return form('Assign this game',crewForm(),d=>commit(log,crew(d),false,local?{creditSeat:d.creditSeat}:{}),'Save staff');
   if(t==='Start'&&owner){
-   const d=form('Opening possession',sides(0,'Receiving team')+'<label><input type="checkbox" name="kick" checked> Start with kickoff</label><div hidden>'+yards()+'</div><details '+(local?.paired?.()?'open':'')+'><summary>Assign staff · optional</summary>'+crewForm()+'</details>',v=>commit([{type:t,side:+v.side,kick:!!v.kick,spot:v.kick?25:yard(v)}],crew(v)),'Start game');
+   const d=form('Opening possession',sides(0,'Receiving team')+'<label><input type="checkbox" name="kick" checked> Start with kickoff</label><div hidden>'+yards()+'</div><details '+(local?.paired?.()?'open':'')+'><summary>Assign staff · optional</summary>'+crewForm()+'</details>',v=>commit([{type:t,side:+v.side,kick:!!v.kick,spot:v.kick?25:yard(v)}],crew(v),false,local?{creditSeat:v.creditSeat}:{}),'Start game');
    const kick=d.querySelector('[name=kick]');
    kick.onchange=()=>{
     kick.parentElement.nextElementSibling.hidden=kick.checked;
@@ -356,7 +393,22 @@ export function gridView({uid,p,game,save,onClose,onHome,roster=[],program='prev
    };
    kick.onchange();return;
   }
+  if(t==='later46'){offset46++;render();return;}
   if(!canTrack())return;
+  if(t==='qb46'){
+   const d=form('Our quarterback','<p>Applies to quick passes until you change it or close the game. Team only clears the selection.</p>'+
+    (roster.length?'':'<label>Quarterback jersey<input name="quarterback" required inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3"></label>')+
+    playerStrip(roster,local?.photos,'qb',qb,null,[]),roster.length?null:data=>{
+     qb=data.quarterback;entry=null;dismiss();render();
+    },'Set quarterback');
+   d.classList.add('qb46');
+   if(readFace)for(const img of d.querySelectorAll('[data-live-face]'))readFace(img.dataset.liveFace).then(src=>{if(src&&img.isConnected){img.src=src;img.hidden=false;}});
+   d.querySelector('.strip46').onclick=e=>{
+    const el=e.target.closest('[data-pick]');if(!el)return;
+    qb=el.dataset.pick;entry=null;dismiss();render();
+   };
+   return;
+  }
   if(t==='respot'&&owner){
    const e=log.at(-1),h=s.history.at(-1);
    if(!['Run','Complete','Sack'].includes(e.type))return;
