@@ -12,7 +12,7 @@ with sync_playwright() as pw:
         page=browser.new_context(offline=True,has_touch=True,viewport={'width':w,'height':h}).new_page()
         page.set_default_timeout(4000)
         page.on('pageerror',lambda e: errors.append(str(e)))
-        page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value})=>{
+        page.add_init_script("""window.sent=[];window.webkit={messageHandlers:{court:{postMessage:async({op,value,seat})=>{
           if(op==='load'&&localStorage.locked)throw Error('protected');
           if(op==='load')return localStorage.station||'';
           if(op==='recovery')return localStorage.mirror||'';
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
           }
           if(op==='reconnect'){window.retries=(window.retries||0)+1;return 'retrying';}
           if(op==='host')return '123456789';
-          if(op==='send')sent.push(value);
+          if(op==="send"){if(seat&&String(JSON.parse(value).seat)!==seat)throw Error("seat");sent.push(value);}
           if(op==='export')window.report=JSON.parse(value);
           return '';
         }}}}""")
@@ -34,7 +34,9 @@ with sync_playwright() as pw:
         return page
     a,b=pad(1024,768),pad(768,1024)
     def read(p):return p.evaluate('JSON.parse(localStorage.station)')
-    def emit(p,t,v=''):p.evaluate('([t,v])=>window.receive(t,v)',[t,v])
+    def emit(p,t,v=''):
+        if p==a and t!='wake':t='2.'+t
+        p.evaluate('([t,v])=>window.receive(t,v)',[t,v])
     def relay():
         for i in range(14):
             sent=False
@@ -235,3 +237,19 @@ with sync_playwright() as pw:
     assert 'M. Rivers' not in json.dumps(read(c)['book'])
     assert not errors,errors
     print('PASS · local CSV, midfield, saved spot correction, named credits, sack, quarter filters, reopen and export privacy')
+    from crew42 import exercise
+    exercise(pad, read, shot)
+    assert not errors,errors
+    # A stale mirror must never replace a committed primary.
+    c.evaluate("localStorage.mirror='bad'; window.mirrorFull=true")
+    c.reload()
+    g(c, 'close')
+    assert c.evaluate('localStorage.station===localStorage.mirror')
+    c.evaluate('window.mirrorFull=true')
+    c.tap('#names button')
+    expect(c.locator('[data-do=mirror]')).to_be_visible()
+    c.evaluate('window.mirrorFull=false')
+    do(c, 'mirror')
+    expect(c.locator('[data-do=mirror]')).to_have_count(0)
+    assert c.evaluate('localStorage.station===localStorage.mirror')
+    assert not errors,errors
