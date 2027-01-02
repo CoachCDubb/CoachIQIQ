@@ -3510,36 +3510,59 @@ body>header small{letter-spacing:1px;font-variant-numeric:tabular-nums}
  .gd .pilot45 b{font-size:24px;color:#96f6d7}
  .gd .pilot45 p{color:white}
  .gd .pilot45 button{background:#92f4d3;color:#07243b;width:100%}
- .gd .fast45{padding:10px 14px;margin:10px 0;display:grid;gap:7px;border-radius:16px;background:linear-gradient(120deg,#071b33,#0e3951);color:white;font-variant-numeric:tabular-nums}
- .gd .fast45>div{display:flex;gap:8px;align-items:center}
- .gd .fast45>div:first-child b{color:#9bfbdc;font-size:19px}
- .gd .fast45>div:first-child span{font-size:15px;color:#d5e8f5}
- .gd .fast45 button{font-size:18px;min-height:48px;padding:5px 2px;background:#a2f8d9;color:#09283a;border:0}
- .gd .fast45 button:disabled{opacity:.35}
- .gd .fast45 button:active{background:#ffdd91}
- .gd .fast45 div.gain45{display:grid;grid-template-columns:58px repeat(12,minmax(0,1fr));gap:6px}
- .gd .fast45 div.gain45:nth-child(3) button{background:#c9e4ff}
- .gd .fast45 div:not(.gain45) button{margin-left:auto;padding:7px 14px;background:#173d5b;border:1px solid #92b6d1;color:white;font-size:16px}
  .gd .receipt45{min-height:44px;font-size:15px;overflow-wrap:anywhere}
  .gd .receipt45 button{flex-shrink:0}
-}
-@media screen and (max-width:720px){
- .gd .fast45 div.gain45{grid-template-columns:52px repeat(6,minmax(0,1fr))}
- .gd .gain45 b{grid-row:span 2}
- .gd .fast45>div:first-child span{display:none}
 }
 @media screen and (max-height:820px) and (min-width:720px){
  .gd .gd-body{padding-top:6px}
  .gd .gd-board .gd-game{display:none}
  .gd .gd-board .gd-field{height:44px;margin-top:5px}
  .gd .gd-body .gd-turn,.gd .gd-nav{margin:5px 0;padding-block:3px}
- .gd .fast45{padding:6px 10px;gap:5px;margin:6px 0}
- .gd .fast45 button{min-height:44px}
 }
 @media screen{
- .gd .fast45 .receipt45 b,.gd .fast45 .gain45 b{color:#fff}
  .fb .pairGuide45{padding:0 16px;margin:8px 0 14px;border-radius:14px;background:linear-gradient(115deg,#0b233b,#10445a);color:white}
  .fb .pairGuide45 summary{cursor:pointer;color:#95f8dc;padding:15px 0;font-size:17px;font-weight:800}
  .fb .pairGuide45 p{color:white;margin:0;padding:0 0 15px;line-height:1.5}
  .fb .pairGuide45 b{color:#95f8dc}
 }
+
+/* Touch scoring. Keep the field and controls adjacent so drops never cross other buttons. */
+.gd .fast45{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:8px 0;padding:12px;border-radius:18px;background:#081d32;color:white;font-variant-numeric:tabular-nums}
+.gd .field45{position:relative;height:clamp(170px,23dvh,285px);background:repeating-linear-gradient(90deg,#126052 0 25%,#105848 25% 50%);border-radius:14px;box-shadow:inset 0 0 42px #00192166;cursor:crosshair}
+.gd .field45,.gd .plays45 button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.gd .field45 *{pointer-events:none}
+.gd .marks45{position:absolute;inset:0;overflow:hidden;border-radius:inherit;border:1px solid #ffffff61}
+.gd .marks45 i{position:absolute;inset-block:0;width:1px;background:#ffffff70;font-style:normal}
+.gd .marks45 .minor{width:2px;background:linear-gradient(transparent 17%,#ffffffba 17% 23%,transparent 23% 77%,#ffffffba 77% 83%,transparent 83%)}
+.gd .marks45 span{white-space:nowrap;position:absolute;top:50%;transform:translate(-50%,-50%);font:800 clamp(21px,3vw,35px) system-ui;color:#ffffffbd}
+.gd .marks45 .minor span{display:none;top:25%;transform:translateX(-50%);font-size:clamp(10px,1.45vw,17px);color:white}
+.gd .field45.dragging .minor span{display:block}
+.gd .marks45 i.major[data-edge="left"] span,.gd .marks45 i.major[data-edge="right"] span{font-size:17px;transform:translate(-50%,-50%)}
+.gd .marks45 i.major[data-edge="left"] span{margin-left:14px}
+.gd .marks45 i.major[data-edge="right"] span{margin-left:-14px}
+.gd .marks45 i.scrim,.gd .marks45 i.first{width:4px;transform:translateX(-50%);background:#50c8ff}
+.gd .marks45 i.first{background:#ffce53}
+.gd .marks45 b{position:absolute;top:6px;left:50%;transform:translateX(-50%);font:800 13px system-ui;background:#081d32;color:white;white-space:nowrap;text-transform:uppercase;padding:4px 8px;border-radius:6px}
+.gd .marks45 .first b{bottom:6px;top:auto;color:#ffda63}
+.gd .marks45 [data-edge="left"] b{transform:none}
+.gd .marks45 [data-edge="right"] b{transform:translateX(-100%)}
+.gd .marks45 .scrim:after{content:"";position:absolute;top:50%;left:50%;width:42px;height:24px;background:linear-gradient(90deg,#804129 13%,white 13% 19%,#a6502c 19% 81%,white 81% 87%,#804129 87%);border:2px solid white;border-radius:70% 30%;transform:translate(-50%,-50%) rotate(-13deg)}
+.gd .target45{position:absolute;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);background:#64ffdc;border:4px solid white;border-radius:50%;box-shadow:0 3px 12px #04102180}
+.gd .bubble45{position:absolute;z-index:4;white-space:nowrap;box-shadow:0 6px 22px #00122566;border-radius:15px;background:white;padding:9px 16px;text-align:center;font:900 clamp(19px,2.6vw,32px) system-ui}
+.gd .bubble45 strong{color:#071729}
+.gd .bubble45 span{margin-left:12px;color:#006451}
+.gd .bubble45.loss span{color:#b52d1f}
+.gd .bubble45 small{display:block;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#21455c}
+.gd .range45,.gd .receipt45{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.gd .range45 div{text-align:center;font-size:clamp(15px,2vw,21px);font-weight:750;color:#80f7df}
+.gd .fast45 button{background:#16344d;border:1px solid #41627c;color:white;min-height:44px;flex-shrink:0}
+.gd .fast45 button:disabled{opacity:.46}
+.gd .plays45{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gd .plays45 button{font-size:clamp(17px,2.4vw,30px);min-height:clamp(58px,8dvh,90px);padding:6px}
+.gd .plays45 [data-fast=Run]{background:#59efd1;color:#062137}
+.gd .plays45 [data-fast=Complete]{background:#d6eaff;color:#092136}
+.gd .plays45 button[aria-pressed=true]{outline:3px solid #ffda63;outline-offset:1px}
+.gd .fast45 .receipt45 b{color:white}
+@media(max-height:780px){.gd .fast45{gap:6px;padding:8px 12px}.gd .field45{height:clamp(135px,22dvh,170px)}}
+@media(max-width:560px){.gd .plays45{gap:5px}.gd .plays45 button{font-size:14px}.gd .range45 button{padding:6px}.gd .receipt45{font-size:13px}.gd .bubble45 small{font-size:11px}}
+@media print{.gd .fast45{display:none}}

@@ -61,10 +61,31 @@ def exercise(pad, read, shot):
         save(n)
         relay()
 
+    def drag(n,kind,fraction):
+        page=pads[n]
+        button=page.locator('[data-fast="'+kind+'"]').bounding_box()
+        field=page.locator('[data-spot]').bounding_box()
+        page.mouse.move(button['x']+button['width']/2,button['y']+20)
+        page.mouse.down()
+        page.mouse.move(field['x']+field['width']*fraction,field['y']+95,steps=5)
+        expect(page.locator('.bubble45')).to_be_visible()
+
     play(4, 'Kickoff')
+    # A competing revision must cancel a captured drag on the lead.
+    drag(1,'Run',.6)
     play(2, 'Run', '30')
+    expect(lead.locator('.bubble45')).to_be_hidden()
+    lead.mouse.up()
+    assert len(read(lead)['book']['log'])==3
     play(2, 'Punt')
-    play(3, 'Complete', '35')
+    # The other team advances to the left. Commit via the defensive iPad.
+    drag(3,'Complete',.25)
+    expect(pads[3].locator('.bubble45')).to_contain_text('Own 35')
+    expect(pads[3].locator('.bubble45')).to_contain_text('+10 yd')
+    shot(pads[3],'DefenseDrag')
+    pads[3].mouse.up()
+    relay()
+    assert read(lead)['book']['log'][-1]['yards']==10
     tap(3, 'Coach')
     expect(pads[3].locator('.brief42').last).to_contain_text('Opponent')
     shot(pads[3], 'Coordinator')

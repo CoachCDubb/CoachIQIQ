@@ -32,7 +32,7 @@ struct BenchGuide: View {
                 Section("Football") {
                     Text("School game? Open Program → Football → Schedule → Start on iPad as head coach while online. Resume in Football. Lock the final and reconnect with the same program open. Wait for Final saved to school before clearing.")
                     Text("On the lead, tap Add iPads. On each helper, open Football → Assistant iPad. Enter its own code. Check the comparison numbers. Use Staff to assign offense, defense and special teams. Unassigned iPads can follow Coach. After a restart, pair using the original iPad number.")
-                    Text("Tap yards in Run or Catch for a team play. Catch includes yards after the catch. For other gains, tap the field. Add players from Track or Drives. Tap Game check and compare with the official book.")
+                    Text("Drag Run or Catch onto the final yard line. Check the numbers above your finger. Release to save, or drag outside to cancel. You can also tap the spot and then Run or Catch. Add players from Track or Drives. Tap Game check and compare with the official book.")
                     Text("Only the lead continues when separated. Reconnect and check pending plays before finishing. Export the final from Devices. Local football stays separate from your school schedule.")
                 }
                 Section("Basketball lead") {
